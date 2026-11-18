@@ -10,8 +10,10 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
-import { useHolidayEntries, usePeople, useTodos } from "@/hooks";
+import { useHolidayEntries, usePeople, useTodos, useSetting } from "@/hooks";
 import { useHomeEvents } from "@/hooks/use-home-data";
+import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { DEFAULT_EVENTS_WIDGET_SETTINGS, type EventsWidgetSettings } from "@/types/widgets";
 import { eventTaskOccurrences } from "@/lib/task-events";
 import { entryListDay, HOLIDAY_COLOR, holidayEndPattern, keyToDate } from "@/lib/holiday-entries";
 import { toLocalDateKey } from "@/lib/local-date";
@@ -68,6 +70,11 @@ export function UpcomingEvents({
   // day so a kiosk that runs for days follows it. The bins and the week
   // overview read the same request (hooks/use-home-data.ts).
   const { today, startDate, endDate, data: events, isLoading, isError } = useHomeEvents();
+  const { data: eventsSettings } = useSetting<EventsWidgetSettings>(
+    SETTINGS_KEYS.eventsWidget,
+    DEFAULT_EVENTS_WIDGET_SETTINGS,
+  );
+  const wrapTitles = eventsSettings?.wrapTitles ?? DEFAULT_EVENTS_WIDGET_SETTINGS.wrapTitles;
   // Public and school holidays, behind the calendar's holiday switch; one a
   // holiday calendar already lists is not listed twice.
   const todayKey = toLocalDateKey(new Date(today));
@@ -216,6 +223,7 @@ export function UpcomingEvents({
                   <EventPill
                     variant="agenda"
                     title={event.title}
+                    wrapTitle={wrapTitles}
                     color={event.color}
                     time={event.allDay ? undefined : formatTime(event.start)}
                     className={event.holiday ? "bg-amber-400/10" : undefined}
