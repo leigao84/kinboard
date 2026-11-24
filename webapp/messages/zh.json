@@ -497,7 +497,8 @@
     "photos": "照片",
     "media": "媒体",
     "rewards": "奖励",
-    "games": "游戏"
+    "games": "游戏",
+    "videos": "视频"
   },
   "cameras": {
     "title": "摄像头",
@@ -1238,6 +1239,7 @@
       "dragToReorder": "重新排序 {label}",
       "countdownLabel": "倒计时",
       "largeTasksLabel": "在主页显示更大的任务",
+      "eventsWrapTitlesLabel": "长活动标题换行",
       "countdownDescription": "倒数距离特殊活动的天数",
       "countdownPreview1": "🎄 圣诞节 — 还有 92 天",
       "notificationsLabel": "通知",
@@ -3021,7 +3023,8 @@
         "pocket-money": "零花钱",
         "photos": "照片",
         "media": "媒体",
-        "games": "游戏"
+        "games": "游戏",
+        "videos": "视频"
       },
       "description": {
         "vehicles": "通过 Home Assistant 实体跟踪你家里的汽车。Tesla 和通用电动车驱动程序随核心一起提供。",
@@ -3988,6 +3991,7 @@
       "screensaver_panel-opacity": "不透明度，面板，透明，深色背景，可读性",
       "screensaver_panel-color": "面板颜色，颜色，灰色，银色，白色，黑色，石墨灰",
       "screensaver_panel-text-color": "文字颜色，字体颜色，黑字，白字",
+      "screensaver_trivia": "冷知识，问答，你知道吗，问题，常识，游戏",
       "screensaver_weather-effects": "天气效果，雪，雨，霜，雾，暴风雨，动画，天气",
       "screensaver_night": "夜晚，黑暗，昏暗，就寝，睡觉，只有时钟，烧屏",
       "screensaver_timeout": "超时，空闲，无活动，分钟，何时，开始",
