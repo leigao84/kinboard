@@ -91,8 +91,13 @@ test("every family-scoped table is under row-level security", () => {
   // - kept_images: RLS on with no policy, and REVOKE ALL from PUBLIC, anon and
   //   authenticated in migrations/093_kept_images.sql: only the service role
   //   reaches it. recipe-image-keep.spec.ts pins those statements.
+  // - ledger_sync_mirror: its own RLS + a `_family_scope` policy and
+  //   REVOKE ALL from PUBLIC, anon and authenticated, in
+  //   migrations/102_ledger_sync_mirror.sql — the pocket-money ledger
+  //   sync's pairing table; only the service role reaches it in practice.
+  //   Verified below.
   const coveredElsewhere = new Set([
-    "kept_images",
+    "kept_images", "ledger_sync_mirror",
     "context_rules", "attention_items",
     "integration_tokens", "integration_clients",
     "integration_idempotency", "domain_events",
@@ -130,6 +135,17 @@ test("every family-scoped table is under row-level security", () => {
   expect(layoutsSql).toMatch(/REVOKE ALL ON TABLE public\.layouts FROM anon;/i);
   expect(layoutsSql).toMatch(/REVOKE ALL ON TABLE public\.layouts FROM authenticated;/i);
   expect(browserWriteGrants(layoutsSql, "layouts")).toEqual([]);
+
+  // - ledger_sync_mirror: the pocket-money ledger sync's pairing table
+  //   (migrations/102_ledger_sync_mirror.sql). Its own RLS + family
+  //   policy written out longhand, and no browser privileges at all:
+  //   only the sync, on the service role, reads or writes it.
+  const mirrorSql = codeOnly(readFileSync(join(DOCKER, "migrations/102_ledger_sync_mirror.sql"), "utf8"), { sql: true });
+  expect(mirrorSql).toMatch(/ALTER TABLE public\.ledger_sync_mirror ENABLE ROW LEVEL SECURITY;/i);
+  expect(mirrorSql).toMatch(/CREATE POLICY ledger_sync_mirror_family_scope ON public\.ledger_sync_mirror\s+USING \(family_id = public\.current_family_id\(\)\)/i);
+  expect(mirrorSql).toMatch(/REVOKE ALL ON TABLE public\.ledger_sync_mirror FROM anon;/i);
+  expect(mirrorSql).toMatch(/REVOKE ALL ON TABLE public\.ledger_sync_mirror FROM authenticated;/i);
+  expect(browserWriteGrants(mirrorSql, "ledger_sync_mirror")).toEqual([]);
 
   // - bring_removals (#407): what the Bring! sync still has to take off the
   //   Bring! list. RLS on with no policy, REVOKE ALL from anon/authenticated
