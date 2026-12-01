@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Replace the shopping list wholesale through the Integration API.** `PUT /api/integration/v1/lists/shopping` takes the caller's full shopping list — `{ items: [{ name, checked }] }`, in its order — and reconciles the family's list to match it: rows are kept, ticked, renamed, reordered, added and removed until the board shows what was pushed, and a repeat push changes nothing and reports zero counts. It needs a token with the `shopping:write` scope and, like the pocket-money ledger sync, asserts a state rather than acting per call, so no Idempotency-Key is required. An outside list app can now keep the board's shopping list as its mirror.
+
 ## [1.50.0] - 2026-12-01
 
 ### Added
