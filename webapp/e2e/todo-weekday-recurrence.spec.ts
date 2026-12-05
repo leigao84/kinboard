@@ -111,8 +111,9 @@ test("the reminder job and the task page both understand custom days", () => {
   expect(reminders).toContain("isTodoReminderDue(todo, now, timeZone)");
   expect(reminders).not.toContain("RECURRENCE_DAYS");
 
-  const page = readFileSync(join(process.cwd(), "src/app/todos/page.tsx"), "utf8");
-  expect(page).toContain("nextWeekdayDueDate(todo, pickedDays, new Date(), timeZone)");
-  expect(page).toContain("formatRecurrenceDays(days)");
+  const list = readFileSync(join(process.cwd(), "src/app/todos/use-todo-list.ts"), "utf8");
+  expect(list).toContain("nextWeekdayDueDate(todo, pickedDays, new Date(), timeZone)");
+  const options = readFileSync(join(process.cwd(), "src/app/todos/todo-options.ts"), "utf8");
+  expect(options).toContain("formatRecurrenceDays(days)");
 });
 

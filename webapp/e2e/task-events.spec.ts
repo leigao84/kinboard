@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { eventTaskOccurrences, type EventTodo } from "../src/lib/task-events";
-import { codeOnly } from "./source-helpers";
+import { codeOnly, sourcesIn } from "./source-helpers";
 
 /**
  * A task can be listed among the Events on Home from its own dialog ("Show
@@ -126,14 +126,17 @@ test("the switch that lists every task elsewhere says the Events widget lists th
 });
 
 test("both task dialogs carry the option, and save, reset and refill it", () => {
-  const page = codeOnly(read("src/app/todos/page.tsx"));
-  expect(page.match(/<TodoEventsField /g)).toHaveLength(2);
-  expect(page).toContain("<TodoEventsField checked={newTaskInEvents} onCheckedChange={setNewTaskInEvents} />");
-  expect(page).toContain("<TodoEventsField checked={editInEvents} onCheckedChange={setEditInEvents} />");
-  expect(page).toContain("show_in_events: newTaskInEvents,");
-  expect(page).toContain("show_in_events: editInEvents,");
-  expect(page).toContain("setNewTaskInEvents(false);");
-  expect(page).toContain("setEditInEvents(Boolean(todo.show_in_events));");
+  const createDialog = codeOnly(read("src/app/todos/create-todo-dialog.tsx"));
+  const editDialog = codeOnly(read("src/app/todos/edit-todo-dialog.tsx"));
+  const createForm = codeOnly(read("src/app/todos/use-create-todo-form.ts"));
+  const editForm = codeOnly(read("src/app/todos/use-edit-todo-form.ts"));
+  expect(codeOnly(sourcesIn("src/app/todos")).match(/<TodoEventsField /g)).toHaveLength(2);
+  expect(createDialog).toContain("<TodoEventsField checked={newTaskInEvents} onCheckedChange={setNewTaskInEvents} />");
+  expect(editDialog).toContain("<TodoEventsField checked={editInEvents} onCheckedChange={setEditInEvents} />");
+  expect(createForm).toContain("show_in_events: newTaskInEvents,");
+  expect(editForm).toContain("show_in_events: editInEvents,");
+  expect(createForm).toContain("setNewTaskInEvents(false);");
+  expect(editForm).toContain("setEditInEvents(Boolean(todo.show_in_events));");
   const hook = codeOnly(read("src/hooks/use-supabase-queries.ts"));
   expect(hook).toContain("show_in_events?: boolean;");
 });

@@ -221,7 +221,7 @@ test("the Santa hat is the festival's, worn on the creatures' screens, and never
     "src/components/widgets/creatures-widget.tsx",
     "src/components/widgets/pocket-money-widget.tsx",
     "src/components/widgets/family-members.tsx",
-    "src/app/todos/page.tsx",
+    "src/app/todos/todo-children.tsx",
     "src/app/rewards/page.tsx",
     "src/app/pocket-money/page.tsx",
   ]) {

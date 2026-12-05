@@ -13,6 +13,7 @@ import {
 } from "../src/lib/todo-recurrence";
 import { monthDay } from "../src/lib/todo-turns";
 import { toListItem, LISTS } from "../src/lib/integration-lists";
+import { sourcesIn } from "./source-helpers";
 
 /**
  * "Monthly" on a plain repeating task is the same date each month, as it is
@@ -175,7 +176,7 @@ test("the Integration API and assistants read monthly by the same date", () => {
 
 test("nothing works a plain monthly task out as 30 days any more", () => {
   const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
-  expect(read("src/app/todos/page.tsx")).not.toContain("30 * 24 * 60 * 60 * 1000");
-  expect(read("src/app/todos/page.tsx")).toContain("nextMonthlyDueKey(todo, timeZone)");
+  expect(sourcesIn("src/app/todos")).not.toContain("30 * 24 * 60 * 60 * 1000");
+  expect(read("src/app/todos/use-todo-list.ts")).toContain("nextMonthlyDueKey(todo, timeZone)");
   expect(read("src/app/api/cron/todo-reminders/route.ts")).not.toMatch(/monthly:\s*30/);
 });

@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 /**
  * Source-reading helpers for the specs that assert on code rather than on a
  * running page.
@@ -12,6 +15,21 @@
  * Lines are blanked rather than removed so reported line numbers still point at
  * the real file.
  */
+
+/**
+ * Every .ts and .tsx file directly in `dir` (relative to webapp/), one after
+ * the other: a page split into pieces beside it, read as the one page it was.
+ * For "nowhere in the page" checks; a check for one line reads the file that
+ * holds it.
+ */
+export function sourcesIn(dir: string): string {
+  const root = join(__dirname, "..", dir);
+  return readdirSync(root)
+    .filter((name) => /\.tsx?$/.test(name))
+    .sort()
+    .map((name) => readFileSync(join(root, name), "utf8"))
+    .join("\n");
+}
 
 /** Source with `//`, block and `--` comments blanked out. */
 export function codeOnly(source: string, { sql = false }: { sql?: boolean } = {}): string {

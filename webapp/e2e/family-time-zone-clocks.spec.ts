@@ -7,6 +7,7 @@ import { immichTakenAt, photoTakenDateLabel } from "../src/lib/photo-info";
 import { completionUpdate } from "../src/lib/task-completion";
 import { nextWeekdayDueDate, recurringDueDayKeys } from "../src/lib/todo-recurrence";
 import { toLocalDateKey } from "../src/lib/local-date";
+import { sourcesIn } from "./source-helpers";
 
 /**
  * "Now" for a family is a wall clock in the family's time zone. Each check
@@ -192,10 +193,11 @@ test.describe("a task's day is the family's, on a tablet in another zone", () =>
 
   test("the tasks page ticks and counts on the family's day", () => {
     const page = readFileSync("src/app/todos/page.tsx", "utf8");
+    const all = sourcesIn("src/app/todos");
     expect(page).toMatch(/const timeZone = useFamilyTimeZone\(\);/);
     expect(page).toMatch(/const todayKey = dayKeyIn\(new Date\(\), timeZone\);/);
-    expect(page).not.toMatch(/last_completed_day: toLocalDateKey\(\)/);
-    expect(page).not.toMatch(/isRecurringTaskDue\([a-z]+\)/);
-    expect(page).toMatch(/nextWeekdayDueDate\(todo, pickedDays, new Date\(\), timeZone\)/);
+    expect(all).not.toMatch(/last_completed_day: toLocalDateKey\(\)/);
+    expect(all).not.toMatch(/isRecurringTaskDue\([a-z]+\)/);
+    expect(readFileSync("src/app/todos/use-todo-list.ts", "utf8")).toMatch(/nextWeekdayDueDate\(todo, pickedDays, new Date\(\), timeZone\)/);
   });
 });

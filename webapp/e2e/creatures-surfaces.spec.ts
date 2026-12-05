@@ -308,7 +308,7 @@ test.describe("the Creatures widget", () => {
   });
 
   test("so do the tasks page's creatures; the Rewards page's own is large and tappable", () => {
-    const todos = codeOnly(read("src/app/todos/page.tsx"));
+    const todos = codeOnly(read("src/app/todos/todo-children.tsx"));
     const chip = todos.match(/<ReactingCreature[\s\S]*?\/>/g) ?? [];
     expect(chip.length).toBe(1);
     expect(chip[0]).toContain("animated={false}");

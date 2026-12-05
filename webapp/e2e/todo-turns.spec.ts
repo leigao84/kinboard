@@ -133,9 +133,10 @@ test.describe("the schedule", () => {
   });
 
   test("Create and Save stay disabled while Take turns has nobody picked", () => {
-    const page = codeOnly(readFileSync(join(process.cwd(), "src/app/todos/page.tsx"), "utf8"));
-    expect(page).toContain(`(newTaskRecurrence !== "once" && newTaskTurns?.length === 0)}`);
-    expect(page).toContain(`(editRecurrence !== "once" && editTurns?.length === 0)}`);
+    const create = codeOnly(readFileSync(join(process.cwd(), "src/app/todos/create-todo-dialog.tsx"), "utf8"));
+    const edit = codeOnly(readFileSync(join(process.cwd(), "src/app/todos/edit-todo-dialog.tsx"), "utf8"));
+    expect(create).toContain(`(newTaskRecurrence !== "once" && newTaskTurns?.length === 0)}`);
+    expect(edit).toContain(`(editRecurrence !== "once" && editTurns?.length === 0)}`);
   });
 
   test("a written-down day keeps the person it was written with", () => {

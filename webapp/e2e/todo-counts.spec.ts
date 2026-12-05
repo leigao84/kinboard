@@ -3,7 +3,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { matchesStatus, todoCounts } from "../src/lib/todo-counts";
 import type { RecurringFields } from "../src/lib/todo-recurrence";
-import { codeOnly } from "./source-helpers";
+import { codeOnly, sourcesIn } from "./source-helpers";
 
 /**
  * The Tasks page's counts and its Open / Done filter. A recurring task's row
@@ -51,11 +51,12 @@ test("the Open and Done filters list what the counts count", () => {
 });
 
 test("the page counts, shows progress and filters with these, and deletes only ticked-off rows", () => {
-  const page = codeOnly(readFileSync(join(process.cwd(), "src/app/todos/page.tsx"), "utf8"));
-  expect(page).toContain("const counts = todoCounts(todos || [], new Date(), timeZone);");
-  expect(page).toContain("if (!matchesStatus(task, filterStatus, new Date(), timeZone)) return false;");
-  expect(page).toContain('t("progressDoneCount", { completed: doneCount, total: totalCount })');
-  expect(page).toContain('subtitle={t("subtitle", { active: activeCount, recurring: recurringCount, completed: doneCount })}');
-  expect(page).toContain('t("deleteCompletedButton", { count: completedCount })');
-  expect(page).not.toMatch(/filter\(\(t\) => !t\.completed\)\.length/);
+  const read = (file: string) => codeOnly(readFileSync(join(process.cwd(), "src/app/todos", file), "utf8"));
+  const list = read("use-todo-list.ts");
+  expect(list).toContain("const counts = todoCounts(todos || [], new Date(), timeZone);");
+  expect(list).toContain("if (!matchesStatus(task, filterStatus, new Date(), timeZone)) return false;");
+  expect(read("todo-stats.tsx")).toContain('t("progressDoneCount", { completed: doneCount, total: totalCount })');
+  expect(read("page.tsx")).toContain('subtitle={t("subtitle", { active: activeCount, recurring: recurringCount, completed: doneCount })}');
+  expect(read("todo-toolbar.tsx")).toContain('t("deleteCompletedButton", { count: completedCount })');
+  expect(codeOnly(sourcesIn("src/app/todos"))).not.toMatch(/filter\(\(t\) => !t\.completed\)\.length/);
 });
