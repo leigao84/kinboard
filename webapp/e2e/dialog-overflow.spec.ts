@@ -115,7 +115,7 @@ test.describe("a dialog can still override the default", () => {
 });
 
 test.describe("the add-meal dialog", () => {
-  const meals = readFileSync("src/app/meals/page.tsx", "utf8");
+  const meals = readFileSync("src/app/meals/add-meal-dialog.tsx", "utf8");
 
   test("its clamp has an overflow strategy", () => {
     /*

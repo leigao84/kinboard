@@ -38,7 +38,7 @@ const PAGES: [file: string, table: string][] = [
   ["src/app/birthdays/page.tsx", "birthdays"],
   ["src/app/recipes/page.tsx", "recipes"],
   ["src/app/recipes/[id]/page.tsx", "recipes"],
-  ["src/app/meals/page.tsx", "meal_plan_entries"],
+  ["src/app/meals/use-meal-entry-dialogs.ts", "meal_plan_entries"],
 ];
 
 for (const [file, table] of PAGES) {

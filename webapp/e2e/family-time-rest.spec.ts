@@ -41,7 +41,7 @@ test("the meals page opens on the family's week", () => {
   expect(getWeekStart(familyToday(BERLIN, at), 1)).toBe("2026-12-07");
   expect(getWeekStart(familyToday("America/Los_Angeles", at), 1)).toBe("2026-11-30");
   expect(familyTodayKey(BERLIN, at)).toBe("2026-12-07");
-  const page = src("app/meals/page.tsx");
+  const page = src("app/meals/use-meal-week.ts");
   expect(page).toContain("const currentDate = pickedDate ?? familyToday(familyZone);");
   expect(page).toContain("const currentWeekStart = getWeekStart(familyToday(familyZone), weekStartsOn);");
   expect(page).toContain("const today = familyTodayKey(familyZone);");
