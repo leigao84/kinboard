@@ -282,13 +282,15 @@ export function noteRecordHasContent(note: NoteRecordLike): boolean {
 
 /**
  * The note the wall shows: beside the clock on Home and in the
- * screensaver's turn, there is room for one note, while the pin itself
- * belongs to as many notes as the family pins. The pick is the most
- * recently updated pinned note that has anything to show — pinning a
- * note is what puts it on the wall, and pinning another moves the wall
- * to that one. Every pinned note still stands pinned in the list and
- * the widgets; only the two wall spots take this single pick. Both
- * wall surfaces share this helper so they can never disagree.
+ * screensaver's turn, there is room for one note, and since migration
+ * 112 the pin itself is singular too — a family has at most one
+ * pinned note, because the table's notes_single_pin trigger unpins
+ * the family's other notes whenever one is pinned, whichever screen
+ * or API did the pinning. The pick is that note, when it has
+ * anything to show. The ordering below — the most recently updated
+ * pinned note first — now only decides for rows written before the
+ * guarantee existed; both wall surfaces share this helper so they
+ * can never disagree.
  */
 export function pinnedWallNote<T extends NoteRecordLike>(notes: readonly T[] | null | undefined): T | null {
   if (!notes) return null;

@@ -12,9 +12,11 @@ import { DB_CONTAINER, SKIP_WITHOUT_DATABASE, dbContainer } from "./whole-databa
  *
  * Each test runs inside BEGIN ... ROLLBACK and leaves nothing behind.
  * The first one takes the notes table back to how it was before 108
- * inside that transaction (both columns gone), writes rows the old
- * way, then applies the file TWICE and checks the typed rows are
- * exactly as they were and the drawn note exists exactly once.
+ * inside that transaction (both columns gone, and 112's single-pin
+ * trigger and index dropped, so the conversion's pinned insert lands
+ * in the world it was written for), writes rows the old way, then
+ * applies the file TWICE and checks the typed rows are exactly as
+ * they were and the drawn note exists exactly once.
  * The last one probes the write side: the two CHECKs the migration
  * adds refuse a kind nobody knows and a stroke list past the size
  * cap, at the table, where a write through the REST API cannot slip
@@ -44,6 +46,8 @@ test("applied twice on a table from before 108: typed notes untouched, the setti
   const out = psql(`
     ALTER TABLE public.notes DROP COLUMN IF EXISTS kind;
     ALTER TABLE public.notes DROP COLUMN IF EXISTS strokes;
+    DROP TRIGGER IF EXISTS notes_single_pin ON public.notes;
+    DROP INDEX IF EXISTS public.notes_one_pinned_per_family;
     ${family}
     -- Typed notes the old way: one pinned, one not, one binned.
     INSERT INTO notes (family_id, content, pinned) VALUES

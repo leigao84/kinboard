@@ -262,6 +262,9 @@ CREATE INDEX IF NOT EXISTS idx_birthdays_family ON public.birthdays(family_id);
 CREATE INDEX IF NOT EXISTS idx_birthdays_date ON public.birthdays(date);
 CREATE INDEX IF NOT EXISTS idx_gift_ideas_birthday ON public.birthday_gift_ideas(birthday_id);
 CREATE INDEX IF NOT EXISTS idx_notes_family ON public.notes(family_id);
+-- One pinned note per family (migration 112): the pin is the note on
+-- the wall, and the wall has room for one.
+CREATE UNIQUE INDEX IF NOT EXISTS notes_one_pinned_per_family ON public.notes(family_id) WHERE pinned;
 CREATE INDEX IF NOT EXISTS idx_settings_family ON public.settings(family_id);
 
 -- ===================
@@ -326,6 +329,24 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- One pinned note per family (migration 112): when a note becomes
+-- pinned, the family's other notes are unpinned first, so the pin
+-- moves rather than doubling. The partial unique index above is the
+-- wall behind it.
+CREATE OR REPLACE FUNCTION public.notes_single_pin()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.pinned THEN
+        UPDATE public.notes
+           SET pinned = false
+         WHERE family_id = NEW.family_id
+           AND id <> NEW.id
+           AND pinned;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
 CREATE TRIGGER update_families_updated_at
     BEFORE UPDATE ON public.families
     FOR EACH ROW EXECUTE FUNCTION update_updated_at();
@@ -341,6 +362,10 @@ CREATE TRIGGER update_todos_updated_at
 CREATE TRIGGER update_notes_updated_at
     BEFORE UPDATE ON public.notes
     FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TRIGGER notes_single_pin
+    BEFORE INSERT OR UPDATE OF pinned ON public.notes
+    FOR EACH ROW EXECUTE FUNCTION public.notes_single_pin();
 
 CREATE TRIGGER update_oauth_updated_at
     BEFORE UPDATE ON public.oauth_credentials

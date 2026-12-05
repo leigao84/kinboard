@@ -26,11 +26,13 @@ import {
  * tests pin it at the record boundary: a damaged strokes value in the
  * database can never break a surface, at worst it shows less ink.
  *
- * The wall pick is the unification's one real decision: many notes may
- * be pinned, the wall shows one. pinnedWallNote is shared by Home and
- * the screensaver precisely so the two can never disagree, and its
- * rule — most recently updated pinned note with something to show —
- * is pinned here too.
+ * The wall pick is shared by Home and the screensaver precisely so
+ * the two can never disagree. Since migration 112 a family has at
+ * most one pinned note — the table unpins the previous one whenever
+ * another is pinned, so every writer inherits the rule — and the
+ * pick is that note. Its ordering rule — most recently updated
+ * pinned note with something to show — is pinned here for the rows
+ * written before the guarantee existed.
  */
 
 const SRC = join(__dirname, "..", "src");

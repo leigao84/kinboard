@@ -315,7 +315,7 @@ INSERT INTO public.todos (family_id, person_id, title, completed, due_date, prio
     ('00000000-0000-0000-0000-000000000001', NULL,                                    'Clean out the fridge',           true,  CURRENT_DATE - 1,  'medium', 'weekly');
 
 -- =========================================================================
--- Notes (a couple pinned, a couple normal)
+-- Notes (one pinned — a family has one pin, migration 112 — the rest normal)
 -- =========================================================================
 INSERT INTO public.notes (family_id, content, pinned) VALUES
     ('00000000-0000-0000-0000-000000000001',
@@ -323,7 +323,7 @@ INSERT INTO public.notes (family_id, content, pinned) VALUES
      true),
     ('00000000-0000-0000-0000-000000000001',
      E'# Babysitter notes\n- Riley''s asthma inhaler in bathroom cabinet (top shelf)\n- Bedtimes: Riley 21:00, Jordan 20:00\n- Emergency: 112',
-     true),
+     false),
     ('00000000-0000-0000-0000-000000000001',
      'Window cleaner comes Wednesday at 10. Leave the side gate unlocked.',
      false),
