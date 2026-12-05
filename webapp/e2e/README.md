@@ -107,9 +107,24 @@ It comes off the list with the fix.
 
 ## Writing a spec
 
-- **Prefer calling a function over reading source text.** A spec that imports
-  the function and checks what it returns keeps working when the code is
-  reformatted; one that matches the source with a regular expression does not.
+- **Test behaviour by running it; read source text only for a rule about the
+  code itself.** Most unit specs here read a file and match its text (343 of
+  504 in December 2026). That is the right tool for an *architecture rule*,
+  a statement about every file: "no file may import X", "every route calls
+  Y", "nothing scrolls with a literal `behavior: \"smooth\"`". Running the app
+  can't check every file; reading them can.
+  `scroll-motion-source.spec.ts` is one: it walks `src/` and fails on any
+  smooth scroll that bypasses `scrollBehavior()`. Start such a spec with an
+  `// architecture rule:` comment, so a reader knows reading source is the
+  point.
+
+  It is the wrong tool for *behaviour*, what a function returns or what a
+  component shows. Matching `if (date.getDate() > 28)` in the source says the
+  line is there, not that the month rolls over correctly, and it breaks the
+  day someone reformats the line. Import the function and call it, or render
+  the page and look: `calendar-selected-day.spec.ts` checks the calendar's
+  navigation by calling `navigateCalendarDate()` with October 31 and
+  expecting November 30. For a new guard, start there.
 - **Getting a session.** `session.ts` (`establishSession`) gives a page a
   family session without the join screen, joining once per worker;
   `throwaway-family.ts` makes a family of its own for a test that needs known

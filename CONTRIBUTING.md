@@ -93,13 +93,17 @@ All tests are Playwright specs in `webapp/e2e/`, and `webapp/e2e/README.md`
 has the details. The short version, from `webapp/`:
 
 ```bash
-# The fast suite: ~430 spec files that need no browser and no stack
+# The fast suite: ~500 spec files that need no browser and no stack
 # (source checks, pure functions): the files the "Specs" check runs.
 npx playwright test --project=unit $(ls e2e/*.spec.ts | grep -vE '/(smoke|secrets|restore|health-endpoint|visual-audit)\.spec\.ts$')
 
 # One spec file
 npx playwright test e2e/festivals.spec.ts
 ```
+
+Writing a new spec: [`webapp/e2e/README.md`](webapp/e2e/README.md#writing-a-spec),
+including when a spec may read source text (a rule about the code itself)
+and when it should call the function or render the page instead (behaviour).
 
 The `unit` project runs every spec that never opens a page, once; `desktop`,
 `mobile` and `webkit` run the ones that do, against a running app
