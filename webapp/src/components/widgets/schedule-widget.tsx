@@ -47,6 +47,7 @@ import { DEFAULT_SCHEDULE_WIDGET_SETTINGS, type ScheduleWidgetSettings } from "@
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
+import { useEntrance } from "@/hooks/use-entrance";
 
 export interface TimeSlot {
   period: number;
@@ -300,6 +301,7 @@ export function ScheduleWidget({
   // 24-hour whatever Settings → Design said (issue #244). Same renderer the
   // weather widget uses for sunrise and sunset.
   const { formatWallClock } = useTimeFormat();
+  const entrance = useEntrance({ scale: 0.95, delay: 0.4, duration: 0.5 });
   const t = useTranslations("scheduleWidget");
   const {
     now,
@@ -355,9 +357,7 @@ export function ScheduleWidget({
   return (
     <TooltipProvider>
     <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.5, delay: 0.4 }}
+      {...entrance}
     >
       <Card className={`accent-border-top h-full ${className}`}>
         <CardHeader className="pb-3">

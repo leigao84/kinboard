@@ -28,6 +28,7 @@ import { todayPerson } from "@/lib/todo-turns";
 import { PersonAvatar } from "@/components/person-avatar";
 import { DoneByPicker } from "@/components/done-by-picker";
 import { asksWhoDidIt } from "@/lib/done-by";
+import { useEntrance } from "@/hooks/use-entrance";
 
 interface TasksWidgetProps {
   maxItems?: number;
@@ -126,6 +127,7 @@ export function TasksWidget({
   maxItems = 5,
   className = "",
 }: TasksWidgetProps) {
+  const entrance = useEntrance({ y: 20, delay: 0.55, duration: 0.5 });
   const t = useTranslations("tasksWidget");
   const { data: todos, isLoading, isError } = useTodos();
   const { data: people } = usePeople();
@@ -183,9 +185,7 @@ export function TasksWidget({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: 0.55 }}
+      {...entrance}
     >
       <WidgetCard
         icon={CheckSquare}

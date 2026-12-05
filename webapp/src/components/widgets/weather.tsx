@@ -32,6 +32,7 @@ import { weatherIcon } from "@/lib/weather-icon";
 import { locationDateKey, todayRange } from "@/lib/weather-today";
 import { compassPoint, windArrowRotation } from "@/lib/wind-direction";
 import { aqiDotClass, aqiOnCard, isAqiLevel } from "@/lib/air-quality";
+import { useEntrance } from "@/hooks/use-entrance";
 
 // The shared condition-to-icon table, for anything that draws this card's sky
 // elsewhere (the RFC-022 weather box) and would otherwise keep its own copy.
@@ -121,6 +122,7 @@ function WeatherError({ error, className = "" }: { error: Error | null; classNam
 }
 
 export function Weather({ className = "" }: WeatherProps) {
+  const entrance = useEntrance({ scale: 0.95, delay: 0.2, duration: 0.5 });
   const t = useTranslations("weather");
   const [modalOpen, setModalOpen] = useState(false);
   const { data: weatherData, isPending, error, dataUpdatedAt } = useWeather();
@@ -172,9 +174,7 @@ export function Weather({ className = "" }: WeatherProps) {
   return (
     <TooltipProvider>
       <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.5, delay: 0.2 }}
+        {...entrance}
       >
         <WidgetCard
           icon={CloudSun}

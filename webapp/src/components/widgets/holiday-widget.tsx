@@ -12,6 +12,7 @@ import { daysUntilHoliday, nextHolidays } from "@/lib/holidays";
 import { holidayLabel } from "@/lib/holidays/label";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
+import { useEntrance } from "@/hooks/use-entrance";
 
 interface HolidayWidgetProps {
   maxItems?: number;
@@ -51,6 +52,7 @@ export function useHolidayDay() {
  * that falls on a weekend and is taken on a weekday instead, which weekday.
  */
 export function HolidayWidget({ maxItems = 3, className = "" }: HolidayWidgetProps) {
+  const entrance = useEntrance({ y: 20, delay: 0.5, duration: 0.5 });
   const t = useTranslations("holidayWidget");
   const tHolidays = useTranslations("holidays");
   const { today, region, isLoading, isError, holidays } = useNextHolidays(maxItems);
@@ -71,9 +73,7 @@ export function HolidayWidget({ maxItems = 3, className = "" }: HolidayWidgetPro
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: 0.5 }}
+      {...entrance}
       className={className}
     >
       <WidgetCard icon={CalendarHeart} title={t("title")} headerRight={headerRight}>

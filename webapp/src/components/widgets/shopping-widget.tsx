@@ -12,6 +12,7 @@ import { WidgetCard } from "@/components/widget-card";
 import { ChecklistItem } from "@/components/checklist-item";
 import { useShoppingItems, useUpdateShoppingItem } from "@/hooks";
 import { toast } from "sonner";
+import { useEntrance } from "@/hooks/use-entrance";
 
 interface ShoppingWidgetProps {
   maxItems?: number;
@@ -51,6 +52,7 @@ function ShoppingWidgetSkeleton() {
 }
 
 export function ShoppingWidget({ maxItems = 4, className = "" }: ShoppingWidgetProps) {
+  const entrance = useEntrance({ y: 16, delay: 0.5, duration: 0.5 });
   const t = useTranslations("shoppingWidget");
   const { data: items, isLoading, isError } = useShoppingItems();
   const handleToggle = useTickShoppingItem();
@@ -89,7 +91,7 @@ export function ShoppingWidget({ maxItems = 4, className = "" }: ShoppingWidgetP
   };
 
   return (
-    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.5 }}>
+    <motion.div {...entrance}>
       <WidgetCard
         icon={ShoppingCart}
         title={t("title")}

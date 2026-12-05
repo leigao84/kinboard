@@ -31,6 +31,7 @@ import { NoteView } from "@/components/note-canvas";
 import { formatDistanceToNow } from "date-fns";
 import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
+import { useEntrance } from "@/hooks/use-entrance";
 
 interface NotesWidgetProps {
   maxItems?: number;
@@ -110,6 +111,7 @@ export function NotesWidget({
   maxItems = 4,
   className = "",
 }: NotesWidgetProps) {
+  const entrance = useEntrance({ y: 20, delay: 0.6, duration: 0.5 });
   const t = useTranslations("notesWidget");
   const tCommon = useTranslations("common");
   const dateLocale = useDateFnsLocale();
@@ -182,9 +184,7 @@ export function NotesWidget({
   return (
     <TooltipProvider>
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.6 }}
+        {...entrance}
       >
         <Card className={`accent-border-top h-full ${className}`}>
           <CardHeader className="pb-3">

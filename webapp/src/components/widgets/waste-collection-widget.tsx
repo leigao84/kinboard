@@ -23,6 +23,7 @@ import { useTimeFormat } from "@/hooks/use-time-format";
 import { WASTE_TYPES, detectWasteType, type WasteTypeId } from "@/lib/waste-types";
 import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
+import { useEntrance } from "@/hooks/use-entrance";
 
 /**
  * How each bin looks. The keywords that decide *which* bin an entry is now
@@ -138,6 +139,7 @@ export function WasteCollectionWidget({
   className = "",
 }: WasteCollectionWidgetProps) {
   const { formatTime } = useTimeFormat();
+  const entrance = useEntrance({ y: 20, delay: 0.5, duration: 0.5 });
   const t = useTranslations("wasteCollectionWidget");
   const wasteLabels = useWasteLabels();
   const formatDayLabel = useWasteDayLabel();
@@ -167,9 +169,7 @@ export function WasteCollectionWidget({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: 0.5 }}
+      {...entrance}
     >
       <WidgetCard
         icon={Trash2}

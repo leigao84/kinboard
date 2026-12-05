@@ -19,6 +19,7 @@ import { WidgetCard } from "@/components/widget-card";
 import Link from "next/link";
 import { useMealPlan, getWeekStart, useWeekStart, useToday } from "@/hooks";
 import type { MealType } from "@/types/database";
+import { useEntrance } from "@/hooks/use-entrance";
 
 interface MealPlanWidgetProps {
   className?: string;
@@ -111,6 +112,7 @@ export function usePrepTimeLabel() {
 }
 
 export function MealPlanWidget({ className = "" }: MealPlanWidgetProps) {
+  const entrance = useEntrance({ y: 20, delay: 0.5, duration: 0.5 });
   const t = useTranslations("mealPlanWidget");
   const { todayMeals, mealTypeLabels, isLoading, isError } = useTodayMeals();
   const prepTimeLabel = usePrepTimeLabel();
@@ -140,9 +142,7 @@ export function MealPlanWidget({ className = "" }: MealPlanWidgetProps) {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: 0.5 }}
+      {...entrance}
     >
       <WidgetCard
         icon={Utensils}

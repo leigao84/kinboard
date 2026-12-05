@@ -20,6 +20,7 @@ import {
 import type { Birthday, Person } from "@/types/database";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
+import { useEntrance } from "@/hooks/use-entrance";
 
 interface BirthdayWidgetProps {
   maxItems?: number;
@@ -91,6 +92,7 @@ export function BirthdayWidget({
   maxItems = 3,
   className = "",
 }: BirthdayWidgetProps) {
+  const entrance = useEntrance({ y: 20, delay: 0.5, duration: 0.5 });
   const t = useTranslations("birthdayWidget");
   const intlLocale = useIntlLocale();
   const { data: birthdays, isLoading: loadingBirthdays, isError } = useBirthdays();
@@ -152,9 +154,7 @@ export function BirthdayWidget({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: 0.5 }}
+      {...entrance}
       className={className}
     >
       <WidgetCard icon={Cake} title={t("title")} headerRight={headerRight}>
