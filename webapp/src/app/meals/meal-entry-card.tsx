@@ -114,11 +114,22 @@ export function MealEntryCard({
           <div
             {...attributes}
             {...listeners}
-            // Hover-revealed on pointer devices, matching the overflow menu
-            // directly above it. Reserving permanent width for controls that are
-            // invisible until hover was the last thing keeping "Bolognese" — a
-            // single 74px word — wider than its 61px column (audit KB-03).
-            className="absolute right-0 top-6 z-10 text-muted-foreground/50 hover:text-muted-foreground cursor-grab opacity-60 transition-opacity can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100"
+            // Hover-revealed on pointer devices, like the overflow menu.
+            // Reserving permanent width for controls that are invisible until
+            // hover was the last thing keeping "Bolognese" — a single 74px
+            // word — wider than its 61px column (audit KB-03).
+            //
+            // On the card's left edge, the whole height of it. It used to sit
+            // right under the menu button, inside that button's 44px hit area
+            // (hit-44), which took every press but one on the grip's bottom
+            // edge: with a mouse the meal could hardly be dragged at all.
+            // Here the two are a card's width apart, each with its own target.
+            // It sits in the card's left padding, so the dish name keeps its
+            // width (even 4px less wrapped "45 min · 4" on the wall panel's
+            // grid). touch-none: without it a finger's move scrolls the
+            // page, the browser cancels the pointer, and dnd-kit drops the drag
+            // where it began, so on a phone the meal never moved.
+            className="absolute -left-3 top-0 bottom-0 z-10 flex w-3 touch-none items-center justify-center text-muted-foreground/50 hover:text-muted-foreground cursor-grab opacity-60 transition-opacity can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100"
           >
             <GripVertical className="size-3" />
           </div>

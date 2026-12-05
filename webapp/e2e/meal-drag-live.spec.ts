@@ -1,29 +1,37 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createOwnFamily, deleteOwnFamilies, type OwnFamily } from "./helpers/own-family";
 import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
 
 /**
- * Dragging a planned meal to another slot of the week grid moves it there:
- * the grid's grip starts a dnd-kit drag (a pointer sensor that activates after
- * 8px), the slot under the pointer takes the drop, the reschedule mutation
- * writes the new day and meal, and the meal is still there after a reload.
+ * Dragging a planned meal to another slot moves it there: the card's grip
+ * starts a dnd-kit drag (a pointer sensor that activates after 8px), the slot
+ * under the pointer takes the drop, the reschedule mutation writes the new
+ * day and meal, and the meal is still there after a reload.
  *
- * The grid is the desktop view, so this runs in desktop and webkit at
- * 1920×1080. The phone's list view has the same drag (ListMealGroup drop
- * targets, same handler) but is not driven here.
+ * The press lands on the grip's centre, where anyone would press it. Until
+ * the grip moved to the card's left edge it sat under the "Meal options"
+ * button, inside that button's 44px hit area, and a press on its centre
+ * opened the menu instead: only its bottom pixel started a drag.
+ *
+ * The week grid (desktop, webkit at 1920×1080) is driven with a mouse. The
+ * phone's list view (390×844) is driven with a finger in Chromium (touch
+ * events through the DevTools protocol, the mobile project) and with a mouse
+ * in WebKit, which cannot move a touch.
  */
 const FAMILY_CODE = process.env.FAMILY_CODE ?? "";
 test.skip(!FAMILY_CODE, "Set FAMILY_CODE for the local stack");
 test.describe.configure({ mode: "serial" });
-// With the PWA service worker installing on a cold dev server, the move's PATCH
-// was sent and never answered (twice of two); blocked, it answers at once.
+// On a fresh dev server, with the PWA service worker installing, the move's
+// PATCH was once sent and never answered. The worker does not handle
+// /rest/v1 requests (sw.js returns before respondWith), so this keeps the
+// worker's install out of the measurement rather than working round it.
 test.use({ serviceWorkers: "block" });
 
 // Wednesday 2 December 2026, midday: a week of Sunday 29 November to Saturday 5 December.
 const NOW = "2026-12-02T12:00:00Z";
-const NOTE = "Drag me to Thursday";
+const NOTE = "Drag me";
 
 const psql = (sql: string): string =>
   execFileSync("docker", ["exec", "-i", dbContainer(), "psql", "-U", "postgres", "-d", "postgres", "-tA", "-q", "-c", sql], {
@@ -33,108 +41,156 @@ const psql = (sql: string): string =>
 let family: OwnFamily | null = null;
 let prefix = "";
 
+const where = () => psql(`SELECT date || ' ' || meal_type FROM meal_plan_entries WHERE note = '${NOTE}' AND meal_plan_id IN (SELECT id FROM meal_plans WHERE family_id = '${family!.id}')`);
+
 test.beforeAll(async ({}, testInfo) => {
-  test.skip(testInfo.project.name === "mobile", "the week grid is the desktop view");
   prefix = `e2e-meal-drag-live-${testInfo.project.name}-`;
   family = createOwnFamily(prefix);
   const plan = psql(`INSERT INTO meal_plans (family_id, week_start) VALUES ('${family.id}', '2026-11-29') RETURNING id`).split("\n")[0];
   psql(`INSERT INTO meal_plan_entries (meal_plan_id, date, meal_type, note) VALUES ('${plan}', '2026-12-01', 'lunch', '${NOTE}')`);
 });
 
+test.beforeEach(() => {
+  // Each test starts from Tuesday's lunch.
+  psql(`UPDATE meal_plan_entries SET date = '2026-12-01', meal_type = 'lunch' WHERE note = '${NOTE}' AND meal_plan_id IN (SELECT id FROM meal_plans WHERE family_id = '${family!.id}')`);
+});
+
 test.afterAll(() => {
   if (prefix) deleteOwnFamilies(prefix);
 });
 
-/** The centre of the grid cell for a day column and a meal row. */
-async function cell(page: Page, day: string, meal: string) {
-  const column = await page.getByText(day, { exact: true }).boundingBox();
-  const row = await page.getByText(meal, { exact: true }).first().boundingBox();
-  if (!column || !row) throw new Error(`no cell for ${day} ${meal}`);
-  return { x: column.x + column.width / 2, y: row.y + row.height / 2 };
-}
-
-test("dragging a meal to another slot moves it there, and it stays", async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 1080 });
+async function openPlanner(page: Page, width: number, height: number): Promise<Locator> {
+  await page.setViewportSize({ width, height });
   await page.clock.setFixedTime(new Date(NOW));
   await establishSession(page, family!.joinCode, "e2e meal drag");
   await page.goto("/meals", { waitUntil: "domcontentloaded" });
-
   const note = page.getByText(NOTE, { exact: true });
-  await expect(note).toBeVisible({ timeout: 30_000 });
+  await expect(note).toBeVisible({ timeout: 60_000 });
   // The app replaces its own URL once after a load; let that pass first.
   await page.waitForTimeout(2500);
+  return note;
+}
 
+/** The grip's centre, and that a press there reaches the grip and nothing on top of it. */
+async function gripCentre(page: Page, note: Locator) {
+  const card = note.locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' group ')][1]");
+  await card.hover();
+  const grip = card.locator(".cursor-grab");
+  const box = await grip.boundingBox();
+  if (!box) throw new Error("no grip");
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const top = await page.evaluate(({ x, y }) => {
+    const el = document.elementFromPoint(x, y);
+    return el?.closest(".cursor-grab") ? "the grip" : `${el?.tagName.toLowerCase()} ${el?.getAttribute("aria-label") ?? ""}`.trim();
+  }, centre);
+  expect(top, "a press on the grip's centre lands on the grip").toBe("the grip");
+  return centre;
+}
+
+/** Writes PATCHes of meal_plan_entries into `moves`. */
+function watchMoves(page: Page): string[] {
   const moves: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.endsWith("/rest/v1/meal_plan_entries") && request.method() === "PATCH") {
       moves.push(request.postData() ?? "");
     }
   });
+  return moves;
+}
 
-  // The grip is revealed on hover; dnd-kit wants a press, a move past its 8px
-  // activation distance, and moves in steps so the slots see the pointer.
-  const card = note.locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' group ')][1]");
-  const dragging = page.locator("div.group.opacity-50");
+/** A drag has begun once the card in place is dimmed. */
+const dragging = (page: Page) => page.locator("div.group.opacity-50");
 
-  /** Press the grip and move past the activation distance; true once the drag has begun. */
-  async function pickUp(): Promise<boolean> {
-    await card.hover();
-    const grip = await card.locator(".cursor-grab").boundingBox();
-    if (!grip) throw new Error("no grip");
-    // Press where the grip itself is the top element. The "Meal options"
-    // button above it covers all but its bottom edge (seen 2026-12-05); a
-    // press there opens the menu instead of starting a drag.
-    const start = await page.evaluate((g) => {
-      for (let dy = g.height - 0.5; dy > 0; dy -= 1) {
-        for (let dx = 1; dx < g.width; dx += 2) {
-          const el = document.elementFromPoint(g.x + dx, g.y + dy);
-          if (el?.closest(".cursor-grab")) return { x: g.x + dx, y: g.y + dy };
-        }
-      }
-      return null;
-    }, grip);
-    if (!start) throw new Error("no part of the grip can be pressed");
-    await page.mouse.move(start.x, start.y);
-    await page.mouse.down();
-    await page.mouse.move(start.x + 12, start.y + 12, { steps: 4 });
-    if (await dragging.first().isVisible().catch(() => false)) return true;
-    await page.waitForTimeout(500);
-    if (await dragging.count()) return true;
-    await page.mouse.up();
-    return false;
-  }
+test("the week grid: a meal dragged by its grip moves to that slot, and stays", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile", "the week grid is the desktop view");
+  const note = await openPlanner(page, 1920, 1080);
+  const moves = watchMoves(page);
 
-  // A dev server may still be hydrating the page after the note shows: a press
-  // then starts nothing. Try again a few times; on the CI build it starts at once.
-  let pickedUp = false;
-  for (let attempt = 0; attempt < 3 && !pickedUp; attempt++) {
-    pickedUp = await pickUp();
-    if (!pickedUp) {
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(2000);
-    }
-  }
-  expect(pickedUp, "pressing the grip and moving 12px starts a drag").toBe(true);
+  const start = await gripCentre(page, note);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 12, start.y + 12, { steps: 4 });
+  await expect(dragging(page).first(), "pressing the grip and moving 12px starts a drag").toBeVisible();
 
-  const target = await cell(page, "Thu, Dec 3", "Dinner");
-  await page.mouse.move(target.x, target.y, { steps: 15 });
+  const column = await page.getByText("Thu, Dec 3", { exact: true }).boundingBox();
+  const row = await page.getByText("Dinner", { exact: true }).first().boundingBox();
+  if (!column || !row) throw new Error("no Thursday dinner cell");
+  await page.mouse.move(column.x + column.width / 2, row.y + row.height / 2, { steps: 15 });
   await page.mouse.up();
 
-  // A cold dev server can take a while to answer the first write.
-  await expect.poll(() => psql(`SELECT date || ' ' || meal_type FROM meal_plan_entries WHERE note = '${NOTE}' AND meal_plan_id IN (SELECT id FROM meal_plans WHERE family_id = '${family!.id}')`), { timeout: 30_000 }).toBe("2026-12-03 dinner");
+  await expect.poll(where, { timeout: 30_000 }).toBe("2026-12-03 dinner");
   expect(moves.length, "the reschedule mutation wrote the move").toBeGreaterThan(0);
 
   // After a reload it is drawn in Thursday's dinner slot.
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(note).toBeVisible({ timeout: 30_000 });
   const drawn = await note.boundingBox();
-  const column = await page.getByText("Thu, Dec 3", { exact: true }).boundingBox();
+  const thursday = await page.getByText("Thu, Dec 3", { exact: true }).boundingBox();
   const dinner = await page.getByText("Dinner", { exact: true }).first().boundingBox();
   const snack = await page.getByText("Snack", { exact: true }).first().boundingBox();
-  expect(drawn && column && dinner && snack).toBeTruthy();
+  expect(drawn && thursday && dinner && snack).toBeTruthy();
   const cx = drawn!.x + drawn!.width / 2;
   const cy = drawn!.y + drawn!.height / 2;
-  expect(Math.abs(cx - (column!.x + column!.width / 2)), "in Thursday's column").toBeLessThan(80);
+  expect(Math.abs(cx - (thursday!.x + thursday!.width / 2)), "in Thursday's column").toBeLessThan(80);
   expect(cy, "below the dinner label's top").toBeGreaterThan(dinner!.y - 60);
   expect(cy, "above the snack row").toBeLessThan(snack!.y);
+});
+
+test.describe("the phone's list view", () => {
+  test.use({ hasTouch: true });
+
+  test("a meal dragged by its grip moves to the next day, and stays", async ({ page, browserName }, testInfo) => {
+    test.skip(testInfo.project.name === "desktop", "the phone is the mobile project (and webkit)");
+    // Sunday's lunch: while a drag is on every day opens its four meals as
+    // drop targets, and Monday's stay on the phone's screen.
+    psql(`UPDATE meal_plan_entries SET date = '2026-11-29' WHERE note = '${NOTE}' AND meal_plan_id IN (SELECT id FROM meal_plans WHERE family_id = '${family!.id}')`);
+    const note = await openPlanner(page, 390, 844);
+    const moves = watchMoves(page);
+    const start = await gripCentre(page, note);
+
+    // A finger in Chromium; WebKit's automation cannot move a touch, so a mouse there.
+    const cdp = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
+    const press = async (x: number, y: number) => {
+      if (cdp) await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      else { await page.mouse.move(x, y); await page.mouse.down(); }
+    };
+    const move = async (from: { x: number; y: number }, to: { x: number; y: number }, steps: number) => {
+      for (let i = 1; i <= steps; i++) {
+        const x = from.x + ((to.x - from.x) * i) / steps;
+        const y = from.y + ((to.y - from.y) * i) / steps;
+        if (cdp) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] });
+        else await page.mouse.move(x, y);
+        await page.waitForTimeout(16);
+      }
+    };
+    const release = async () => {
+      if (cdp) await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      else await page.mouse.up();
+    };
+
+    await press(start.x, start.y);
+    const picked = { x: start.x + 4, y: start.y + 14 };
+    await move(start, picked, 4);
+    await expect(dragging(page).first(), "pressing the grip and moving 14px starts a drag").toBeVisible();
+
+    // dnd-kit drops on the slot nearest the dragged card's centre, not the
+    // finger's: aim so the card's centre comes over Monday's breakfast.
+    const card = await dragging(page).first().boundingBox();
+    if (!card) throw new Error("no dragged card");
+    const offset = { x: card.x + card.width / 2 - picked.x, y: card.y + card.height / 2 - picked.y };
+    const monday = page.locator("h3", { hasText: "Mon, Nov 30" }).locator("xpath=../..");
+    const breakfast = await monday.getByText("Breakfast", { exact: true }).locator("xpath=..").boundingBox();
+    if (!breakfast) throw new Error("no Monday breakfast");
+    const goal = { x: breakfast.x + breakfast.width / 2 - offset.x, y: breakfast.y + breakfast.height / 2 - offset.y };
+    await move(picked, goal, 15);
+    await release();
+
+    await expect.poll(where, { timeout: 30_000 }).toBe("2026-11-30 breakfast");
+    expect(moves.length, "the reschedule mutation wrote the move").toBeGreaterThan(0);
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(note).toBeVisible({ timeout: 30_000 });
+    const mondayAfter = page.locator("h3", { hasText: "Mon, Nov 30" }).locator("xpath=../..");
+    await expect(mondayAfter.getByText(NOTE, { exact: true }), "drawn under Monday").toBeVisible();
+  });
 });
