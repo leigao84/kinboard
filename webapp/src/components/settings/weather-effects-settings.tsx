@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { useSetting, useUpdateSetting } from "@/hooks/use-supabase-queries";
+import { useSetting, useUpdateSetting } from "@/hooks/use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { UNIT_LABELS, type UnitSystem } from "@/lib/weather-units";
 import {

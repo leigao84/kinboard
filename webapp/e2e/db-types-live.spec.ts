@@ -11,7 +11,7 @@ import { VISIBLE_CALENDARS } from "../src/lib/google-calendar-reconcile";
  * browser client strictly): `attention_items` and `context_rules` were
  * missing from src/types/database.ts, and `events → calendars` had no
  * relationship. They are typed from the generated schema now; this runs them,
- * exactly as src/hooks/use-attention.ts and use-supabase-queries.ts send them,
+ * exactly as src/hooks/use-attention.ts and use-queries.ts send them,
  * through a browser-shaped client — no key, a family token — that is typed
  * strictly (no `any`), against a real PostgREST.
  *

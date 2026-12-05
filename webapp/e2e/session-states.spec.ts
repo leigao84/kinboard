@@ -117,7 +117,7 @@ test.describe("the stored-family check", () => {
   });
 
   test("the hook asks about the session before it looks the family up, and the guard has no English toast", () => {
-    const hooks = read("src", "hooks", "use-supabase-queries.ts");
+    const hooks = read("src", "hooks", "use-queries.ts");
     const start = hooks.indexOf("export function useValidateStoredFamily(");
     const body = hooks.slice(start, hooks.indexOf("\nexport function ", start + 1));
     const ask = body.indexOf("if (!token) return checkWithoutToken(familySessionState());");
@@ -165,7 +165,7 @@ test.describe("the PIN prompt and the join page say what went wrong", () => {
     expect(pin).toMatch(/t\("pinUnavailable"\)/);
     // The network failing is not a wrong PIN.
     expect(pin).toMatch(/catch \(err\) \{[\s\S]*?setError\("unavailable"\);/);
-    const hooks = read("src", "hooks", "use-supabase-queries.ts");
+    const hooks = read("src", "hooks", "use-queries.ts");
     expect(hooks).toMatch(/throw new JoinFailedError\(joinFailureFromStatus\(response\.status\)\);/);
     const page = read("src", "app", "join", "page.tsx");
     expect(page).toMatch(/setError\(t\(joinFailureMessageKey\(err\)\)\);/);

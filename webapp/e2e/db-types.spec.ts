@@ -208,7 +208,7 @@ test.describe("wiring", () => {
     for (const table of ["attention_items", "context_rules", "event_series", "kept_images"]) {
       expect(generated).toContain(`\n      ${table}: {\n        Row: {`);
     }
-    // events → calendars, the relationship an embed in use-supabase-queries needs.
+    // events → calendars, the relationship an embed in use-queries needs.
     expect(generated).toContain('foreignKeyName: "events_calendar_id_fkey"');
   });
 

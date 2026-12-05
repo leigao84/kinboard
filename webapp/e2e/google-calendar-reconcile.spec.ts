@@ -394,7 +394,7 @@ test.describe("it is wired in where the maintainer ruled", () => {
   // school-day logic sees. The export (a backup, which keeps every row) and
   // the syncers themselves are deliberately not on it.
   const READ_PATHS: Array<[file: string, uses: number]> = [
-    ["src/hooks/use-supabase-queries.ts", 3], // useCalendars, useEvents, useEventById
+    ["src/hooks/use-queries.ts", 3], // useCalendars, useEvents, useEventById
     ["src/lib/school-days.ts", 1],
     ["src/lib/attention/signals.ts", 1],
     ["src/app/api/integration/v1/calendars/route.ts", 1],

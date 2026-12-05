@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { Loader2, MonitorOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useDevices } from "@/hooks/use-supabase-queries";
+import { useDevices } from "@/hooks/use-queries";
 import { LayoutRequestError, useAssignLayout, useLayoutDefaults, useLayouts } from "@/hooks/use-layouts";
 import { orientationOf } from "@/lib/layouts/grid";
 import { layoutUsage } from "@/lib/layouts/usage";

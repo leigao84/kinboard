@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useDevices } from "@/hooks/use-supabase-queries";
+import { useDevices } from "@/hooks/use-queries";
 import { gridFor } from "@/lib/layouts/grid";
 
 /** A screen size in CSS pixels, with the picker entry it came from. */

@@ -4,7 +4,7 @@ import { useKeepRemoteImages } from "./use-keep-remote-images";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/db/client";
 import { useFamilyStore } from "@/stores/family-store";
-import { queryKeys, requireFamilyId } from "./use-supabase-queries";
+import { queryKeys, requireFamilyId } from "./use-queries";
 import { addOrMergeShoppingItems, shoppingStore } from "@/lib/shopping-add";
 import { syncRecipeTags } from "@/lib/recipe-tags";
 import { saveImportedRecipe } from "@/lib/recipe-import";

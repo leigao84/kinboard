@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useSchoolHolidays, useSetting } from "./use-supabase-queries";
+import { useSchoolHolidays, useSetting } from "./use-queries";
 import { useHolidayRegion } from "./use-holiday-region";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { DEFAULT_CALENDAR_DISPLAY, type CalendarDisplaySettings } from "@/lib/calendar-markers";

@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useSetting, useUpdateSetting } from "@/hooks/use-supabase-queries";
+import { useSetting, useUpdateSetting } from "@/hooks/use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import {
   DEFAULT_VIDEO_SITES,

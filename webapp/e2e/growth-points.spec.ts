@@ -102,7 +102,7 @@ test("every stage the server works out and every screen uses the family's number
   }
   const store = codeOnly(read("src/stores/creature-reactions.ts"));
   expect(store).toContain('const GROWTH_KEY = (familyId: string) => ["settings", familyId, SETTINGS_KEYS.growthPoints];');
-  expect(codeOnly(read("src/hooks/use-supabase-queries.ts"))).toMatch(/settings: \(familyId: string, key: string\) =>\s*\["settings", familyId, key\] as const/);
+  expect(codeOnly(read("src/hooks/use-queries.ts"))).toMatch(/settings: \(familyId: string, key: string\) =>\s*\["settings", familyId, key\] as const/);
   expect(store).toContain("storedBestTier: creature.best_tier, pointThresholds }");
   const card = codeOnly(read("src/components/settings/growth-settings.tsx"));
   // No edit before the family's numbers are in, nor while one is saving.

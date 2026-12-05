@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { useSetting, useUpdateSetting } from "@/hooks/use-supabase-queries";
+import { useSetting, useUpdateSetting } from "@/hooks/use-queries";
 import { DEFAULT_BEDTIME, formatClock, parseClock, readBedtime } from "@/lib/creature-mood";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 

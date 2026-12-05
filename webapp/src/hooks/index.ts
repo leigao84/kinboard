@@ -109,7 +109,7 @@ export {
   useDeleteSetting,
   useRegenerateJoinCode,
   useRenameFamily,
-} from "./use-supabase-queries";
+} from "./use-queries";
 
 // Google Calendar Hooks
 export {
@@ -396,11 +396,11 @@ export {
 // Offline Cache (generic, any module can use)
 export { useOfflineCachedQuery } from "./use-offline-cache";
 
-export type { EventWithCalendar } from "./use-supabase-queries";
+export type { EventWithCalendar } from "./use-queries";
 export type {
   DiscoveredCaldavCalendar,
   CaldavConnectionInput,
-} from "./use-supabase-queries";
+} from "./use-queries";
 
 // Setup Wizard Hooks
 export { useSetupState, useMarkSetupCompleted } from "./use-setup-state";

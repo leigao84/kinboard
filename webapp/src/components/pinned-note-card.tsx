@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Pin, X } from "lucide-react";
 import { useNotes, useUpdateNote } from "@/hooks";
-import { useSetting } from "@/hooks/use-supabase-queries";
+import { useSetting } from "@/hooks/use-queries";
 import { useIsPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import {

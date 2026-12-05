@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useTodos, useBirthdays } from "@/hooks/use-supabase-queries";
+import { useTodos, useBirthdays } from "@/hooks/use-queries";
 import { useToday } from "@/hooks/use-today";
 import { parseBirthdayDate, getDaysUntilBirthday } from "@/lib/birthday";
 import { usePendingWithdrawalCount } from "@/hooks/use-pocket-money-withdrawal-requests";

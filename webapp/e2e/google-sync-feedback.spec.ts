@@ -14,7 +14,7 @@ import { join } from "node:path";
  */
 
 const hook = readFileSync(
-  join(__dirname, "..", "src", "hooks", "use-supabase-queries.ts"),
+  join(__dirname, "..", "src", "hooks", "use-queries.ts"),
   "utf8",
 );
 const messages = (locale: string) =>

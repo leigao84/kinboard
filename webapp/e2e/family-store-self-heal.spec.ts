@@ -20,7 +20,7 @@ import { storedRowIsStale } from "../src/lib/stored-row";
  * Both now read the whole row and write it back when the stored copy differs.
  */
 
-const hooks = readFileSync("src/hooks/use-supabase-queries.ts", "utf8");
+const hooks = readFileSync("src/hooks/use-queries.ts", "utf8");
 
 function hookSource(name: string): string {
   const start = hooks.indexOf(`export function ${name}(`);

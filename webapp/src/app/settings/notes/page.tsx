@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { ChevronRight, StickyNote } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
-import { fetchSetting, useSetting, useUpdateSetting } from "@/hooks/use-supabase-queries";
+import { fetchSetting, useSetting, useUpdateSetting } from "@/hooks/use-queries";
 import { useFamilyStore } from "@/stores/family-store";
 import { createClient } from "@/lib/db/client";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useSetting, useUpdateSetting } from "./use-supabase-queries";
+import { useSetting, useUpdateSetting } from "./use-queries";
 import type { ScreensaverSettings } from "@/types/screensaver";
 import { DEFAULT_SCREENSAVER_SETTINGS } from "@/types/screensaver";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";

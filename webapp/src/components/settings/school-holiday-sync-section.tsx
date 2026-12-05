@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useSchoolHolidays } from "@/hooks/use-supabase-queries";
+import { useSchoolHolidays } from "@/hooks/use-queries";
 import { useToday } from "@/hooks/use-today";
 import { useSchoolHolidaySync, useSchoolRegionOptions, useUpdateSchoolHolidaySync } from "@/hooks/use-school-holiday-sync";
 import { useIntlLocale } from "@/hooks/use-intl-locale";

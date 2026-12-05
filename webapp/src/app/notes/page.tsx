@@ -45,7 +45,7 @@ import {
   usePeople,
   queryKeys,
 } from "@/hooks";
-import { useSetting } from "@/hooks/use-supabase-queries";
+import { useSetting } from "@/hooks/use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import {
   drawnStrokesOf,

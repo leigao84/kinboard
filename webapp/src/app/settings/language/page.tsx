@@ -24,7 +24,7 @@ import { isValidTimeZone } from "@/lib/integration-event-input";
 import { DEFAULT_WEEK_START, type WeekStartPreference } from "@/hooks/use-week-start";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { LOCALES, isSupportedLocale } from "@/i18n/locales";
-import { queryKeys } from "@/hooks/use-supabase-queries";
+import { queryKeys } from "@/hooks/use-queries";
 import { postLocale } from "@/lib/locale-client";
 import { useFamilyStore } from "@/stores/family-store";
 

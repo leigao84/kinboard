@@ -24,7 +24,7 @@ import {
 import { toast } from "sonner";
 import Link from "next/link";
 import { useNotes, useCreateNote, useDeleteNote } from "@/hooks";
-import { useSetting } from "@/hooks/use-supabase-queries";
+import { useSetting } from "@/hooks/use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { drawnStrokesOf, isDrawnNote, notePaperColor, parseNoteDress } from "@/lib/note";
 import { NoteView } from "@/components/note-canvas";

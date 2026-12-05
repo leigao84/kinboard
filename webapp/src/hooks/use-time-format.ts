@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { format, type Locale } from "date-fns";
-import { useSetting } from "./use-supabase-queries";
+import { useSetting } from "./use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { DEFAULT_THEME_SETTINGS, type ThemeSettings } from "./use-theme-settings";
 import { useDateFnsLocale } from "@/hooks/use-intl-locale";

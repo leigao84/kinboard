@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFamilyStore } from "@/stores/family-store";
-import { queryKeys, useSetting } from "./use-supabase-queries";
+import { queryKeys, useSetting } from "./use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { parseRegionSetting } from "@/lib/holidays/region";
 import type { SchoolSyncSetting, SyncOutcome } from "@/lib/school-sync/sync";

@@ -154,7 +154,7 @@ is set up reads as broken.
 A page under `webapp/src/app/settings/<id>/`, and a link to it from the list in
 `webapp/src/app/settings/page.tsx`. Read and write config with the shared
 `useSetting` / `useUpdateSetting` hooks
-(`webapp/src/hooks/use-supabase-queries.ts`) — don't invent a second
+(`webapp/src/hooks/use-queries.ts`) — don't invent a second
 persistence path, and don't give a setting its own query cache. Both are the
 same mistake: `useUpdateSetting` invalidates `["settings", familyId, key]`, so
 a private cache entry for the same row silently goes stale, and your feature

@@ -1,4 +1,4 @@
-import type { EventWithCalendar } from "@/hooks/use-supabase-queries";
+import type { EventWithCalendar } from "@/hooks/use-queries";
 import { eventLocalRange } from "@/lib/all-day";
 
 /**

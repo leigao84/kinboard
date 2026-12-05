@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale } from "next-intl";
-import { useSetting } from "./use-supabase-queries";
+import { useSetting } from "./use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { parseRegionSetting } from "@/lib/holidays/region";
 import { getIntlLocale } from "@/i18n/intl-locale";

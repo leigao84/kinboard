@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { useFamilyTimeZone } from "@/hooks/use-family-time";
-import { useSetting, useTodos } from "@/hooks/use-supabase-queries";
+import { useSetting, useTodos } from "@/hooks/use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { creatureMood, readBedtime, type Bedtime, type CreatureMood } from "@/lib/creature-mood";
 import { currentMinute, MINUTE_MS, subscribeMinuteClock } from "@/lib/minute-clock";

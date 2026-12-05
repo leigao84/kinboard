@@ -5,7 +5,7 @@ import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { LAYOUT_GRID } from "@/lib/layouts/grid";
 import type { HomeLayoutItem, Layout, LayoutDefaults, LayoutItem } from "@/lib/layouts/types";
-import { queryKeys, useSetting } from "./use-supabase-queries";
+import { queryKeys, useSetting } from "./use-queries";
 
 const NO_DEFAULTS: LayoutDefaults = { portrait: null, landscape: null };
 

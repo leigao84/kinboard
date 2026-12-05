@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useSetting } from "./use-supabase-queries";
+import { useSetting } from "./use-queries";
 import { useFamilyStore } from "@/stores/family-store";
 import { DEFAULT_NEWS_SOURCES, type CustomFeed } from "@/lib/news-providers";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";

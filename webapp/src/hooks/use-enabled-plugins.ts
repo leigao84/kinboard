@@ -1,4 +1,4 @@
-import { useSetting, useUpdateSetting } from "./use-supabase-queries";
+import { useSetting, useUpdateSetting } from "./use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 
 export type EnabledPluginsMap = Record<string, boolean>;

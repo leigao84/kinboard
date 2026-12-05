@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useSetting } from "./use-supabase-queries";
+import { useSetting } from "./use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { ALL_PALETTE_CLASSES, PALETTE_CLASSES, PALETTE_STORAGE_KEY, paletteOf, type Palette } from "@/lib/palette";
 

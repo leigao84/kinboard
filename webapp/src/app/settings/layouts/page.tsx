@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/page-header";
 import { ScreenPicker, sizeFits, type ScreenChoice } from "@/components/layouts/editor/screen-picker";
-import { useDevices } from "@/hooks/use-supabase-queries";
+import { useDevices } from "@/hooks/use-queries";
 import { useNameList } from "@/hooks/use-name-list";
 import {
   LayoutRequestError,

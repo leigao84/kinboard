@@ -119,7 +119,7 @@ export function publishCreatureReaction(input: PublishInput, now = Date.now()): 
 }
 
 // The query keys of the caches read below. Spelled out rather than imported:
-// use-supabase-queries imports this file (the completion mutation), so
+// use-queries imports this file (the completion mutation), so
 // importing its queryKeys back would make a cycle.
 const PEOPLE_KEY = (familyId: string) => ["people", familyId];
 const AWARDS_KEY = (familyId: string) => ["todo-point-awards", familyId];

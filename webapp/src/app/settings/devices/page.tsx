@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/page-header";
 import { useFamilyStore } from "@/stores/family-store";
-import { useDevices, useUpdateDevice, useDeleteDevice, usePeople } from "@/hooks/use-supabase-queries";
+import { useDevices, useUpdateDevice, useDeleteDevice, usePeople } from "@/hooks/use-queries";
 import { useSetDeviceKiosk, useSetDeviceOwner } from "@/hooks/use-device-owner";
 import {
   Select,

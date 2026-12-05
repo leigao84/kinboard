@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useBirthdays, useEvents, usePeople, useTodos } from "./use-supabase-queries";
+import { useBirthdays, useEvents, usePeople, useTodos } from "./use-queries";
 import { useToday } from "./use-today";
 import { useFamilyDisplayZone } from "./use-family-time";
 import { homeEventWindow, type HomeDataNeeds } from "@/lib/home-data";

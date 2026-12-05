@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { Clapperboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
-import { useSetting } from "@/hooks/use-supabase-queries";
+import { useSetting } from "@/hooks/use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { parseVideoSites, type VideoLaunchMode } from "@/lib/videos";
 import { useVideoLaunchMode } from "@/hooks/use-video-launch-mode";

@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/db/client";
 import { useFamilyStore } from "@/stores/family-store";
-import { queryKeys, requireFamilyId } from "./use-supabase-queries";
+import { queryKeys, requireFamilyId } from "./use-queries";
 import { addOrMergeShoppingItems, shoppingStore } from "@/lib/shopping-add";
 import { useWeekStart } from "./use-week-start";
 import type { WeekStartsOn } from "./use-week-start";

@@ -10,7 +10,7 @@ import { useMotion } from "@/hooks/use-motion";
 import { useOwnedItems, usePointTotals, useGrowthPoints } from "@/hooks/use-point-rewards";
 import { usePocketMoneyAccounts } from "@/hooks/use-pocket-money-accounts";
 import { usePeople } from "@/hooks";
-import { useSetting } from "@/hooks/use-supabase-queries";
+import { useSetting } from "@/hooks/use-queries";
 import { isSleepyTime } from "@/lib/creature-mood";
 import { creatureStage } from "@/lib/creatures/stage";
 import { creatureChildren } from "@/lib/creatures/surfaces";

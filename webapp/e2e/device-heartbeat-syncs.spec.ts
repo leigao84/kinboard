@@ -24,7 +24,7 @@ import { dbContainer } from "./whole-database";
  * that was already happening.
  */
 
-const source = readFileSync("src/hooks/use-supabase-queries.ts", "utf8");
+const source = readFileSync("src/hooks/use-queries.ts", "utf8");
 
 test("the heartbeat reads the device row back", () => {
   const fn = source.slice(

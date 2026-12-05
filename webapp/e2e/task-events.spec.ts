@@ -137,7 +137,7 @@ test("both task dialogs carry the option, and save, reset and refill it", () => 
   expect(editForm).toContain("show_in_events: editInEvents,");
   expect(createForm).toContain("setNewTaskInEvents(false);");
   expect(editForm).toContain("setEditInEvents(Boolean(todo.show_in_events));");
-  const hook = codeOnly(read("src/hooks/use-supabase-queries.ts"));
+  const hook = codeOnly(read("src/hooks/use-queries.ts"));
   expect(hook).toContain("show_in_events?: boolean;");
 });
 

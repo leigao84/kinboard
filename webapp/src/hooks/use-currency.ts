@@ -1,6 +1,6 @@
 "use client";
 
-import { useSetting } from "./use-supabase-queries";
+import { useSetting } from "./use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 
 /**

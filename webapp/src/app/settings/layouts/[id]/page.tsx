@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LayoutEditor } from "@/components/layouts/editor/layout-editor";
 import { LayoutUnusedNotice } from "@/components/layouts/layout-unused-notice";
 import { useLayoutDefaults, useLayouts } from "@/hooks/use-layouts";
-import { useDevices } from "@/hooks/use-supabase-queries";
+import { useDevices } from "@/hooks/use-queries";
 import { LAYOUT_GRID } from "@/lib/layouts/grid";
 
 /**

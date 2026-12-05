@@ -7,7 +7,7 @@ import { useFamilyStore } from "@/stores/family-store";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { isAppStartAtDashboard } from "@/lib/app-start";
 import { mayStartElsewhere, startRouteFor } from "@/lib/device-owner";
-import { queryKeys } from "./use-supabase-queries";
+import { queryKeys } from "./use-queries";
 import { useCreatures } from "./use-creatures";
 import type { Device } from "@/types/database";
 

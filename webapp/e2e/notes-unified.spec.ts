@@ -278,7 +278,7 @@ test.describe("the unified wiring", () => {
   });
 
   test("the note hooks carry kind and strokes", () => {
-    const hooks = read(join(SRC, "hooks", "use-supabase-queries.ts"));
+    const hooks = read(join(SRC, "hooks", "use-queries.ts"));
     expect(hooks).toContain('kind: input.kind ?? "typed"');
     expect(hooks).toContain("strokes: asJson(input.strokes ?? null)");
     expect(hooks).toContain("updates.strokes = asJson(strokes)");

@@ -4,7 +4,7 @@ import { useEffect, useCallback, useMemo, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFamilyStore } from "@/stores/family-store";
 import { useRealtimeStatusStore } from "@/stores/realtime-status-store";
-import { queryKeys } from "./use-supabase-queries";
+import { queryKeys } from "./use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { actionChangeMatters } from "@/lib/home/action-prompt";
 import { reactToTaskChange } from "@/stores/creature-reactions";

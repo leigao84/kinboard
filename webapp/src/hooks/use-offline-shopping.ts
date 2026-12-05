@@ -11,7 +11,7 @@ import {
   useDeleteShoppingItem,
   queryKeys,
   requireFamilyId,
-} from "./use-supabase-queries";
+} from "./use-queries";
 import { useOfflineCachedQuery } from "./use-offline-cache";
 import { useOfflineQueue } from "./use-offline-queue";
 import { useOnlineStatus } from "./use-online-status";

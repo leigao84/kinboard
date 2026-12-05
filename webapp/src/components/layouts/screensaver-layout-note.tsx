@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { LayoutTemplate } from "lucide-react";
-import { useDevices } from "@/hooks/use-supabase-queries";
+import { useDevices } from "@/hooks/use-queries";
 import { useLayoutDefaults, useLayouts } from "@/hooks/use-layouts";
 import { useNameList } from "@/hooks/use-name-list";
 import { layoutUsage } from "@/lib/layouts/usage";

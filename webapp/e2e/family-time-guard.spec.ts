@@ -240,7 +240,7 @@ test("every screen that reads events is checked, or listed as pending", () => {
   const unchecked = [...files].filter(
     (file) => READS_EVENTS.test(readFileSync(join(SRC, file), "utf8")) && !SCREENS.includes(file) && !PENDING[file]
       && !NOT_SCREENS[file]
-      && !["lib/all-day.ts", "lib/family-wall-time.ts", "hooks/use-supabase-queries.ts", "hooks/index.ts", "components/calendar/index.ts"].includes(file),
+      && !["lib/all-day.ts", "lib/family-wall-time.ts", "hooks/use-queries.ts", "hooks/index.ts", "components/calendar/index.ts"].includes(file),
   );
   expect(unchecked).toEqual([]);
 });

@@ -8,7 +8,7 @@ import { useLayoutDefaults, useLayouts, useOwnDeviceLayout } from "@/hooks/use-l
 import { useViewport } from "@/hooks/use-active-layout";
 import { useFamilyTimeZone } from "@/hooks/use-creature-mood";
 import { useScreensaverSettings } from "@/hooks/use-screensaver-settings";
-import { useSetting } from "@/hooks/use-supabase-queries";
+import { useSetting } from "@/hooks/use-queries";
 import { DESKTOP_OPEN_EVENT, desktopBridge, layoutSizeToMatch, type LayoutSize } from "@/lib/desktop-bridge";
 import { safeDesktopPath } from "@/lib/notifications/desktop";
 import { displayPolicyFor, samePolicy, type DisplayPolicy } from "@/lib/desktop-display-policy";

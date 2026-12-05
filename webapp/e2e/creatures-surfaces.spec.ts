@@ -240,7 +240,7 @@ test.describe("Belongs to is a parent's setting", () => {
     const hooks = codeOnly(read("src/hooks/use-device-owner.ts"));
     expect(hooks).toContain("fetch(`/api/devices/${id}`");
     // Every direct write to devices the browser makes, and the settings page's calls.
-    const queries = codeOnly(read("src/hooks/use-supabase-queries.ts"));
+    const queries = codeOnly(read("src/hooks/use-queries.ts"));
     const writes = queries.match(/\.from\("devices"\)[\s\S]*?;/g) ?? [];
     expect(writes.length).toBeGreaterThanOrEqual(4);
     for (const w of writes) expect(w).not.toContain("person_id");

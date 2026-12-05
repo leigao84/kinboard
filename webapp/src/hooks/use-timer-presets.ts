@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { queryKeys, requireFamilyId, useSetting } from "./use-supabase-queries";
+import { queryKeys, requireFamilyId, useSetting } from "./use-queries";
 import { useFamilyStore } from "@/stores/family-store";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { isDefaultTimerPresets, timerPresets } from "@/lib/timer-presets";

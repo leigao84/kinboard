@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useSetting } from "./use-supabase-queries";
+import { useSetting } from "./use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { immichTakenAt } from "@/lib/photo-info";
 import { useImmichMonthlyPhotos } from "./use-immich";

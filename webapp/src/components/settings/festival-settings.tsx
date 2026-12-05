@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { FestivalVisitor } from "@/components/weather-effects";
 import { FestivalSampleCards } from "@/components/festival-sample-cards";
-import { useSetting, useUpdateSetting } from "@/hooks/use-supabase-queries";
+import { useSetting, useUpdateSetting } from "@/hooks/use-queries";
 import { useHolidayRegion } from "@/hooks/use-holiday-region";
 import { startFestivalPreview, stopFestivalPreview, useFestival } from "@/hooks/use-festival";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";

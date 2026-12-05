@@ -33,7 +33,7 @@ import { ScreensaverLessons } from "@/components/screensaver-lessons";
 import { ScreensaverTrivia } from "@/components/screensaver-trivia";
 import { CreaturesOnIdle } from "@/components/creatures-on-home";
 import { useFitToWidth, useMediaQuery } from "@/hooks/use-fit-to-width";
-import { useSetting } from "@/hooks/use-supabase-queries";
+import { useSetting } from "@/hooks/use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { NOTE_PAPER_COLOR, drawnStrokesOf, isDrawnNote, isNoteTurn, notePaperColor, noteStyle, parseNoteDress, pinnedWallNote } from "@/lib/note";
 import { NoteView } from "@/components/note-canvas";

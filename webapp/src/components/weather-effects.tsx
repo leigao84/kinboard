@@ -11,7 +11,7 @@ import type { FestivalId } from "@/lib/festivals";
 import { festivalKit } from "@/lib/festivals/kits";
 import { kitVisitor } from "@/lib/festivals/kit";
 import { PASS_EVERY_MS, PASS_MS, createPass, prepareVisitorSprites, visitorScale, type Box, type Pass, type VisitorSprites } from "@/lib/festivals/visitors";
-import { useSetting } from "@/hooks/use-supabase-queries";
+import { useSetting } from "@/hooks/use-queries";
 import { useWeather, useWeatherForecast, useWeatherUnits } from "@/hooks/use-weather";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import {

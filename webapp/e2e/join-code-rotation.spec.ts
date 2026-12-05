@@ -43,7 +43,7 @@ test.describe("rotating the join code", () => {
   });
 
   test("the settings page goes through the route, not a direct update", () => {
-    const hooks = src("hooks", "use-supabase-queries.ts");
+    const hooks = src("hooks", "use-queries.ts");
     const hook = hooks.slice(hooks.indexOf("export function useRegenerateJoinCode"), hooks.indexOf("export function useRenameFamily"));
     expect(hook).toContain('fetch("/api/family/join-code"');
     expect(hook).not.toContain('.from("families")');

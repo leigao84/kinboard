@@ -12,7 +12,7 @@ import { ScreensaverDataProvider, useScreensaverDataValue } from "@/components/l
 import { HomeDataProvider } from "@/components/layouts/home-data-context";
 import { useScreensaverData } from "@/hooks/use-screensaver-data";
 import { useHomeData } from "@/hooks/use-home-data";
-import { usePeople } from "@/hooks/use-supabase-queries";
+import { usePeople } from "@/hooks/use-queries";
 import { useLayoutHistory } from "@/hooks/use-layout-history";
 import { LayoutRequestError, useSaveLayout } from "@/hooks/use-layouts";
 import { homeDataNeeds } from "@/lib/home-data";

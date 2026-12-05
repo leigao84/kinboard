@@ -11,7 +11,7 @@ import { pointsTotal } from "@/lib/todo-points";
 import { pointTotals, type PointTotals } from "@/lib/pocket-money/points";
 import { ownedSet, readShopPrices, type ShopPrices } from "@/lib/pocket-money/creatures/shop";
 import { readGrowthPoints } from "@/lib/pocket-money/points";
-import { queryKeys, useSetting } from "@/hooks/use-supabase-queries";
+import { queryKeys, useSetting } from "@/hooks/use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 
 /**

@@ -15,7 +15,7 @@ import {
   useSchoolHolidays,
   useUpdateSchoolHoliday,
   type SchoolHoliday,
-} from "@/hooks/use-supabase-queries";
+} from "@/hooks/use-queries";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 
 /** "11.08.2026 – 21.08.2026", in the screen's language and the family's region (it was the browser's). */

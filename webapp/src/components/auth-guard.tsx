@@ -9,7 +9,7 @@ import {
   useUpdateDeviceLastSeen,
   useRestoreDeviceSession,
   useValidateStoredFamily,
-} from "@/hooks/use-supabase-queries";
+} from "@/hooks/use-queries";
 import { Button } from "@/components/ui/button";
 import { Loader2, MonitorX, ServerOff } from "lucide-react";
 import { onFamilySessionRevoked } from "@/lib/db/family-token";

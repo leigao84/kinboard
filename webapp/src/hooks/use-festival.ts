@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
-import { useSetting } from "@/hooks/use-supabase-queries";
+import { useSetting } from "@/hooks/use-queries";
 import { useHolidayRegion } from "@/hooks/use-holiday-region";
 import { useFamilyTimeZone, useMinuteClock } from "@/hooks/use-creature-mood";
 import { useMotion } from "@/hooks/use-motion";

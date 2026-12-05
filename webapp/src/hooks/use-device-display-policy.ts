@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFamilyStore } from "@/stores/family-store";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import type { StoredDisplayPolicy } from "@/lib/desktop-display-policy";
-import { queryKeys } from "./use-supabase-queries";
+import { queryKeys } from "./use-queries";
 import type { Device } from "@/types/database";
 
 /**

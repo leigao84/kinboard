@@ -115,7 +115,7 @@ test("the readers #733 names decide the day through lib/all-day.ts", () => {
     "components/layouts/home-widgets/upcoming-events.tsx",
     "components/widgets/family-members.tsx",
     "hooks/use-screensaver-data.ts",
-    "hooks/use-supabase-queries.ts", // the range fetch
+    "hooks/use-queries.ts", // the range fetch
     "lib/holiday-entries.ts",
     "lib/school-day-rule.ts",
     "lib/school-days.ts",

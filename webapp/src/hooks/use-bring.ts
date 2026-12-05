@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useSetting, useUpdateSetting, fetchSetting, queryKeys } from "./use-supabase-queries";
+import { useSetting, useUpdateSetting, fetchSetting, queryKeys } from "./use-queries";
 import { useFamilyStore } from "@/stores/family-store";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { createClient } from "@/lib/db/client";

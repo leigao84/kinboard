@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFamilyStore } from "@/stores/family-store";
-import { requireFamilyId } from "./use-supabase-queries";
+import { requireFamilyId } from "./use-queries";
 import { useBringSettings } from "./use-bring";
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { parseShoppingInput } from "@/lib/shopping-input";

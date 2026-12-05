@@ -24,7 +24,7 @@ import {
 import { useOnlineStatus } from "./use-online-status";
 import { useFamilyStore } from "@/stores/family-store";
 import { createClient } from "@/lib/db/client";
-import { queryKeys } from "./use-supabase-queries";
+import { queryKeys } from "./use-queries";
 import type { TableInsert, TableUpdate } from "@/types/database";
 
 interface UseOfflineQueueOptions {

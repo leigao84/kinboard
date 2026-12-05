@@ -6,7 +6,7 @@ import { useHomeAssistantStatus } from "./use-home-assistant";
 import { useIsPluginEnabled } from "./use-enabled-plugins";
 import { useNavOrder } from "./use-nav-order";
 import { useHiddenNavItems } from "./use-hidden-nav-items";
-import { useSubjects, useSchedules } from "./use-supabase-queries";
+import { useSubjects, useSchedules } from "./use-queries";
 import { useCreatures } from "./use-creatures";
 import { rewardsNavVisible } from "@/lib/creatures/surfaces";
 import { PLUGINS } from "@/plugins/registry";
