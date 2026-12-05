@@ -155,7 +155,8 @@ test.describe("wiring", () => {
       const source = src("app", file);
       // Every way out goes through `retry`, which for a chunk error is a full load.
       expect(source).toContain("const retry = chunkError ? () => window.location.reload() : reset;");
-      expect(source).toContain("resetRef = useRef(retry)");
+      expect(source).toContain("const retryNow = useEffectEvent(() => retry());");
+      expect(source).toContain("retryNow();");
       expect(source).not.toMatch(/onClick=\{reset\}/);
       expect(source).not.toMatch(/useRef\(reset\)/);
     });

@@ -51,11 +51,11 @@ export function PageHeader({
   // a long page scrolls (#282). It gets its backdrop only once it is stuck, so
   // at rest it looks exactly as before.
   const sticky = settingsBack !== undefined;
-  const stuck = useStuck(sticky);
+  const [stuckRef, stuck] = useStuck(sticky);
   return (
     <motion.div
-      ref={stuck.ref}
-      data-stuck={stuck.value ? "" : undefined}
+      ref={stuckRef}
+      data-stuck={stuck ? "" : undefined}
       initial={{ opacity: 0, y: -20 }}
       animate={{ opacity: 1, y: 0 }}
       className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
@@ -126,5 +126,5 @@ function useStuck(enabled: boolean) {
       window.removeEventListener("resize", onScroll);
     };
   }, [enabled]);
-  return { ref, value };
+  return [ref, value] as const;
 }

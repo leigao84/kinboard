@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
   NOTE_PAPER_COLOR,
   noteViewFitStyle,
@@ -80,11 +80,15 @@ export function NoteCanvas({
   const lastClearSignal = useRef(clearSignal);
   // The latest committed strokes, for the pointer handlers and the
   // signal effects: they run outside the render that produced the
-  // array they must act on.
+  // array they must act on. Written in a layout effect, which runs before
+  // any of this commit's passive effects (the clear signal reads it) and
+  // before the next pointer event can.
   const strokesRef = useRef(strokes);
-  strokesRef.current = strokes;
   const paperRef = useRef(paperColor);
-  paperRef.current = paperColor;
+  useLayoutEffect(() => {
+    strokesRef.current = strokes;
+    paperRef.current = paperColor;
+  }, [strokes, paperColor]);
 
   // Size the backing store to the box the layout gave the canvas,
   // times the pixel ratio, and repaint at that size.

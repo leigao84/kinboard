@@ -136,6 +136,7 @@ export function MealEntryCard({
 
           <div
             className="min-w-0 pr-6 sm:pr-0"
+            // eslint-disable-next-line react-hooks/refs -- pressable() only puts handleClick on onClick/onKeyDown; it reads isLongPress on a press, never during render
             {...pressable(handleClick)}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}

@@ -474,6 +474,27 @@ export function CameraViewer({
 
 
   // Render stream based on type
+  // The error card's retry button. Declared here, not inside renderStream:
+  // renderStream runs during render, and the compiler cannot tell that a
+  // handler built in there only runs on a click.
+  const retryStream = () => {
+    recoveryRef.current?.reset();
+    if (signalingUrl) {
+      initWebRTC();
+    }
+    if (stream_type !== "webrtc") {
+      setIsLoading(true);
+      setError(null);
+      setStreamAttempt((n) => n + 1);
+      // Force re-render of image
+      if (imgRef.current) {
+        const url = new URL(imgRef.current.src);
+        url.searchParams.set("t", Date.now().toString());
+        imgRef.current.src = url.toString();
+      }
+    }
+  };
+
   const renderStream = (isFullscreen = false) => {
     const containerClass = isFullscreen
       ? "size-full"
@@ -485,23 +506,7 @@ export function CameraViewer({
           <VideoOff className="size-8 text-white/40" />
           <span className="text-sm font-medium text-white/80">{name}</span>
           <span className="text-xs text-white/50 text-center px-4">{error}</span>
-          <Button variant="outline" size="sm" className="mt-1" onClick={() => {
-            recoveryRef.current?.reset();
-            if (signalingUrl) {
-              initWebRTC();
-            }
-            if (stream_type !== "webrtc") {
-              setIsLoading(true);
-              setError(null);
-              setStreamAttempt((n) => n + 1);
-              // Force re-render of image
-              if (imgRef.current) {
-                const url = new URL(imgRef.current.src);
-                url.searchParams.set("t", Date.now().toString());
-                imgRef.current.src = url.toString();
-              }
-            }
-          }}>
+          <Button variant="outline" size="sm" className="mt-1" onClick={retryStream}>
             <RefreshCw className="size-4 mr-2" />
             {t("retry")}
           </Button>

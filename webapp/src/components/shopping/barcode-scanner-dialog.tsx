@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Camera, ExternalLink, Loader2, Plus, ScanBarcode } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -68,8 +68,12 @@ export function BarcodeScannerDialog({ open, onOpenChange, onAdd }: BarcodeScann
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const decoderRef = useRef<Promise<BarcodeDecoder> | null>(null);
+  // Read by the frame loop below, outside render; written once the phase has
+  // committed, before the loop's next interval can run.
   const phaseRef = useRef<Phase>(phase);
-  phaseRef.current = phase;
+  useLayoutEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
   const lastCode = useRef<{ code: string; at: number } | null>(null);
 
   const decoder = useCallback(() => (decoderRef.current ??= createBarcodeDecoder()), []);

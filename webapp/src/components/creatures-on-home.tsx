@@ -141,12 +141,19 @@ function CreatureFloor({ kids, still, placement, dim = false }: FloorProps) {
   // the screensaver's for the idle screen.
   const shown = useFloorWeather((s) => s[placement]);
   const weather = useMemo(() => roamWeather(shown.effects, shown.gust), [shown]);
+  // The loop below runs outside render and reads these two through refs.
+  // They are written in a layout effect, after the render that produced them
+  // has committed and before the next animation frame can read them.
   const weatherRef = useRef(weather);
-  weatherRef.current = weather;
+  useLayoutEffect(() => {
+    weatherRef.current = weather;
+  }, [weather]);
   const wet = shown.effects.includes("rain") || shown.effects.includes("storm");
   const stormy = shown.effects.includes("storm");
   const sleepingRef = useRef<ReadonlySet<string>>(new Set());
-  sleepingRef.current = bedtimeNow ? new Set(cast.map((c) => c.person.id)) : new Set();
+  useLayoutEffect(() => {
+    sleepingRef.current = bedtimeNow ? new Set(cast.map((c) => c.person.id)) : new Set();
+  }, [bedtimeNow, cast]);
 
   // Home keeps the floor's height free at its bottom (page.tsx), so the
   // creatures walk below the widgets instead of over the lowest of them; the

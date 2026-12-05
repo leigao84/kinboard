@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useEffectEvent, useState, useRef, useCallback } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useFamilyStore } from "@/stores/family-store";
@@ -66,15 +66,12 @@ export function AuthGuard({ children }: AuthGuardProps) {
   // The token request is where a removed device first hears it; check the
   // family then rather than at the next five-minute recheck, during which
   // every query runs without a token and the screen shows an empty family.
-  const refetchValidateRef = useRef(validateFamily.refetch);
-  refetchValidateRef.current = validateFamily.refetch;
-  useEffect(
-    () =>
-      onFamilySessionRevoked(() => {
-        void refetchValidateRef.current();
-      }),
-    [],
-  );
+  // An effect event, so the subscription is made once and still calls the
+  // query's current refetch.
+  const refetchValidate = useEffectEvent(() => {
+    void validateFamily.refetch();
+  });
+  useEffect(() => onFamilySessionRevoked(() => refetchValidate()), []);
 
   // If we're still in a blocking-loading state after this long, the
   // server is likely unreachable — show an explanation instead of a
@@ -234,18 +231,17 @@ export function AuthGuard({ children }: AuthGuardProps) {
   // turning a recoverable state into a permanently dead panel. Re-running
   // the two calls that got us stuck keeps the recovery inside the app.
   //
-  // The work sits behind a ref because both the mutation and the query hand
+  // The work is an effect event because both the mutation and the query hand
   // back a new object whenever their own state changes: an effect that
   // depended on them directly would re-arm its timer on every one of those
   // renders and never actually reach the timeout.
-  const recheckRef = useRef(() => {});
-  recheckRef.current = () => {
+  const recheck = useEffectEvent(() => {
     // Let attemptRestore run again — its ref guard is what makes it
     // one-shot, and a hung request left it latched on the failed try.
     restoreAttemptedRef.current = false;
     attemptRestore();
     validateFamily.refetch();
-  };
+  });
 
   useEffect(() => {
     // A removed screen is not waiting for the server: retrying changes nothing.
@@ -256,7 +252,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
     // that is still struggling through its own startup.
     const delay = Math.min(30000 * 2 ** recheckAttempt, 300000);
     const timer = setTimeout(() => {
-      recheckRef.current();
+      recheck();
       setRecheckAttempt((n) => n + 1);
     }, delay);
 

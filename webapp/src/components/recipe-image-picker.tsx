@@ -388,6 +388,7 @@ export function RecipeImagePicker({
                 }}
                 onDragLeave={() => setDragOver(false)}
                 onDrop={handleDrop}
+                // eslint-disable-next-line react-hooks/refs -- pressable() only puts this on onClick/onKeyDown; the input is read on a press, never during render
                 {...pressable(() => fileInputRef.current?.click())}
               >
                 <input

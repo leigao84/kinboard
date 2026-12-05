@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useFamilyStore } from "@/stores/family-store";
 import { useTimers } from "@/hooks/use-timers";
 import { useServerClockOffset } from "@/hooks/use-server-clock";
@@ -45,9 +45,13 @@ export function TimerAlarm() {
   }, [isKiosk]);
 
   // The interval reads the latest list and offset through refs, so a refetch
-  // does not restart it and push the next ring back.
+  // does not restart it and push the next ring back. Written in a layout
+  // effect, so it holds the committed values before the interval's first,
+  // immediate tick in the effect below.
   const latest = useRef({ timers, offsetMs });
-  latest.current = { timers, offsetMs };
+  useLayoutEffect(() => {
+    latest.current = { timers, offsetMs };
+  }, [timers, offsetMs]);
   const hasTimers = timers.length > 0;
 
   // Only while the family has a timer that is not dismissed, like the

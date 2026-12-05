@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import {
   isChunkLoadError,
   noteStaleBundleRetry,
@@ -162,12 +162,12 @@ export default function GlobalError({
     return delay === null ? null : Math.round(delay / 1000);
   });
 
-  // `reset` is kept in a ref: the countdown re-renders once a second, and an
-  // effect that depended on `reset` directly would reschedule its timer on
-  // every one of those renders if the identity ever changed — so it would
-  // never actually fire.
-  const resetRef = useRef(retry);
-  resetRef.current = retry;
+  // `retry` is reached through an effect event: the countdown re-renders once
+  // a second, and an effect that depended on `reset` directly would
+  // reschedule its timer on every one of those renders if the identity ever
+  // changed — so it would never actually fire. The timer still calls the
+  // `retry` of the latest committed render.
+  const retryNow = useEffectEvent(() => retry());
 
   useEffect(() => {
     if (reloading) return;
@@ -187,7 +187,7 @@ export default function GlobalError({
         autoRetryCount += 1;
         lastAutoRetryAt = Date.now();
       }
-      resetRef.current();
+      retryNow();
     }, delay);
 
     return () => {

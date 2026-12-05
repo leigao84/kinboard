@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -89,11 +89,11 @@ export default function Error({
     return delay === null ? null : Math.round(delay / 1000);
   });
 
-  // Held in a ref so the per-second countdown re-render can't restart the
+  // An effect event, so the per-second countdown re-render can't restart the
   // timer: if `reset` ever changed identity between renders, an effect that
-  // depended on it would reschedule every tick and never actually fire.
-  const resetRef = useRef(retry);
-  resetRef.current = retry;
+  // depended on it would reschedule every tick and never actually fire. The
+  // timer still calls the `retry` of the latest committed render.
+  const retryNow = useEffectEvent(() => retry());
 
   useEffect(() => {
     if (reloading) return;
@@ -113,7 +113,7 @@ export default function Error({
         autoRetryCount += 1;
         lastAutoRetryAt = Date.now();
       }
-      resetRef.current();
+      retryNow();
     }, delay);
 
     return () => {
