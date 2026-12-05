@@ -200,7 +200,7 @@ export {
 } from "@/lib/shopping-add";
 
 /** The store the Integration API writes through: the service role's client. */
-export function supabaseShoppingStore(db: ReturnType<typeof createAdminClient> = createAdminClient()): ShoppingStore {
+export function adminShoppingStore(db: ReturnType<typeof createAdminClient> = createAdminClient()): ShoppingStore {
   return shoppingStore(db);
 }
 
@@ -226,7 +226,7 @@ export async function addShoppingItemFromText(
     item.quantity = input.quantity.quantity;
     item.unit = input.quantity.unit;
   }
-  const store = deps.store ?? supabaseShoppingStore();
+  const store = deps.store ?? adminShoppingStore();
   const { outcomes, changed } = await addOrMergeShoppingItems(familyId, [{ ...item }], store);
   const outcome = outcomes[0];
   const bring = changed.length > 0 ? await pushToBring(familyId, changed[0], deps.bring) : "unchanged";

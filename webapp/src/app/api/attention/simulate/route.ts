@@ -45,10 +45,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   let familyId = body.family_id;
   if (!familyId) {
-    const { data } = await supabase.from("families").select("id").limit(2);
+    const { data } = await db.from("families").select("id").limit(2);
     const families = (data ?? []) as { id: string }[];
     // Guessing on a multi-family instance would silently answer about the
     // wrong household, which is worse than refusing.
@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
 
     // Stored per-family settings are used, so a simulation reflects the rules
     // this family actually has on. `rules` overrides them for a what-if.
-    const { data: stored } = await supabase
+    const { data: stored } = await db
       .from("context_rules")
       .select("rule_id, enabled, config")
       .eq("family_id", familyId);

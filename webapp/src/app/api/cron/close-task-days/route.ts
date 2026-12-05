@@ -35,8 +35,8 @@ export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
 
-  const supabase = createAdminClient();
-  const { data, error } = await supabase.rpc("close_todo_days", {
+  const db = createAdminClient();
+  const { data, error } = await db.rpc("close_todo_days", {
     p_fallback_tz: isValidTimeZone(process.env.TZ) ? process.env.TZ : null,
   });
 

@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  // Get Immich settings (with secrets merged in) from Supabase
+  // Get Immich settings (with secrets merged in) from the database
   const immichSettings = await getMergedSetting<ImmichSettings>(familyId, "immich");
 
   if (!immichSettings) {

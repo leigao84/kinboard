@@ -72,7 +72,7 @@ export async function syncCreatedCalendarEvent(
 
   try {
     if (mode === "google") {
-      const supabase = createAdminClient();
+      const db = createAdminClient();
       const auth = await getGoogleOAuth2Client(familyId);
       if (!auth) return { provider: "google", synced: false, reason: "google_not_connected" };
       const client = google.calendar({ version: "v3", auth: auth.oauth2Client });
@@ -88,7 +88,7 @@ export async function syncCreatedCalendarEvent(
         },
       });
       if (!data.id) return { provider: "google", synced: false, reason: "provider_no_id" };
-      const { error } = await supabase
+      const { error } = await db
         .from("events")
         .update({ google_event_id: data.id })
         .eq("id", event.id)

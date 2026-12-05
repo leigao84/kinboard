@@ -29,7 +29,7 @@ function isInvalidGrant(e: unknown): boolean {
 }
 
 async function getOAuth2Client(familyId: string) {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   const credentials = await getMergedSetting<GoogleCalendarSettings>(familyId, "google_calendar");
   if (!credentials?.access_token) {
@@ -66,7 +66,7 @@ async function getOAuth2Client(familyId: string) {
         needs_reauth: false,
       });
 
-      await supabase
+      await db
         .from("settings")
         .update({
           value: publicValue,
@@ -80,7 +80,7 @@ async function getOAuth2Client(familyId: string) {
       console.error("Token refresh failed:", refreshError);
       if (isInvalidGrant(refreshError)) {
         const { publicValue } = splitSecrets("google_calendar", { ...credentials, needs_reauth: true });
-        await supabase
+        await db
           .from("settings")
           .update({
             value: publicValue,
@@ -93,7 +93,7 @@ async function getOAuth2Client(familyId: string) {
     }
   }
 
-  return { oauth2Client, settings: credentials, supabase };
+  return { oauth2Client, settings: credentials, db };
 }
 
 // Every verb here reaches a family's connected Google account with the
@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { oauth2Client, settings, supabase } = result;
+  const { oauth2Client, settings, db } = result;
   const enabledCalendars = settings.enabled_calendars || [];
   const mappingRules = settings.mapping_rules || [];
 
@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
   // unticked its last calendar is exactly the one with events to remove.
   let reconciled;
   try {
-    reconciled = await reconcileGoogleCalendars(supabase, family_id, settings.enabled_calendars);
+    reconciled = await reconcileGoogleCalendars(db, family_id, settings.enabled_calendars);
   } catch (reconcileError) {
     console.error("Error reconciling Google calendars:", reconcileError);
     return NextResponse.json({ error: "Sync failed" }, { status: 500 });
@@ -160,7 +160,7 @@ export async function POST(request: NextRequest) {
     // looked up in this calendar only. This route used to carry a copy that
     // had fallen behind on all three.
     const result = await syncGoogleCalendarEvents({
-      supabase,
+      db,
       calendar,
       familyId: family_id,
       enabledCalendars,
@@ -175,7 +175,7 @@ export async function POST(request: NextRequest) {
       needs_reauth: false,
     });
 
-    await supabase
+    await db
       .from("settings")
       .update({
         value: lastSyncPublicValue,

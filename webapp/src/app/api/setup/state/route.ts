@@ -23,10 +23,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
    
-  const sb = supabase as any;
+  const sb = db as any;
 
   const [familyR, peopleR, calendarsR, settingsR] = await Promise.all([
     sb.from("families").select("setup_completed").eq("id", familyId).maybeSingle(),

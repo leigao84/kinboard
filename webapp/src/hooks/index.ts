@@ -42,7 +42,7 @@ export {
 // Realtime Hooks
 export { useRealtime, useRealtimeTable, useRealtimeSync } from "./use-realtime";
 
-// Supabase Query Hooks
+// Query hooks (use-queries.ts)
 export {
   queryKeys,
   useFamilyByJoinCode,

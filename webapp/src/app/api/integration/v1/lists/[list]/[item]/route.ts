@@ -62,7 +62,7 @@ export async function PATCH(
       return NextResponse.json({ error: "no such item", code: "not_found" }, { status: 404 });
     }
     const def = LISTS[list];
-    const supabase = createAdminClient({ actor: "integration" });
+    const db = createAdminClient({ actor: "integration" });
 
     let body: Record<string, unknown>;
     try {
@@ -96,7 +96,7 @@ export async function PATCH(
     // and either one needs the task to repeat once the patch is applied.
     if (list === "tasks") {
       try {
-        const turns = await taskTurnsPatch(supabase, context.familyId, item, body, extras.value.recurrence);
+        const turns = await taskTurnsPatch(db, context.familyId, item, body, extras.value.recurrence);
         if (!turns.ok) {
           if ("notFound" in turns) {
             return NextResponse.json({ error: "no such item", code: "not_found" }, { status: 404 });
@@ -125,7 +125,7 @@ export async function PATCH(
         // the same deleted_at filter everything else here uses, so a binned
         // task answers 404 rather than letting a status patch resurrect it.
         try {
-          const { data: taskRow, error: taskErr } = await (supabase as any)
+          const { data: taskRow, error: taskErr } = await (db as any)
             .from("todos")
             .select("recurrence, rotation_person_ids, track_completion")
             .eq("id", item)
@@ -205,7 +205,7 @@ export async function PATCH(
 
     if ("person_id" in body) {
       try {
-        const person = await familyPersonId(supabase, context.familyId, body.person_id);
+        const person = await familyPersonId(db, context.familyId, body.person_id);
         if (!person.ok) {
           return NextResponse.json({ error: person.error, code: "invalid_request" }, { status: 400 });
         }
@@ -224,7 +224,7 @@ export async function PATCH(
     }
 
     try {
-      let query = (supabase as any)
+      let query = (db as any)
         .from(def.table)
         .update(patch)
         .eq("id", item)
@@ -274,7 +274,7 @@ export async function DELETE(
     const def = LISTS[list];
 
     try {
-      const supabase = createAdminClient({ actor: "integration" });
+      const db = createAdminClient({ actor: "integration" });
       // Plain DELETE either way. For tasks the soft-delete trigger turns this
       // into a move to the recycle bin, which is exactly what deleting a task
       // in Tiedenwerk does — so removing one from Home Assistant is recoverable,
@@ -302,7 +302,7 @@ export async function DELETE(
         // "missing" and "already binned" into 404 — and the DELETE's own
         // success is judged only by the absence of an error, matching
         // notes/[id]/route.ts's DELETE.
-        const { data: existing, error: selectErr } = await (supabase as any)
+        const { data: existing, error: selectErr } = await (db as any)
           .from(def.table)
           .select("id")
           .eq("id", item)
@@ -319,7 +319,7 @@ export async function DELETE(
         // a stale re-check) could reach an already-binned row and purge it
         // for real, which the same trigger allows once deleted_at is already
         // set.
-        const { error: deleteErr } = await (supabase as any)
+        const { error: deleteErr } = await (db as any)
           .from(def.table)
           .delete()
           .eq("id", item)
@@ -334,7 +334,7 @@ export async function DELETE(
       // here the DELETE's own RETURNING does say whether a row went: an id
       // that matches nothing answers 404, as it does on every other item
       // route, rather than an `ok` for a delete that did nothing.
-      const { data, error } = await (supabase as any)
+      const { data, error } = await (db as any)
         .from(def.table)
         .delete()
         .eq("id", item)

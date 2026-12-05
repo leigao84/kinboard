@@ -363,7 +363,7 @@ test.describe("it is wired in where the maintainer ruled", () => {
   test("saving the ticked list reconciles right after the setting is written", () => {
     const s = src("src/app/api/google/calendars/route.ts");
     const save = s.indexOf("enabled_calendars,\n");
-    const reconcile = s.indexOf("reconcileGoogleCalendars(supabase, family_id, enabled_calendars)");
+    const reconcile = s.indexOf("reconcileGoogleCalendars(db, family_id, enabled_calendars)");
     expect(save, "the settings update is not where it was").toBeGreaterThan(0);
     expect(reconcile, "POST /api/google/calendars does not reconcile").toBeGreaterThan(save);
   });
@@ -382,7 +382,7 @@ test.describe("it is wired in where the maintainer ruled", () => {
   ] as const) {
     test(`${route} reconciles before its nothing-ticked early return`, () => {
       const s = src(route);
-      const reconcile = s.indexOf(`reconcileGoogleCalendars(supabase, ${family}, settings.enabled_calendars)`);
+      const reconcile = s.indexOf(`reconcileGoogleCalendars(db, ${family}, settings.enabled_calendars)`);
       const early = s.indexOf("if (enabledCalendars.length === 0)");
       expect(reconcile, "the sync does not reconcile").toBeGreaterThan(0);
       expect(early).toBeGreaterThan(0);

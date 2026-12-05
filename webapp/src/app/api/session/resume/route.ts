@@ -77,9 +77,9 @@ export async function POST(request: NextRequest) {
     return notRecognised();
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data: device, error: lookupError } = await supabase
+  const { data: device, error: lookupError } = await db
     .from("devices")
     // The whole row on both sides, because `useRestoreSession` writes this
     // response straight into the persisted family store and nothing ever
@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
 
   const userAgent = request.headers.get("user-agent") ?? null;
 
-  await supabase
+  await db
     .from("devices")
     .update({
       last_seen: new Date().toISOString(),

@@ -282,7 +282,7 @@ export default function ShoppingPage() {
     const category = suggestion.category || detectCategory(itemName);
 
     try {
-      // Add to Supabase with all suggestion details
+      // Add to the database with all suggestion details
       await createItem.mutateAsync({
         name: itemName,
         category: category,
@@ -396,7 +396,7 @@ export default function ShoppingPage() {
         }
       }
 
-      // Add to Supabase
+      // Add to the database
       await createItem.mutateAsync({
         name: itemName,
         category: category,
@@ -506,9 +506,9 @@ export default function ShoppingPage() {
           undoLabel: tCommon("undo"),
           errorMessage: tCommon("undoFailed"),
           onUndo: async () => {
-            const supabase = createClient();
+            const db = createClient();
 
-            const { error } = await supabase
+            const { error } = await db
               .from("shopping_items")
               .insert(itemSnapshot);
             if (error) throw error;

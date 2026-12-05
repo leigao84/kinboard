@@ -14,7 +14,7 @@ import { familyIdFrom, rowInFamily, accountInFamily } from "../src/lib/family-sc
  * that no dynamic route is missing the filter.
  */
 
-// --- a stand-in for the supabase client, recording what it was asked ---
+// --- a stand-in for the database client, recording what it was asked ---
 function fakeClient(rows: Record<string, Array<Record<string, unknown>>>) {
   const calls: Array<{ table: string; filters: Record<string, unknown> }> = [];
   const api = {

@@ -39,10 +39,10 @@ export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // Collect families that have at least one active push subscription
-  const { data: familySubs } = await supabase
+  const { data: familySubs } = await db
     .from("push_subscriptions")
     .select("family_id")
     .eq("is_active", true);
@@ -63,11 +63,11 @@ export async function POST(request: NextRequest) {
   for (const familyId of familyIds) {
     // process-notifications words the push itself again; the stored body was
     // German for everyone ("Beginnt um …") and is now the family's.
-    const { locale, intlLocale } = await getFamilyFormat(familyId, supabase);
+    const { locale, intlLocale } = await getFamilyFormat(familyId, db);
     const t = getPushTranslator(locale);
     // Read the family's configured reminder offset (take MAX across all device rows
     // to be conservative — every device gets a fair chance to receive the reminder).
-    const { data: prefsData } = await supabase
+    const { data: prefsData } = await db
       .from("notification_preferences")
       .select("calendar_reminders, default_event_reminder_minutes")
       .eq("family_id", familyId);
@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
     const rangeEnd = new Date(now.getTime() + windowMinEnd * 60 * 1000);
 
     // Fetch upcoming non-all-day events for this family within the window
-    const { data: eventsData, error: eventsError } = await supabase
+    const { data: eventsData, error: eventsError } = await db
       .from("events")
       .select("id, calendar_id, title, start_at, calendars!inner(family_id)")
       .eq("calendars.family_id", familyId)
@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
       // Idempotency: check for any scheduled_notifications row already enqueued
       // for this exact event occurrence (see doc comment above for why we don't
       // filter on processed = false here).
-      const { data: existing } = await supabase
+      const { data: existing } = await db
         .from("scheduled_notifications")
         .select("id")
         .eq("notification_type", "calendar_reminder")
@@ -157,7 +157,7 @@ export async function POST(request: NextRequest) {
 
       const timeStr = formatEventTime(event.start_at, intlLocale);
 
-      const { error: insertError } = await supabase
+      const { error: insertError } = await db
         .from("scheduled_notifications")
         .insert({
           family_id: familyId,

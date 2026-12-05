@@ -1,4 +1,4 @@
-import { serverSupabaseFetch, serverSupabaseUrl } from "@/lib/db/api-base";
+import { serverApiFetch, serverApiBase } from "@/lib/db/api-base";
 import { createPostgrestClient, type DbClient } from "@/lib/db/postgrest";
 import { serviceRoleKey } from "@/lib/env";
 
@@ -15,12 +15,12 @@ import { serviceRoleKey } from "@/lib/env";
 // (todo_actor() in migrations/066_todo_turns.sql). Without it a write
 // with this key is logged as the server's.
 export function createAdminClient(options?: { actor?: "integration" }): DbClient {
-  const supabaseUrl = serverSupabaseUrl();
+  const apiBase = serverApiBase();
   // KINBOARD_SERVICE_ROLE_KEY, then its older names, then derived (lib/env.ts).
   const key = serviceRoleKey();
 
-  return createPostgrestClient(supabaseUrl, key, {
-    fetch: serverSupabaseFetch(),
+  return createPostgrestClient(apiBase, key, {
+    fetch: serverApiFetch(),
     ...(options?.actor ? { headers: { "x-tiedenwerk-actor": options.actor } } : {}),
   });
 }

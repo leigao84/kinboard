@@ -83,9 +83,9 @@ export async function POST(request: NextRequest) {
     globalLimit.refund();
   };
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data: familyRow, error: familyError } = await supabase
+  const { data: familyRow, error: familyError } = await db
     .from("families")
     .select("*")
     .eq("join_code", joinCode)
@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
 
   // Re-joining from a device we already know keeps its row rather than
   // accumulating a new one per join.
-  const { data: existing } = await supabase
+  const { data: existing } = await db
     .from("devices")
     .select("*")
     .eq("family_id", family.id)
@@ -126,13 +126,13 @@ export async function POST(request: NextRequest) {
 
   if (existing) {
     const row = existing as { id: string } & Record<string, unknown>;
-    await supabase
+    await db
       .from("devices")
       .update({ last_seen: new Date().toISOString(), fingerprint: body.fingerprint ?? null })
       .eq("id", row.id);
     device = row;
   } else {
-    const { data: created, error: deviceError } = await supabase
+    const { data: created, error: deviceError } = await db
       .from("devices")
       .insert({
         family_id: family.id,

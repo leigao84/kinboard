@@ -48,10 +48,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "not authenticated" }, { status: 401 });
     }
 
-    const supabase = createAdminClient();
+    const db = createAdminClient();
 
     // Get all active subscriptions except sender
-    let query = supabase
+    let query = db
       .from("push_subscriptions")
       .select("*")
       .eq("family_id", familyId)
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check preferences
-    const { data: preferencesData } = await supabase
+    const { data: preferencesData } = await db
       .from("notification_preferences")
       .select("device_id, todo_collaborative, quiet_hours_enabled, quiet_hours_start, quiet_hours_end")
       .eq("family_id", familyId);
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
     );
 
     // Quiet hours on the family's clock (lib/notifications/delivery.ts).
-    const timeZone = await familyTimeZone(familyId, supabase);
+    const timeZone = await familyTimeZone(familyId, db);
     const currentTime = clockTime(new Date(), timeZone);
 
     const eligibleSubscriptions = subscriptions.filter((sub) => {
@@ -135,7 +135,7 @@ export async function POST(request: NextRequest) {
       url: "/todos",
     });
 
-    await deactivateGoneSubscriptions(supabase, result.deactivated, "SendTodo");
+    await deactivateGoneSubscriptions(db, result.deactivated, "SendTodo");
 
     return NextResponse.json({
       sent: result.sent,

@@ -30,8 +30,8 @@ export async function GET(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
 
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("settings")
     .select("value")
     .eq("family_id", auth.session.familyId)

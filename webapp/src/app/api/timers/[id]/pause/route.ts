@@ -29,12 +29,12 @@ export async function POST(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  if (!(await rowInFamily(supabase, "timers", id, familyId))) {
+  const db = createAdminClient();
+  if (!(await rowInFamily(db, "timers", id, familyId))) {
     return NextResponse.json({ error: "no such timer" }, { status: 404 });
   }
 
-  const { timer, error } = await pauseTimer(supabase, familyId, id);
+  const { timer, error } = await pauseTimer(db, familyId, id);
   if (error) {
     await logApiError("timers/pause", error);
     return apiError("could not pause the timer", "internal_error");

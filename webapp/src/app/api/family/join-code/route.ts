@@ -36,10 +36,10 @@ export async function POST(request: NextRequest) {
   const expiresAt = ttl === null ? null : new Date(Date.now() + ttl * 3600e3).toISOString();
 
   const familyId = auth.session.familyId;
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   for (let attempt = 0; attempt < 10; attempt++) {
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("families")
       .update({ join_code: generateJoinCode(), join_code_expires_at: expiresAt })
       .eq("id", familyId)

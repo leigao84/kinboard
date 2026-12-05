@@ -25,13 +25,13 @@ export async function PATCH(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  if (!(await rowInFamily(supabase, "timers", id, familyId))) {
+  const db = createAdminClient();
+  if (!(await rowInFamily(db, "timers", id, familyId))) {
     return NextResponse.json({ error: "no such timer" }, { status: 404 });
   }
 
   // Cancels the queued push, then stamps dismissed_at (lib/timers.ts).
-  const { data, error } = await dismissTimer(supabase, familyId, id);
+  const { data, error } = await dismissTimer(db, familyId, id);
 
   if (error) {
     await logApiError("timers/[id] PATCH", error);
@@ -56,12 +56,12 @@ export async function DELETE(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  if (!(await rowInFamily(supabase, "timers", id, familyId))) {
+  const db = createAdminClient();
+  if (!(await rowInFamily(db, "timers", id, familyId))) {
     return NextResponse.json({ error: "no such timer" }, { status: 404 });
   }
 
-  const { error } = await deleteTimer(supabase, familyId, id);
+  const { error } = await deleteTimer(db, familyId, id);
   if (error) {
     await logApiError("timers/[id] DELETE", error);
     return apiError("could not delete the timer", "internal_error");

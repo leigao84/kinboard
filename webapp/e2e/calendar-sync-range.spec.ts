@@ -115,7 +115,7 @@ test.describe("every sync caller passes the family's value", () => {
   test("lib/ics-sync.ts: the manual 'Sync now' path (syncFamilyIcsCalendars)", () => {
     const src = read("lib/ics-sync.ts");
     expect(src).toMatch(/import\s*\{\s*familyCalendarSyncFutureDays\s*\}\s*from\s*"@\/lib\/calendar-sync-range-server"/);
-    expect(src).toMatch(/const futureDays = await familyCalendarSyncFutureDays\(familyId, supabase\)/);
+    expect(src).toMatch(/const futureDays = await familyCalendarSyncFutureDays\(familyId, db\)/);
     // The *call site*, not the declaration below — an exact literal so a
     // regex this loose can't be satisfied by the function signature alone.
     expect(src).toMatch(/syncIcsCalendar\(cal\.id, cal\.ics_url, cal\.ics_etag, cal\.person_id, mappingRules, futureDays, people\)/);
@@ -128,7 +128,7 @@ test.describe("every sync caller passes the family's value", () => {
   test("app/api/cron/sync-ics/route.ts: the cross-family cron path", () => {
     const src = read("app/api/cron/sync-ics/route.ts");
     expect(src).toMatch(/import\s*\{\s*familyCalendarSyncFutureDays/);
-    expect(src).toMatch(/futureDaysByFamily\.set\(familyId, await familyCalendarSyncFutureDays\(familyId, supabase\)\)/);
+    expect(src).toMatch(/futureDaysByFamily\.set\(familyId, await familyCalendarSyncFutureDays\(familyId, db\)\)/);
     expect(src).toMatch(/syncIcsCalendar\(\s*[\s\S]*?futureDaysByFamily\.get\(cal\.family_id\)/);
   });
 
@@ -139,18 +139,18 @@ test.describe("every sync caller passes the family's value", () => {
     expect(src).toMatch(/fetchCaldavEvents\(client, calendar\.caldav_url, icsSyncWindow\(new Date\(\), futureDays\)\)/);
 
     // syncFamilyCaldavCalendars (one family, "Sync now")
-    expect(src).toMatch(/const futureDays = await familyCalendarSyncFutureDays\(familyId, supabase\)/);
+    expect(src).toMatch(/const futureDays = await familyCalendarSyncFutureDays\(familyId, db\)/);
     expect(src).toMatch(/syncCaldavCalendar\(cal, mappingRules, futureDays, people\)/);
 
     // syncAllCaldavCalendars (every family, cron)
-    expect(src).toMatch(/futureDaysByFamily\.set\(familyId, await familyCalendarSyncFutureDays\(familyId, supabase\)\)/);
+    expect(src).toMatch(/futureDaysByFamily\.set\(familyId, await familyCalendarSyncFutureDays\(familyId, db\)\)/);
     expect(src).toMatch(/syncCaldavCalendar\(\s*cal,\s*rulesByFamily\.get\(cal\.family_id\) \?\? \[\],\s*futureDaysByFamily\.get\(cal\.family_id\),\s*peopleByFamily\.get\(cal\.family_id\) \?\? \[\],?\s*\)/);
   });
 
   test("app/api/caldav/calendars/route.ts: the first sync a newly added calendar gets", () => {
     const src = read("app/api/caldav/calendars/route.ts");
     expect(src).toMatch(/import\s*\{\s*familyCalendarSyncFutureDays\s*\}\s*from\s*"@\/lib\/calendar-sync-range-server"/);
-    expect(src).toMatch(/syncCaldavCalendar\(\s*\{[\s\S]*?\},\s*await getMappingRules\(payload\.family_id\),\s*await familyCalendarSyncFutureDays\(payload\.family_id, supabase\),\s*await getFamilyPeople\(payload\.family_id\),?\s*\)/);
+    expect(src).toMatch(/syncCaldavCalendar\(\s*\{[\s\S]*?\},\s*await getMappingRules\(payload\.family_id\),\s*await familyCalendarSyncFutureDays\(payload\.family_id, db\),\s*await getFamilyPeople\(payload\.family_id\),?\s*\)/);
   });
 
   test("app/api/calendar/test-ics/route.ts: the connectivity test before adding a feed", () => {
@@ -169,7 +169,7 @@ test.describe("every sync caller passes the family's value", () => {
 });
 
 // The settings card is a client component: the module it imports must not
-// reach next/headers through the server Supabase client, or the production
+// reach next/headers through the server database client, or the production
 // build fails ("You're importing a module that depends on next/headers").
 test("the client-side half imports nothing server-only", () => {
   const src = readFileSync(join(__dirname, "../src/lib/calendar-sync-range.ts"), "utf8");

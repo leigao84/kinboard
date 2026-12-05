@@ -35,12 +35,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   let updated = 0;
   for (const item of items) {
     if (!item.id || typeof item.position !== "number") continue;
-    const { error } = await supabase
+    const { error } = await db
       .from("tickers")
       .update({ position: item.position })
       .eq("id", item.id)

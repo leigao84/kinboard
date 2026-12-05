@@ -35,10 +35,10 @@ export async function DELETE(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
    
-  const { data: row, error: readError } = await supabase
+  const { data: row, error: readError } = await db
     .from("family_photos")
     .select("id, storage_path, thumbnail_path")
     .eq("id", id)
@@ -63,7 +63,7 @@ export async function DELETE(
   }
 
    
-  const { error: deleteError } = await supabase
+  const { error: deleteError } = await db
     .from("family_photos")
     .delete()
     .eq("id", id)

@@ -63,8 +63,8 @@ export async function POST(request: NextRequest) {
     // never fail, even if familyId is stale (e.g. a device cookie surviving
     // a family deletion/reset). The family control reports its failure.
     try {
-      const supabase = createAdminClient();
-      const { count } = await supabase
+      const db = createAdminClient();
+      const { count } = await db
         .from("families")
         .select("id", { count: "exact", head: true })
         .eq("id", familyId);
@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
         // the family control always writes. Either way `written` is the rows
         // actually changed, so school holidays are only fetched again when
         // the family's language did change.
-        const { data: written, error } = await supabase
+        const { data: written, error } = await db
           .from("settings")
           .upsert(
             { family_id: familyId, key: SETTINGS_KEYS.locale, value: locale },

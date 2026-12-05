@@ -77,9 +77,9 @@ export async function findStoredResult(
   familyId: string,
   key: string,
 ): Promise<StoredResult | null> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("integration_idempotency")
     .select("status, response, request_hash")
     .eq("family_id", familyId)
@@ -106,9 +106,9 @@ export async function storeResult(params: {
   response: Record<string, unknown>;
 }): Promise<void> {
   try {
-    const supabase = createAdminClient();
+    const db = createAdminClient();
 
-    await supabase.from("integration_idempotency").insert({
+    await db.from("integration_idempotency").insert({
       family_id: params.familyId,
       idempotency_key: params.key,
       service: params.service,

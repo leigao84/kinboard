@@ -415,8 +415,8 @@ export async function getStoredSecrets(
   familyId: string,
   key: string
 ): Promise<JsonObject | null> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("integration_secrets")
     .select("value")
     .eq("family_id", familyId)
@@ -433,8 +433,8 @@ export async function getMergedSetting<T>(
   familyId: string,
   key: string
 ): Promise<T | null> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
@@ -472,10 +472,10 @@ export async function upsertSecrets(
   key: string,
   secretValue: JsonObject
 ): Promise<void> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const existing = (await getStoredSecrets(familyId, key)) ?? {};
   const merged = mergeStoredSecrets(key, existing, secretValue);
-  const { error } = await supabase.from("integration_secrets").upsert(
+  const { error } = await db.from("integration_secrets").upsert(
     {
       family_id: familyId,
       key,
@@ -488,8 +488,8 @@ export async function upsertSecrets(
 }
 
 export async function deleteSecrets(familyId: string, key: string): Promise<void> {
-  const supabase = createAdminClient();
-  const { error } = await supabase
+  const db = createAdminClient();
+  const { error } = await db
     .from("integration_secrets")
     .delete()
     .eq("family_id", familyId)

@@ -52,7 +52,7 @@ export interface GoogleEventsSyncResult {
 }
 
 export async function syncGoogleCalendarEvents(args: {
-  supabase: unknown;
+  db: unknown;
   calendar: GoogleCalendarReader;
   familyId: string;
   enabledCalendars: string[];
@@ -65,18 +65,18 @@ export async function syncGoogleCalendarEvents(args: {
   timeZone?: string;
 }): Promise<GoogleEventsSyncResult> {
   const { calendar, familyId, enabledCalendars, mappingRules, logTag } = args;
-  const supabase = args.supabase as any;
+  const db = args.db as any;
   const now = args.now ?? Date.now;
-  const timeZone = args.timeZone ?? (await familyTimeZone(familyId, supabase));
+  const timeZone = args.timeZone ?? (await familyTimeZone(familyId, db));
 
   // Get calendars from database
-  const { data: dbCalendars } = await supabase
+  const { data: dbCalendars } = await db
     .from("calendars")
     .select("id, google_calendar_id, person_id")
     .eq("family_id", familyId);
 
-  const familyPeople = await familyPersonIds(supabase, familyId);
-  const familyMembersList = await familyMembers(supabase, familyId);
+  const familyPeople = await familyPersonIds(db, familyId);
+  const familyMembersList = await familyMembers(db, familyId);
   const calendarPersonMap = new Map<string, CalendarInfo>();
   for (const cal of dbCalendars || []) {
     if (cal.google_calendar_id) {
@@ -133,7 +133,7 @@ export async function syncGoogleCalendarEvents(args: {
       let localCalendar = calendarPersonMap.get(googleCalendarId);
 
       if (!localCalendar) {
-        const { data: newCal, error: createError } = await supabase
+        const { data: newCal, error: createError } = await db
           .from("calendars")
           .insert({
             family_id: familyId,
@@ -152,7 +152,7 @@ export async function syncGoogleCalendarEvents(args: {
         localCalendar = { id: newCal.id, person_id: undefined };
         calendarPersonMap.set(googleCalendarId, localCalendar);
       } else {
-        await supabase
+        await db
           .from("calendars")
           .update({
             name: calInfo.summary || "Google Calendar",
@@ -174,7 +174,7 @@ export async function syncGoogleCalendarEvents(args: {
           // families matched the OTHER family's row and deleted it.
           // `.single()` also errors on more than one match, which the
           // caller read as "not found".
-          const { data: existingToDelete } = await supabase
+          const { data: existingToDelete } = await db
             .from("events")
             .select("id")
             .eq("google_event_id", event.id)
@@ -182,7 +182,7 @@ export async function syncGoogleCalendarEvents(args: {
             .maybeSingle();
 
           if (existingToDelete) {
-            await supabase.from("events").delete().eq("id", existingToDelete.id);
+            await db.from("events").delete().eq("id", existingToDelete.id);
             deleted++;
           }
           continue;
@@ -260,7 +260,7 @@ export async function syncGoogleCalendarEvents(args: {
           updated_at: new Date().toISOString(),
         };
 
-        const { data: existing } = await supabase
+        const { data: existing } = await db
           .from("events")
           .select(syncedColumns(eventData))
           .eq("google_event_id", event.id)
@@ -272,13 +272,13 @@ export async function syncGoogleCalendarEvents(args: {
         if (existing && !eventRowChanged(existing, eventData)) {
           unchanged++;
         } else if (existing) {
-          await supabase
+          await db
             .from("events")
             .update(eventData)
             .eq("id", existing.id);
           updated++;
         } else {
-          const { error: insertErr } = await supabase
+          const { error: insertErr } = await db
             .from("events")
             .insert(eventData);
           if (insertErr) {
@@ -319,7 +319,7 @@ export async function syncGoogleCalendarEvents(args: {
   // timeMin..timeMax were never fetched, so their absence says nothing.
   // ---------------------------------------------------------------------
   for (const fetch of prunableCalendars(fetches)) {
-    const { data: localEvents } = await supabase
+    const { data: localEvents } = await db
       .from("events")
       .select("id, google_event_id")
       .eq("calendar_id", fetch.calendarId)
@@ -335,7 +335,7 @@ export async function syncGoogleCalendarEvents(args: {
     // enough to be rejected.
     for (let i = 0; i < orphans.length; i += 100) {
       const chunk = orphans.slice(i, i + 100);
-      const { error: pruneError } = await supabase
+      const { error: pruneError } = await db
         .from("events")
         .delete()
         .in("id", chunk);

@@ -6,7 +6,7 @@ import { useFontStyle } from "@/hooks/use-font-style";
 import { useFestivalSync } from "@/hooks/use-festival";
 
 /**
- * Provider component that loads theme settings from Supabase
+ * Provider component that loads theme settings from the database
  * and applies the monthly theme CSS class to the document.
  *
  * This should be placed inside AuthGuard so it has access to family context.
@@ -21,7 +21,7 @@ export function ThemeSettingsProvider({ children }: { children: ReactNode }) {
   // wash's two colours and the dressing key off it.
   useFestivalSync();
 
-  // Per-device text scale (localStorage, not the Supabase theme blob — see
+  // Per-device text scale (localStorage, not the database theme blob — see
   // useTextScale). Applying via root font-size lets Tailwind's rem-based
   // scale propagate everywhere without per-component changes.
   const [textScale] = useTextScale();

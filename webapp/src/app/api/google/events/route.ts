@@ -156,11 +156,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // Get calendar's google_calendar_id — scoped to the caller's family, so a
   // calendar_id for someone else's calendar behaves exactly like a missing one.
-  const calendarData = await loadOwnedCalendar(supabase, family_id, calendar_id);
+  const calendarData = await loadOwnedCalendar(db, family_id, calendar_id);
 
   if (!calendarData?.google_calendar_id) {
     return NextResponse.json(
@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
     const calendar = google.calendar({ version: "v3", auth: result.oauth2Client });
     // The family's zone, not the server's: an all-day event's dates and a
     // timed event's zone are the family's (lib/google-event-times.ts).
-    const timeZone = await familyTimeZone(family_id, supabase);
+    const timeZone = await familyTimeZone(family_id, db);
 
     // Build event object for Google
     const googleEvent: {
@@ -208,9 +208,9 @@ export async function POST(request: NextRequest) {
     // is silently skipped rather than written to, the same as if it did not
     // exist.
     if (event_id && createdEvent.id) {
-      const owned = await loadOwnedEvent(supabase, family_id, event_id);
+      const owned = await loadOwnedEvent(db, family_id, event_id);
       if (owned) {
-        await supabase
+        await db
           .from("events")
           .update({ google_event_id: createdEvent.id })
           .eq("id", event_id);
@@ -257,12 +257,12 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // Get event with its calendar's google_calendar_id — scoped to the
   // caller's family, so an event_id for someone else's event responds
   // exactly as a missing one does, below.
-  const eventData = await loadOwnedEvent(supabase, family_id, event_id);
+  const eventData = await loadOwnedEvent(db, family_id, event_id);
 
   if (!eventData?.google_event_id) {
     return NextResponse.json(
@@ -281,7 +281,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const calendar = google.calendar({ version: "v3", auth: result.oauth2Client });
-    const timeZone = await familyTimeZone(family_id, supabase);
+    const timeZone = await familyTimeZone(family_id, db);
 
     // Build update object
     const googleEvent: {
@@ -347,12 +347,12 @@ export async function DELETE(request: NextRequest) {
     );
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // Get event with its calendar's google_calendar_id — scoped to the
   // caller's family. A foreign event_id is treated exactly like a missing
   // one: nothing to delete, never a reason to say more.
-  const eventData = await loadOwnedEvent(supabase, family_id, event_id);
+  const eventData = await loadOwnedEvent(db, family_id, event_id);
 
   if (!eventData?.google_event_id) {
     // Event not linked to Google, nothing to delete

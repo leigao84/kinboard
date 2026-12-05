@@ -106,14 +106,14 @@ export async function GET(request: NextRequest) {
       // Continue without email - not critical
     }
 
-    // Store tokens in Supabase settings
-    const supabase = createAdminClient();
+    // Store tokens in the settings table
+    const db = createAdminClient();
 
     // A reconnect keeps what the family chose -- ticked calendars, mapping
     // rules, auto-sync -- and replaces only the connection. Replacing the
     // whole setting made the first tick after a reconnect untick every other
     // calendar (lib/google-calendar-reconcile.ts).
-    const { data: existing, error: existingError } = await supabase
+    const { data: existing, error: existingError } = await db
       .from("settings")
       .select("value")
       .eq("family_id", familyId)
@@ -154,7 +154,7 @@ export async function GET(request: NextRequest) {
 
     // Upsert the google_calendar setting - use type assertion to bypass strict typing
 
-    const { error: upsertError } = await supabase
+    const { error: upsertError } = await db
       .from("settings")
       .upsert(
         {

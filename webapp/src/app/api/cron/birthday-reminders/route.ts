@@ -79,17 +79,17 @@ export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const now = new Date();
   // Each family's own zone (Settings → Language), else the server's.
   const zones = new Map<string, Promise<string>>();
   const zoneOf = (familyId: string) => {
     let zone = zones.get(familyId);
-    if (!zone) zones.set(familyId, (zone = familyTimeZone(familyId, supabase)));
+    if (!zone) zones.set(familyId, (zone = familyTimeZone(familyId, db)));
     return zone;
   };
 
-  const { data: birthdaysData, error: birthdaysError } = await supabase
+  const { data: birthdaysData, error: birthdaysError } = await db
     .from("birthdays")
     .select("id, family_id, name, date, notify_days_before")
     // The service role sees the recycle bin too; a binned birthday is gone.
@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
     // today's row was already processed must not double-send. A previous
     // year's row falls on a different calendar day so it never blocks this
     // year's reminder.
-    const { data: existingRows } = await supabase
+    const { data: existingRows } = await db
       .from("scheduled_notifications")
       .select("id, scheduled_for")
       .eq("notification_type", "birthday_reminder")
@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
-    const { error: insertError } = await supabase
+    const { error: insertError } = await db
       .from("scheduled_notifications")
       .insert({
         family_id: birthday.family_id,

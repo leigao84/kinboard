@@ -53,8 +53,8 @@ interface StoredItem {
 /** Per-family rule settings, defaulted by the rules themselves when absent. */
 async function loadRuleState(familyId: string): Promise<Record<string, FamilyRuleState>> {
   try {
-    const supabase = createAdminClient();
-    const { data } = await supabase
+    const db = createAdminClient();
+    const { data } = await db
       .from("context_rules")
       .select("rule_id, enabled, config")
       .eq("family_id", familyId);
@@ -79,7 +79,7 @@ export async function runAttentionForFamily(
   familyId: string,
   options: CollectOptions = {}
 ): Promise<RunResult> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const now = options.now ?? new Date();
 
   resetSignalCaches();
@@ -87,7 +87,7 @@ export async function runAttentionForFamily(
   const ruleState = await loadRuleState(familyId);
   const proposed = evaluate(signals, RULES, { ruleState });
 
-  const { data: existingRows } = await supabase
+  const { data: existingRows } = await db
     .from("attention_items")
     .select("id, item_key, state, snoozed_until")
     .eq("family_id", familyId)
@@ -123,7 +123,7 @@ export async function runAttentionForFamily(
       row.snoozed_until !== null &&
       new Date(row.snoozed_until) <= now;
 
-    await supabase
+    await db
       .from("attention_items")
       .update({
         title: item.title,
@@ -159,7 +159,7 @@ export async function runAttentionForFamily(
     // Fetched without a time bound and filtered below: a `once` rule's answer
     // holds for good, every other rule's for ANSWERED_LOOKBACK_MS. Keys carry
     // their day, so this stays a handful of rows.
-    const { data: answeredRows } = await supabase
+    const { data: answeredRows } = await db
       .from("attention_items")
       .select("item_key, rule_id, resolved_at")
       .eq("family_id", familyId)
@@ -180,7 +180,7 @@ export async function runAttentionForFamily(
   }
 
   if (fresh.length > 0) {
-    await supabase.from("attention_items").insert(
+    await db.from("attention_items").insert(
       fresh.map((item) => ({
         family_id: familyId,
         rule_id: item.ruleId,
@@ -208,7 +208,7 @@ export async function runAttentionForFamily(
     // Resolved, not deleted. "Three things you have already dealt with today"
     // is worth showing, and keeping the row also stops a flapping signal from
     // raising a brand-new item every few minutes.
-    await supabase
+    await db
       .from("attention_items")
       .update({ resolved_at: nowIso })
       .eq("family_id", familyId)
@@ -245,10 +245,10 @@ async function emitContextChange(
   timeZone: string
 ): Promise<void> {
   try {
-    const supabase = createAdminClient();
+    const db = createAdminClient();
     const context = resolveDayContext(now, timeZone);
 
-    const { data: last } = await supabase
+    const { data: last } = await db
       .from("domain_events")
       .select("payload")
       .eq("family_id", familyId)
@@ -260,7 +260,7 @@ async function emitContextChange(
     const previous = jsonObject(last?.payload)?.context ?? null;
     if (previous === context) return;
 
-    await supabase.from("domain_events").insert({
+    await db.from("domain_events").insert({
       family_id: familyId,
       event_type: CONTEXT_CHANGED,
       payload: { context, previous },

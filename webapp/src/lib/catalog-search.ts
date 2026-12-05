@@ -217,11 +217,11 @@ export async function searchCatalog({
   // 1. Search local catalog FIRST (family-specific custom items with images)
   if (familyId) {
     try {
-      const supabase = await createAdminClient();
+      const db = await createAdminClient();
 
       // Search family-specific and global items
        
-      const { data: localItems, error } = await supabase
+      const { data: localItems, error } = await db
         .from("item_catalog")
         .select("*")
         .or(`family_id.eq.${familyId},family_id.is.null`)

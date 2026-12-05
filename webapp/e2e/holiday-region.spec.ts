@@ -123,7 +123,7 @@ test("session/create goes through insertFamilyWithRegion and fails with it", () 
   // The route's behaviour against a real stack is holiday-region-live.spec.ts;
   // this keeps the wiring guarded where there is no stack.
   const route = codeOnly(readFileSync(join(process.cwd(), "src/app/api/session/create/route.ts"), "utf8"));
-  expect(route).toMatch(/const created = await insertFamilyWithRegion\(supabase, familyName\);\s*if \("error" in created\) \{\s*return NextResponse\.json\(\{ error: created\.error \}, \{ status: 500 \}\);/);
+  expect(route).toMatch(/const created = await insertFamilyWithRegion\(db, familyName\);\s*if \("error" in created\) \{\s*return NextResponse\.json\(\{ error: created\.error \}, \{ status: 500 \}\);/);
   expect(route).not.toMatch(/from\("families"\)\s*\.insert/);
 });
 

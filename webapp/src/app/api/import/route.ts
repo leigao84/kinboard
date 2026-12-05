@@ -459,8 +459,8 @@ export async function POST(request: NextRequest) {
   creaturesForOldBackup(payload.data);
   const detachedOccurrences = detachSeriesWithoutRow(payload.data);
 
-  const supabase = createAdminClient();
-  const db = supabase as any;
+  const client = createAdminClient();
+  const db = client as any;
 
   // ---- Step 2: build the old-id → new-id map -----------------------
   const newFamilyId = crypto.randomUUID();

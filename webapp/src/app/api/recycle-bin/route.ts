@@ -22,13 +22,13 @@ import {
 
 /** Resolve the ids of the rows in this family, for tables scoped one hop away. */
 async function idsInFamily(
-  supabase: ReturnType<typeof createAdminClient>,
+  db: ReturnType<typeof createAdminClient>,
   scope: string,
   familyId: string,
 ): Promise<string[] | null> {
   const [fk, parent] = scope.split(":");
   if (!parent) return null; // direct family_id, no lookup needed
-  const { data, error } = await (supabase as never as {
+  const { data, error } = await (db as never as {
     from: (t: string) => {
       select: (c: string) => { eq: (a: string, b: string) => Promise<{ data: { id: string }[] | null; error: unknown }> };
     };
@@ -53,18 +53,18 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const items: DeletedRow[] = [];
 
   for (const [table, cfg] of Object.entries(RECYCLABLE)) {
     const cols = ["id", "deleted_at", cfg.title, cfg.subtitle].filter(Boolean).join(",");
      
-    let q = (supabase as any).from(table).select(cols).not("deleted_at", "is", null);
+    let q = (db as any).from(table).select(cols).not("deleted_at", "is", null);
 
     if (cfg.scope === "family_id") {
       q = q.eq("family_id", familyId);
     } else {
-      const parentIds = await idsInFamily(supabase, cfg.scope, familyId);
+      const parentIds = await idsInFamily(db, cfg.scope, familyId);
       const fk = cfg.scope.split(":")[0];
       if (!parentIds || parentIds.length === 0) continue;
       q = q.in(fk, parentIds);
@@ -115,16 +115,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "id required" }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const cfg = RECYCLABLE[table];
 
   // The service role bypasses RLS, so ownership is checked here or nowhere.
    
-  const owner = (supabase as any).from(table).select("id").eq("id", id);
+  const owner = (db as any).from(table).select("id").eq("id", id);
   if (cfg.scope === "family_id") {
     owner.eq("family_id", familyId);
   } else {
-    const parentIds = await idsInFamily(supabase, cfg.scope, familyId);
+    const parentIds = await idsInFamily(db, cfg.scope, familyId);
     const fk = cfg.scope.split(":")[0];
     if (!parentIds || parentIds.length === 0) {
       return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -138,7 +138,7 @@ export async function POST(request: NextRequest) {
 
   if (action === "restore") {
      
-    const { error } = await (supabase as any).from(table).update({ deleted_at: null }).eq("id", id);
+    const { error } = await (db as any).from(table).update({ deleted_at: null }).eq("id", id);
     if (error) {
       return NextResponse.json({ error: "restore failed" }, { status: 500 });
     }
@@ -155,7 +155,7 @@ export async function POST(request: NextRequest) {
   // nothing complains. purge_deleted() sets kinboard.hard_delete for the whole
   // transaction, which is the only way every trigger stands down at once.
 
-  const { error } = await (supabase as any).rpc("purge_deleted", { p_table: table, p_id: id });
+  const { error } = await (db as any).rpc("purge_deleted", { p_table: table, p_id: id });
   if (error) {
     return NextResponse.json({ error: "purge failed" }, { status: 500 });
   }

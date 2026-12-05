@@ -31,8 +31,8 @@ export async function GET(request: NextRequest) {
     return new NextResponse("Not found", { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  const db = supabase as any;
+  const client = createAdminClient();
+  const db = client as any;
 
   const { data: family } = await db
     .from("families")
@@ -129,7 +129,7 @@ function timingSafeTokenEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-// Supabase selects cap at 1000 rows by default. Page through in fixed-size
+// PostgREST caps a select at 1000 rows by default. Page through in fixed-size
 // windows so large families' feeds export completely. Mirrors the helper
 // in src/app/api/export/route.ts.
 const PAGE_SIZE = 1000;

@@ -44,9 +44,9 @@ export async function GET(request: NextRequest) {
   const session = await requireSession(request);
   if (!session.ok) return session.response;
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("integration_tokens")
     .select("id, name, scopes, created_at, last_used_at, expires_at, revoked_at, oauth_client_id, trusted_at")
     .eq("family_id", session.session.familyId)
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   if (body.action === "revoke") {
     const id = typeof body.id === "string" ? body.id : null;
@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
 
     // Scoped by family as well as id: an id from another family must not be
     // revocable, and matching on both means a wrong id simply affects nothing.
-    const { error } = await supabase
+    const { error } = await db
       .from("integration_tokens")
       .update({ revoked_at: new Date().toISOString() })
       .eq("id", id)
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
 
   const { token, hash } = generateIntegrationToken();
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("integration_tokens")
     .insert({ family_id: familyId, name, token_hash: hash, scopes })
     .select("id, name, scopes, created_at, last_used_at, expires_at, revoked_at, oauth_client_id, trusted_at")

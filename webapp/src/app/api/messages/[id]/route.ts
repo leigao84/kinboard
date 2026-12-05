@@ -31,12 +31,12 @@ export async function GET(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  if (!(await rowInFamily(supabase, "messages", id, familyId))) {
+  const db = createAdminClient();
+  if (!(await rowInFamily(db, "messages", id, familyId))) {
     return NextResponse.json({ error: "no such message" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("messages")
     .select("*")
     .eq("id", id)
@@ -71,8 +71,8 @@ export async function PATCH(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  if (!(await rowInFamily(supabase, "messages", id, familyId))) {
+  const db = createAdminClient();
+  if (!(await rowInFamily(db, "messages", id, familyId))) {
     return NextResponse.json({ error: "no such message" }, { status: 404 });
   }
 
@@ -83,7 +83,7 @@ export async function PATCH(
     first. The update then matches no row, which is not an error — the second
     tapper gets the acknowledged message back, not a failure.
   */
-  const { error } = await supabase
+  const { error } = await db
     .from("messages")
     .update({
       acknowledged_at: new Date().toISOString(),
@@ -98,7 +98,7 @@ export async function PATCH(
     return apiError("could not mark the message as read", "internal_error");
   }
 
-  const { data, error: readError } = await supabase
+  const { data, error: readError } = await db
     .from("messages")
     .select("*")
     .eq("id", id)

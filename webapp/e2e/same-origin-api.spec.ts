@@ -7,7 +7,7 @@ import vm from "node:vm";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createPostgrestClient } from "../src/lib/db/postgrest";
-import { serverSupabaseFetch, serverSupabaseUrl } from "../src/lib/db/api-base";
+import { serverApiFetch, serverApiBase } from "../src/lib/db/api-base";
 import { absoluteStorageUrl, publicStorageUrl } from "../src/lib/db/public-url";
 import { postgrestFetch } from "../src/lib/rest-proxy";
 
@@ -44,9 +44,9 @@ test.describe("which API address the browser gets", () => {
 
 test.describe("server-side code goes straight to PostgREST", () => {
   test("POSTGREST_URL first; a pre-1.15 compose file's Kong address until it is updated", () => {
-    expect(serverSupabaseUrl({ POSTGREST_URL: "http://rest:3000/", SUPABASE_URL: "http://kong:8000" })).toBe("http://rest:3000");
-    expect(serverSupabaseUrl({ SUPABASE_URL: "http://kong:8000" })).toBe("http://kong:8000");
-    expect(() => serverSupabaseUrl({})).toThrow(/POSTGREST_URL is not set/);
+    expect(serverApiBase({ POSTGREST_URL: "http://rest:3000/", SUPABASE_URL: "http://kong:8000" })).toBe("http://rest:3000");
+    expect(serverApiBase({ SUPABASE_URL: "http://kong:8000" })).toBe("http://kong:8000");
+    expect(() => serverApiBase({})).toThrow(/POSTGREST_URL is not set/);
   });
 
   test("the /rest/v1 prefix supabase-js adds is stripped on the way to PostgREST", async () => {
@@ -73,7 +73,7 @@ test.describe("server-side code goes straight to PostgREST", () => {
 
   test("the server client uses it, through the one helper", () => {
     const server = readFileSync("src/lib/db/server.ts", "utf8");
-    expect(server.match(/serverSupabaseFetch\(\)/g)?.length).toBe(1);
+    expect(server.match(/serverApiFetch\(\)/g)?.length).toBe(1);
     expect(server).not.toContain("postgrestFetch(");
   });
 
@@ -96,7 +96,7 @@ test.describe("server-side code goes straight to PostgREST", () => {
     await new Promise<void>((done) => kong.listen(0, "127.0.0.1", done));
     const env = { SUPABASE_URL: `http://127.0.0.1:${(kong.address() as AddressInfo).port}` };
     try {
-      const db = createPostgrestClient(serverSupabaseUrl(env), "service-key", { fetch: serverSupabaseFetch(env) });
+      const db = createPostgrestClient(serverApiBase(env), "service-key", { fetch: serverApiFetch(env) });
       const { count, error } = await db.from("families").select("id", { count: "exact", head: true });
       expect(error).toBeNull();
       expect(count).toBe(3);

@@ -32,10 +32,10 @@ export interface IcsSyncResult {
 
 /** When the last full parse was, or null. Only a full parse writes it, never a 304. */
 async function lastFullReadAt(
-  supabase: any,
+  db: any,
   calendarId: string,
 ): Promise<string | null> {
-  const { data } = await supabase
+  const { data } = await db
     .from("calendars")
     .select("last_full_sync_at")
     .eq("id", calendarId)
@@ -52,7 +52,7 @@ export async function syncIcsCalendar(
   futureDays: number = ICS_WINDOW_FUTURE_DAYS,
   people: PersonNameCandidate[] = [],
 ): Promise<IcsSyncResult> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // Honour the stored ETag only if we've re-parsed this feed recently.
   //
@@ -67,7 +67,7 @@ export async function syncIcsCalendar(
   // 304 branch below bumps, it never got old enough to matter.
   const effectiveEtag = icsConditionalEtag(
     previousEtag,
-    await lastFullReadAt(supabase, calendarId),
+    await lastFullReadAt(db, calendarId),
     Date.now(),
   );
 
@@ -86,7 +86,7 @@ export async function syncIcsCalendar(
     // Server returned 304 — no parse needed, just bump last_synced_at.
     // Not last_full_sync_at: nothing was parsed, so the window did not move.
 
-    await supabase
+    await db
       .from("calendars")
       .update({ last_synced_at: now })
       .eq("id", calendarId);
@@ -126,7 +126,7 @@ export async function syncIcsCalendar(
     };
 
 
-    const { data: found } = await supabase
+    const { data: found } = await db
       .from("events")
       .select(syncedColumns(eventData))
       .eq("calendar_id", calendarId)
@@ -146,21 +146,21 @@ export async function syncIcsCalendar(
       // Identical: nothing written, nothing for open screens to refetch.
     } else if (existing) {
 
-      await supabase
+      await db
         .from("events")
         .update(eventData)
         .eq("id", existing.id);
       updated++;
     } else {
 
-      await supabase.from("events").insert(eventData);
+      await db.from("events").insert(eventData);
       created++;
     }
   }
 
   // Delete events present in the previous fetch but not the current one
 
-  const { data: existingIcsEvents } = await supabase
+  const { data: existingIcsEvents } = await db
     .from("events")
     .select("id, google_event_id")
     .eq("calendar_id", calendarId)
@@ -170,14 +170,14 @@ export async function syncIcsCalendar(
     // The prefix filter only returns rows that have an external id.
     if (!freshUids.has(row.google_event_id!)) {
 
-      await supabase.from("events").delete().eq("id", row.id);
+      await db.from("events").delete().eq("id", row.id);
       deleted++;
     }
   }
 
   // Persist updated ETag + last_synced_at, and that this was a full read
 
-  await supabase
+  await db
     .from("calendars")
     .update({
       ics_etag: fetchResult.etag,
@@ -206,10 +206,10 @@ export async function syncIcsCalendar(
  * the user-triggered "Sync now" button on /settings/ics.
  */
 export async function syncFamilyIcsCalendars(familyId: string) {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
 
-  const { data: icsCalendars, error } = await supabase
+  const { data: icsCalendars, error } = await db
     .from("calendars")
     .select("id, family_id, ics_url, ics_etag, person_id")
     .eq("family_id", familyId)
@@ -231,7 +231,7 @@ export async function syncFamilyIcsCalendars(familyId: string) {
   // Reuse the per-family mapping rules saved on the google_calendar
   // settings key (same conventions as the cron path).
 
-  const { data: settingsRow } = await supabase
+  const { data: settingsRow } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
@@ -241,8 +241,8 @@ export async function syncFamilyIcsCalendars(familyId: string) {
   // The Google settings page writes mapping_rules as PersonMappingRule[];
   // read back unvalidated, as before.
   const mappingRules = (jsonObject(settingsRow?.value)?.mapping_rules ?? []) as unknown as PersonMappingRule[];
-  const people = await familyMembers(supabase, familyId);
-  const futureDays = await familyCalendarSyncFutureDays(familyId, supabase);
+  const people = await familyMembers(db, familyId);
+  const futureDays = await familyCalendarSyncFutureDays(familyId, db);
 
   const results = await Promise.allSettled(
     icsCalendars.map(

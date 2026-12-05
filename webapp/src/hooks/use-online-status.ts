@@ -129,18 +129,18 @@ export function useIsOnline(): boolean {
 
 /**
  * Hook to check if we can make network requests
- * More aggressive - also checks if Supabase is reachable
+ * More aggressive - also checks if the server is reachable
  */
 export function useNetworkAvailable(): {
   isAvailable: boolean;
   checkNow: () => Promise<boolean>;
 } {
   const { isOnline } = useOnlineStatus();
-  const [isSupabaseReachable, setIsSupabaseReachable] = useState(true);
+  const [isServerReachable, setIsServerReachable] = useState(true);
 
   const checkNow = useCallback(async (): Promise<boolean> => {
     if (!isOnline) {
-      setIsSupabaseReachable(false);
+      setIsServerReachable(false);
       return false;
     }
 
@@ -156,16 +156,16 @@ export function useNetworkAvailable(): {
 
       clearTimeout(timeoutId);
       const reachable = response.ok;
-      setIsSupabaseReachable(reachable);
+      setIsServerReachable(reachable);
       return reachable;
     } catch {
-      setIsSupabaseReachable(false);
+      setIsServerReachable(false);
       return false;
     }
   }, [isOnline]);
 
   return {
-    isAvailable: isOnline && isSupabaseReachable,
+    isAvailable: isOnline && isServerReachable,
     checkNow,
   };
 }

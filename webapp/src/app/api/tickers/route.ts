@@ -23,9 +23,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("tickers")
     .select("*")
     .eq("family_id", familyId)
@@ -61,11 +61,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "unknown asset_type" }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // New rows go to the end of the position list. Read max(position) for
   // the family; default to -1 so first insert lands at 0.
-  const { data: maxRow } = await supabase
+  const { data: maxRow } = await db
     .from("tickers")
     .select("position")
     .eq("family_id", body.family_id)
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
 
   const nextPosition = (maxRow?.position ?? -1) + 1;
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("tickers")
     .insert({
       family_id: body.family_id,

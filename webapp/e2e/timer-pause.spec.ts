@@ -23,9 +23,9 @@ test("the migration adds the pause columns, idempotently", () => {
 for (const action of ["pause", "resume"] as const) {
   test(`POST /api/timers/{id}/${action} checks the session and the family before it ${action}s, and says 409 when it can't`, () => {
     const route = codeOnly(read(`src/app/api/timers/[id]/${action}/route.ts`));
-    const call = route.indexOf(`await ${action}Timer(supabase, familyId, id)`);
+    const call = route.indexOf(`await ${action}Timer(db, familyId, id)`);
     expect(call, `${action} route calls ${action}Timer`).toBeGreaterThan(-1);
-    for (const guard of ["requireSession(request)", "familyMatchesSession(auth.session, familyId)", 'rowInFamily(supabase, "timers", id, familyId)']) {
+    for (const guard of ["requireSession(request)", "familyMatchesSession(auth.session, familyId)", 'rowInFamily(db, "timers", id, familyId)']) {
       const at = route.indexOf(guard);
       expect(at, guard).toBeGreaterThan(-1);
       expect(at, `${guard} comes first`).toBeLessThan(call);

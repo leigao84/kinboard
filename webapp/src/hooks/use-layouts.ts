@@ -51,7 +51,7 @@ const LAYOUT_GC_MS = 24 * 3600_000;
 
 /** The family's layouts, oldest first. */
 export function useLayouts() {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
   const familyId = family?.id ?? "";
   return useQuery({
@@ -59,7 +59,7 @@ export function useLayouts() {
     enabled: !!familyId,
     gcTime: LAYOUT_GC_MS,
     queryFn: async (): Promise<Layout[]> => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("layouts" as never)
         .select("*")
         .eq("family_id", familyId)
@@ -93,7 +93,7 @@ export interface OwnDevice {
 }
 
 export function useOwnDeviceLayout() {
-  const supabase = createClient();
+  const db = createClient();
   const { family, device } = useFamilyStore();
   const familyId = family?.id ?? "";
   const deviceId = device?.id ?? "";
@@ -102,7 +102,7 @@ export function useOwnDeviceLayout() {
     enabled: !!familyId && !!deviceId,
     gcTime: LAYOUT_GC_MS,
     queryFn: async (): Promise<OwnDevice> => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("devices")
         .select("id, is_kiosk, layout_id, has_presence_sensor, display_policy")
         .eq("id", deviceId)

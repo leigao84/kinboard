@@ -91,7 +91,7 @@ export interface UpdateRecipeInput
 
 // Fetch all recipes for the family
 export function useRecipes(options?: { favorites?: boolean }) {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   const result = useQuery({
@@ -100,7 +100,7 @@ export function useRecipes(options?: { favorites?: boolean }) {
       : recipeQueryKeys.all(family?.id ?? ""),
     queryFn: async (): Promise<RecipeWithIngredients[]> => {
        
-      let query = supabase
+      let query = db
         .from("recipes")
         .select(
           `
@@ -129,7 +129,7 @@ export function useRecipes(options?: { favorites?: boolean }) {
 
 // Fetch a single recipe with all details
 export function useRecipe(recipeId: string | null) {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   const result = useQuery({
@@ -138,7 +138,7 @@ export function useRecipe(recipeId: string | null) {
       if (!recipeId) return null;
 
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("recipes")
         .select(
           `
@@ -162,7 +162,7 @@ export function useRecipe(recipeId: string | null) {
 
 // Search recipes
 export function useRecipeSearch(query: string) {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
@@ -171,7 +171,7 @@ export function useRecipeSearch(query: string) {
       if (!query || query.length < 2) return [];
 
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("recipes")
         .select("*")
         .eq("family_id", requireFamilyId(family))
@@ -188,14 +188,14 @@ export function useRecipeSearch(query: string) {
 
 // Fetch recipe tags
 export function useRecipeTags() {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: recipeQueryKeys.tags(family?.id ?? ""),
     queryFn: async (): Promise<RecipeTag[]> => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("recipe_tags")
         .select("*")
         .eq("family_id", requireFamilyId(family))
@@ -210,7 +210,7 @@ export function useRecipeTags() {
 
 // Create a new recipe
 export function useCreateRecipe() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -220,7 +220,7 @@ export function useCreateRecipe() {
 
       // Create the recipe
        
-      const { data: recipe, error: recipeError } = await supabase
+      const { data: recipe, error: recipeError } = await db
         .from("recipes")
         .insert({
           ...recipeData,
@@ -242,7 +242,7 @@ export function useCreateRecipe() {
         }));
 
          
-        const { error: ingredientsError } = await supabase
+        const { error: ingredientsError } = await db
           .from("recipe_ingredients")
           .insert(ingredientsWithRecipeId);
 
@@ -253,7 +253,7 @@ export function useCreateRecipe() {
       // missing: tag rows were created and then never linked, so a recipe
       // never had a tag and the filter on the recipes page returned nothing.
       if (tags && tags.length > 0) {
-        await syncRecipeTags(supabase, requireFamilyId(family), recipe.id, tags);
+        await syncRecipeTags(db, requireFamilyId(family), recipe.id, tags);
       }
 
       return recipe as Recipe;
@@ -271,7 +271,7 @@ export function useCreateRecipe() {
 
 // Update a recipe
 export function useUpdateRecipe() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -290,7 +290,7 @@ export function useUpdateRecipe() {
 
       // Update the recipe
        
-      const { data: recipe, error: recipeError } = await supabase
+      const { data: recipe, error: recipeError } = await db
         .from("recipes")
         .update(updateData)
         .eq("id", id)
@@ -304,7 +304,7 @@ export function useUpdateRecipe() {
       if (ingredients !== undefined) {
         // Delete existing ingredients
          
-        const { error: deleteError } = await supabase
+        const { error: deleteError } = await db
           .from("recipe_ingredients")
           .delete()
           .eq("recipe_id", id);
@@ -319,7 +319,7 @@ export function useUpdateRecipe() {
           }));
 
            
-          const { error: insertError } = await supabase
+          const { error: insertError } = await db
             .from("recipe_ingredients")
             .insert(ingredientsWithRecipeId);
           if (insertError) throw insertError;
@@ -330,7 +330,7 @@ export function useUpdateRecipe() {
       // input and never used. `undefined` still means "leave them alone", so
       // callers that don't touch tags are unaffected.
       if (tags !== undefined) {
-        await syncRecipeTags(supabase, requireFamilyId(family), id, tags);
+        await syncRecipeTags(db, requireFamilyId(family), id, tags);
       }
 
       return recipe as Recipe;
@@ -351,7 +351,7 @@ export function useUpdateRecipe() {
 
 // Toggle recipe favorite status
 export function useToggleRecipeFavorite() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -364,7 +364,7 @@ export function useToggleRecipeFavorite() {
       is_favorite: boolean;
     }): Promise<Recipe> => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("recipes")
         .update({ is_favorite, updated_at: new Date().toISOString() })
         .eq("id", id)
@@ -388,14 +388,14 @@ export function useToggleRecipeFavorite() {
 
 // Delete a recipe
 export function useDeleteRecipe() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async (id: string): Promise<void> => {
        
-      const { error } = await supabase
+      const { error } = await db
         .from("recipes")
         .delete()
         .eq("id", id)
@@ -413,7 +413,7 @@ export function useDeleteRecipe() {
 
 // Add recipe ingredients to shopping list
 export function useAddRecipeToShoppingList() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family, device } = useFamilyStore();
 
@@ -429,7 +429,7 @@ export function useAddRecipeToShoppingList() {
     }): Promise<void> => {
       // Fetch the recipe with ingredients
        
-      const { data: recipe, error: recipeError } = await supabase
+      const { data: recipe, error: recipeError } = await db
         .from("recipes")
         .select(
           `
@@ -504,7 +504,7 @@ export function useAddRecipeToShoppingList() {
       // Merged into what is already on the list (unticked), not inserted next
       // to it: milk for two recipes, or a recipe added twice, stays one milk
       // with the amounts added up — the rules the assistants' adds follow.
-      await addOrMergeShoppingItems(requireFamilyId(family), shoppingItems, shoppingStore(supabase));
+      await addOrMergeShoppingItems(requireFamilyId(family), shoppingItems, shoppingStore(db));
 
     },
     onSuccess: () => {
@@ -540,7 +540,7 @@ export interface ParsedRecipe {
 
 // Import recipe from URL and save to database
 export function useImportRecipe() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -574,7 +574,7 @@ export function useImportRecipe() {
       };
       const recipe = await saveImportedRecipe<Recipe, ParsedIngredientRow>(parsed.ingredients ?? [], {
         insertRecipe: async () => {
-          const { data, error } = await supabase
+          const { data, error } = await db
             .from("recipes")
             .insert({
               family_id: familyId,
@@ -597,7 +597,7 @@ export function useImportRecipe() {
           return data as Recipe;
         },
         insertIngredients: async (recipeId, rows) => {
-          const { error } = await supabase
+          const { error } = await db
             .from("recipe_ingredients")
             .insert(
               rows.map((ing) => ({
@@ -615,7 +615,7 @@ export function useImportRecipe() {
         discardRecipe: async (recipeId) => {
           // A delete only moves a recipe to the recycle bin; the purge
           // removes it for good, which only works once it is in the bin.
-          const { error } = await supabase
+          const { error } = await db
             .from("recipes")
             .delete()
             .eq("id", recipeId)
@@ -664,7 +664,7 @@ export function useParseRecipeUrl() {
 
 // Create a recipe tag
 export function useCreateRecipeTag() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -677,7 +677,7 @@ export function useCreateRecipeTag() {
       color?: string;
     }): Promise<RecipeTag> => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("recipe_tags")
         .insert({
           family_id: requireFamilyId(family),
@@ -700,14 +700,14 @@ export function useCreateRecipeTag() {
 
 // Delete a recipe tag
 export function useDeleteRecipeTag() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async (id: string): Promise<void> => {
        
-      const { error } = await supabase
+      const { error } = await db
         .from("recipe_tags")
         .delete()
         .eq("id", id)

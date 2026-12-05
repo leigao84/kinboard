@@ -337,7 +337,7 @@ export default function CalendarPage() {
     [dateRange.start, dateRange.end, familyTime],
   );
 
-  // Fetch data from Supabase
+  // Fetch data from the database
   const { data: eventsData, isLoading: loadingEvents, error: eventsError, refetch: refetchEvents } = useEvents(fetchRange.start, fetchRange.end);
   // Deep-link resolve: the linked event may fall outside the current view's
   // date range, so it's fetched by id directly.
@@ -747,11 +747,11 @@ export default function CalendarPage() {
           undoLabel: tCommon("undo"),
           errorMessage: tCommon("undoFailed"),
           onUndo: async () => {
-            const supabase = createClient();
+            const db = createClient();
             // useDeleteEvent already deleted the Google-side copy before the
             // local delete — undo can only restore the local row, so the
             // Google link is nulled to avoid pointing at a deleted event.
-            const { error } = await supabase
+            const { error } = await db
               .from("events")
               .insert({ ...eventSnapshot, google_event_id: null });
             if (error) throw error;

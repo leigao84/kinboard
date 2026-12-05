@@ -79,7 +79,7 @@ export function familyIdFrom(request: NextRequest, body?: unknown): string | nul
 export async function rowInFamily(
   // The admin client is deliberately untyped in this codebase; keeping the
   // loose type local rather than spreading it through every caller.
-  supabase: any,
+  db: any,
   table: ScopedTable,
   id: string,
   familyId: string,
@@ -88,7 +88,7 @@ export async function rowInFamily(
   const scope = SCOPE[table];
 
   if ("column" in scope) {
-    const { data } = await supabase
+    const { data } = await db
       .from(table)
       .select("id")
       .eq("id", id)
@@ -98,24 +98,24 @@ export async function rowInFamily(
   }
 
   // One hop: find the row's account, then check that account's family.
-  const { data: row } = await supabase
+  const { data: row } = await db
     .from(table)
     .select("account_id")
     .eq("id", id)
     .maybeSingle();
   if (!row?.account_id) return false;
 
-  return accountInFamily(supabase, row.account_id, familyId);
+  return accountInFamily(db, row.account_id, familyId);
 }
 
 /** True when a pocket-money account belongs to that family. */
 export async function accountInFamily(
-  supabase: any,
+  db: any,
   accountId: string,
   familyId: string,
 ): Promise<boolean> {
   if (!accountId || !familyId) return false;
-  const { data } = await supabase
+  const { data } = await db
     .from("pocket_money_accounts")
     .select("id")
     .eq("id", accountId)

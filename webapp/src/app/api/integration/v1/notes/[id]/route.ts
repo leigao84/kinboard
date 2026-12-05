@@ -73,13 +73,13 @@ export async function PATCH(
     }
 
     try {
-      const supabase = createAdminClient();
+      const db = createAdminClient();
 
       // A drawn note has no text to edit (notePatchRefusal), so a patch with
       // `content` looks at the note's kind first. A missing or binned note
       // still answers 404, below or here.
       if ("content" in result.patch) {
-        const { data: current, error: readErr } = await supabase
+        const { data: current, error: readErr } = await db
           .from("notes")
           .select("kind")
           .eq("id", id)
@@ -96,7 +96,7 @@ export async function PATCH(
         }
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("notes")
         .update(result.patch)
         .eq("id", id)
@@ -131,12 +131,12 @@ export async function DELETE(
     }
 
     try {
-      const supabase = createAdminClient();
+      const db = createAdminClient();
 
       // See the file-level note: a DELETE's own RETURNING clause cannot
       // distinguish "soft-deleted successfully" from "matched nothing", so
       // existence is confirmed here first.
-      const { data: existing, error: selectErr } = await supabase
+      const { data: existing, error: selectErr } = await db
         .from("notes")
         .select("id")
         .eq("id", id)
@@ -148,7 +148,7 @@ export async function DELETE(
         return NextResponse.json({ error: "no such note", code: "not_found" }, { status: 404 });
       }
 
-      const { error: deleteErr } = await supabase
+      const { error: deleteErr } = await db
         .from("notes")
         .delete()
         .eq("id", id)

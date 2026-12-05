@@ -32,10 +32,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "not authenticated" }, { status: 401 });
     }
 
-    const supabase = createAdminClient();
+    const db = createAdminClient();
 
     // Get the most recent active subscription for this device
-    const { data: subscriptions, error: subError } = await supabase
+    const { data: subscriptions, error: subError } = await db
       .from("push_subscriptions")
       .select("*")
       .eq("device_id", deviceId)
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
 
     // In the language the family's pushes come in, else this device's
     // (RFC-015 §4.1). It was German for everyone.
-    const t = getPushTranslator(await requestServerLocale(request, familyId, supabase));
+    const t = getPushTranslator(await requestServerLocale(request, familyId, db));
 
     // Send actual push notification via web-push
     const result = await sendPushNotification(subscription as DatabaseSubscription, {
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
       console.log("[SendTest] Deactivating stale subscription for device:", deviceId);
        
       const sub = subscription as any;
-      await supabase
+      await db
         .from("push_subscriptions")
         .update({ is_active: false })
         .eq("id", sub.id);

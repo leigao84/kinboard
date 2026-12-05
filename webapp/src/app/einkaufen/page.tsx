@@ -312,9 +312,9 @@ export default function EinkaufenPage() {
             if (wasServerBacked && wasOnlineAtDelete) {
               // Deleted online, row existed on the server — re-insert under
               // the original id (Task C3 pattern).
-              const supabase = createClient();
+              const db = createClient();
 
-              const { error } = await supabase
+              const { error } = await db
                 .from("shopping_items")
                 .insert(itemSnapshot);
               if (error) throw error;

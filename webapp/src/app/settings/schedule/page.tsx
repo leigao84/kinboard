@@ -357,7 +357,7 @@ export default function ScheduleSettingsPage() {
     return format(day, "EEEE", { locale: dateLocale });
   };
 
-  // Fetch people (only children) and subjects from Supabase
+  // Fetch people (only children) and subjects from the database
   const { data: allPeople = [], isLoading: peopleLoading, error: peopleError, refetch: refetchPeople } = usePeople();
   const { data: subjects = [], isLoading: subjectsLoading, error: subjectsError, refetch: refetchSubjects } = useSubjects();
   const createSubject = useCreateSubject();

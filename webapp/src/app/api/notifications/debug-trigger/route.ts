@@ -32,10 +32,10 @@ export async function GET(request: NextRequest) {
   }
 
    
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // Get pending notifications
-  const { data: pending } = await supabase
+  const { data: pending } = await db
     .from("scheduled_notifications")
     .select("id, notification_type, title, body, processed, scheduled_for, created_at")
     .eq("family_id", familyId)
@@ -43,13 +43,13 @@ export async function GET(request: NextRequest) {
     .limit(20);
 
   // Get active subscriptions
-  const { data: subs } = await supabase
+  const { data: subs } = await db
     .from("push_subscriptions")
     .select("id, device_id, is_active, user_agent, created_at")
     .eq("family_id", familyId);
 
   // Get notification preferences
-  const { data: prefs } = await supabase
+  const { data: prefs } = await db
     .from("notification_preferences")
     .select("device_id, shopping_collaborative, todo_collaborative, todo_reminders, quiet_hours_enabled, quiet_hours_start, quiet_hours_end")
     .eq("family_id", familyId);
@@ -91,12 +91,12 @@ export async function POST(request: NextRequest) {
     }
 
      
-    const supabase = createAdminClient();
+    const db = createAdminClient();
 
     switch (action) {
       case "process": {
         // Process pending notifications for this family
-        const { data: pending } = await supabase
+        const { data: pending } = await db
           .from("scheduled_notifications")
           .select("*")
           .eq("family_id", familyId)
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Get subscriptions
-        const { data: subsData } = await supabase
+        const { data: subsData } = await db
           .from("push_subscriptions")
           .select("*")
           .eq("family_id", familyId)
@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
 
         if (subscriptions.length === 0) {
           // Mark as processed since no one to send to
-          await supabase
+          await db
             .from("scheduled_notifications")
             .update({ processed: true })
             .in("id", pending.map((n: { id: string }) => n.id));
@@ -139,12 +139,12 @@ export async function POST(request: NextRequest) {
             url: notif.notification_type.startsWith("todo") ? "/todos" : "/einkaufen",
           });
           totalSent += result.sent;
-          await deactivateGoneSubscriptions(supabase, result.deactivated, "debug-trigger");
+          await deactivateGoneSubscriptions(db, result.deactivated, "debug-trigger");
         }
 
         // Mark as processed
          
-        await supabase
+        await db
           .from("scheduled_notifications")
           .update({ processed: true })
           .in("id", pending.map((n: { id: string }) => n.id));
@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Get subscriptions (optionally filter to a specific device)
-        let query = supabase
+        let query = db
           .from("push_subscriptions")
           .select("*")
           .eq("family_id", familyId)
@@ -184,7 +184,7 @@ export async function POST(request: NextRequest) {
           tag: "debug-test",
           url: "/settings/notifications",
         });
-        await deactivateGoneSubscriptions(supabase, result.deactivated, "debug-trigger");
+        await deactivateGoneSubscriptions(db, result.deactivated, "debug-trigger");
 
         return NextResponse.json({
           message: "Test notification sent",
@@ -197,8 +197,8 @@ export async function POST(request: NextRequest) {
       case "insert-test": {
         // Insert a test notification into the queue (will be picked up by cron),
         // its item named in the family's language like the push that renders it.
-        const itemName = getPushTranslator(await getFamilyLocale(familyId, supabase))("debugItemName");
-        const { data: inserted, error: insertError } = await supabase
+        const itemName = getPushTranslator(await getFamilyLocale(familyId, db))("debugItemName");
+        const { data: inserted, error: insertError } = await db
           .from("scheduled_notifications")
           .insert({
             family_id: familyId,

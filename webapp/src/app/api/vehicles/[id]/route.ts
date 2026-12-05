@@ -25,9 +25,9 @@ export async function GET(
   if (!familyMatchesSession(auth.session, familyId)) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("vehicles")
     .select("*")
     .eq("id", id)
@@ -73,14 +73,14 @@ export async function PATCH(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  if (!(await rowInFamily(supabase, "vehicles", id, familyId))) {
+  const db = createAdminClient();
+  if (!(await rowInFamily(db, "vehicles", id, familyId))) {
     // Same 404 for "not yours" as for "doesn't exist", so ids can't be
     // enumerated by watching the status code.
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("vehicles")
     .update(update)
     .eq("id", id)
@@ -113,9 +113,9 @@ export async function DELETE(
   if (!familyMatchesSession(auth.session, familyId)) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { error } = await supabase
+  const { error } = await db
     .from("vehicles")
     .delete()
     .eq("id", id)

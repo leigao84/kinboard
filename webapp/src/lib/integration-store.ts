@@ -52,9 +52,9 @@ export class TokenLookupUnavailable extends Error {
 }
 
 export async function findTokenByHash(hash: string): Promise<StoredToken | null> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("integration_tokens")
     .select("id, family_id, name, scopes, token_hash, expires_at, revoked_at, last_used_at, oauth_client_id, resource")
     .eq("token_hash", hash)
@@ -86,9 +86,9 @@ export async function touchToken(token: StoredToken, now: Date = new Date()): Pr
   if (!shouldRefreshLastUsed(token.last_used_at, now)) return;
 
   try {
-    const supabase = createAdminClient();
+    const db = createAdminClient();
 
-    await supabase
+    await db
       .from("integration_tokens")
       .update({ last_used_at: now.toISOString() })
       .eq("id", token.id);
@@ -118,9 +118,9 @@ export async function readEventsAfter(
   afterId: number | null,
   limit: number,
 ): Promise<StoredEvent[]> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  let query = supabase
+  let query = db
     .from("domain_events")
     .select("id, event_type, payload_version, payload, actor_id, source, occurred_at")
     .eq("family_id", familyId)
@@ -144,9 +144,9 @@ export async function readEventsAfter(
  * happened.
  */
 export async function currentEventCursor(familyId: string): Promise<number> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("domain_events")
     .select("id")
     .eq("family_id", familyId)

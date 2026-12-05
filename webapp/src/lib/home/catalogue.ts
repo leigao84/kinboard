@@ -58,8 +58,8 @@ export function toCatalogueEntities(rows: unknown, familyId: string): CatalogueE
 
 /** This family's catalogue entities, in display order. Throws `CatalogueUnavailable`. */
 export async function catalogueEntities(familyId: string): Promise<CatalogueEntity[]> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase
+  const db = createAdminClient();
+  const { data, error } = await db
     .from("catalogue_items")
     .select(COLUMNS)
     .eq("family_id", familyId)
@@ -73,8 +73,8 @@ export async function catalogueEntities(familyId: string): Promise<CatalogueEnti
 
 /** One entity of this family's catalogue, or null. Throws `CatalogueUnavailable`. */
 export async function catalogueEntity(familyId: string, entityId: string): Promise<CatalogueEntity | null> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase
+  const db = createAdminClient();
+  const { data, error } = await db
     .from("catalogue_items")
     .select(COLUMNS)
     .eq("family_id", familyId)

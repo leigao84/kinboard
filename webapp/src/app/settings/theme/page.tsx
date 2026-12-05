@@ -90,7 +90,7 @@ const PALETTES: { id: Palette; light: Swatch; dark: Swatch }[] = [
   },
 ];
 
-// Per-device text scale (localStorage, not the Supabase theme blob above —
+// Per-device text scale (localStorage, not the database theme blob above —
 // see useTextScale). A wall kiosk and a phone need different sizes.
 const TEXT_SCALES: { value: TextScale; labelKey: string }[] = [
   { value: 1, labelKey: "textScaleNormal" },
@@ -125,7 +125,7 @@ export default function ThemeSettingsPage() {
     return format(date, full ? "MMMM" : "MMM", { locale: dateLocale });
   };
 
-  // Load settings from Supabase
+  // Load settings from the database
   const { data: settings, isLoading } = useSetting<ThemeSettings>("theme", DEFAULT_SETTINGS);
   const updateSetting = useUpdateSetting<ThemeSettings>();
 
@@ -145,7 +145,7 @@ export default function ThemeSettingsPage() {
   const fontStyleCjk = fontStyleCjkOf(fontStyleCjkSettings);
   const isZh = locale === "zh";
 
-  // Per-device text scale — localStorage, not the Supabase settings above.
+  // Per-device text scale — localStorage, not the database settings above.
   const [textScale, setTextScale] = useTextScale();
   // Per-device animations (lib/motion.ts) — a Pi on the wall turns them off
   // without taking them from everyone's phone.

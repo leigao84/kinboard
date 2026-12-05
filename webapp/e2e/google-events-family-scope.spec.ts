@@ -32,7 +32,7 @@ import { loadOwnedCalendar, loadOwnedEvent } from "../src/lib/family-event-scope
  * pattern-matching the route's source.
  */
 
-// --- a stand-in for the supabase client, recording what it was asked ---
+// --- a stand-in for the database client, recording what it was asked ---
 function fakeClient(rows: Record<string, Array<Record<string, unknown>>>) {
   const calls: Array<{ table: string; filters: Record<string, unknown> }> = [];
   const api = {
@@ -152,12 +152,12 @@ test("the route resolves every request-supplied id through the ownership helpers
   expect(source).toContain('import { loadOwnedCalendar, loadOwnedEvent } from "@/lib/family-event-scope"');
 
   // POST creates on a calendar_id, and writes back onto an event_id.
-  expect(source).toContain("loadOwnedCalendar(supabase, family_id, calendar_id)");
-  expect(source).toContain("loadOwnedEvent(supabase, family_id, event_id)");
+  expect(source).toContain("loadOwnedCalendar(db, family_id, calendar_id)");
+  expect(source).toContain("loadOwnedEvent(db, family_id, event_id)");
 
   // PATCH and DELETE both read an event_id. Both call sites must resolve
   // through the helper — count them rather than trusting one occurrence.
-  const eventLookups = source.split("loadOwnedEvent(supabase, family_id, event_id)").length - 1;
+  const eventLookups = source.split("loadOwnedEvent(db, family_id, event_id)").length - 1;
   expect(eventLookups).toBeGreaterThanOrEqual(3); // POST's write-back, PATCH, DELETE
 
   // The only remaining raw `.eq("id", event_id)` is POST's write-back
@@ -166,7 +166,7 @@ test("the route resolves every request-supplied id through the ownership helpers
   // second, unguarded lookup. Pin that down directly: the write-back must
   // be inside the `if (owned)` branch that check returns.
   const writeBack = source.slice(source.indexOf("Update local event with google_event_id"));
-  expect(writeBack.indexOf("loadOwnedEvent(supabase, family_id, event_id)")).toBeLessThan(
+  expect(writeBack.indexOf("loadOwnedEvent(db, family_id, event_id)")).toBeLessThan(
     writeBack.indexOf('.eq("id", event_id)'),
   );
   expect(writeBack.slice(0, writeBack.indexOf('.eq("id", event_id)'))).toContain("if (owned)");

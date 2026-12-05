@@ -295,7 +295,7 @@ test.describe("person_id names a person of this family", () => {
   test("both routes check the person before writing the row", () => {
     const read = (...p: string[]) => codeOnly(readFileSync(join(__dirname, "..", "src", "app", "api", "integration", "v1", "calendar", "events", ...p), "utf8"));
     const post = read("route.ts");
-    const check = post.indexOf("familyPersonId(supabase, context.familyId, event.personId)");
+    const check = post.indexOf("familyPersonId(db, context.familyId, event.personId)");
     expect(check).toBeGreaterThan(-1);
     expect(check).toBeLessThan(post.indexOf(".insert("));
     const patch = read("[id]", "route.ts");

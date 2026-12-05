@@ -293,7 +293,7 @@ export interface EnergyConfig {
 import type { TeslaConfig as _TeslaConfig } from "@/plugins/vehicles/drivers/tesla";
 export type TeslaConfig = _TeslaConfig;
 
-// Settings stored in Supabase
+// Settings stored in the database
 export interface HomeAssistantSettings {
   url: string;
   access_token: string;

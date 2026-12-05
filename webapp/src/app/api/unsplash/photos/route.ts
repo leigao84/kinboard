@@ -119,7 +119,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  // Get Unsplash settings (with secrets merged in) from Supabase
+  // Get Unsplash settings (with secrets merged in) from the database
   const unsplashSettings = await getMergedSetting<UnsplashSettings>(familyId, "unsplash");
 
   if (!unsplashSettings) {

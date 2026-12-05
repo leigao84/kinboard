@@ -44,8 +44,8 @@ export interface RpcClient {
   rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
 }
 
-export async function bookPocketMoney(supabase: RpcClient, input: BookingInput): Promise<BookingResult> {
-  const { data, error } = await supabase.rpc("book_pocket_money", {
+export async function bookPocketMoney(db: RpcClient, input: BookingInput): Promise<BookingResult> {
+  const { data, error } = await db.rpc("book_pocket_money", {
     p_family_id: input.familyId,
     p_account_id: input.accountId,
     p_amount_cents: input.amountCents,
@@ -95,8 +95,8 @@ export type InterestCommitResult =
  * exactly that off pending — so a booking or an accrual running alongside
  * keeps its own part.
  */
-export async function commitPendingInterest(supabase: RpcClient, accountId: string, note: string): Promise<InterestCommitResult> {
-  const { data, error } = await supabase.rpc("commit_pocket_money_interest", { p_account_id: accountId, p_note: note });
+export async function commitPendingInterest(db: RpcClient, accountId: string, note: string): Promise<InterestCommitResult> {
+  const { data, error } = await db.rpc("commit_pocket_money_interest", { p_account_id: accountId, p_note: note });
   if (error) return { ok: false, error: "failed", message: error.message };
   const answer = data as { ok?: unknown; error?: unknown; amount_cents?: unknown; balance_cents?: unknown } | null;
   if (answer?.ok === true && typeof answer.amount_cents === "number" && typeof answer.balance_cents === "number") {
@@ -114,10 +114,10 @@ export async function commitPendingInterest(supabase: RpcClient, accountId: stri
  * that day was already accrued.
  */
 export async function accruePendingInterest(
-  supabase: RpcClient,
+  db: RpcClient,
   input: { accountId: string; addCents: number; carryMicros: number; today: string },
 ): Promise<{ ok: true; accrued: boolean } | { ok: false; message: string }> {
-  const { data, error } = await supabase.rpc("accrue_pocket_money_interest", {
+  const { data, error } = await db.rpc("accrue_pocket_money_interest", {
     p_account_id: input.accountId,
     p_add_cents: input.addCents,
     p_carry_micros: input.carryMicros,

@@ -31,9 +31,9 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: NextRequest) {
   return withIntegrationAuth(request, "family:read", async (context) => {
-    const supabase = createAdminClient();
+    const db = createAdminClient();
 
-    const { data: family, error } = await supabase
+    const { data: family, error } = await db
       .from("families")
       .select("id, name")
       .eq("id", context.familyId)

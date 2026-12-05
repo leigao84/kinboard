@@ -12,8 +12,8 @@ export function useTodoPoints() {
     enabled: Boolean(familyId),
     queryFn: async () => {
       if (!familyId) return [];
-      const supabase = createClient();
-      const { data, error } = await supabase
+      const db = createClient();
+      const { data, error } = await db
         .from("todo_point_awards")
         .select("person_id,points")
         .eq("family_id", familyId);

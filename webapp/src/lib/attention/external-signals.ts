@@ -25,8 +25,8 @@ const EXTERNAL_TIMEOUT_MS = 6000;
 
 async function readSetting<T>(familyId: string, key: string): Promise<T | null> {
   try {
-    const supabase = createAdminClient();
-    const { data } = await supabase
+    const db = createAdminClient();
+    const { data } = await db
       .from("settings")
       .select("value")
       .eq("family_id", familyId)
@@ -49,8 +49,8 @@ async function readSetting<T>(familyId: string, key: string): Promise<T | null> 
  */
 async function readSecret(familyId: string, key: string, field: string): Promise<string | null> {
   try {
-    const supabase = createAdminClient();
-    const { data } = await supabase
+    const db = createAdminClient();
+    const { data } = await db
       .from("integration_secrets")
       .select("value")
       .eq("family_id", familyId)

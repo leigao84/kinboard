@@ -64,7 +64,7 @@ export async function syncCaldavCalendar(
   futureDays: CalendarSyncRangeDays = DEFAULT_CALENDAR_SYNC_RANGE_DAYS,
   people: PersonNameCandidate[] = [],
 ): Promise<CaldavSyncResult> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const calendarId = calendar.id;
   const now = new Date().toISOString();
 
@@ -73,7 +73,7 @@ export async function syncCaldavCalendar(
     // Persisted so the settings UI can explain a stale calendar. Expired
     // app passwords are the common case and are otherwise invisible —
     // the calendar just quietly stops updating.
-    await supabase
+    await db
       .from("calendars")
       .update({ caldav_last_error: message })
       .eq("id", calendarId);
@@ -122,7 +122,7 @@ export async function syncCaldavCalendar(
   }
 
   if (caldavCtagUnchanged(calendar.caldav_ctag, ctag, calendar.last_full_sync_at, Date.now())) {
-    await supabase
+    await db
       .from("calendars")
       .update({ last_synced_at: now, caldav_last_error: null })
       .eq("id", calendarId);
@@ -181,7 +181,7 @@ export async function syncCaldavCalendar(
       updated_at: now,
     };
 
-    const { data: found } = await supabase
+    const { data: found } = await db
       .from("events")
       .select(syncedColumns(eventData))
       .eq("calendar_id", calendarId)
@@ -194,10 +194,10 @@ export async function syncCaldavCalendar(
     if (existing && !eventRowChanged(existing, eventData)) {
       // Identical: nothing written, nothing for open screens to refetch.
     } else if (existing) {
-      await supabase.from("events").update(eventData).eq("id", existing.id);
+      await db.from("events").update(eventData).eq("id", existing.id);
       updated++;
     } else {
-      await supabase.from("events").insert(eventData);
+      await db.from("events").insert(eventData);
       created++;
     }
   }
@@ -206,7 +206,7 @@ export async function syncCaldavCalendar(
   // aged out of the sync window. Scoped to the `caldav:` prefix so a
   // local-only event someone added to this calendar (or one whose PUT
   // failed and never got an external id) is never collateral damage.
-  const { data: existingCaldavEvents } = await supabase
+  const { data: existingCaldavEvents } = await db
     .from("events")
     .select("id, google_event_id")
     .eq("calendar_id", calendarId)
@@ -215,12 +215,12 @@ export async function syncCaldavCalendar(
   for (const row of existingCaldavEvents ?? []) {
     // The prefix filter only returns rows that have an external id.
     if (!freshIds.has(row.google_event_id!)) {
-      await supabase.from("events").delete().eq("id", row.id);
+      await db.from("events").delete().eq("id", row.id);
       deleted++;
     }
   }
 
-  await supabase
+  await db
     .from("calendars")
     .update({
       caldav_ctag: ctag,
@@ -254,8 +254,8 @@ const CALDAV_COLUMNS =
  * the location means one rule set colours events from every provider.
  */
 export async function getMappingRules(familyId: string): Promise<PersonMappingRule[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
@@ -277,9 +277,9 @@ export async function getFamilyPeople(familyId: string): Promise<PersonNameCandi
 
 /** Sync every CalDAV calendar belonging to one family. */
 export async function syncFamilyCaldavCalendars(familyId: string) {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data: calendars, error } = await supabase
+  const { data: calendars, error } = await db
     .from("calendars")
     .select(CALDAV_COLUMNS)
     .eq("family_id", familyId)
@@ -295,7 +295,7 @@ export async function syncFamilyCaldavCalendars(familyId: string) {
 
   const mappingRules = await getMappingRules(familyId);
   const people = await getFamilyPeople(familyId);
-  const futureDays = await familyCalendarSyncFutureDays(familyId, supabase);
+  const futureDays = await familyCalendarSyncFutureDays(familyId, db);
 
   return summarize(
     calendars as CaldavCalendarRow[],
@@ -307,9 +307,9 @@ export async function syncFamilyCaldavCalendars(familyId: string) {
 
 /** Sync every CalDAV calendar across every family — the cron entry point. */
 export async function syncAllCaldavCalendars() {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data: calendars, error } = await supabase
+  const { data: calendars, error } = await db
     .from("calendars")
     .select(CALDAV_COLUMNS)
     .not("caldav_url", "is", null);
@@ -332,7 +332,7 @@ export async function syncAllCaldavCalendars() {
   for (const familyId of new Set(rows.map((c) => c.family_id))) {
     rulesByFamily.set(familyId, await getMappingRules(familyId));
     peopleByFamily.set(familyId, await getFamilyPeople(familyId));
-    futureDaysByFamily.set(familyId, await familyCalendarSyncFutureDays(familyId, supabase));
+    futureDaysByFamily.set(familyId, await familyCalendarSyncFutureDays(familyId, db));
   }
 
   return summarize(

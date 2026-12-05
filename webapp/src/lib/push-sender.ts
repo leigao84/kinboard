@@ -28,7 +28,7 @@ export interface NotificationPayload {
   }>;
 }
 
-// Database subscription type (from Supabase)
+// A push_subscriptions row
 export interface DatabaseSubscription {
   id: string;
   device_id: string;

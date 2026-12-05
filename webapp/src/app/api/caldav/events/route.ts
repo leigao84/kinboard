@@ -96,9 +96,9 @@ async function loadCalendar(
   familyId: string,
   calendarId: string,
 ): Promise<CalendarContext | NextResponse> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data } = await supabase
+  const { data } = await db
     .from("calendars")
     .select("id, family_id, caldav_url, caldav_server_url, caldav_read_only")
     .eq("id", calendarId)
@@ -177,8 +177,8 @@ async function createOnServer(
   const ctx = await loadCalendar(familyId, calendarId);
   if (ctx instanceof NextResponse) return ctx;
 
-  const supabase = createAdminClient();
-  const { data: row } = await supabase
+  const db = createAdminClient();
+  const { data: row } = await db
     .from("events")
     .select(EVENT_COLUMNS)
     .eq("id", eventId)
@@ -190,13 +190,13 @@ async function createOnServer(
   }
 
   const uid = newCaldavUid();
-  const iCalString = buildCaldavCalendarObject(toExportEvent(row as EventRow), uid, await familyTimeZone(familyId, supabase));
+  const iCalString = buildCaldavCalendarObject(toExportEvent(row as EventRow), uid, await familyTimeZone(familyId, db));
 
   try {
     const client = await connect(ctx);
     const { href, etag } = await createCaldavEvent(client, ctx.caldavUrl, uid, iCalString);
 
-    await supabase
+    await db
       .from("events")
       .update({
         google_event_id: caldavExternalId(uid),
@@ -259,8 +259,8 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  const { data: row } = await supabase
+  const db = createAdminClient();
+  const { data: row } = await db
     .from("events")
     .select(EVENT_COLUMNS)
     .eq("id", eventId)
@@ -292,7 +292,7 @@ export async function PATCH(request: NextRequest) {
     return createOnServer(familyId, eventId, row.calendar_id);
   }
 
-  const iCalString = buildCaldavCalendarObject(toExportEvent(row as EventRow), uid, await familyTimeZone(familyId, supabase));
+  const iCalString = buildCaldavCalendarObject(toExportEvent(row as EventRow), uid, await familyTimeZone(familyId, db));
 
   try {
     const client = await connect(ctx);
@@ -303,7 +303,7 @@ export async function PATCH(request: NextRequest) {
       row.caldav_etag,
     );
 
-    await supabase
+    await db
       .from("events")
       .update({ caldav_etag: etag })
       .eq("id", eventId);
@@ -336,8 +336,8 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  const { data: row } = await supabase
+  const db = createAdminClient();
+  const { data: row } = await db
     .from("events")
     .select("id, calendar_id, google_event_id, caldav_href, caldav_etag")
     .eq("id", eventId)

@@ -96,11 +96,11 @@ export async function POST(request: NextRequest) {
     return apiError("the CalDAV address must be an http:// or https:// URL", "invalid_request");
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // One calendar collection should map to one row. Re-adding the same URL
   // would otherwise duplicate every event in the month view.
-  const { data: duplicate } = await supabase
+  const { data: duplicate } = await db
     .from("calendars")
     .select("id")
     .eq("family_id", payload.family_id)
@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { data: calendar, error } = await supabase
+  const { data: calendar, error } = await db
     .from("calendars")
     .insert({
       family_id: payload.family_id,
@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     // A calendar row without credentials can never sync, so don't leave
     // one behind — roll back rather than strand a broken entry in the UI.
-    await supabase.from("calendars").delete().eq("id", calendar.id);
+    await db.from("calendars").delete().eq("id", calendar.id);
     console.error("[caldav-calendars] Credential store failed:", err);
     return NextResponse.json({ error: "Failed to store credentials" }, { status: 500 });
   }
@@ -160,7 +160,7 @@ export async function POST(request: NextRequest) {
       person_id: payload.person_id,
     },
     await getMappingRules(payload.family_id),
-    await familyCalendarSyncFutureDays(payload.family_id, supabase),
+    await familyCalendarSyncFutureDays(payload.family_id, db),
     await getFamilyPeople(payload.family_id),
   );
 
@@ -203,12 +203,12 @@ export async function PATCH(request: NextRequest) {
     updates.is_waste_collection = body.is_waste_collection;
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   if (Object.keys(updates).length > 0) {
     // Family-scoped so a calendar id belonging to another household
     // can't be edited by guessing it.
-    const { error } = await supabase
+    const { error } = await db
       .from("calendars")
       .update(updates)
       .eq("id", calendarId)
@@ -234,7 +234,7 @@ export async function PATCH(request: NextRequest) {
       });
       // New credentials may reach a changed calendar; drop the CTag so
       // the next sync does a full fetch rather than trusting a stale one.
-      await supabase
+      await db
         .from("calendars")
         .update({ caldav_ctag: null, caldav_last_error: null })
         .eq("id", calendarId);
@@ -280,11 +280,11 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // Scope the delete to the family so a calendar id from another
   // household can't be removed by guessing it.
-  const { data: calendar } = await supabase
+  const { data: calendar } = await db
     .from("calendars")
     .select("id")
     .eq("id", calendarId)
@@ -297,9 +297,9 @@ export async function DELETE(request: NextRequest) {
 
   // events.calendar_id is ON DELETE CASCADE, but deleting explicitly
   // keeps the ordering obvious and matches useDeleteCalendar.
-  await supabase.from("events").delete().eq("calendar_id", calendarId);
+  await db.from("events").delete().eq("calendar_id", calendarId);
 
-  const { error } = await supabase.from("calendars").delete().eq("id", calendarId);
+  const { error } = await db.from("calendars").delete().eq("id", calendarId);
   if (error) {
     console.error("[caldav-calendars] Delete failed:", error.message);
     return NextResponse.json({ error: "Failed to delete calendar" }, { status: 500 });

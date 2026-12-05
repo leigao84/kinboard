@@ -63,7 +63,7 @@ export function useBringSettings() {
 }
 
 export function useBringLogin() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const updateSetting = useUpdateSetting();
   const { family } = useFamilyStore();
@@ -99,7 +99,7 @@ export function useBringLogin() {
       // "no other options set" and silently reset them to defaults.
       const currentSettings = family?.id
         ? await fetchSetting<BringSettings>(
-            supabase,
+            db,
             family.id,
             SETTINGS_KEYS.bringSettings,
             DEFAULT_SETTINGS
@@ -293,7 +293,7 @@ export function bringItemName(item: { name: string; bring_item_id?: string | nul
 }
 
 export function useUpdateBringSettings() {
-  const supabase = createClient();
+  const db = createClient();
   const updateSetting = useUpdateSetting();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
@@ -304,7 +304,7 @@ export function useUpdateBringSettings() {
       // useBringLogin above for the same rationale.
       const currentSettings = family?.id
         ? await fetchSetting<BringSettings>(
-            supabase,
+            db,
             family.id,
             SETTINGS_KEYS.bringSettings,
             DEFAULT_SETTINGS

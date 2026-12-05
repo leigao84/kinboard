@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "start_time and end_time must be ISO 8601 times" }, { status: 400 });
   }
 
-  // Get Home Assistant settings (with secrets merged in) from Supabase
+  // Get Home Assistant settings (with secrets merged in) from the database
   const haSettings = await getMergedSetting<HomeAssistantSettings>(familyId, "home_assistant");
 
   if (!haSettings) {

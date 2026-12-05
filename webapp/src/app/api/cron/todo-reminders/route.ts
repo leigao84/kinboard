@@ -36,10 +36,10 @@ export async function POST(request: NextRequest) {
 
   console.log("[todo-reminders] Starting daily reminder check");
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // Get all families that have active push subscriptions
-  const { data: familySubs } = await supabase
+  const { data: familySubs } = await db
     .from("push_subscriptions")
     .select("family_id")
     .eq("is_active", true);
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
 
   for (const familyId of familyIds) {
     // Fetch open todos for this family
-    const { data: todosData } = await supabase
+    const { data: todosData } = await db
       .from("todos")
       .select("*")
       .eq("family_id", familyId)
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
     const todos = (todosData || []) as TodoRow[];
 
     // Also include recurring todos (they might have completed=false but need checking)
-    const { data: recurringData } = await supabase
+    const { data: recurringData } = await db
       .from("todos")
       .select("*")
       .eq("family_id", familyId)
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
     // "Today" for a picked-weekday task is the family's day: its timezone
     // setting when it has one (as the attention engine reads it), else the
     // server's own clock.
-    const { data: timeZoneSetting } = await supabase
+    const { data: timeZoneSetting } = await db
       .from("settings")
       .select("value")
       .eq("family_id", familyId)
@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
     if (dueTodos.length === 0) continue;
 
     // Get subscriptions for this family
-    const { data: subsData } = await supabase
+    const { data: subsData } = await db
       .from("push_subscriptions")
       .select("*")
       .eq("family_id", familyId)
@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
     if (subscriptions.length === 0) continue;
 
     // Check preferences
-    const { data: prefsData } = await supabase
+    const { data: prefsData } = await db
       .from("notification_preferences")
       .select("device_id, todo_reminders, quiet_hours_enabled, quiet_hours_start, quiet_hours_end")
       .eq("family_id", familyId);
@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
     if (eligible.length === 0) continue;
 
     // In the family's language (RFC-015 §4.1); this was German for everyone.
-    const tPush = getPushTranslator(await getFamilyLocale(familyId, supabase));
+    const tPush = getPushTranslator(await getFamilyLocale(familyId, db));
     const title = tPush("todoDueTitle", { count: dueTodos.length });
 
     const body = dueTodos.length <= 3
@@ -160,7 +160,7 @@ export async function POST(request: NextRequest) {
 
     totalSent += result.sent;
 
-    await deactivateGoneSubscriptions(supabase, result.deactivated, "todo-reminders");
+    await deactivateGoneSubscriptions(db, result.deactivated, "todo-reminders");
   }
 
   console.log(`[todo-reminders] Done. Sent ${totalSent} notifications across ${familyIds.length} families`);

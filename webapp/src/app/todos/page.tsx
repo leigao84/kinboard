@@ -65,7 +65,7 @@ export default function TodosPage() {
   const filters = useTodoFilters();
   const { filterPerson, setFilterPerson, filterStatus, setFilterStatus, filterRecurrence, setFilterRecurrence } = filters;
 
-  // Fetch data from Supabase
+  // Fetch data from the database
   const { data: todos, isLoading: loadingTodos, error: todosError, refetch: refetchTodos } = useTodos();
   const { data: people, isLoading: loadingPeople, error: peopleError, refetch: refetchPeople } = usePeople();
   const { data: pointAwards = [] } = useTodoPoints();

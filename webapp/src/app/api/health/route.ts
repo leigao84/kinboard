@@ -28,8 +28,8 @@ const DB_PROBE_TIMEOUT_MS = 3000;
 // container's healthy/unhealthy signal) indefinitely.
 async function probeDb(): Promise<boolean> {
   try {
-    const supabase = createAdminClient();
-    const query = supabase
+    const db = createAdminClient();
+    const query = db
       .from("families")
       .select("id", { head: true, count: "exact" });
     const timeout = new Promise<never>((_, reject) => {

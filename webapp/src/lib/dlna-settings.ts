@@ -23,8 +23,8 @@ export const DLNA_SETTINGS_KEY = "dlna";
 
 /** Read a family's DLNA settings, or null when it has none. */
 export async function readDlnaSettings(familyId: string): Promise<DlnaSettings | null> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase
+  const db = createAdminClient();
+  const { data, error } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)

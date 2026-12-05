@@ -308,7 +308,7 @@ test.describe("new families once one exists", () => {
   test("both routes that make a new family check before they write anything", () => {
     const create = src("session/create");
     expect(create).toContain("newFamilyRefusal(");
-    expect(create.indexOf("newFamilyRefusal(")).toBeLessThan(create.indexOf("insertFamilyWithRegion(supabase"));
+    expect(create.indexOf("newFamilyRefusal(")).toBeLessThan(create.indexOf("insertFamilyWithRegion(db"));
 
     const imp = src("import");
     expect(imp).toContain("newFamilyRefusal(");

@@ -82,8 +82,8 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-      const supabase = createAdminClient();
-      const { data, error } = await supabase
+      const db = createAdminClient();
+      const { data, error } = await db
         .from("meal_plan_entries")
         .select(`
           id, date, meal_type, recipe_id, note, servings,
@@ -122,11 +122,11 @@ export async function GET(request: NextRequest) {
  * same week settle on one row without either erroring or double-writing.
  */
 async function getOrCreateMealPlanId(
-  supabase: ReturnType<typeof createAdminClient>,
+  db: ReturnType<typeof createAdminClient>,
   familyId: string,
   weekStart: string,
 ): Promise<string> {
-  const plans = supabase.from("meal_plans");
+  const plans = db.from("meal_plans");
   const findPlan = () => plans.select("id").eq("family_id", familyId).eq("week_start", weekStart);
 
   const { data: existing, error: readError } = await findPlan().maybeSingle();
@@ -182,10 +182,10 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      const supabase = createAdminClient();
+      const db = createAdminClient();
 
       if (entry.recipeId) {
-        const { data: recipe, error: recipeError } = await supabase
+        const { data: recipe, error: recipeError } = await db
           .from("recipes")
           .select("id")
           .eq("id", entry.recipeId)
@@ -201,9 +201,9 @@ export async function POST(request: NextRequest) {
 
       const weekStartsOn = await familyWeekStartsOn(context.familyId);
       const weekStart = weekStartForDate(entry.date, weekStartsOn);
-      const mealPlanId = await getOrCreateMealPlanId(supabase, context.familyId, weekStart);
+      const mealPlanId = await getOrCreateMealPlanId(db, context.familyId, weekStart);
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("meal_plan_entries")
         .insert({
           meal_plan_id: mealPlanId,
@@ -219,7 +219,7 @@ export async function POST(request: NextRequest) {
 
       let recipeTitle: string | null = null;
       if (data.recipe_id) {
-        const { data: recipe } = await supabase
+        const { data: recipe } = await db
           .from("recipes").select("title").eq("id", data.recipe_id).is("deleted_at", null).maybeSingle();
         recipeTitle = recipe?.title ?? null;
       }

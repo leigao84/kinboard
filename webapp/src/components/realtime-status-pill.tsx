@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useRealtimeStatusStore } from "@/stores/realtime-status-store";
 
 // Grace period before the pill appears: brief flaps during page
-// navigation or supabase-js's own rejoin shouldn't flash a warning.
+// navigation or the live connection's own reconnect shouldn't flash a warning.
 const SHOW_AFTER_MS = 5000;
 
 export function RealtimeStatusPill() {

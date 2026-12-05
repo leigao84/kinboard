@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "invalid entity_id" }, { status: 400 });
   }
 
-  // Get Home Assistant settings (with secrets merged in) from Supabase
+  // Get Home Assistant settings (with secrets merged in) from the database
   const haSettings = await getMergedSetting<HomeAssistantSettings>(familyId, "home_assistant");
 
   if (!haSettings) {

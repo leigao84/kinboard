@@ -38,14 +38,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ error: "no updatable fields provided" }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
-  if (!(await rowInFamily(supabase, "pocket_money_goals", id, familyId))) {
+  const db = createAdminClient();
+  if (!(await rowInFamily(db, "pocket_money_goals", id, familyId))) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
   // If we're setting is_primary=true, first unset any existing primary on this account.
   if (update.is_primary === true) {
-    const { data: goal } = await supabase
+    const { data: goal } = await db
       .from("pocket_money_goals")
       .select("account_id")
       .eq("id", id)
@@ -56,7 +56,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       // (which would also briefly de-orient the kid view's progress bar).
       // Binned goals are included on purpose: the one-primary index counts
       // them, and one restored later must not come back as a second primary.
-      await supabase
+      await db
         .from("pocket_money_goals")
         .update({ is_primary: false })
         .eq("account_id", goal.account_id)
@@ -65,7 +65,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("pocket_money_goals")
     .update(update)
     .eq("id", id)
@@ -111,9 +111,9 @@ export async function DELETE(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data: goal } = await supabase
+  const { data: goal } = await db
     .from("pocket_money_goals")
     .select("id, account_id")
     .eq("id", id)
@@ -124,11 +124,11 @@ export async function DELETE(
 
   // Not found and not yours answer identically, so a caller can't tell
   // which goal ids exist by probing.
-  if (!goal || !(await accountInFamily(supabase, goal.account_id, familyId))) {
+  if (!goal || !(await accountInFamily(db, goal.account_id, familyId))) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  const { error } = await supabase
+  const { error } = await db
     .from("pocket_money_goals")
     .delete()
     .eq("id", id);

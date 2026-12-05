@@ -91,7 +91,7 @@ test.describe("what is recorded", () => {
   test("kept 14 days, swept by the processor that already sweeps", () => {
     const now = new Date("2026-12-15T12:00:00Z");
     expect(retentionCutoff(now).toISOString()).toBe("2026-12-01T12:00:00.000Z");
-    expect(read("src", "app", "api", "cron", "process-notifications", "route.ts")).toMatch(/databaseInbox\(\(\) => supabase\)\s*\.sweep\(retentionCutoff/);
+    expect(read("src", "app", "api", "cron", "process-notifications", "route.ts")).toMatch(/databaseInbox\(\(\) => db\)\s*\.sweep\(retentionCutoff/);
   });
 
   test("every sender goes through the one that records; a test push is not news", () => {

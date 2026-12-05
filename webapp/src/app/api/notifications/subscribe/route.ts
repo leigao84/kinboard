@@ -72,10 +72,10 @@ export async function POST(request: NextRequest) {
     const { familyId } = auth.session;
     const deviceId = auth.session.deviceId;
 
-    const supabase = createAdminClient();
+    const db = createAdminClient();
 
     // Check if subscription with this endpoint already exists
-    const { data: existingData } = await supabase
+    const { data: existingData } = await db
       .from("push_subscriptions")
       .select("id, vapid_key_fingerprint")
       .eq("endpoint", subscription.endpoint)
@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
     // Deactivate all OTHER subscriptions for this device (old/stale endpoints)
     // A device should only have one active push subscription at a time
      
-    const deactivateQuery = supabase
+    const deactivateQuery = db
       .from("push_subscriptions")
       .update({ is_active: false })
       .eq("device_id", deviceId)
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
     if (existing) {
       // Update existing subscription
        
-      const { error: updateError } = await supabase
+      const { error: updateError } = await db
         .from("push_subscriptions")
         .update({
           device_id: deviceId,
@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
     };
 
      
-    const { data: newSubData, error: insertError } = await supabase
+    const { data: newSubData, error: insertError } = await db
       .from("push_subscriptions")
       .insert(insertData)
       .select("id")
@@ -178,7 +178,7 @@ export async function POST(request: NextRequest) {
     };
 
      
-    await supabase
+    await db
       .from("notification_preferences")
       .upsert(prefsData, { onConflict: "family_id,device_id" });
 

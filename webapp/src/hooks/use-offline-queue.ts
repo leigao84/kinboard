@@ -132,16 +132,16 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
     [familyId, refreshStats]
   );
 
-  // Execute a single operation against Supabase
+  // Execute a single operation against the database
   const executeOperation = useCallback(
     async (operation: OfflineQueueOperation): Promise<{ success: boolean; serverId?: string; error?: string }> => {
-      const supabase = createClient();
+      const db = createClient();
 
       try {
         switch (operation.type) {
           case "create": {
              
-            const { data, error } = await supabase
+            const { data, error } = await db
               .from(operation.table)
               .insert({
                 // Queued by this hook's callers as a shopping_items row and
@@ -161,7 +161,7 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
               return { success: false, error: "No server ID for update" };
             }
              
-            const { error } = await supabase
+            const { error } = await db
               .from(operation.table)
               .update(operation.data.payload as TableUpdate<"shopping_items">)
               .eq("id", operation.data.serverId);
@@ -175,7 +175,7 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
               return { success: false, error: "No server ID for delete" };
             }
              
-            const { error } = await supabase
+            const { error } = await db
               .from(operation.table)
               .delete()
               .eq("id", operation.data.serverId);

@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "invalid asset_id" }, { status: 400 });
   }
 
-  // Get Immich settings (with secrets merged in) from Supabase
+  // Get Immich settings (with secrets merged in) from the database
   const immichSettings = await getMergedSetting<ImmichSettings>(familyId, "immich");
 
   if (!immichSettings) {

@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/db/server";
-import { serverSupabaseFetch, serverSupabaseUrl } from "@/lib/db/api-base";
+import { serverApiFetch, serverApiBase } from "@/lib/db/api-base";
 import expectations from "@/lib/schema-expectations.json";
 import { missingFromSchema, type Definitions } from "@/lib/schema-check";
 import { serviceRoleKey } from "@/lib/env";
@@ -39,7 +39,7 @@ export interface DeepHealth {
 
 async function schemaDefinitions(): Promise<Definitions> {
   const key = serviceRoleKey();
-  const res = await serverSupabaseFetch()(`${serverSupabaseUrl().replace(/\/+$/, "")}/rest/v1/`, {
+  const res = await serverApiFetch()(`${serverApiBase().replace(/\/+$/, "")}/rest/v1/`, {
     headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: "application/openapi+json" },
     signal: AbortSignal.timeout(10_000),
   });

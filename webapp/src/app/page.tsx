@@ -68,7 +68,7 @@ export default function DashboardPage() {
 
 function BuiltInHome() {
   const t = useTranslations("dashboard");
-  // Load theme settings from Supabase (applies theme CSS class, clock settings)
+  // Load theme settings from the database (applies theme CSS class, clock settings)
   const { showSeconds } = useThemeSettings();
   const [homeLayout] = useHomeLayout();
   const [savedWidgetOrder] = useWidgetOrder();

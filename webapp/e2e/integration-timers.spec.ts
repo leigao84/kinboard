@@ -359,9 +359,9 @@ test.describe("routes", () => {
     expect(list).toContain("listActiveTimers(");
     expect(list).not.toContain("scheduled_notifications");
     const item = read("timers", "[id]", "route.ts");
-    expect(item).toContain('rowInFamily(supabase, "timers", id, familyId)');
-    expect(item).toContain("dismissTimer(supabase, familyId, id)");
-    expect(item).toContain("deleteTimer(supabase, familyId, id)");
+    expect(item).toContain('rowInFamily(db, "timers", id, familyId)');
+    expect(item).toContain("dismissTimer(db, familyId, id)");
+    expect(item).toContain("deleteTimer(db, familyId, id)");
   });
 
   test("list_timers reads with family:read; start_timer and stop_timer need timers:write", () => {
@@ -404,7 +404,7 @@ test.describe("the sender checks a timer push before it goes", () => {
 
   test("the cron drops what the check says, before grouping", () => {
     const route = codeOnly(readFileSync(join(process.cwd(), "src/app/api/cron/process-notifications/route.ts"), "utf8"));
-    expect(route).toContain("staleTimerPushes(current, await readTimersFor(supabase, current))");
+    expect(route).toContain("staleTimerPushes(current, await readTimersFor(db, current))");
     expect(route).toContain("!staleTimers.includes(n.id)");
     expect(route).toMatch(/\.from\("timers"\)\s*\.select\("id, started_at, duration_seconds, paused_at, paused_seconds, dismissed_at"\)/);
   });

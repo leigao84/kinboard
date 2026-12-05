@@ -23,13 +23,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!familyMatchesSession(auth.session, familyId)) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
-  const supabase = createAdminClient();
-  if (!(await accountInFamily(supabase, id, familyId))) {
+  const db = createAdminClient();
+  if (!(await accountInFamily(db, id, familyId))) {
     // Same answer for "not yours" and "doesn't exist", so ids can't be probed.
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("pocket_money_goals")
     .select("*")
     .eq("account_id", id)
@@ -65,15 +65,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!familyMatchesSession(auth.session, familyId)) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
-  const supabase = createAdminClient();
-  if (!(await accountInFamily(supabase, accountId, familyId))) {
+  const db = createAdminClient();
+  if (!(await accountInFamily(db, accountId, familyId))) {
     // Same answer for "not yours" and "doesn't exist", so ids can't be probed.
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
   // Determine next position. Binned goals count too, so one restored later
   // does not share its place with a newer goal.
-  const { data: maxRow } = await supabase
+  const { data: maxRow } = await db
     .from("pocket_money_goals")
     .select("position")
     .eq("account_id", accountId)
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // First active goal becomes is_primary by default. A goal in the recycle
   // bin is not one: it is gone from the child's page.
-  const { data: existingActive } = await supabase
+  const { data: existingActive } = await db
     .from("pocket_money_goals")
     .select("id")
     .eq("account_id", accountId)
@@ -96,7 +96,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // not know about the bin: a binned primary would make this insert fail, and
   // come back from the bin as a second primary. It goes back as a plain goal.
   if (isPrimary) {
-    const { error: demoteError } = await supabase
+    const { error: demoteError } = await db
       .from("pocket_money_goals")
       .update({ is_primary: false })
       .eq("account_id", accountId)
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("pocket_money_goals")
     .insert({
       account_id: accountId,

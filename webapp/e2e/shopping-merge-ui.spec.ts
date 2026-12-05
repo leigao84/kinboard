@@ -11,12 +11,12 @@ import { codeOnly } from "./source-helpers";
  * adding the same recipe twice doubled everything. The merge rules
  * (lib/shopping-merge.ts) existed, but only the assistants' adds used them.
  * Both pages now go through the same addOrMergeShoppingItems, with the
- * browser's Supabase client as the store.
+ * browser's database client as the store.
  */
 
 const FAMILY = "11111111-1111-1111-1111-111111111111";
 
-/** Just enough of a Supabase client: records each call, answers from `open`. */
+/** Just enough of a database client: records each call, answers from `open`. */
 function fakeClient(open: Record<string, unknown>[]) {
   const calls: { op: string; args: unknown[] }[] = [];
   let nextId = 1;
@@ -69,7 +69,7 @@ test("an ingredient already on the list is merged, a new one inserted", async ()
 test("the recipe and meal-plan pages merge instead of inserting", () => {
   for (const file of ["use-recipes.ts", "use-meal-planner.ts"]) {
     const source = codeOnly(readFileSync(join(__dirname, "..", "src", "hooks", file), "utf8"));
-    expect(source, file).toContain("addOrMergeShoppingItems(requireFamilyId(family), shoppingItems, shoppingStore(supabase))");
+    expect(source, file).toContain("addOrMergeShoppingItems(requireFamilyId(family), shoppingItems, shoppingStore(db))");
     expect(source, file).not.toMatch(/\.from\("shopping_items"\)\s*\.insert\(/);
     // The shopping page's own query key, so it refreshes without waiting on realtime.
     expect(source, file).toContain("queryKey: queryKeys.shoppingItems(requireFamilyId(family))");

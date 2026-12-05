@@ -41,7 +41,7 @@ export function useOfflineShoppingItems() {
   const { family } = useFamilyStore();
   const familyId = family?.id ?? "";
   const { queueStats } = useOfflineQueue();
-  const supabase = createClient();
+  const db = createClient();
 
   // Use offline-cached query instead of raw useShoppingItems
   const {
@@ -54,7 +54,7 @@ export function useOfflineShoppingItems() {
     queryKeys.shoppingItems(familyId),
     async () => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("shopping_items")
         .select("*")
         .eq("family_id", requireFamilyId(family))

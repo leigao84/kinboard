@@ -26,8 +26,8 @@ export async function PATCH(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  if (!(await rowInFamily(supabase, "media_players", id, familyId))) {
+  const db = createAdminClient();
+  if (!(await rowInFamily(db, "media_players", id, familyId))) {
     // Same 404 for "not yours" as for "doesn't exist", so ids can't be
     // enumerated by watching the status code.
     return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -38,7 +38,7 @@ export async function PATCH(
   if (body.position !== undefined) updates.position = body.position;
   if (body.config !== undefined) updates.config = body.config;
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("media_players")
     .update(updates)
     .eq("id", id)
@@ -69,12 +69,12 @@ export async function DELETE(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  if (!(await rowInFamily(supabase, "media_players", id, familyId))) {
+  const db = createAdminClient();
+  if (!(await rowInFamily(db, "media_players", id, familyId))) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  const { error } = await supabase
+  const { error } = await db
     .from("media_players")
     .delete()
     .eq("id", id)

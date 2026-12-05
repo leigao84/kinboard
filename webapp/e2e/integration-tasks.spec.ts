@@ -343,7 +343,7 @@ test.describe("taking turns: PATCH /lists/tasks/{id}", () => {
   test("the route applies it to tasks, behind tasks:write, which family:read alone does not give", () => {
     const read = (...p: string[]) => codeOnly(readFileSync(join(__dirname, "..", "src", "app", "api", "integration", "v1", ...p), "utf8"));
     const patch = read("lists", "[list]", "[item]", "route.ts");
-    expect(patch).toContain("taskTurnsPatch(supabase, context.familyId, item, body, extras.value.recurrence)");
+    expect(patch).toContain("taskTurnsPatch(db, context.familyId, item, body, extras.value.recurrence)");
     expect(patch).toContain("withIntegrationAuth(request, scope,");
     expect(LISTS.tasks.writeScope).toBe("tasks:write");
     expect(hasScope(["family:read"], "tasks:write")).toBe(false);

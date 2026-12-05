@@ -53,7 +53,7 @@ interface ScheduledNotification {
  * because a query failed.
  */
 async function dropStaleEventReminders(
-  supabase: any,
+  db: any,
   pending: ScheduledNotification[],
 ): Promise<{ kept: ScheduledNotification[]; stale: string[] }> {
   const eventReminders = pending.filter(
@@ -62,7 +62,7 @@ async function dropStaleEventReminders(
   if (eventReminders.length === 0) return { kept: pending, stale: [] };
 
   const ids = [...new Set(eventReminders.map((n) => n.related_entity_id as string))];
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("events")
     .select("id, start_at")
     .in("id", ids);
@@ -104,10 +104,10 @@ async function dropStaleEventReminders(
  * The timers the queued timer pushes are for, as they are now; null when the
  * read failed, so every push is kept (lib/timers.ts stalePushes).
  */
-async function readTimersFor(supabase: any, pending: ScheduledNotification[]): Promise<TimerPushCheck[] | null> {
+async function readTimersFor(db: any, pending: ScheduledNotification[]): Promise<TimerPushCheck[] | null> {
   const ids = [...new Set(pending.filter((n) => n.notification_type === "timer" && n.related_entity_id).map((n) => n.related_entity_id as string))];
   if (ids.length === 0) return [];
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("timers")
     .select("id, started_at, duration_seconds, paused_at, paused_seconds, dismissed_at")
     .in("id", ids);
@@ -150,7 +150,7 @@ let lastSweepAt = 0;
  *
  * Failure is logged and swallowed. Housekeeping must never stop delivery.
  */
-async function sweepOldNotifications(supabase: ReturnType<typeof createAdminClient>): Promise<void> {
+async function sweepOldNotifications(db: ReturnType<typeof createAdminClient>): Promise<void> {
   const now = Date.now();
   if (now - lastSweepAt < SWEEP_INTERVAL_MS) return;
   lastSweepAt = now;
@@ -159,7 +159,7 @@ async function sweepOldNotifications(supabase: ReturnType<typeof createAdminClie
 
   // Only processed rows. An unprocessed row older than the cutoff is a
   // reminder that never went out, which is a bug worth being able to see.
-  const { error: queueError } = await supabase
+  const { error: queueError } = await db
     .from("scheduled_notifications")
     .delete()
     .eq("processed", true)
@@ -169,7 +169,7 @@ async function sweepOldNotifications(supabase: ReturnType<typeof createAdminClie
     console.error("[process-notifications] Retention sweep (queue) failed:", queueError);
   }
 
-  const { error: logError } = await supabase
+  const { error: logError } = await db
     .from("notification_logs")
     .delete()
     .lt("created_at", cutoff);
@@ -185,7 +185,7 @@ async function sweepOldNotifications(supabase: ReturnType<typeof createAdminClie
     .catch((err) => console.error("[process-notifications] Retention sweep (desktop outbox) failed:", err));
 
   // The notification area (RFC-026 §2): what each device was sent, 14 days.
-  await databaseInbox(() => supabase)
+  await databaseInbox(() => db)
     .sweep(retentionCutoff(new Date(now)))
     .catch((err) => console.error("[process-notifications] Retention sweep (notification area) failed:", err));
 }
@@ -205,20 +205,20 @@ export async function POST(request: NextRequest) {
   // fixes and should not look identical from outside.
   await recordHeartbeat();
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // Before the VAPID gate on purpose. The triggers that fill the queue fire
   // whether or not push is set up, so an install that never configured
   // notifications is exactly the one whose queue would otherwise grow forever
   // with nothing ever draining it.
-  await sweepOldNotifications(supabase);
+  await sweepOldNotifications(db);
 
   if (!isVapidConfigured()) {
     return NextResponse.json({ error: "Push not configured" }, { status: 503 });
   }
 
   // Fetch all unprocessed notifications scheduled for now or earlier
-  const { data: pendingData, error: fetchError } = await supabase
+  const { data: pendingData, error: fetchError } = await db
     .from("scheduled_notifications")
     .select("*")
     .eq("processed", false)
@@ -247,7 +247,7 @@ export async function POST(request: NextRequest) {
   // at whichever table related_entity_type names), so there's no cascade to
   // lean on. Check the event is still there, and still starts when this row
   // was written for, right before sending.
-  const { kept: current, stale: staleReminders } = await dropStaleEventReminders(supabase, allPending);
+  const { kept: current, stale: staleReminders } = await dropStaleEventReminders(db, allPending);
 
   // A camera push says the camera is live on the screens now. Once the
   // takeover it announces has ended that is no longer true, so a tick that
@@ -257,7 +257,7 @@ export async function POST(request: NextRequest) {
   // screens pausing, resuming or dismissing at once could leave one queued
   // for a timer that is dismissed, paused or now ends later. Read the
   // timers again and send only what still holds (lib/timers.ts).
-  const staleTimers = staleTimerPushes(current, await readTimersFor(supabase, current));
+  const staleTimers = staleTimerPushes(current, await readTimersFor(db, current));
   const pending = current.filter((n) => !endedCameras.includes(n.id) && !staleTimers.includes(n.id));
   const stale = [...staleReminders, ...endedCameras, ...staleTimers];
 
@@ -265,7 +265,7 @@ export async function POST(request: NextRequest) {
     // Marked processed rather than deleted: the row is the record that a
     // reminder was scheduled, and the scheduler's idempotency check reads
     // rows regardless of processed state.
-    const { error: staleError } = await supabase
+    const { error: staleError } = await db
       .from("scheduled_notifications")
       .update({ processed: true })
       .in("id", stale);
@@ -312,7 +312,7 @@ export async function POST(request: NextRequest) {
   function zoneForFamily(familyId: string): Promise<string> {
     let cached = zoneCache.get(familyId);
     if (!cached) {
-      cached = familyTimeZone(familyId, supabase);
+      cached = familyTimeZone(familyId, db);
       zoneCache.set(familyId, cached);
     }
     return cached;
@@ -335,7 +335,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Get active subscriptions for this family, excluding source devices
-    const { data: subsData } = await supabase
+    const { data: subsData } = await db
       .from("push_subscriptions")
       .select("*")
       .eq("family_id", familyId)
@@ -355,8 +355,8 @@ export async function POST(request: NextRequest) {
     const audience = audienceFor(notificationType, notifications[0].data);
     if (audience.kind !== "everyone" && subscriptions.length > 0) {
       const [{ data: devicesData, error: devicesError }, { data: childrenData, error: childrenError }] = await Promise.all([
-        supabase.from("devices").select("id, person_id, is_kiosk").eq("family_id", familyId),
-        supabase.from("people").select("id").eq("family_id", familyId).eq("is_child", true),
+        db.from("devices").select("id, person_id, is_kiosk").eq("family_id", familyId),
+        db.from("people").select("id").eq("family_id", familyId).eq("is_child", true),
       ]);
       if (devicesError || childrenError) {
         // Unreadable: nobody rather than everybody. A request a parent misses
@@ -380,7 +380,7 @@ export async function POST(request: NextRequest) {
 
     // Check notification preferences
     const prefColumn = getPreferenceColumn(notificationType);
-    const prefsRead = await supabase
+    const prefsRead = await db
       .from("notification_preferences")
       .select("device_id, quiet_hours_enabled, quiet_hours_start, quiet_hours_end" + (prefColumn ? `, ${prefColumn}` : ""))
       .eq("family_id", familyId);
@@ -414,14 +414,14 @@ export async function POST(request: NextRequest) {
       url,
     });
 
-    await deactivateGoneSubscriptions(supabase, result.deactivated, "process-notifications");
+    await deactivateGoneSubscriptions(db, result.deactivated, "process-notifications");
 
     return { sent: result.sent, failed: result.failed };
   }
 
   const totals = await deliverGroups(groups.values(), sendGroup, {
     async claim(ids) {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("scheduled_notifications")
         .update({ processed: true })
         .in("id", ids)

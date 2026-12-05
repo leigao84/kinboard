@@ -64,13 +64,13 @@ export async function POST(request: NextRequest) {
     // shared row used to update it for everybody.
     const ownFamily = auth.session.familyId;
 
-    const supabase = await createAdminClient();
+    const db = await createAdminClient();
      
-    const supabaseAny = supabase as any;
+    const dbAny = db as any;
 
     // Check if the family already has it
     const normalizedName = name.toLowerCase().trim();
-    const { data: existing } = await supabaseAny
+    const { data: existing } = await dbAny
       .from("item_catalog")
       .select("id, popularity")
       .eq("name_normalized", normalizedName)
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
       if (thumbnail_url !== undefined) updateData.thumbnail_url = thumbnail_url;
       if (barcode !== undefined) updateData.barcode = barcode;
 
-      await supabaseAny
+      await dbAny
         .from("item_catalog")
         .update(updateData)
         .eq("id", existing.id)
@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Create new catalog item
-    const { data: newItem, error } = await supabaseAny
+    const { data: newItem, error } = await dbAny
       .from("item_catalog")
       .insert({
         family_id: ownFamily,

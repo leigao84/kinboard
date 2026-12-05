@@ -127,11 +127,11 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const supabase = createAdminClient();
+    const client = createAdminClient();
     // The generated Database type doesn't cover every table this route
     // reads (same house style as other admin routes) — cast once locally.
 
-    const db = supabase as any;
+    const db = client as any;
 
     const { data: family, error: familyError } = await db
       .from("families")
@@ -323,7 +323,7 @@ export async function GET(request: NextRequest) {
           : row;
       });
 
-    // Uploaded images live in Supabase Storage, not in Postgres, so a JSON
+    // Uploaded images live in the file store (lib/files), not in Postgres, so a JSON
     // export carries their URLs and not the files. Restore into a fresh
     // install and every uploaded photo is a broken image, with nothing to say
     // why. Embedding the binaries would turn a photo library into a
@@ -431,7 +431,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// Supabase selects cap at 1000 rows by default. Page through in fixed-size
+// PostgREST caps a select at 1000 rows by default. Page through in fixed-size
 // windows so large families export completely.
 const PAGE_SIZE = 1000;
 

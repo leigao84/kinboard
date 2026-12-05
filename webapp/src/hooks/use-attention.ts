@@ -61,13 +61,13 @@ export const attentionKeys = {
 
 /** Everything still outstanding, most important first. */
 export function useAttentionItems() {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: attentionKeys.items(family?.id ?? ""),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("attention_items")
         .select("*")
         .eq("family_id", family!.id)
@@ -103,12 +103,12 @@ function useInvalidateAttention() {
  * anybody having to lie to the board.
  */
 export function useAcknowledgeAttention() {
-  const supabase = createClient();
+  const db = createClient();
   const invalidate = useInvalidateAttention();
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase
+      const { error } = await db
         .from("attention_items")
         .update({
           state: "acknowledged",
@@ -123,13 +123,13 @@ export function useAcknowledgeAttention() {
 
 /** Put it off. The evaluator brings it back when the time passes. */
 export function useSnoozeAttention() {
-  const supabase = createClient();
+  const db = createClient();
   const invalidate = useInvalidateAttention();
 
   return useMutation({
     mutationFn: async ({ id, minutes }: { id: string; minutes: number }) => {
       const until = new Date(Date.now() + minutes * 60_000).toISOString();
-      const { error } = await supabase
+      const { error } = await db
         .from("attention_items")
         .update({
           state: "snoozed",
@@ -145,12 +145,12 @@ export function useSnoozeAttention() {
 
 /** Not now and not later — but the rule stays on for next time. */
 export function useDismissAttention() {
-  const supabase = createClient();
+  const db = createClient();
   const invalidate = useInvalidateAttention();
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase
+      const { error } = await db
         .from("attention_items")
         .update({
           state: "dismissed",
@@ -165,13 +165,13 @@ export function useDismissAttention() {
 
 /** Which rules this family has switched off. Absent means on. */
 export function useContextRules() {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: attentionKeys.rules(family?.id ?? ""),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("context_rules")
         .select("*")
         .eq("family_id", family!.id);
@@ -194,13 +194,13 @@ export function useContextRules() {
  * one off is the first row they ever write.
  */
 export function useSetRuleEnabled() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async ({ ruleId, enabled }: { ruleId: string; enabled: boolean }) => {
-      const { error } = await supabase
+      const { error } = await db
         .from("context_rules")
         .upsert(
           {

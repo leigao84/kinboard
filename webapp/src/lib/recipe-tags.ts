@@ -18,7 +18,7 @@
 export async function syncRecipeTags(
   // The recipe hooks use an untyped client throughout; matching that rather
   // than introducing a second convention here.
-  supabase: any,
+  db: any,
   familyId: string,
   recipeId: string,
   names: string[],
@@ -26,7 +26,7 @@ export async function syncRecipeTags(
   const wanted = [...new Set(names.map((name) => name.trim()).filter(Boolean))];
 
   if (wanted.length === 0) {
-    const { error } = await supabase
+    const { error } = await db
       .from("recipe_tag_assignments")
       .delete()
       .eq("recipe_id", recipeId);
@@ -34,7 +34,7 @@ export async function syncRecipeTags(
     return;
   }
 
-  const { data: existing, error: existingError } = await supabase
+  const { data: existing, error: existingError } = await db
     .from("recipe_tags")
     .select("id, name")
     .eq("family_id", familyId);
@@ -49,7 +49,7 @@ export async function syncRecipeTags(
 
   const missing = wanted.filter((name) => !byName.has(name.toLowerCase()));
   if (missing.length > 0) {
-    const { data: created, error: createError } = await supabase
+    const { data: created, error: createError } = await db
       .from("recipe_tags")
       .insert(missing.map((name) => ({ family_id: familyId, name })))
       .select("id, name");
@@ -66,14 +66,14 @@ export async function syncRecipeTags(
   // Drop the assignments that are no longer wanted, then add the rest. The
   // primary key is (recipe_id, tag_id), so re-adding an existing one would
   // conflict — upsert with ignoreDuplicates keeps this idempotent.
-  const { error: pruneError } = await supabase
+  const { error: pruneError } = await db
     .from("recipe_tag_assignments")
     .delete()
     .eq("recipe_id", recipeId)
     .not("tag_id", "in", `(${tagIds.join(",")})`);
   if (pruneError) throw pruneError;
 
-  const { error: linkError } = await supabase
+  const { error: linkError } = await db
     .from("recipe_tag_assignments")
     .upsert(
       tagIds.map((tagId) => ({ recipe_id: recipeId, tag_id: tagId })),

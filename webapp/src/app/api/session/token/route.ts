@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  *  - the token minted here carries that family as a claim, which is what the
  *    row-level security policies read.
  *
- * The browser can therefore query Supabase directly — which it must, that is
+ * The browser can therefore query PostgREST directly — which it must, that is
  * how the app is built — without the family id ever being something the client
  * chooses. It gets the family it was issued, or nothing.
  *

@@ -45,13 +45,13 @@ export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const now = new Date();
   // Every family's "tomorrow" is one of these days, whatever its zone
   // (UTC-12 to UTC+14 around the UTC date); each family's own is picked below.
   const utcToday = now.toISOString().slice(0, 10);
 
-  const { data: entriesData, error: entriesError } = await supabase
+  const { data: entriesData, error: entriesError } = await db
     .from("meal_plan_entries")
     .select(
       `
@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
   // from it the family's day this reminder is for.
   const slots = new Map<string, { day: string; at: Date; timeZone: string }>();
   for (const familyId of new Set(entries.map((e) => e.meal_plan?.family_id).filter((id): id is string => !!id))) {
-    const timeZone = await familyTimeZone(familyId, supabase);
+    const timeZone = await familyTimeZone(familyId, db);
     slots.set(familyId, { ...familyReminderSlot(now, timeZone, SEND_HOUR), timeZone });
   }
 
@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
     // after today's row was already processed must not double-send. A
     // previous day's row falls on a different calendar day so it never
     // blocks today's reminder.
-    const { data: existingRows } = await supabase
+    const { data: existingRows } = await db
       .from("scheduled_notifications")
       .select("id, scheduled_for")
       .eq("notification_type", "meal_prep_reminder")
@@ -140,7 +140,7 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
-    const { error: insertError } = await supabase
+    const { error: insertError } = await db
       .from("scheduled_notifications")
       .insert({
         family_id: familyId,

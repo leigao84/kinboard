@@ -98,12 +98,12 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-      const supabase = createAdminClient();
+      const db = createAdminClient();
 
       // Events are scoped by calendar, not directly by family, so the family's
       // calendars come first. Doing it in two queries rather than an embedded
       // filter keeps the family check explicit and impossible to misread.
-      const calendarIds = await familyCalendarIds(supabase, context.familyId);
+      const calendarIds = await familyCalendarIds(db, context.familyId);
       if (calendarIds.length === 0) {
         return NextResponse.json(query?.ok ? { events: [] } : { events: [], has_more: false });
       }
@@ -113,13 +113,13 @@ export async function GET(request: NextRequest) {
       const timeZone = await familyTimeZone(context.familyId);
       if (query?.ok) {
         const events = await searchEvents(
-          supabase, calendarIds, query.value, range.start!, range.end!, timeZone,
+          db, calendarIds, query.value, range.start!, range.end!, timeZone,
         );
         return NextResponse.json({ events });
       }
 
       // At most RANGE_LIMIT; `has_more` says the window held more.
-      const page = await eventsOverlappingPage(supabase, calendarIds, range.start!, range.end!, timeZone);
+      const page = await eventsOverlappingPage(db, calendarIds, range.start!, range.end!, timeZone);
       return NextResponse.json({ events: page.events, has_more: page.has_more });
     } catch (err) {
       await logApiError("integration/calendar/events", err);
@@ -163,14 +163,14 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      const supabase = createAdminClient();
+      const db = createAdminClient();
       if (typeof event.personId === "string") {
-        const person = await familyPersonId(supabase, context.familyId, event.personId);
+        const person = await familyPersonId(db, context.familyId, event.personId);
         if (!person.ok) {
           return NextResponse.json({ error: person.error, code: "invalid_request" }, { status: 400 });
         }
       }
-      const { data: calendar, error: calendarError } = await supabase
+      const { data: calendar, error: calendarError } = await db
         .from("calendars")
         .select("id, google_calendar_id, ics_url, caldav_url, caldav_server_url, caldav_read_only")
         .eq("id", event.calendarId)
@@ -182,7 +182,7 @@ export async function POST(request: NextRequest) {
       if (!calendar || calendarWriteMode(calendar as WritableCalendar) === "read_only") {
         return NextResponse.json({ error: "No writable calendar with that ID", code: "not_found" }, { status: 404 });
       }
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("events")
         .insert({
           calendar_id: event.calendarId,

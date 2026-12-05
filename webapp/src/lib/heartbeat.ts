@@ -28,8 +28,8 @@ export const HEARTBEAT_WORKER = "worker";
  */
 export async function recordHeartbeat(job: string = HEARTBEAT_WORKER): Promise<void> {
   try {
-    const supabase = createAdminClient();
-    const { error } = await supabase
+    const db = createAdminClient();
+    const { error } = await db
       .from("system_heartbeats")
       .upsert({ job, last_run_at: new Date().toISOString() }, { onConflict: "job" });
     if (error) console.warn("[heartbeat] rejected for", job, error);
@@ -44,8 +44,8 @@ export async function recordHeartbeat(job: string = HEARTBEAT_WORKER): Promise<v
 /** When the job last reported in, or null if it never has. */
 export async function readHeartbeat(job: string = HEARTBEAT_WORKER): Promise<Date | null> {
   try {
-    const supabase = createAdminClient();
-    const { data, error } = await supabase
+    const db = createAdminClient();
+    const { data, error } = await db
       .from("system_heartbeats")
       .select("last_run_at")
       .eq("job", job)

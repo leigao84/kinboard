@@ -47,9 +47,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("family_photos")
     .select(FAMILY_PHOTO_LIST_COLUMNS)
     .eq("family_id", familyId)
@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
   // Whether this family shows photo information (Settings -> Screensaver;
   // on unless switched off). A family that will not see the names does not
   // have its photos' positions sent to a geocoder for nothing.
-  const { data: saverData } = await supabase
+  const { data: saverData } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)

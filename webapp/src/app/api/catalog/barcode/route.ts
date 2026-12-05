@@ -63,9 +63,9 @@ export async function GET(request: NextRequest) {
   // Only the family's own rows, never shared ones (family_id NULL): what a
   // barcode is called must not be something another family could write.
   try {
-    const supabase = await createAdminClient();
+    const db = await createAdminClient();
      
-    const { data: rows } = await supabase
+    const { data: rows } = await db
       .from("item_catalog")
       .select("id, family_id, name, barcode, image_url, thumbnail_url, category, default_unit")
       .eq("family_id", auth.session.familyId)

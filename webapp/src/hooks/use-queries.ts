@@ -87,12 +87,12 @@ export const queryKeys = {
 // ===================
 
 export function useFamilyByJoinCode(joinCode: string) {
-  const supabase = createClient();
+  const db = createClient();
 
   return useQuery({
     queryKey: ["family", "joinCode", joinCode],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("families")
         .select("*")
         .eq("join_code", joinCode)
@@ -139,7 +139,7 @@ export function useFamilyByJoinCode(joinCode: string) {
 // (the family row no longer exists), "removed" (this device's session ended),
 // "signed-out" (no session cookie), or null when it could not tell (skip).
 export function useValidateStoredFamily(familyId: string | undefined) {
-  const supabase = createClient();
+  const db = createClient();
   return useQuery({
     queryKey: ["family", "validate", familyId],
     queryFn: async (): Promise<StoredFamilyCheck> => {
@@ -155,7 +155,7 @@ export function useValidateStoredFamily(familyId: string | undefined) {
       }
       if (!token) return checkWithoutToken(familySessionState());
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("families")
         .select("*")
         .eq("id", familyId)
@@ -186,7 +186,7 @@ export function useValidateStoredFamily(familyId: string | undefined) {
 }
 
 export function useRegisterDevice() {
-  const supabase = createClient();
+  const db = createClient();
   const { setDevice } = useFamilyStore();
 
   return useMutation({
@@ -198,7 +198,7 @@ export function useRegisterDevice() {
       name: string;
     }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("devices")
         .insert({
           family_id: familyId,
@@ -230,7 +230,7 @@ export function useRegisterDevice() {
  * saved random hardware ID; clearing site data requires the family join code.
  */
 export function useRestoreDeviceSession() {
-  const supabase = createClient();
+  const db = createClient();
   const { setFamily, setDevice, setPeople } = useFamilyStore();
 
   return useMutation({
@@ -274,7 +274,7 @@ export function useRestoreDeviceSession() {
       await persistDeviceId(hardwareId);
 
        
-      const { data: people } = await supabase
+      const { data: people } = await db
         .from("people")
         .select("*")
         .eq("family_id", family.id)
@@ -293,7 +293,7 @@ export function useRestoreDeviceSession() {
 }
 
 export function useJoinFamily() {
-  const supabase = createClient();
+  const db = createClient();
   const { setFamily, setDevice, setPeople } = useFamilyStore();
 
   return useMutation({
@@ -343,7 +343,7 @@ export function useJoinFamily() {
 
       // Now that a session exists, this call carries the family token and RLS
       // lets it through.
-      const { data: people } = await supabase
+      const { data: people } = await db
         .from("people")
         .select("*")
         .eq("family_id", family.id)
@@ -411,13 +411,13 @@ export function useCreateFamilyWithDevice() {
 // ===================
 
 export function useDevices() {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: queryKeys.devices(family?.id ?? ""),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("devices")
         .select(DEVICE_SELECT)
         .eq("family_id", requireFamilyId(family))
@@ -431,7 +431,7 @@ export function useDevices() {
 }
 
 export function useUpdateDevice() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family, device: currentDevice, setDevice } = useFamilyStore();
 
@@ -441,7 +441,7 @@ export function useUpdateDevice() {
       ...updates
     }: Partial<Device> & { id: string }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("devices")
         .update(updates)
         .eq("id", id)
@@ -511,7 +511,7 @@ export function useDeleteDevice() {
  * mechanism.
  */
 export function useUpdateDeviceLastSeen() {
-  const supabase = createClient();
+  const db = createClient();
   const { device, setDevice } = useFamilyStore();
 
   return useMutation({
@@ -519,7 +519,7 @@ export function useUpdateDeviceLastSeen() {
       if (!device?.id) return null;
 
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("devices")
         .update({ last_seen: new Date().toISOString() })
         .eq("id", device.id)
@@ -653,9 +653,9 @@ export function useQuickRejoin() {
       // People are family-scoped and the session now exists, so this reads
       // through the normal authenticated path rather than needing the route to
       // return them.
-      const supabase = createClient();
+      const db = createClient();
        
-      const { data: people } = await supabase
+      const { data: people } = await db
         .from("people")
         .select("*")
         .eq("family_id", family.id)
@@ -672,13 +672,13 @@ export function useQuickRejoin() {
 // ===================
 
 export function usePeople(options?: { enabled?: boolean }) {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: queryKeys.people(family?.id ?? ""),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("people")
         .select("*")
         .eq("family_id", requireFamilyId(family))
@@ -692,14 +692,14 @@ export function usePeople(options?: { enabled?: boolean }) {
 }
 
 export function useCreatePerson() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async (person: { name: string; color: string; avatar_url?: string; is_child?: boolean; birth_date?: string | null }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("people")
         .insert({ ...person, family_id: requireFamilyId(family) })
         .select()
@@ -715,7 +715,7 @@ export function useCreatePerson() {
 }
 
 export function useUpdatePerson() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -725,7 +725,7 @@ export function useUpdatePerson() {
       ...updates
     }: Partial<Person> & { id: string }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("people")
         .update(updates)
         .eq("id", id)
@@ -742,14 +742,14 @@ export function useUpdatePerson() {
 }
 
 export function useDeletePerson() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async (id: string) => {
        
-      const { error } = await supabase.from("people").delete().eq("id", id);
+      const { error } = await db.from("people").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -763,13 +763,13 @@ export function useDeletePerson() {
 // ===================
 
 export function useCalendars() {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: ["calendars", family?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("calendars")
         .select("*")
         .eq("family_id", requireFamilyId(family))
@@ -785,7 +785,7 @@ export function useCalendars() {
 }
 
 export function useCreateCalendar() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -797,7 +797,7 @@ export function useCreateCalendar() {
       person_id?: string | null;
     }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("calendars")
         .insert({
           ...calendar,
@@ -816,7 +816,7 @@ export function useCreateCalendar() {
 }
 
 export function useUpdateCalendar() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -834,7 +834,7 @@ export function useUpdateCalendar() {
       ics_url?: string | null;
     }) => {
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("calendars")
         .update(updates)
         .eq("id", id)
@@ -851,7 +851,7 @@ export function useUpdateCalendar() {
 }
 
 export function useCreateIcsCalendar() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -865,7 +865,7 @@ export function useCreateIcsCalendar() {
       is_waste_collection?: boolean;
     }) => {
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("calendars")
         .insert({
           ...calendar,
@@ -884,7 +884,7 @@ export function useCreateIcsCalendar() {
 }
 
 export function useDeleteCalendar() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -892,13 +892,13 @@ export function useDeleteCalendar() {
     mutationFn: async (calendarId: string) => {
       // Delete associated events first
 
-      await supabase
+      await db
         .from("events")
         .delete()
         .eq("calendar_id", calendarId);
 
 
-      const { error } = await supabase
+      const { error } = await db
         .from("calendars")
         .delete()
         .eq("id", calendarId);
@@ -1207,7 +1207,7 @@ export function useEvents(
     holidayCalendarsOnly?: boolean;
   },
 ) {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
   const holidaysOnly = options?.holidayCalendarsOnly ?? false;
   // The range's days are the family's (#700): its zone, or this device's
@@ -1226,7 +1226,7 @@ export function useEvents(
         ? [...queryKeys.events(family?.id ?? ""), "holiday-calendars"]
         : queryKeys.events(family?.id ?? ""),
     queryFn: async () => {
-      let query = supabase
+      let query = db
         .from("events")
         .select(`
           *,
@@ -1265,13 +1265,13 @@ export function useEvents(
  * deep-link (`?event=`) and search-result opens where the event may fall
  * outside the currently loaded date range. */
 export function useEventById(id?: string) {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: ["events", family?.id ?? "", "byId", id ?? ""],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("events")
         .select(`
           *,
@@ -1290,7 +1290,7 @@ export function useEventById(id?: string) {
 }
 
 export function useCreateEvent() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
   const tCaldav = useTranslations("calendar.caldavToast");
@@ -1311,7 +1311,7 @@ export function useCreateEvent() {
       person_id?: string | null;
     }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("events")
         .insert(event)
         .select()
@@ -1484,7 +1484,7 @@ export function useDeleteEventSeries() {
 }
 
 export function useUpdateEvent() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
   const tCaldav = useTranslations("calendar.caldavToast");
@@ -1493,7 +1493,7 @@ export function useUpdateEvent() {
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Event> & { id: string }) => {
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("events")
         .update(updates)
         .eq("id", id)
@@ -1558,7 +1558,7 @@ export function useUpdateEvent() {
 }
 
 export function useDeleteEvent() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
   const tCaldav = useTranslations("calendar.caldavToast");
@@ -1568,7 +1568,7 @@ export function useDeleteEvent() {
     mutationFn: async (id: string) => {
       // The event row is needed before the local delete to know which
       // provider owns it — afterwards there's nothing left to look up.
-      const { data: existing } = await supabase
+      const { data: existing } = await db
         .from("events")
         .select("calendar_id")
         .eq("id", id)
@@ -1627,7 +1627,7 @@ export function useDeleteEvent() {
 
       // Delete locally
 
-      const { error } = await supabase.from("events").delete().eq("id", id);
+      const { error } = await db.from("events").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -1641,13 +1641,13 @@ export function useDeleteEvent() {
 // ===================
 
 export function useTodos(options?: { enabled?: boolean }) {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: queryKeys.todos(family?.id ?? ""),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("todos")
         .select("*")
         .eq("family_id", requireFamilyId(family))
@@ -1661,7 +1661,7 @@ export function useTodos(options?: { enabled?: boolean }) {
 }
 
 export function useCreateTodo() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family, device } = useFamilyStore();
 
@@ -1679,7 +1679,7 @@ export function useCreateTodo() {
       show_in_events?: boolean;
     }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("todos")
         .insert({ ...todo, family_id: requireFamilyId(family), source_device_id: device?.id })
         .select()
@@ -1698,7 +1698,7 @@ export function useCreateTodo() {
 }
 
 export function useUpdateTodo() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -1709,7 +1709,7 @@ export function useUpdateTodo() {
     }),
     mutationFn: async ({ id, ...updates }: Partial<Todo> & { id: string }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("todos")
         .update(updates)
         .eq("id", id)
@@ -1734,14 +1734,14 @@ export function useUpdateTodo() {
 }
 
 export function useDeleteTodo() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async (id: string) => {
        
-      const { error } = await supabase.from("todos").delete().eq("id", id);
+      const { error } = await db.from("todos").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -1756,13 +1756,13 @@ export function useDeleteTodo() {
 // ===================
 
 export function useShoppingItems() {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   const result = useQuery({
     queryKey: queryKeys.shoppingItems(family?.id ?? ""),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("shopping_items")
         .select("*")
         .eq("family_id", requireFamilyId(family))
@@ -1779,7 +1779,7 @@ export function useShoppingItems() {
 }
 
 export function useCreateShoppingItem() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family, device } = useFamilyStore();
 
@@ -1796,7 +1796,7 @@ export function useCreateShoppingItem() {
       added_by?: string | null;
     }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("shopping_items")
         .insert({ ...item, family_id: requireFamilyId(family), source_device_id: device?.id })
         .select()
@@ -1814,7 +1814,7 @@ export function useCreateShoppingItem() {
 }
 
 export function useUpdateShoppingItem() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -1824,7 +1824,7 @@ export function useUpdateShoppingItem() {
       ...updates
     }: Partial<ShoppingItem> & { id: string }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("shopping_items")
         .update(updates)
         .eq("id", id)
@@ -1843,14 +1843,14 @@ export function useUpdateShoppingItem() {
 }
 
 export function useDeleteShoppingItem() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async (id: string) => {
        
-      const { error } = await supabase
+      const { error } = await db
         .from("shopping_items")
         .delete()
         .eq("id", id);
@@ -1869,13 +1869,13 @@ export function useDeleteShoppingItem() {
 // ===================
 
 export function useSubjects() {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: queryKeys.subjects(family?.id ?? ""),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("subjects")
         .select("*")
         .eq("family_id", requireFamilyId(family))
@@ -1889,7 +1889,7 @@ export function useSubjects() {
 }
 
 export function useCreateSubject() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -1900,7 +1900,7 @@ export function useCreateSubject() {
       icon?: string;
     }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("subjects")
         .insert({ ...subject, family_id: requireFamilyId(family) })
         .select()
@@ -1918,7 +1918,7 @@ export function useCreateSubject() {
 }
 
 export function useUpdateSubject() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -1928,7 +1928,7 @@ export function useUpdateSubject() {
       ...updates
     }: Partial<Subject> & { id: string }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("subjects")
         .update(updates)
         .eq("id", id)
@@ -1981,13 +1981,13 @@ export interface SchoolHoliday {
  * drop hidden ones (lib/holiday-entries).
  */
 export function useSchoolHolidays(options?: { enabled?: boolean; refetchInterval?: number | false }) {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: queryKeys.schoolHolidays(family?.id ?? ""),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("school_holidays")
         .select("*")
         .eq("family_id", requireFamilyId(family))
@@ -2002,13 +2002,13 @@ export function useSchoolHolidays(options?: { enabled?: boolean; refetchInterval
 }
 
 export function useCreateSchoolHoliday() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async (holiday: { name: string; starts_on: string; ends_on: string }) => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("school_holidays")
         .insert({ ...holiday, family_id: requireFamilyId(family) })
         .select()
@@ -2026,13 +2026,13 @@ export function useCreateSchoolHoliday() {
 }
 
 export function useUpdateSchoolHoliday() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<SchoolHoliday> & { id: string }) => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("school_holidays")
         .update({ ...updates, updated_at: new Date().toISOString() })
         .eq("id", id)
@@ -2051,13 +2051,13 @@ export function useUpdateSchoolHoliday() {
 }
 
 export function useDeleteSchoolHoliday() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("school_holidays").delete().eq("id", id);
+      const { error } = await db.from("school_holidays").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -2069,14 +2069,14 @@ export function useDeleteSchoolHoliday() {
 }
 
 export function useDeleteSubject() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async (id: string) => {
        
-      const { error } = await supabase.from("subjects").delete().eq("id", id);
+      const { error } = await db.from("subjects").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -2092,7 +2092,7 @@ export function useDeleteSubject() {
 // ===================
 
 export function useSchedules(personId?: string) {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
@@ -2100,7 +2100,7 @@ export function useSchedules(personId?: string) {
       ? queryKeys.schedulesByPerson(family?.id ?? "", personId)
       : queryKeys.schedules(family?.id ?? ""),
     queryFn: async () => {
-      let query = supabase
+      let query = db
         .from("schedules")
         .select("*")
         .eq("family_id", requireFamilyId(family));
@@ -2119,7 +2119,7 @@ export function useSchedules(personId?: string) {
 }
 
 export function useUpsertSchedule() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -2131,7 +2131,7 @@ export function useUpsertSchedule() {
     }) => {
       // Check if schedule exists for this person and day
        
-      const { data: existingData } = await supabase
+      const { data: existingData } = await db
         .from("schedules")
         .select("id")
         .eq("family_id", requireFamilyId(family))
@@ -2143,7 +2143,7 @@ export function useUpsertSchedule() {
       if (existing) {
         // Update
          
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("schedules")
           .update({ time_slots: asJson(schedule.time_slots) })
           .eq("id", existing.id)
@@ -2155,7 +2155,7 @@ export function useUpsertSchedule() {
       } else {
         // Insert
          
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("schedules")
           .insert({
             ...schedule,
@@ -2182,13 +2182,13 @@ export function useUpsertSchedule() {
 // ===================
 
 export function useBirthdays(options?: { enabled?: boolean }) {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: queryKeys.birthdays(family?.id ?? ""),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("birthdays")
         .select("*")
         .eq("family_id", requireFamilyId(family))
@@ -2202,7 +2202,7 @@ export function useBirthdays(options?: { enabled?: boolean }) {
 }
 
 export function useCreateBirthday() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -2215,7 +2215,7 @@ export function useCreateBirthday() {
       image_url?: string | null;
     }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("birthdays")
         .insert({ ...birthday, family_id: requireFamilyId(family) })
         .select()
@@ -2233,7 +2233,7 @@ export function useCreateBirthday() {
 }
 
 export function useUpdateBirthday() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -2243,7 +2243,7 @@ export function useUpdateBirthday() {
       ...updates
     }: Partial<Birthday> & { id: string }) => {
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("birthdays")
         .update(updates)
         .eq("id", id)
@@ -2262,14 +2262,14 @@ export function useUpdateBirthday() {
 }
 
 export function useDeleteBirthday() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async (id: string) => {
        
-      const { error } = await supabase.from("birthdays").delete().eq("id", id);
+      const { error } = await db.from("birthdays").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -2285,13 +2285,13 @@ export function useDeleteBirthday() {
 // ===================
 
 export function useGiftIdeas(birthdayId: string | null) {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: queryKeys.giftIdeas(birthdayId ?? ""),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("birthday_gift_ideas")
         .select("*")
         .eq("birthday_id", birthdayId!) // enabled only with a birthday
@@ -2309,13 +2309,13 @@ export function useGiftIdeas(birthdayId: string | null) {
 }
 
 export function useCreateGiftIdea() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async ({ birthday_id, text }: { birthday_id: string; text: string }) => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("birthday_gift_ideas")
         .insert({ birthday_id, text, family_id: requireFamilyId(family) })
         .select()
@@ -2333,12 +2333,12 @@ export function useCreateGiftIdea() {
 }
 
 export function useToggleGiftIdea() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async ({ id, bought }: { id: string; bought: boolean; birthday_id: string }) => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("birthday_gift_ideas")
         .update({ bought })
         .eq("id", id)
@@ -2357,12 +2357,12 @@ export function useToggleGiftIdea() {
 }
 
 export function useDeleteGiftIdea() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async ({ id }: { id: string; birthday_id: string }) => {
-      const { error } = await supabase
+      const { error } = await db
         .from("birthday_gift_ideas")
         .delete()
         .eq("id", id);
@@ -2382,13 +2382,13 @@ export function useDeleteGiftIdea() {
 // ===================
 
 export function useNotes() {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: queryKeys.notes(family?.id ?? ""),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("notes")
         .select("*")
         .eq("family_id", requireFamilyId(family))
@@ -2402,7 +2402,7 @@ export function useNotes() {
 }
 
 export function useCreateNote() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -2414,7 +2414,7 @@ export function useCreateNote() {
       strokes?: object | null;
     }) => {
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("notes")
         .insert({
           content: input.content,
@@ -2436,7 +2436,7 @@ export function useCreateNote() {
 }
 
 export function useUpdateNote() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -2448,7 +2448,7 @@ export function useUpdateNote() {
       if (person_id !== undefined) updates.person_id = person_id;
       if (strokes !== undefined) updates.strokes = asJson(strokes);
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("notes")
         .update(updates)
         .eq("id", id)
@@ -2465,14 +2465,14 @@ export function useUpdateNote() {
 }
 
 export function useDeleteNote() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
     mutationFn: async (id: string) => {
        
-      const { error } = await supabase.from("notes").delete().eq("id", id);
+      const { error } = await db.from("notes").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -2491,13 +2491,13 @@ export function useDeleteNote() {
  * possibly-cold `queryClient` cache entry. Falls back to `defaultValue`
  * only when no row exists yet. */
 export async function fetchSetting<T>(
-  supabase: ReturnType<typeof createClient>,
+  db: ReturnType<typeof createClient>,
   familyId: string,
   key: string,
   defaultValue: T
 ): Promise<T> {
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
@@ -2517,12 +2517,12 @@ export async function fetchSetting<T>(
 }
 
 export function useSetting<T>(key: string, defaultValue: T, options: { refetchInterval?: number; gcTime?: number } = {}) {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: queryKeys.settings(family?.id ?? "", key),
-    queryFn: async () => fetchSetting<T>(supabase, requireFamilyId(family), key, defaultValue),
+    queryFn: async () => fetchSetting<T>(db, requireFamilyId(family), key, defaultValue),
     enabled: !!family?.id,
     refetchInterval: options.refetchInterval,
     ...(options.gcTime !== undefined ? { gcTime: options.gcTime } : {}),
@@ -2632,7 +2632,7 @@ export function useRegenerateJoinCode() {
 // ===================
 
 export function useRenameFamily() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family, setFamily } = useFamilyStore();
 
@@ -2640,7 +2640,7 @@ export function useRenameFamily() {
     mutationFn: async ({ name }: { name: string }) => {
       const familyId = requireFamilyId(family);
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("families")
         .update({ name, updated_at: new Date().toISOString() })
         .eq("id", familyId)

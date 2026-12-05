@@ -24,21 +24,21 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // An account whose owner is in the recycle bin has to be left out by hand.
   // The row is still there — deleting a person cancels the cascade so a restore
   // brings their balance back — and this route reads with the service role,
   // which bypasses the policy that hides it everywhere else. Without this the
   // page renders a card with a balance and no name on it.
-  const { data: binned } = await supabase
+  const { data: binned } = await db
     .from("people")
     .select("id")
     .eq("family_id", familyId)
     .not("deleted_at", "is", null);
   const binnedIds = ((binned ?? []) as { id: string }[]).map((p) => p.id);
 
-  let query = supabase
+  let query = db
     .from("pocket_money_accounts")
     .select("*")
     .eq("family_id", familyId);
@@ -81,10 +81,10 @@ export async function POST(request: NextRequest) {
   const locked = await requireSettingsUnlock(auth.session);
   if (locked) return locked;
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // Confirm the person exists, belongs to this family, and is_child = true.
-  const { data: person, error: personErr } = await supabase
+  const { data: person, error: personErr } = await db
     .from("people")
     .select("id, family_id, is_child")
     .eq("id", body.person_id)
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("pocket_money_accounts")
     .insert({
       family_id: body.family_id,

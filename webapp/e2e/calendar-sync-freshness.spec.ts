@@ -219,7 +219,7 @@ test.describe("the Google sync both routes run", () => {
     const { reader, listCalls } = fakeGoogle(items, 2500);
 
     const result = await syncGoogleCalendarEvents({
-      supabase: db,
+      db,
       calendar: reader,
       familyId: OURS,
       enabledCalendars: [SHARED],
@@ -246,7 +246,7 @@ test.describe("the Google sync both routes run", () => {
     const db = fakeDb({ calendars: [{ id: "cal-ours", family_id: OURS, google_calendar_id: SHARED, person_id: null }], people: [], events: [] }, { failInsertOf: "g-bad" });
     const { reader } = fakeGoogle([timed("g-ok", "2026-12-20"), timed("g-bad", "2026-12-21")], 2500);
     const result = await syncGoogleCalendarEvents({
-      supabase: db, calendar: reader, familyId: OURS, enabledCalendars: [SHARED], mappingRules: [], logTag: "spec", now: () => T0,
+      db, calendar: reader, familyId: OURS, enabledCalendars: [SHARED], mappingRules: [], logTag: "spec", now: () => T0,
     });
     expect(result.created).toBe(1);
     expect(db.tables.events.map((e) => e.google_event_id)).toEqual(["g-ok"]);
@@ -259,7 +259,7 @@ test.describe("the Google sync both routes run", () => {
       calendarList: { get: async () => ({ data: {} }) },
     };
     const result = await syncGoogleCalendarEvents({
-      supabase: db, calendar: reader, familyId: OURS, enabledCalendars: [SHARED], mappingRules: [], logTag: "spec", now: () => T0,
+      db, calendar: reader, familyId: OURS, enabledCalendars: [SHARED], mappingRules: [], logTag: "spec", now: () => T0,
     });
     expect(result.deleted).toBe(0);
     expect(db.tables.events).toHaveLength(4);

@@ -17,7 +17,7 @@ export async function GET(
   const rawLimit = parseInt(request.nextUrl.searchParams.get("limit") ?? "50", 10);
   const limit = Math.min(Number.isFinite(rawLimit) ? rawLimit : 50, 200);
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
@@ -33,12 +33,12 @@ export async function GET(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  if (!(await accountInFamily(supabase, id, familyId))) {
+  if (!(await accountInFamily(db, id, familyId))) {
     // Same answer as "doesn't exist", so ids can't be probed.
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("pocket_money_transactions")
     .select("*")
     .eq("account_id", id)
@@ -95,7 +95,7 @@ export async function POST(
     );
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
@@ -118,14 +118,14 @@ export async function POST(
   const locked = await requireSettingsUnlock(auth.session);
   if (locked) return locked;
 
-  if (!(await accountInFamily(supabase, accountId, familyId))) {
+  if (!(await accountInFamily(db, accountId, familyId))) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
   // One call books it: the balance moves with a single conditional UPDATE
   // (balance_cents + amount >= 0) and the transaction row is written in the
   // same database transaction — lib/pocket-money/booking.ts.
-  const booked = await bookPocketMoney(supabase as unknown as RpcClient, {
+  const booked = await bookPocketMoney(db as unknown as RpcClient, {
     familyId,
     accountId,
     amountCents: body.amount_cents,

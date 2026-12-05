@@ -25,15 +25,15 @@ export async function GET(request: NextRequest) {
   const current = vapidKeyFingerprint(getPublicVapidKey());
   if (!current) return NextResponse.json({ devices: [] });
   try {
-    const supabase = createAdminClient();
-    const { data, error } = await supabase
+    const db = createAdminClient();
+    const { data, error } = await db
       .from("push_subscriptions")
       .select("device_id, is_active, vapid_key_fingerprint, vapid_key_retired_at")
       .eq("family_id", auth.session.familyId);
     if (error) throw new Error(error.message);
     const ids = devicesNeedingPush((data ?? []) as SubscriptionKeyRow[], current);
     if (ids.length === 0) return NextResponse.json({ devices: [] });
-    const { data: devices, error: devErr } = await supabase
+    const { data: devices, error: devErr } = await db
       .from("devices")
       .select("id, name")
       .eq("family_id", auth.session.familyId)

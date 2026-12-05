@@ -22,9 +22,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
    
-  const { error } = await supabase
+  const { error } = await db
     .from("families")
     .update({ setup_completed: true })
     .eq("id", familyId);

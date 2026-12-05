@@ -179,8 +179,8 @@ export function fuzzyMatch(
  * null when the query errored (the route skipped the local step then, too).
  */
 async function loadLocalCatalog(familyId: string): Promise<LocalCatalogItem[] | null> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase
+  const db = createAdminClient();
+  const { data, error } = await db
     .from("item_catalog")
     .select("*")
     .or(`family_id.eq.${familyId},family_id.is.null`)

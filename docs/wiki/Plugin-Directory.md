@@ -78,7 +78,7 @@ If a third-party plugin stops being maintained, open a PR moving it to a new "Ar
 
 ## Security note
 
-Third-party plugins run with full app privileges. They have access to your family's data via Supabase, can call any Home Assistant entity, and can read/write any setting. Before installing a third-party plugin:
+Third-party plugins run with full app privileges. They have access to your family's data through the database API, can call any Home Assistant entity, and can read/write any setting. Before installing a third-party plugin:
 
 - Read the plugin's source code, especially anywhere it talks to the network
 - Verify the maintainer's identity (check the GitHub profile, see what else they maintain)

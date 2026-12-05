@@ -90,8 +90,8 @@ export async function PATCH(
     return NextResponse.json({ error: "no updatable fields provided" }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
-  if (!(await rowInFamily(supabase, "catalogue_items", id, familyId))) {
+  const db = createAdminClient();
+  if (!(await rowInFamily(db, "catalogue_items", id, familyId))) {
     // Same 404 for "not yours" as for "doesn't exist", so ids can't be
     // enumerated by watching the status code.
     return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -100,7 +100,7 @@ export async function PATCH(
   if (payload.room_id !== undefined) {
     if (payload.room_id === null) {
       update.room_id = null;
-    } else if (!(await rowInFamily(supabase, "rooms", payload.room_id, familyId))) {
+    } else if (!(await rowInFamily(db, "rooms", payload.room_id, familyId))) {
       // A room id from another family (or one that doesn't exist, or isn't
       // even a UUID) gets the same 404 as an unowned catalogue item —
       // confirming it's real by answering differently is the mistake.
@@ -110,7 +110,7 @@ export async function PATCH(
     }
   }
 
-  const { data: item, error } = await supabase
+  const { data: item, error } = await db
     .from("catalogue_items")
     .update(update)
     .eq("id", id)
@@ -142,12 +142,12 @@ export async function DELETE(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  if (!(await rowInFamily(supabase, "catalogue_items", id, familyId))) {
+  const db = createAdminClient();
+  if (!(await rowInFamily(db, "catalogue_items", id, familyId))) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  const { error } = await supabase
+  const { error } = await db
     .from("catalogue_items")
     .delete()
     .eq("id", id)

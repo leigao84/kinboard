@@ -47,9 +47,9 @@ export async function DELETE(
     }
 
     try {
-      const supabase = createAdminClient();
+      const db = createAdminClient();
 
-      const { data: existing, error: selectErr } = await supabase
+      const { data: existing, error: selectErr } = await db
         .from("meal_plan_entries")
         .select("id, meal_plan:meal_plans!inner(family_id)")
         .eq("id", id)
@@ -61,7 +61,7 @@ export async function DELETE(
         return NextResponse.json({ error: "no such meal", code: "not_found" }, { status: 404 });
       }
 
-      const { error: deleteErr } = await supabase
+      const { error: deleteErr } = await db
         .from("meal_plan_entries")
         .delete()
         .eq("id", id)

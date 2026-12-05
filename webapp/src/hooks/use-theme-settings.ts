@@ -42,7 +42,7 @@ export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
 };
 
 /**
- * Hook to load and apply theme settings from Supabase
+ * Hook to load and apply theme settings from the database
  * - Applies the monthly theme CSS class to the document
  * - Returns all theme settings for use in components
  */
@@ -98,7 +98,7 @@ export function useThemeSettings() {
 // Deliberately NOT part of the family-wide theme settings blob above: the
 // wall kiosk and a family member's phone need different text sizes (same
 // rationale as the per-device nav order in /settings/navigation). Stored in
-// localStorage per device instead of Supabase.
+// localStorage per device instead of the database.
 // ---------------------------------------------------------------------------
 
 const TEXT_SCALE_STORAGE_KEY = "tiedenwerk_text_scale";

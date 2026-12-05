@@ -34,9 +34,9 @@ export async function getCaldavCredentials(
   familyId: string,
   calendarId: string,
 ): Promise<CaldavCredentials | null> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data } = await supabase
+  const { data } = await db
     .from("integration_secrets")
     .select("value")
     .eq("family_id", familyId)
@@ -53,9 +53,9 @@ export async function saveCaldavCredentials(
   calendarId: string,
   credentials: CaldavCredentials,
 ): Promise<void> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { error } = await supabase.from("integration_secrets").upsert(
+  const { error } = await db.from("integration_secrets").upsert(
     {
       family_id: familyId,
       key: caldavSecretKey(calendarId),
@@ -78,9 +78,9 @@ export async function deleteCaldavCredentials(
   familyId: string,
   calendarId: string,
 ): Promise<void> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { error } = await supabase
+  const { error } = await db
     .from("integration_secrets")
     .delete()
     .eq("family_id", familyId)

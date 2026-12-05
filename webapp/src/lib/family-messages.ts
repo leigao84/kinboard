@@ -98,8 +98,8 @@ async function defaultInsertMessage({
   senderDeviceId,
   senderLabel,
 }: InsertMessageArgs): ReturnType<InsertMessageFn> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase
+  const db = createAdminClient();
+  const { data, error } = await db
     .from("messages")
     .insert({ family_id: familyId, body, sender_device_id: senderDeviceId, sender_label: senderLabel })
     .select()
@@ -131,8 +131,8 @@ async function defaultPushMessage({
   try {
     if (!isVapidConfigured()) return;
 
-    const supabase = createAdminClient();
-    let query = supabase
+    const db = createAdminClient();
+    let query = db
       .from("push_subscriptions")
       .select("*")
       .eq("family_id", familyId)
@@ -157,7 +157,7 @@ async function defaultPushMessage({
       // sw.js already navigates to data.url on click — no service-worker change.
       url: `/?message=${messageId}`,
     });
-    await deactivateGoneSubscriptions(supabase, result.deactivated, "family-messages");
+    await deactivateGoneSubscriptions(db, result.deactivated, "family-messages");
   } catch (err) {
     console.error("[family-messages] push failed:", err);
   }

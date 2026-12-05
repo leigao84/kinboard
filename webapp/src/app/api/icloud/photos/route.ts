@@ -35,8 +35,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
   // below are resolved only for a family that will see them — a board
   // that shows nothing should not have its photos' positions sent to a
   // geocoder for nothing.
-  const { data: saverData } = await supabase
+  const { data: saverData } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)

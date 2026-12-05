@@ -10,7 +10,7 @@ import { join } from "node:path";
  * still naming a calendar from the source install, and the calendar page's
  * default pointed at a row that didn't exist here.
  *
- * And uploaded images are files in Supabase Storage, not database rows, so
+ * And uploaded images are files in the file store, not database rows, so
  * a JSON backup carried their URLs and not the files. A restore reported
  * success and the user found broken images later, with nothing connecting
  * the two.

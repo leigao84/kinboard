@@ -136,8 +136,8 @@ test.describe("every sync path feeds the fallback its family's people", () => {
   });
 
   test("the ICS paths load the people for the family being synced", () => {
-    expect(read("lib", "ics-sync.ts")).toContain("familyMembers(supabase, familyId)");
-    expect(read("app", "api", "cron", "sync-ics", "route.ts")).toContain("familyMembers(supabase, familyId)");
+    expect(read("lib", "ics-sync.ts")).toContain("familyMembers(db, familyId)");
+    expect(read("app", "api", "cron", "sync-ics", "route.ts")).toContain("familyMembers(db, familyId)");
   });
 
   test("the CalDAV paths load the people for the family being synced", () => {

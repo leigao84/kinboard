@@ -68,13 +68,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ devices: [] }, { headers: { "Cache-Control": "no-store, private" } });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   let best: RecognizedDeviceSummary | null = null;
 
   // The device's own id first: it is the strong signal, and a match here means
   // storage was never cleared.
   if (hardwareId) {
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("devices")
       .select("id, name, last_seen, families(name)")
       .eq("hardware_id", hardwareId)

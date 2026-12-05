@@ -127,14 +127,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(EMPTY_RESULT);
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   // The `if (!familyId)` guard above narrows it here but not inside the
   // hoisted helper below, which is why this exists at all.
   const scopedFamilyId: string = familyId;
 
   // Only rows with no room yet are candidates at all — the household's own
   // word for a place is never a target for this import.
-  const { data: items, error } = await supabase
+  const { data: items, error } = await db
     .from("catalogue_items")
     .select("id, entity_id")
     .eq("family_id", familyId)
@@ -164,7 +164,7 @@ export async function POST(request: NextRequest) {
   // case-insensitive, so an HA area called "flur" lands in the household's
   // existing "Flur" rather than beside it. `position` is read here too so a
   // room this import creates goes to the end of the list, same as /api/rooms.
-  const { data: existingRooms, error: roomsError } = await supabase
+  const { data: existingRooms, error: roomsError } = await db
     .from("rooms")
     .select("id, name, position")
     .eq("family_id", familyId);
@@ -196,7 +196,7 @@ export async function POST(request: NextRequest) {
     if (known) return known;
 
     const name = areaName.trim();
-    const { data: created, error: insertError } = await supabase
+    const { data: created, error: insertError } = await db
       .from("rooms")
       .insert({ family_id: scopedFamilyId, name, position: nextPosition })
       .select("id, name")
@@ -214,7 +214,7 @@ export async function POST(request: NextRequest) {
       return null;
     }
 
-    const { data: raced } = await supabase
+    const { data: raced } = await db
       .from("rooms")
       .select("id, name")
       .eq("family_id", scopedFamilyId);
@@ -235,7 +235,7 @@ export async function POST(request: NextRequest) {
     // `.is("room_id", null)` again here, not just in the select above: belt
     // and braces against a room being set by someone else between the read
     // and this write.
-    const { data: updatedRow, error: updateError } = await supabase
+    const { data: updatedRow, error: updateError } = await db
       .from("catalogue_items")
       .update({ room_id: room.id })
       .eq("id", candidate.id)

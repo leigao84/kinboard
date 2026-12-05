@@ -56,14 +56,14 @@ export async function GET(
     return NextResponse.json({ error: "src must be a path" }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // This route runs on the service-role client, which bypasses RLS by
   // design (see family-scope.ts) — so even though RLS is enabled on
   // media_players, it does nothing here. This check is the only thing
   // stopping a caller who knows another family's player id from using
   // *this* family's Home Assistant token to fetch it.
-  if (!(await rowInFamily(supabase, "media_players", id, familyId))) {
+  if (!(await rowInFamily(db, "media_players", id, familyId))) {
     // Same 404 for "not yours" as for "doesn't exist" — see rowInFamily.
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }

@@ -71,11 +71,11 @@ export async function createSession(params: {
   userAgent?: string | null;
 }): Promise<string> {
   const token = randomBytes(32).toString("base64url");
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   const expiresAt = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000);
 
-  const { error } = await supabase.from("device_sessions").insert({
+  const { error } = await db.from("device_sessions").insert({
     token_hash: hashToken(token),
     family_id: params.familyId,
     device_id: params.deviceId,
@@ -107,10 +107,10 @@ export type SessionCheck =
 export async function checkSession(token: string | undefined): Promise<SessionCheck> {
   if (!token) return { status: "none" };
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   let data: unknown;
   try {
-    const result = await supabase
+    const result = await db
       .from("device_sessions")
       .select("id, family_id, device_id, expires_at, revoked_at, last_used_at, settings_unlocked_until")
       .eq("token_hash", hashToken(token))
@@ -150,7 +150,7 @@ export async function checkSession(token: string | undefined): Promise<SessionCh
   // record "last seen" must never fail the request it was observing.
   const lastUsed = row.last_used_at ? new Date(row.last_used_at).getTime() : 0;
   if (Date.now() - lastUsed > LAST_USED_REFRESH_MS) {
-    void supabase
+    void db
       .from("device_sessions")
       .update({ last_used_at: new Date().toISOString() })
       .eq("id", row.id)
@@ -185,8 +185,8 @@ export async function verifySession(token: string | undefined): Promise<SessionC
 
 /** Sign one device out. */
 export async function revokeSession(sessionId: string): Promise<void> {
-  const supabase = createAdminClient();
-  await supabase
+  const db = createAdminClient();
+  await db
     .from("device_sessions")
     .update({ revoked_at: new Date().toISOString() })
     .eq("id", sessionId);
@@ -202,8 +202,8 @@ export async function revokeFamilySessions(
   familyId: string,
   options: { exceptSessionId?: string } = {},
 ): Promise<void> {
-  const supabase = createAdminClient();
-  let query = supabase
+  const db = createAdminClient();
+  let query = db
     .from("device_sessions")
     .update({ revoked_at: new Date().toISOString() })
     .eq("family_id", familyId)

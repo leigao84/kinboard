@@ -6,7 +6,7 @@
  * Row-level security resolves the caller's family from a `family_id` claim on
  * the request's JWT. The anon key that ships in the bundle carries no such
  * claim — deliberately, so it can read nothing — which means every direct
- * Supabase call from the browser has to carry a token minted by
+ * PostgREST call from the browser has to carry a token minted by
  * /api/session/token instead.
  *
  * That endpoint is gated by the HttpOnly device-session cookie, so this module

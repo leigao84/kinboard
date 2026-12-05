@@ -251,7 +251,7 @@ Because the webapp holds the listening connection itself, a migration that start
 
 - **No user accounts.** Identity is the device + family-code pair. See [Security-and-Threat-Model](Security-and-Threat-Model) for the rationale.
 - **No tenancy beyond family.** Multi-family is a sharing model (one device joins multiple families) rather than an account hierarchy.
-- **No ORM.** Direct Supabase queries via the typed client. Schema typing is generated from the migrations by `npm run db:generate`, and CI checks it.
+- **No ORM.** Direct PostgREST queries via the typed client. Schema typing is generated from the migrations by `npm run db:generate`, and CI checks it.
 - **No SSR data fetching outside API routes.** Pages are client-rendered; API routes do server-side work where needed.
 - **No telemetry, no analytics, no error reporting.** Self-hosted means self-hosted.
 

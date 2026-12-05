@@ -58,9 +58,9 @@ export default function NotesSettingsPage() {
     setStyle(nextStyle);
     setPaper(nextPaper);
     if (!family?.id) return;
-    const supabase = createClient();
+    const db = createClient();
     const stored = await fetchSetting<Record<string, unknown> | null>(
-      supabase,
+      db,
       family.id,
       SETTINGS_KEYS.familyNote,
       null,

@@ -5,7 +5,7 @@
  *
  * Kept apart from lib/shopping-enrich.ts, which reaches the server (catalogue,
  * Bring!, the service role), so the shopping pages can use the same rules from
- * the browser: `shoppingStore` takes either Supabase client — the browser's,
+ * the browser: `shoppingStore` takes either database client — the browser's,
  * under the family's row-level security, or the server's admin one.
  */
 
@@ -19,7 +19,7 @@ import {
 
 /**
  * The three things an add does to `shopping_items`, as a seam: production
- * talks to Supabase (`shoppingStore`), the specs to an array.
+ * talks to the database (`shoppingStore`), the specs to an array.
  */
 export interface ShoppingStore {
   /** This family's items that are not ticked, oldest first. */

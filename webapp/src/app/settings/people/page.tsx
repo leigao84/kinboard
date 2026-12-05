@@ -67,7 +67,7 @@ export default function PeopleSettingsPage() {
   const tColor = useTranslations("personColor");
   const tColorNames = useTranslations("colorNames");
 
-  // Fetch people from Supabase
+  // Fetch people from the database
   const { data: people = [], isLoading, error, refetch } = usePeople();
   const createPerson = useCreatePerson();
   const updatePerson = useUpdatePerson();

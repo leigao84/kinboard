@@ -38,7 +38,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: Omit<
  */
 export function useNotificationPreferences() {
   const { family, device } = useFamilyStore();
-  const supabase = createClient();
+  const db = createClient();
 
   return useQuery({
     queryKey: notificationQueryKeys.byDevice(family?.id ?? "", device?.id ?? ""),
@@ -47,7 +47,7 @@ export function useNotificationPreferences() {
         return null;
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("notification_preferences")
         .select("*")
         .eq("family_id", family.id)
@@ -82,7 +82,7 @@ export type NotificationPreferencesUpdate = Partial<
 export function useUpdateNotificationPreferences() {
   const { family, device } = useFamilyStore();
   const queryClient = useQueryClient();
-  const supabase = createClient();
+  const db = createClient();
 
   return useMutation({
     mutationFn: async (updates: NotificationPreferencesUpdate) => {
@@ -98,7 +98,7 @@ export function useUpdateNotificationPreferences() {
       };
 
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("notification_preferences")
         .upsert(upsertData, { onConflict: "family_id,device_id" })
         .select()

@@ -52,9 +52,9 @@ async function getOAuth2Client(familyId: string) {
         expiry_date: newTokens.expiry_date,
       });
 
-      const supabase = createAdminClient();
+      const db = createAdminClient();
 
-      await supabase
+      await db
         .from("settings")
         .update({
           value: publicValue,
@@ -147,11 +147,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  // Get current settings - use type assertion to bypass Supabase's strict typing
+  // Get current settings - use type assertion to bypass the client's strict typing
    
-  const { data: settings } = await supabase
+  const { data: settings } = await db
     .from("settings")
     .select("value")
     .eq("family_id", family_id)
@@ -167,7 +167,7 @@ export async function POST(request: NextRequest) {
 
   // Update enabled calendars
    
-  const { error } = await supabase
+  const { error } = await db
     .from("settings")
     .update({
       value: {
@@ -190,7 +190,7 @@ export async function POST(request: NextRequest) {
   // events stayed on every screen. Switch the unticked rows off and delete
   // their events now rather than at the next sync (lib/google-calendar-reconcile.ts).
   try {
-    const reconciled = await reconcileGoogleCalendars(supabase, family_id, enabled_calendars);
+    const reconciled = await reconcileGoogleCalendars(db, family_id, enabled_calendars);
     return NextResponse.json({ success: true, ...reconciled });
   } catch (reconcileError) {
     // Success, with a warning, not an error: the setting IS saved, and it is

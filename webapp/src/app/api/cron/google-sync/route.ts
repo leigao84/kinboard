@@ -44,7 +44,7 @@ interface SyncResult {
 
 // Sync a single family's Google Calendar
 async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // Get settings (with real tokens merged in) for this family
   const settings = await getMergedSetting<GoogleCalendarSettings>(familyId, "google_calendar");
@@ -65,7 +65,7 @@ async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
   // is also what cleans up rows left behind before unticking did anything.
   let reconciled;
   try {
-    reconciled = await reconcileGoogleCalendars(supabase, familyId, settings.enabled_calendars);
+    reconciled = await reconcileGoogleCalendars(db, familyId, settings.enabled_calendars);
   } catch (reconcileError) {
     console.error(`[google-sync-cron] Error reconciling calendars for family ${familyId}:`, reconcileError);
     return { familyId, success: false, error: "Could not reconcile unticked calendars" };
@@ -105,7 +105,7 @@ async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
         expiry_date: newTokens.expiry_date,
       });
 
-      await supabase
+      await db
         .from("settings")
         .update({
           value: refreshedPublicValue,
@@ -127,7 +127,7 @@ async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
         needs_reauth: invalidGrant ? true : (settings.needs_reauth ?? false),
       });
 
-      await supabase
+      await db
         .from("settings")
         .update({
           value: refreshFailedPublicValue,
@@ -145,7 +145,7 @@ async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
     // Shared with the "Sync now" button (lib/google-calendar-sync.ts), so the
     // two can't drift apart again.
     const result = await syncGoogleCalendarEvents({
-      supabase,
+      db,
       calendar,
       familyId,
       enabledCalendars,
@@ -162,7 +162,7 @@ async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
       needs_reauth: false,
     });
 
-    await supabase
+    await db
       .from("settings")
       .update({
         value: syncedPublicValue,
@@ -191,7 +191,7 @@ async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
       auto_sync_error: errorMessage,
     });
 
-    await supabase
+    await db
       .from("settings")
       .update({
         value: errorPublicValue,
@@ -212,11 +212,11 @@ export async function POST(request: NextRequest) {
 
   console.log("[google-sync-cron] Starting batch sync");
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // Get all families with auto_sync enabled
    
-  const { data: settingsRows, error } = await supabase
+  const { data: settingsRows, error } = await db
     .from("settings")
     .select("family_id, value")
     .eq("key", "google_calendar");

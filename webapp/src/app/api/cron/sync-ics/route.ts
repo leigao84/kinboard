@@ -24,10 +24,10 @@ export async function POST(request: NextRequest) {
 
   console.log("[sync-ics] Starting cross-family ICS sync");
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
 
-  const { data: icsCalendars, error } = await supabase
+  const { data: icsCalendars, error } = await db
     .from("calendars")
     .select("id, family_id, ics_url, ics_etag, person_id")
     .not("ics_url", "is", null);
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
 
   for (const familyId of familyIds) {
 
-    const { data: settingsRow } = await supabase
+    const { data: settingsRow } = await db
       .from("settings")
       .select("value")
       .eq("family_id", familyId)
@@ -72,8 +72,8 @@ export async function POST(request: NextRequest) {
     // read back unvalidated, as before.
     const rules = (jsonObject(settingsRow?.value)?.mapping_rules ?? []) as unknown as PersonMappingRule[];
     mappingRulesByFamily.set(familyId, rules);
-    peopleByFamily.set(familyId, await familyMembers(supabase, familyId));
-    futureDaysByFamily.set(familyId, await familyCalendarSyncFutureDays(familyId, supabase));
+    peopleByFamily.set(familyId, await familyMembers(db, familyId));
+    futureDaysByFamily.set(familyId, await familyCalendarSyncFutureDays(familyId, db));
   }
 
   const results = await Promise.allSettled(

@@ -101,10 +101,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
    
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("settings")
     .select("*")
     .eq("family_id", familyId)
@@ -223,7 +223,7 @@ export async function PUT(request: NextRequest) {
     );
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   let valueToStore = value;
   if (SECRET_FIELDS[key]) {
@@ -252,7 +252,7 @@ export async function PUT(request: NextRequest) {
     }
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("settings")
     .upsert(
       {
@@ -309,10 +309,10 @@ export async function DELETE(request: NextRequest) {
   const locked = await requireUnlockForSecrets(auth.session, key);
   if (locked) return locked;
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
    
-  const { error } = await supabase
+  const { error } = await db
     .from("settings")
     .delete()
     .eq("family_id", family_id)

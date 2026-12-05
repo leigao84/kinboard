@@ -46,10 +46,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "not authenticated" }, { status: 401 });
     }
 
-    const supabase = createAdminClient();
+    const db = createAdminClient();
 
     // Get all active subscriptions for this family EXCEPT the sender device
-    let query = supabase
+    let query = db
       .from("push_subscriptions")
       .select("*")
       .eq("family_id", familyId)
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check notification preferences for each subscription
-    const { data: preferencesData } = await supabase
+    const { data: preferencesData } = await db
       .from("notification_preferences")
       .select("device_id, shopping_collaborative, quiet_hours_enabled, quiet_hours_start, quiet_hours_end")
       .eq("family_id", familyId);
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
 
     // Filter subscriptions based on preferences and quiet hours, on the
     // family's clock (lib/notifications/delivery.ts).
-    const timeZone = await familyTimeZone(familyId, supabase);
+    const timeZone = await familyTimeZone(familyId, db);
     const currentTime = clockTime(new Date(), timeZone);
 
     const eligibleSubscriptions = subscriptions.filter((sub) => {
@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
       icon: "/icons/icon-shopping-192.png",
     });
 
-    await deactivateGoneSubscriptions(supabase, result.deactivated, "SendBatch");
+    await deactivateGoneSubscriptions(db, result.deactivated, "SendBatch");
 
     console.log(`[SendBatch] Sent ${result.sent}/${eligibleSubscriptions.length} notifications for family ${familyId}`);
 

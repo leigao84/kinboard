@@ -36,7 +36,7 @@ type EnvLike = Record<string, string | undefined>;
  * the client adds (lib/db/postgrest.ts). SUPABASE_URL is the pre-1.15 compose file's Kong address,
  * honoured until that file is updated; deprecated, and gone in 2.0 (lib/db/legacy-kong.ts, #631).
  */
-export function serverSupabaseUrl(env: EnvLike = process.env): string {
+export function serverApiBase(env: EnvLike = process.env): string {
   const direct = postgrestUrl(env);
   if (direct) return direct;
   const kong = legacyKongUrl(env);
@@ -60,7 +60,7 @@ export function serverSupabaseUrl(env: EnvLike = process.env): string {
  * (RFC-024 §4.2.1) sits here, outside the prefix strip, where the URL still
  * reads `/rest/v1/<table>`.
  */
-export function serverSupabaseFetch(env: EnvLike = process.env): typeof fetch {
+export function serverApiFetch(env: EnvLike = process.env): typeof fetch {
   const direct = postgrestUrl(env);
   return guardUnfilteredWrites(direct ? postgrestFetch(direct) : (input, init) => fetch(input, init));
 }

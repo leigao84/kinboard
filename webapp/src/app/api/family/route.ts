@@ -35,10 +35,10 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
 
-  const { data: family, error: fetchError } = await supabase
+  const { data: family, error: fetchError } = await db
     .from("families")
     .select("id, name")
     .eq("id", family_id)
@@ -60,7 +60,7 @@ export async function DELETE(request: NextRequest) {
   // for the transaction, so the recycle bin's triggers let the cascades
   // through. A plain delete left the family's binned rows behind, and failed
   // outright on a task assigned to someone already in the bin (#344).
-  const { error: deleteError } = await supabase.rpc("delete_family", {
+  const { error: deleteError } = await db.rpc("delete_family", {
     p_family_id: family_id,
   });
 

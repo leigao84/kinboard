@@ -33,8 +33,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
-  const { data, error } = await supabase
+  const db = createAdminClient();
+  const { data, error } = await db
     .from("catalogue_items")
     .select("*")
     .eq("family_id", familyId)
@@ -118,11 +118,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "room_id must be a string or null" }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   let roomId: string | null = null;
   if (payload.room_id) {
-    if (!(await rowInFamily(supabase, "rooms", payload.room_id, familyId))) {
+    if (!(await rowInFamily(db, "rooms", payload.room_id, familyId))) {
       // Same 404 as an unowned catalogue item — a room id from another
       // family doesn't get to learn it was real by getting a 400 instead.
       return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
 
   // New rows go to the end of the position list. Read max(position) for the
   // family; default to -1 so the first insert lands at 0.
-  const { data: maxRow } = await supabase
+  const { data: maxRow } = await db
     .from("catalogue_items")
     .select("position")
     .eq("family_id", familyId)
@@ -154,7 +154,7 @@ export async function POST(request: NextRequest) {
     position: nextPosition,
   };
 
-  const { data: item, error } = await supabase
+  const { data: item, error } = await db
     .from("catalogue_items")
     .insert(insert)
     .select()

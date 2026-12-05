@@ -32,7 +32,7 @@ import { matchCatalogItems, type CatalogMatch } from "@/lib/catalog-match";
 import {
   addOrMergeShoppingItems,
   pushToBring,
-  supabaseShoppingStore,
+  adminShoppingStore,
   type BringPushDeps,
   type ShoppingAddRow,
 } from "@/lib/shopping-enrich";
@@ -44,7 +44,7 @@ import { isUuid } from "@/lib/uuid";
 const defaultLoadBringSettings = (familyId: string) =>
   getMergedSetting<ServerBringSettings>(familyId, "bring_settings");
 
-/** The slice of the Supabase client used here; a test passes a fake. */
+/** The slice of the database client used here; a test passes a fake. */
 export type RecipeDb = ReturnType<typeof createAdminClient>;
 
 export const DEFAULT_RECIPE_RESULTS = 20;
@@ -386,7 +386,7 @@ export async function addRecipeToShoppingList(
   // An ingredient already on the list (unticked) is merged into it rather
   // than added twice — two recipes that both need milk leave one milk
   // (lib/shopping-merge.ts). A merged item keeps the recipe it came from.
-  const { outcomes, changed } = await addOrMergeShoppingItems(familyId, rows, supabaseShoppingStore(db));
+  const { outcomes, changed } = await addOrMergeShoppingItems(familyId, rows, adminShoppingStore(db));
   const added: AddedShoppingItem[] = outcomes.map(({ merged, item }) => ({
     id: item.id,
     name: item.name,

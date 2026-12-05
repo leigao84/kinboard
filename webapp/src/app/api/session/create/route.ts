@@ -48,16 +48,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // A second family only by the operator's opt-in (lib/family-gate.ts): on a
   // server reachable from the internet this route answers anyone.
-  const refusal = newFamilyRefusal(await countFamilies(supabase));
+  const refusal = newFamilyRefusal(await countFamilies(db));
   if (refusal) return NextResponse.json(refusal.body, { status: refusal.status });
 
   // The family and its "no holiday region yet" row (RFC-014 §4.2), or
   // neither: see insertFamilyWithRegion for why one never exists alone.
-  const created = await insertFamilyWithRegion(supabase, familyName);
+  const created = await insertFamilyWithRegion(db, familyName);
   if ("error" in created) {
     return NextResponse.json({ error: created.error }, { status: 500 });
   }
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
   // is removed, so the recycle bin's triggers let the cascades through (#344).
   const abandon = async (why: string) => {
     console.error(`[session/create] ${why}; removing the new family again`);
-    const { error } = await supabase.rpc("delete_family", { p_family_id: family.id });
+    const { error } = await db.rpc("delete_family", { p_family_id: family.id });
     if (error) console.error("[session/create] could not remove the new family:", error.message);
   };
 
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
   // the two may stay: whichever finds another family before its own steps
   // back. A check that cannot be made refuses, as the count does.
   if (!newFamiliesAllowedByEnv()) {
-    const { data: first, error: firstError } = await supabase
+    const { data: first, error: firstError } = await db
       .from("families")
       .select("id")
       .order("created_at", { ascending: true })
@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
 
   const userAgent = request.headers.get("user-agent");
 
-  const { data: device, error: deviceError } = await supabase
+  const { data: device, error: deviceError } = await db
     .from("devices")
     .insert({
       family_id: family.id,

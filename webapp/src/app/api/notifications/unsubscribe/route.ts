@@ -46,9 +46,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const supabase = createAdminClient();
+    const db = createAdminClient();
 
-    let query = supabase
+    let query = db
       .from("push_subscriptions")
       .delete()
       .eq("family_id", auth.session.familyId)

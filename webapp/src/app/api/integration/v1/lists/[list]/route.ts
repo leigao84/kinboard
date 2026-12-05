@@ -50,7 +50,7 @@ export async function GET(
       return NextResponse.json({ error: `unknown list \`${list}\``, code: "not_found" }, { status: 404 });
     }
     const def = LISTS[list];
-    const supabase = createAdminClient();
+    const db = createAdminClient();
 
     const columns = ["id", def.titleColumn, def.doneColumn, def.dueColumn, ...(list === "tasks" ? RECURRENCE_COLUMNS : QUANTITY_COLUMNS)]
       .filter(Boolean)
@@ -60,7 +60,7 @@ export async function GET(
     // and `has_more` when the cap cut anything (readListRows).
     let page: Awaited<ReturnType<typeof readListRows>>;
     try {
-      const scoped = (supabase as any)
+      const scoped = (db as any)
         .from(def.table)
         .select(columns)
         .eq("family_id", context.familyId);

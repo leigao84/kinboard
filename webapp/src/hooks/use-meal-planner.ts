@@ -98,13 +98,13 @@ export interface UpdateMealPlanEntryInput {
 // the row on every refetch; realtime then invalidated this query and started a
 // feedback loop across every open client (issue #287). Empty weeks need no row.
 export function useMealPlan(weekStart: string) {
-  const supabase = createClient();
+  const db = createClient();
   const { family } = useFamilyStore();
 
   return useQuery({
     queryKey: mealPlanQueryKeys.week(family?.id ?? "", weekStart),
     queryFn: async (): Promise<{ entries: MealPlanEntryWithRecipe[] }> => {
-      const supabaseAny = supabase as any;
+      const dbAny = db as any;
 
       /*
         Entries are fetched by the dates on screen, not by `meal_plan_id`.
@@ -125,7 +125,7 @@ export function useMealPlan(weekStart: string) {
       */
       const weekDates = getWeekDates(weekStart);
 
-      const { data: entries, error: entriesError } = await supabaseAny
+      const { data: entries, error: entriesError } = await dbAny
         .from("meal_plan_entries")
         .select(
           `
@@ -154,11 +154,11 @@ export function useMealPlan(weekStart: string) {
 // row; the insert's DO NOTHING conflict path handles two devices creating the
 // same week simultaneously without producing an UPDATE or a realtime event.
 async function getOrCreateMealPlanId(
-  supabase: ReturnType<typeof createClient>,
+  db: ReturnType<typeof createClient>,
   familyId: string,
   weekStart: string,
 ): Promise<string> {
-  const plans = supabase.from("meal_plans");
+  const plans = db.from("meal_plans");
   const findPlan = () => plans
     .select("id")
     .eq("family_id", familyId)
@@ -186,7 +186,7 @@ async function getOrCreateMealPlanId(
 
 // Add entry to meal plan
 export function useAddMealPlanEntry() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -198,14 +198,14 @@ export function useAddMealPlanEntry() {
       weekStart: string;
       entry: CreateMealPlanEntryInput;
     }): Promise<MealPlanEntry> => {
-      const supabaseAny = supabase as any;
+      const dbAny = db as any;
 
       const mealPlanId = await getOrCreateMealPlanId(
-        supabase, requireFamilyId(family), weekStart,
+        db, requireFamilyId(family), weekStart,
       );
 
       // Create entry
-      const { data, error } = await supabaseAny
+      const { data, error } = await dbAny
         .from("meal_plan_entries")
         .insert({
           meal_plan_id: mealPlanId,
@@ -227,7 +227,7 @@ export function useAddMealPlanEntry() {
 
 // Update meal plan entry (for rescheduling)
 export function useUpdateMealPlanEntry() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -241,7 +241,7 @@ export function useUpdateMealPlanEntry() {
       const { id, ...updates } = update;
 
        
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("meal_plan_entries")
         .update(updates)
         .eq("id", id)
@@ -279,7 +279,7 @@ export function useUpdateMealPlanEntry() {
 
 // Reschedule entry to a different day/meal type
 export function useRescheduleMealPlanEntry() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
   // Dragging a meal into another week has to land in the week the household
@@ -298,7 +298,7 @@ export function useRescheduleMealPlanEntry() {
       newMealType?: MealType;
       currentWeekStart: string;
     }): Promise<MealPlanEntry> => {
-      const supabaseAny = supabase as any;
+      const dbAny = db as any;
 
       // Get the new week start for the target date
       const newWeekStart = getWeekStart(new Date(newDate), weekStartsOn);
@@ -306,7 +306,7 @@ export function useRescheduleMealPlanEntry() {
       // Check if moving to a different week
       if (newWeekStart !== currentWeekStart) {
         const newMealPlanId = await getOrCreateMealPlanId(
-          supabase, requireFamilyId(family), newWeekStart,
+          db, requireFamilyId(family), newWeekStart,
         );
 
         // Update the entry with new meal_plan_id
@@ -318,7 +318,7 @@ export function useRescheduleMealPlanEntry() {
           updates.meal_type = newMealType;
         }
 
-        const { data, error } = await supabaseAny
+        const { data, error } = await dbAny
           .from("meal_plan_entries")
           .update(updates)
           .eq("id", entryId)
@@ -335,7 +335,7 @@ export function useRescheduleMealPlanEntry() {
         updates.meal_type = newMealType;
       }
 
-      const { data, error } = await supabaseAny
+      const { data, error } = await dbAny
         .from("meal_plan_entries")
         .update(updates)
         .eq("id", entryId)
@@ -363,7 +363,7 @@ export function useRescheduleMealPlanEntry() {
 
 // Delete meal plan entry
 export function useDeleteMealPlanEntry() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
@@ -375,7 +375,7 @@ export function useDeleteMealPlanEntry() {
       weekStart: string;
     }): Promise<void> => {
        
-      const { error } = await supabase
+      const { error } = await db
         .from("meal_plan_entries")
         .delete()
         .eq("id", entryId);
@@ -392,7 +392,7 @@ export function useDeleteMealPlanEntry() {
 
 // Generate shopping list from meal plan
 export function useGenerateShoppingFromMealPlan() {
-  const supabase = createClient();
+  const db = createClient();
   const queryClient = useQueryClient();
   const { family, device } = useFamilyStore();
   // The item's note in this screen's language; it was German for everyone.
@@ -407,7 +407,7 @@ export function useGenerateShoppingFromMealPlan() {
       selectedEntryIds?: string[];
     }): Promise<number> => {
        
-      const supabaseAny = supabase as any;
+      const dbAny = db as any;
 
       /*
         Bounded by the week's dates, for the same reason `useMealPlan` is: the
@@ -418,7 +418,7 @@ export function useGenerateShoppingFromMealPlan() {
       */
       const weekDates = getWeekDates(weekStart);
 
-      let query = supabaseAny
+      let query = dbAny
         .from("meal_plan_entries")
         .select(
           `
@@ -535,7 +535,7 @@ export function useGenerateShoppingFromMealPlan() {
       // Merged into what is already on the list (unticked), not inserted next
       // to it: milk for two recipes, or a recipe added twice, stays one milk
       // with the amounts added up — the rules the assistants' adds follow.
-      await addOrMergeShoppingItems(requireFamilyId(family), shoppingItems, shoppingStore(supabase));
+      await addOrMergeShoppingItems(requireFamilyId(family), shoppingItems, shoppingStore(db));
 
       return shoppingItems.length;
     },

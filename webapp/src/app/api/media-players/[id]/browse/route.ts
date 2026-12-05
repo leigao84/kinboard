@@ -41,15 +41,15 @@ export async function GET(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   // Service-role client: RLS is bypassed by design, so this is the only thing
   // standing between another family's player id and this family's HA token.
-  if (!(await rowInFamily(supabase, "media_players", id, familyId))) {
+  if (!(await rowInFamily(db, "media_players", id, familyId))) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  const { data: playerRow } = await supabase
+  const { data: playerRow } = await db
     .from("media_players")
     .select("driver, config")
     .eq("id", id)

@@ -2,7 +2,7 @@
  * Refuse an UPDATE or DELETE that would touch every row of a table
  * (RFC-024 §4.2.1, decision §11.12).
  *
- * `supabase.from("todos").delete()` without `.eq(…)` is a request PostgREST
+ * `db.from("todos").delete()` without `.eq(…)` is a request PostgREST
  * will happily run. Under a family token RLS narrows it to that family's rows;
  * under the service role nothing narrows it, and every family's rows go. The
  * database refuses such a statement where `safeupdate` is loaded (it is, in
@@ -11,7 +11,7 @@
  *
  * It sits in the custom `fetch` every PostgREST client the app builds goes
  * through (lib/db/client.ts for the browser, api-base.ts
- * `serverSupabaseFetch` for the server's), so it covers every call path: the
+ * `serverApiFetch` for the server's), so it covers every call path: the
  * browser's family client, the service-role client and the
  * `x-tiedenwerk-actor: integration` one. What it
  * looks at is the outgoing request itself — a PATCH or DELETE to

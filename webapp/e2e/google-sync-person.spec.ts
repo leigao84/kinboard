@@ -110,8 +110,8 @@ test.describe("who a synced Google event is for", () => {
   test("the Google sync uses it, with the family's people loaded for the family being synced", () => {
     // The cron and "Sync now" both run lib/google-calendar-sync.ts.
     const source = codeOnly(readFileSync(join(__dirname, "..", "src", "lib", "google-calendar-sync.ts"), "utf8"));
-    expect(source).toContain("familyPersonIds(supabase, familyId)");
-    expect(source).toContain("familyMembers(supabase, familyId)");
+    expect(source).toContain("familyPersonIds(db, familyId)");
+    expect(source).toContain("familyMembers(db, familyId)");
     expect(source).toContain("people: familyMembersList");
     expect(source).toContain("syncedEventPersonId({");
     expect(source).not.toMatch(/let personId = event\.extendedProperties/);

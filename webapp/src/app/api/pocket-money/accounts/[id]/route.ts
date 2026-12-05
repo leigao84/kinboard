@@ -65,9 +65,9 @@ export async function GET(
   if (!familyMatchesSession(auth.session, familyId)) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("pocket_money_accounts")
     .select("*")
     .eq("id", id)
@@ -147,9 +147,9 @@ export async function PATCH(
     return NextResponse.json({ error: "no updatable fields provided" }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   if (creature?.ok) {
-    const { data: acct, error: acctErr } = await supabase
+    const { data: acct, error: acctErr } = await db
       .from("pocket_money_accounts")
       .select("person_id")
       .eq("id", id)
@@ -161,7 +161,7 @@ export async function PATCH(
     }
     if (!acct) return NextResponse.json({ error: "not found" }, { status: 404 });
     const written = await applyCreaturePatch({
-      db: supabase,
+      db,
       session: auth.session,
       familyId,
       personId: acct.person_id,
@@ -173,14 +173,14 @@ export async function PATCH(
   }
 
   const { data, error } = Object.keys(update).length > 0
-    ? await supabase
+    ? await db
         .from("pocket_money_accounts")
         .update(update)
         .eq("id", id)
         .eq("family_id", familyId)
         .select()
         .maybeSingle()
-    : await supabase
+    : await db
         .from("pocket_money_accounts")
         .select("*")
         .eq("id", id)
@@ -217,9 +217,9 @@ export async function DELETE(
   const locked = await requireSettingsUnlock(auth.session);
   if (locked) return locked;
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
-  const { error } = await supabase
+  const { error } = await db
     .from("pocket_money_accounts")
     .delete()
     .eq("id", id)

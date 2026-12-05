@@ -17,7 +17,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { endsAt, remainingSeconds, timerState } from "@/lib/timer-math";
 import type { Timer } from "@/types/database";
 
-/** The slice of the Supabase client used here; a test passes a fake. */
+/** The slice of the database client used here; a test passes a fake. */
 export type TimerDb = ReturnType<typeof createAdminClient>;
 
 /** 24 hours: RFC-012's bound for an assistant's timer. */

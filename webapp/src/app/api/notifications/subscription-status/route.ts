@@ -28,9 +28,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const supabase = createAdminClient();
+    const db = createAdminClient();
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("push_subscriptions")
       .select("id, is_active")
       .eq("device_id", deviceId)

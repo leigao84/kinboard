@@ -3,9 +3,9 @@ import { setServiceKey } from "./helpers/service-key";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { createPostgrestClient } from "../src/lib/db/postgrest";
-import { createClient as createBrowserSupabaseClient } from "../src/lib/db/client";
+import { createClient as createBrowserDbClient } from "../src/lib/db/client";
 import { createAdminClient } from "../src/lib/db/server";
-import { serverSupabaseFetch } from "../src/lib/db/api-base";
+import { serverApiFetch } from "../src/lib/db/api-base";
 import { clearFamilyToken, primeFamilyToken } from "../src/lib/db/family-token";
 import {
   ALLOW_UNFILTERED_HEADER,
@@ -87,20 +87,20 @@ const CLIENTS: Array<{ name: string; make: () => Client }> = [
     name: "browser, anon (no family session)",
     make: () => {
       clearFamilyToken();
-      return createBrowserSupabaseClient() as unknown as Client;
+      return createBrowserDbClient() as unknown as Client;
     },
   },
   {
     name: "browser, authenticated (family token)",
     make: () => {
       primeFamilyToken("family-token", Math.floor(Date.now() / 1000) + 3600);
-      return createBrowserSupabaseClient() as unknown as Client;
+      return createBrowserDbClient() as unknown as Client;
     },
   },
   {
     name: "server, anon key",
     make: () =>
-      createPostgrestClient("http://rest.test:3000", "anon-key", { fetch: serverSupabaseFetch(SERVER_ENV) }) as unknown as Client,
+      createPostgrestClient("http://rest.test:3000", "anon-key", { fetch: serverApiFetch(SERVER_ENV) }) as unknown as Client,
   },
   { name: "server, service role", make: () => createAdminClient() },
   { name: "server, service role as integration", make: () => createAdminClient({ actor: "integration" }) },
@@ -201,7 +201,7 @@ for (const { name, make } of CLIENTS) {
 
 test("the browser's authenticated client still attaches its family token", async () => {
   primeFamilyToken("family-token", Math.floor(Date.now() / 1000) + 3600);
-  const r = await table(createBrowserSupabaseClient() as unknown as Client).update({ title: "x" }).eq("id", "1");
+  const r = await table(createBrowserDbClient() as unknown as Client).update({ title: "x" }).eq("id", "1");
   expect(r.error).toBeNull();
   expect(seen[0].headers.get("authorization")).toBe("Bearer family-token");
 });

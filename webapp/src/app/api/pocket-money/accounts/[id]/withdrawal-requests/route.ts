@@ -15,7 +15,7 @@ export async function GET(
   const { id } = await params;
   const status = request.nextUrl.searchParams.get("status");
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
@@ -31,12 +31,12 @@ export async function GET(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  if (!(await accountInFamily(supabase, id, familyId))) {
+  if (!(await accountInFamily(db, id, familyId))) {
     // Same answer as "doesn't exist", so ids can't be probed.
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  let q = supabase
+  let q = db
     .from("pocket_money_withdrawal_requests")
     .select("*")
     .eq("account_id", id);
@@ -67,7 +67,7 @@ export async function POST(
     );
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
@@ -83,14 +83,14 @@ export async function POST(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  if (!(await accountInFamily(supabase, accountId, familyId))) {
+  if (!(await accountInFamily(db, accountId, familyId))) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
   // A request can only be for one of this account's own goals: approving it
   // marks that goal bought, and the booking refuses any other goal.
   if (body.related_goal_id) {
-    const { data: goal, error: goalErr } = await supabase
+    const { data: goal, error: goalErr } = await db
       .from("pocket_money_goals")
       .select("id")
       .eq("id", body.related_goal_id)
@@ -102,7 +102,7 @@ export async function POST(
     }
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("pocket_money_withdrawal_requests")
     .insert({
       account_id: accountId,
