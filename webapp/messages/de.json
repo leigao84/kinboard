@@ -1264,6 +1264,9 @@
       "largeTasksLabel": "Aufgaben auf Home größer anzeigen",
       "countdownDescription": "Tage bis zu besonderen Ereignissen zählen",
       "countdownPreview1": "🎄 Weihnachten — noch 92 Tage",
+      "eventCountdownLabel": "Ereignis-Countdown",
+      "eventCountdownDescription": "Zählt bis zum nächsten ganztägigen oder mehrtägigen Ereignis im Kalender — eine Reise, Ferien, ein Geburtstag",
+      "eventCountdownPreview1": "Winterferien — in 16 Tagen",
       "notificationsLabel": "Benachrichtigungen",
       "notificationsDescription": "Was in den letzten 14 Tagen an diesen Bildschirm ging, zum Nachschauen",
       "notificationsPreview1": "🛒 Milch auf der Liste — vor 5 Min.",
@@ -5199,6 +5202,15 @@
     "dateLabel": "Datum",
     "save": "Hinzufügen",
     "saveFailed": "Countdown konnte nicht gespeichert werden"
+  },
+  "eventCountdownWidget": {
+    "title": "Ereignis-Countdown",
+    "today": "Heute",
+    "tomorrow": "Morgen",
+    "inDays": "{count, plural, one {in # Tag} other {in # Tagen}}",
+    "daysUnit": "{count, plural, one {Tag} other {Tage}}",
+    "dayOf": "Tag {day} von {total}",
+    "empty": "Nichts geplant"
   },
   "energy": {
     "title": "Energie",

@@ -9,12 +9,15 @@ import { eventLocalRange } from "@/lib/all-day";
 import { fromFamilyWall } from "@/lib/family-wall-time";
 
 /**
- * Days after today that Home's events cover: the Events widget's fortnight,
- * which is the longest look ahead of any Home widget. Every shorter view --
- * the bins, the week overview, and later today's strip and the family
- * members' week -- is a slice of it, not a request of its own.
+ * Days after today that Home's events cover: the event countdown card's
+ * sixty days, which is the longest look ahead of any Home widget. Every
+ * shorter view -- the Events widget's fortnight, the bins, the week
+ * overview, and later today's strip and the family members' week -- is a
+ * slice of it, not a request of its own. Sixty days of small rows is the
+ * price of the countdown's horizon, paid by the one request Home already
+ * makes, whether or not the card is on it.
  */
-export const HOME_EVENT_DAYS = 14;
+export const HOME_EVENT_DAYS = 60;
 
 export interface HomeEventWindow {
   /** Start of the family's day, as an ISO instant. */
@@ -51,7 +54,7 @@ interface Timed {
 /**
  * The events that overlap `[from, to]`, by the rule the events query applies
  * on the server (starts no later than `to`, ends no earlier than `from`), so a
- * widget cutting a shorter window from Home's fortnight gets exactly the rows
+ * widget cutting a shorter window from Home's window gets exactly the rows
  * its own request would have returned. Order is kept. `from` and `to` are the
  * family's wall time, `zone` its zone (lib/family-wall-time.ts).
  */
@@ -91,6 +94,7 @@ export const NO_HOME_DATA: HomeDataNeeds = { events: false, todos: false, people
  */
 const WIDGET_NEEDS: Record<string, Partial<HomeDataNeeds>> = {
   upcomingEvents: { events: true, todos: true, people: true },
+  eventCountdown: { events: true },
   wasteCollection: { events: true },
   weekOverview: { events: true, todos: true, birthdays: true },
   calendar: { events: true, todos: true, people: true },

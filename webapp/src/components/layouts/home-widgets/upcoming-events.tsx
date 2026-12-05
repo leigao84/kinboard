@@ -49,7 +49,7 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
   const { formatTime } = useTimeFormat();
   const { today, zone, events, eventsLoading, eventsError, todos, people } = useHomeDataContext();
   // Home's window as the family's wall time (#700): its today and the end of
-  // the fortnight (lib/home-data.ts).
+  // the window (lib/home-data.ts).
   const windowStart = useMemo(() => new Date(today), [today]);
   const windowEnd = useMemo(() => endOfDay(addDays(windowStart, HOME_EVENT_DAYS)), [windowStart]);
 

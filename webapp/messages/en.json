@@ -1264,6 +1264,9 @@
       "largeTasksLabel": "Show larger tasks on Home",
       "countdownDescription": "Count the days until special events",
       "countdownPreview1": "🎄 Christmas — 92 days to go",
+      "eventCountdownLabel": "Event countdown",
+      "eventCountdownDescription": "Counts down to the next all-day or multi-day event on the calendar — a trip, a break, a birthday",
+      "eventCountdownPreview1": "Winter break — in 16 days",
       "notificationsLabel": "Notifications",
       "notificationsDescription": "What was sent to this screen in the last 14 days, to look up later",
       "notificationsPreview1": "🛒 Milk added to the list — 5 min ago",
@@ -5199,6 +5202,15 @@
     "dateLabel": "Date",
     "save": "Add",
     "saveFailed": "Could not save countdown"
+  },
+  "eventCountdownWidget": {
+    "title": "Event countdown",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "inDays": "{count, plural, one {in # day} other {in # days}}",
+    "daysUnit": "{count, plural, one {day} other {days}}",
+    "dayOf": "Day {day} of {total}",
+    "empty": "Nothing coming up"
   },
   "energy": {
     "title": "Energy",

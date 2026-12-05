@@ -10,10 +10,11 @@ import { CreaturesHomeWidget } from "./creatures";
 import { PhotosHomeWidget } from "./photos";
 import { TimersHomeWidget } from "./timers";
 import { MediaHomeWidget } from "./media";
+import { EventCountdownHomeWidget } from "./event-countdown";
 
 /**
  * Fixed and value widgets (RFC-022 §3.1): weekOverview, schedule, vehicles,
- * stonks, pocketMoney, creatures, photos, timers, media. A fixed one has a
+ * stonks, pocketMoney, creatures, photos, timers, media, eventCountdown. A fixed one has a
  * layout of its own that drops detail as its box shrinks (useShrinkStep in
  * rest-shared.tsx); pocket money grows with its box (useFitToBox). Each
  * reuses its dashboard card's logic, exported from that card's file.
@@ -28,4 +29,5 @@ export const REST_WIDGETS: Partial<Record<HomeWidgetKey, ComponentType<HomeWidge
   photos: PhotosHomeWidget,
   timers: TimersHomeWidget,
   media: MediaHomeWidget,
+  eventCountdown: EventCountdownHomeWidget,
 };

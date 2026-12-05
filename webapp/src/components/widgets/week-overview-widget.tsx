@@ -113,7 +113,7 @@ export function useWeekOverview(shared?: WeekOverviewSource) {
   // Home's shared events window (today and the next 14 days), the request
   // the Events widget already makes. It used to ask for its own week here, a
   // second request on load and a second refetch on every change to any event;
-  // the days below pick their events out of the fortnight themselves.
+  // the days below pick their events out of the window themselves.
   // The same query either way: a designed Home's shared data asks for this
   // very window, so reading it here adds no request.
   const own = !shared;

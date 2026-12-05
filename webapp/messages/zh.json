@@ -1264,6 +1264,9 @@
       "largeTasksLabel": "在主页显示更大的任务",
       "countdownDescription": "倒数距离特殊活动的天数",
       "countdownPreview1": "🎄 圣诞节 — 还有 92 天",
+      "eventCountdownLabel": "活动倒计时",
+      "eventCountdownDescription": "倒数距离日历上下一个全天或多日活动的天数——旅行、假期、生日",
+      "eventCountdownPreview1": "寒假 — 还有 16 天",
       "notificationsLabel": "通知",
       "notificationsDescription": "最近 14 天发送到此屏幕的通知，便于事后查看",
       "notificationsPreview1": "🛒 牛奶已加入清单 — 5 分钟前",
@@ -5199,6 +5202,15 @@
     "dateLabel": "日期",
     "save": "添加",
     "saveFailed": "无法保存倒计时"
+  },
+  "eventCountdownWidget": {
+    "title": "活动倒计时",
+    "today": "今天",
+    "tomorrow": "明天",
+    "inDays": "{count, plural, one {# 天后} other {# 天后}}",
+    "daysUnit": "{count, plural, one {天} other {天}}",
+    "dayOf": "第 {day} 天，共 {total} 天",
+    "empty": "暂无日程"
   },
   "energy": {
     "title": "能源",

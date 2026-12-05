@@ -34,7 +34,7 @@ import { HomeCard } from "./frame";
  * The Calendar page's week in a box of a designed Home (#612, RFC-022 §3.1,
  * fixed): the page's own WeekView, drawn to fit (`fit`), seven days from
  * today, so a wall screen never spends a column on a day that is over and
- * the events come from Home's shared fortnight instead of a request of
+ * the events come from Home's shared window instead of a request of
  * their own. The day markers follow Settings → Calendar as on the page.
  *
  * As the other Home widgets, it opens rather than edits: an event opens in

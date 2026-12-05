@@ -6,7 +6,7 @@ import { personIdOf } from "../src/components/layouts/home-widgets/rest-shared";
 /**
  * The "rest" group of Home widgets in a box (RFC-022 step 4, §3.1): week
  * overview, schedule, vehicles, stonks, pocket money, creatures, photos,
- * timers and media. Source guards: one component per widget in REST_WIDGETS,
+ * timers, media and the event countdown. Source guards: one component per widget in REST_WIDGETS,
  * the fixed kinds fit by dropping detail (useShrinkStep), the pocket-money
  * value grows through useFitToBox, touch targets are 48px, the widgets read
  * Home's shared data from the context where it has it, and each reuses its
@@ -25,13 +25,14 @@ const FILES: Record<string, string> = {
   vehicles: "vehicles",
   stonks: "stonks",
   pocketMoney: "pocket-money",
+  eventCountdown: "event-countdown",
   creatures: "creatures",
   photos: "photos",
   timers: "timers",
   media: "media",
 };
 
-test("REST_WIDGETS has exactly the nine keys, one file each", () => {
+test("REST_WIDGETS has exactly the ten keys, one file each", () => {
   const src = code(`${DIR}/rest.ts`);
   const body = src.slice(src.indexOf("REST_WIDGETS"));
   const keys = [...body.matchAll(/^\s+(\w+): \w+HomeWidget,$/gm)].map((m) => m[1]);
@@ -47,16 +48,21 @@ test("each key is a Home widget of the kind the catalogue says", () => {
   for (const key of Object.keys(FILES)) {
     const m = widgets.match(new RegExp(`^\\s+${key}: home\\("(\\w+)"`, "m"));
     expect(m, key).toBeTruthy();
-    expect(m![1], key).toBe(key === "pocketMoney" ? "value" : "fixed");
+    expect(m![1], key).toBe(key === "pocketMoney" || key === "eventCountdown" ? "value" : "fixed");
   }
 });
 
-test("fixed widgets drop detail by measuring; the value grows with useFitToBox", () => {
+test("fixed widgets drop detail by measuring; the values fit their boxes", () => {
   for (const [key, file] of Object.entries(FILES)) {
     const src = code(`${DIR}/${file}.tsx`);
     if (key === "pocketMoney") {
       expect(src).toMatch(/import \{ useFitToBox \} from "@\/hooks\/use-fit-to-box"/);
       expect(src).toContain("useFitToBox(ref, valueBox(inner, item.text)");
+    } else if (key === "eventCountdown") {
+      // A short, bounded line ("in 16 days", "Day 3 of 8"): it takes the
+      // frame's value size, the designed countdown's own way, where the
+      // pocket money's arbitrary figure is measured to fit.
+      expect(src).toContain("home-value");
     } else if (key !== "photos") {
       expect(src, key).toMatch(/useShrinkStep\(ref, /);
     }
@@ -106,6 +112,7 @@ test("the widgets reuse their card's logic instead of copying it", () => {
     photos: 'import { useRotatingPhoto } from "@/components/widgets/photos-widget";',
     timers: 'import { mmss, useTimerControls } from "@/components/widgets/timer-widget";',
     media: 'import { useNowPlaying } from "@/components/widgets/media-player-widget";',
+    "event-countdown": 'import { useEventCountdown } from "@/components/widgets/event-countdown-widget";',
     vehicles: 'import { readVehicle, type VehicleEntityConfig } from "@/plugins/vehicles/readings";',
     stonks: 'from "@/plugins/stonks/drivers/yahoo-finance";',
   };
@@ -126,7 +133,7 @@ test("no clock of their own beyond the cards': rotation as on the card, a playhe
   // The cards' own eight-second rotation, and the media playhead the player card ticks too.
   expect(intervals).toEqual({
     "week-overview": 0, schedule: 0, vehicles: 1, stonks: 1, "pocket-money": 0,
-    creatures: 0, photos: 0, timers: 0, media: 1,
+    creatures: 0, photos: 0, timers: 0, media: 1, "event-countdown": 0,
   });
   expect(code(`${DIR}/media.tsx`)).toContain('const ticking = step.progress && state.status === "playing" && state.duration !== undefined;');
 });

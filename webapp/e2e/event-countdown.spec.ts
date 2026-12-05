@@ -1,0 +1,201 @@
+import { test, expect } from "@playwright/test";
+import {
+  pickEventCountdown,
+  type EventCountdownEvent,
+} from "../src/lib/event-countdown";
+
+/**
+ * Home's event countdown (lib/event-countdown.ts): the next all-day or
+ * multi-day event on the family's calendar, in whole days on the family's
+ * clock. The fixtures are shaped like one real family's December — a
+ * school break stored as an all-day block, a trip stored as a flight, a
+ * multi-day rental and hotel stays, and the week's timed routine around
+ * them — because the rule lives or dies on that shape: a rule that took
+ * every event would count down to taekwondo, and a rule that only took
+ * all-day events would miss a trip the family stored as bookings.
+ */
+
+const PT = "America/Los_Angeles";
+const ev = (title: string, start_at: string, end_at: string, extra: Partial<EventCountdownEvent> = {}): EventCountdownEvent => ({
+  title,
+  start_at,
+  end_at,
+  ...extra,
+});
+const allDay = (first: string, last: string): Partial<EventCountdownEvent> => ({ all_day: true, starts_on: first, ends_on: last });
+
+// The family's December, as the board stores it: the break and the
+// birthday as all-day blocks with their dates (#733), the trip as timed
+// pieces, two of them multi-day.
+const taekwondo = ev("Taekwondo", "2026-12-07T18:20:00-08:00", "2026-12-07T19:00:00-08:00");
+const greenCard = ev("Renew Mom Green Card", "2026-12-06T08:00:00Z", "2026-12-07T07:59:59.999Z", allDay("2026-12-06", "2026-12-06"));
+const winterBreak = ev("Winter Break", "2026-12-21T08:00:00Z", "2027-01-01T07:59:59.999Z", allDay("2026-12-21", "2026-12-31"));
+const avis = ev("Avis rental — LAX pickup → ONT drop-off", "2026-12-22T12:30:00-08:00", "2026-12-29T19:00:00-08:00");
+const hotel = ev("LA trip — Hampton Inn Santa Monica", "2026-12-22T16:00:00-08:00", "2026-12-26T11:00:00-08:00");
+const dadBirthday = ev("Dad Birthday", "2027-01-09T08:00:00Z", "2027-01-10T07:59:59.999Z", allDay("2027-01-09", "2027-01-09"));
+const december = [taekwondo, greenCard, winterBreak, avis, hotel, dadBirthday];
+
+const at = (iso: string) => new Date(iso);
+
+test.describe("event countdown pick", () => {
+  test("the week's timed routine never counts, however soon it starts", () => {
+    const lesson = ev("Think Academy", "2026-12-05T18:00:00-08:00", "2026-12-05T20:30:00-08:00");
+    expect(pickEventCountdown([lesson, taekwondo], at("2026-12-05T10:00:00-08:00"), PT)).toBeNull();
+    expect(pickEventCountdown([], at("2026-12-05T10:00:00-08:00"), PT)).toBeNull();
+    expect(pickEventCountdown(null, at("2026-12-05T10:00:00-08:00"), PT)).toBeNull();
+  });
+
+  test("an all-day event counts, at its whole days' distance", () => {
+    expect(pickEventCountdown([dadBirthday], at("2026-12-05T10:00:00-08:00"), PT)).toEqual({
+      state: "upcoming",
+      title: "Dad Birthday",
+      daysUntil: 35,
+      startDay: "2027-01-09",
+      lastDay: "2027-01-09",
+    });
+  });
+
+  test("a multi-day timed event counts — the trip is found in its rental, not only in all-day blocks", () => {
+    expect(pickEventCountdown([avis], at("2026-12-05T10:00:00-08:00"), PT)).toMatchObject({
+      state: "upcoming",
+      title: avis.title,
+      daysUntil: 17,
+    });
+  });
+
+  test("the soonest qualifying event wins over the routine and over later milestones", () => {
+    expect(pickEventCountdown(december, at("2026-12-05T10:00:00-08:00"), PT)).toMatchObject({
+      state: "upcoming",
+      title: "Renew Mom Green Card",
+      daysUntil: 1,
+    });
+    // A week later the break is next: the trip's countdown is the break's,
+    // and the rental joins it a day after the break begins.
+    expect(pickEventCountdown(december, at("2026-12-07T10:00:00-08:00"), PT)).toMatchObject({
+      state: "upcoming",
+      title: "Winter Break",
+      daysUntil: 14,
+    });
+  });
+
+  test("an event that starts today is today, all day", () => {
+    expect(pickEventCountdown(december, at("2026-12-21T09:00:00-08:00"), PT)).toMatchObject({
+      state: "today",
+      title: "Winter Break",
+    });
+    // A multi-day event starting later today is today's too, until it begins.
+    expect(pickEventCountdown([hotel], at("2026-12-22T09:00:00-08:00"), PT)).toMatchObject({ state: "today", title: hotel.title });
+  });
+
+  test("under way, an all-day block reads as the day it is on, over its own dates", () => {
+    expect(pickEventCountdown([winterBreak], at("2026-12-25T10:00:00-08:00"), PT)).toEqual({
+      state: "inProgress",
+      title: "Winter Break",
+      day: 5,
+      totalDays: 11,
+      startDay: "2026-12-21",
+      lastDay: "2026-12-31",
+    });
+  });
+
+  test("a row from before the dates (12:00 UTC anchors) reads by the shape rule, like every other reader", () => {
+    const legacy = ev("Winter Break", "2026-12-21T12:00:00Z", "2027-01-01T12:00:00Z", { all_day: true });
+    expect(pickEventCountdown([legacy], at("2026-12-25T10:00:00-08:00"), PT)).toMatchObject({
+      state: "inProgress",
+      day: 5,
+      totalDays: 12,
+      lastDay: "2027-01-01",
+    });
+  });
+
+  test("under way, the stay the family is in beats the break it sits inside", () => {
+    expect(pickEventCountdown(december, at("2026-12-23T10:00:00-08:00"), PT)).toMatchObject({
+      state: "inProgress",
+      title: hotel.title,
+      day: 2,
+      totalDays: 5,
+    });
+  });
+
+  test("a timed stay that has ended drops out the same day; the longer rental carries on", () => {
+    expect(pickEventCountdown(december, at("2026-12-26T12:00:00-08:00"), PT)).toMatchObject({
+      state: "inProgress",
+      title: avis.title,
+      day: 5,
+      totalDays: 8,
+    });
+    // And with nothing longer running, a checked-out stay is simply past.
+    expect(pickEventCountdown([hotel], at("2026-12-26T12:00:00-08:00"), PT)).toBeNull();
+  });
+
+  test("under way beats an event that only starts today", () => {
+    expect(pickEventCountdown([winterBreak, hotel], at("2026-12-22T09:00:00-08:00"), PT)).toMatchObject({
+      state: "inProgress",
+      title: "Winter Break",
+      day: 2,
+      totalDays: 11,
+    });
+  });
+
+  test("a timed event that merely crosses midnight does not count", () => {
+    const newYear = ev("New Years Day", "2026-12-31T23:59:00-08:00", "2027-01-01T00:01:00-08:00");
+    expect(pickEventCountdown([newYear], at("2026-12-30T10:00:00-08:00"), PT)).toBeNull();
+  });
+
+  test("exactly a full day counts; just under does not", () => {
+    const fullDay = ev("Grandma visiting", "2026-12-10T09:00:00-08:00", "2026-12-11T09:00:00-08:00");
+    const almost = ev("Long drive", "2026-12-10T09:00:00-08:00", "2026-12-11T08:59:00-08:00");
+    expect(pickEventCountdown([fullDay], at("2026-12-05T10:00:00-08:00"), PT)).toMatchObject({ state: "upcoming", daysUntil: 5 });
+    expect(pickEventCountdown([almost], at("2026-12-05T10:00:00-08:00"), PT)).toBeNull();
+  });
+
+  test("the horizon is sixty days: at sixty it counts, at sixty-one it does not", () => {
+    const at60 = ev("Sixty", "2027-02-03T08:00:00Z", "2027-02-04T07:59:59.999Z", allDay("2027-02-03", "2027-02-03"));
+    const at61 = ev("Sixty-one", "2027-02-04T08:00:00Z", "2027-02-05T07:59:59.999Z", allDay("2027-02-04", "2027-02-04"));
+    expect(pickEventCountdown([at60], at("2026-12-05T10:00:00-08:00"), PT)).toMatchObject({ state: "upcoming", daysUntil: 60 });
+    expect(pickEventCountdown([at61], at("2026-12-05T10:00:00-08:00"), PT)).toBeNull();
+  });
+
+  test("past events are past: an all-day one after its day, a timed one at its end", () => {
+    expect(pickEventCountdown([winterBreak], at("2027-01-05T10:00:00-08:00"), PT)).toBeNull();
+    expect(pickEventCountdown([greenCard], at("2026-12-07T00:30:00-08:00"), PT)).toBeNull();
+  });
+
+  test("waste collection never counts, even all-day", () => {
+    const bins = ev("Bins", "2026-12-06T08:00:00Z", "2026-12-07T07:59:59.999Z", {
+      ...allDay("2026-12-06", "2026-12-06"),
+      calendar: { is_waste_collection: true },
+    });
+    expect(pickEventCountdown([bins], at("2026-12-05T10:00:00-08:00"), PT)).toBeNull();
+  });
+
+  test("on a tie for the day, the longer event wins — a break over a note for the same morning", () => {
+    const note = ev("School photo day", "2026-12-21T08:00:00Z", "2026-12-22T07:59:59.999Z", allDay("2026-12-21", "2026-12-21"));
+    expect(pickEventCountdown([note, winterBreak], at("2026-12-05T10:00:00-08:00"), PT)).toMatchObject({ title: "Winter Break" });
+  });
+
+  test("the days are the family's, not UTC's — a zone behind", () => {
+    // 06:30 UTC is still Dec 4 at the wall (22:30 in Los Angeles): a long
+    // event starting on Dec 5 there is tomorrow, though UTC calls it today.
+    const early = ev("Early start", "2026-12-05T04:30:00-08:00", "2026-12-06T05:00:00-08:00");
+    expect(pickEventCountdown([early], at("2026-12-05T06:30:00Z"), PT)).toMatchObject({ state: "upcoming", daysUntil: 1 });
+  });
+
+  test("the days are the family's, not UTC's — a zone ahead", () => {
+    // 10:30 UTC is 23:30 on Dec 5 in Auckland (UTC+13): a long event
+    // starting on Dec 6 there is tomorrow, though in UTC it starts today.
+    const early = ev("Early start", "2026-12-05T11:30:00Z", "2026-12-06T12:00:00Z");
+    expect(pickEventCountdown([early], at("2026-12-05T10:30:00Z"), "Pacific/Auckland")).toMatchObject({
+      state: "upcoming",
+      daysUntil: 1,
+    });
+  });
+
+  test("an event just after the family's midnight is tomorrow until the family gets there", () => {
+    // 00:30 on Dec 6 in Los Angeles; at 23:30 on Dec 5 there it is
+    // tomorrow — in UTC (07:30 on Dec 6) it would already be today.
+    const early = ev("Early start", "2026-12-06T00:30:00-08:00", "2026-12-07T01:00:00-08:00");
+    expect(pickEventCountdown([early], at("2026-12-05T23:30:00-08:00"), PT)).toMatchObject({ state: "upcoming", daysUntil: 1 });
+    expect(pickEventCountdown([early], at("2026-12-06T00:15:00-08:00"), PT)).toMatchObject({ state: "today" });
+  });
+});

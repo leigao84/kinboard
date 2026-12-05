@@ -17,15 +17,16 @@ import {
  * one refetch per change, not one per widget.
  */
 
-test("the window is today and the next fourteen days, the Events widget's own", () => {
+test("the window is today and the next sixty days, the countdown card's own", () => {
   const today = startOfDay(new Date(2026, 10, 23)).getTime();
-  // What upcoming-events.tsx computed before it read the shared window: the
-  // strings are the query key, so they must not move by a character.
+  // The start is what upcoming-events.tsx computed before it read the
+  // shared window; the end is the event countdown's horizon. The strings
+  // are the query key, so they must not move by a character.
   expect(homeEventWindow(today, undefined)).toEqual({
     startDate: new Date(today).toISOString(),
-    endDate: endOfDay(addDays(new Date(today), 14)).toISOString(),
+    endDate: endOfDay(addDays(new Date(today), 60)).toISOString(),
   });
-  expect(HOME_EVENT_DAYS).toBe(14);
+  expect(HOME_EVENT_DAYS).toBe(60);
 });
 
 test("any moment of a day gives the same window, so the key holds all day", () => {
@@ -38,7 +39,7 @@ test("any moment of a day gives the same window, so the key holds all day", () =
   expect(homeEventWindow(new Date(2026, 10, 24, 0, 0, 0, 1), undefined).startDate).not.toBe(window.startDate);
 });
 
-test("a shorter view cut from the fortnight keeps exactly the events that overlap it", () => {
+test("a shorter view cut from the window keeps exactly the events that overlap it", () => {
   const day = (d: number, h: number) => new Date(2026, 10, d, h).toISOString();
   const events = [
     { id: "ended-yesterday", start_at: day(22, 9), end_at: day(22, 10) },
@@ -98,12 +99,12 @@ test("useHomeData reads the widgets' own queries, so it adds no request", () => 
   expect(hook).not.toMatch(/refetchInterval|setInterval|setTimeout/);
 });
 
-test("on the family's clock (#700): a Berlin family's fortnight and its days, on any device", () => {
+test("on the family's clock (#700): a Berlin family's window and its days, on any device", () => {
   // The family's today as its wall time: midnight of 4 December on the wall.
   const today = new Date(2026, 11, 4).getTime();
   expect(homeEventWindow(today, "Europe/Berlin")).toEqual({
     startDate: "2026-12-03T23:00:00.000Z",
-    endDate: "2026-12-18T22:59:59.999Z",
+    endDate: "2027-02-02T22:59:59.999Z",
   });
   // 23:30 on the 3rd and 00:15 on the 4th, Berlin time: only the second is on the 4th.
   const events = [

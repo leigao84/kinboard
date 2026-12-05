@@ -17,6 +17,7 @@ import { PocketMoneyWidget, usePocketMoneyChildren } from "@/components/widgets/
 import { CreaturesWidget } from "@/components/widgets/creatures-widget";
 import { TimerWidget } from "@/components/widgets/timer-widget";
 import { CountdownWidget } from "@/components/widgets/countdown-widget";
+import { EventCountdownWidget } from "@/components/widgets/event-countdown-widget";
 import { MediaPlayerWidget } from "@/components/widgets/media-player-widget";
 import { MessagesWidget } from "@/components/widgets/messages-widget";
 import { PinnedNoteCard } from "@/components/pinned-note-card";
@@ -169,6 +170,7 @@ function BuiltInHome() {
     media: <MediaPlayerWidget />,
     messages: <MessagesWidget />,
     countdown: <CountdownWidget />,
+    eventCountdown: <EventCountdownWidget />,
     notifications: <NotificationsWidget />,
   };
   const widgetKeys = mergeWidgetOrder(DEFAULT_WIDGET_ORDER, savedWidgetOrder);

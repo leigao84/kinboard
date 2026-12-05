@@ -1264,6 +1264,9 @@
       "largeTasksLabel": "Agrandir les tâches sur l’accueil",
       "countdownDescription": "Compter les jours avant les événements spéciaux",
       "countdownPreview1": "🎄 Noël — dans 92 jours",
+      "eventCountdownLabel": "Compte à rebours des événements",
+      "eventCountdownDescription": "Compte les jours avant le prochain événement d’une journée ou de plusieurs jours — un voyage, des vacances, un anniversaire",
+      "eventCountdownPreview1": "Vacances d’hiver — dans 16 jours",
       "notificationsLabel": "Notifications",
       "notificationsDescription": "Ce qui a été envoyé à cet écran ces 14 derniers jours, pour le retrouver",
       "notificationsPreview1": "🛒 Lait ajouté à la liste — il y a 5 min",
@@ -5199,6 +5202,15 @@
     "dateLabel": "Date",
     "save": "Ajouter",
     "saveFailed": "Impossible d’enregistrer le compte à rebours"
+  },
+  "eventCountdownWidget": {
+    "title": "Compte à rebours des événements",
+    "today": "Aujourd’hui",
+    "tomorrow": "Demain",
+    "inDays": "{count, plural, one {dans # jour} other {dans # jours}}",
+    "daysUnit": "{count, plural, one {jour} other {jours}}",
+    "dayOf": "Jour {day} sur {total}",
+    "empty": "Rien à venir"
   },
   "energy": {
     "title": "Énergie",

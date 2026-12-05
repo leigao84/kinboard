@@ -71,7 +71,7 @@ export function UpcomingEvents({
   // day so a kiosk that runs for days follows it. The bins and the week
   // overview read the same request (hooks/use-home-data.ts).
   const { today, zone, data: events, isLoading, isError } = useHomeEvents();
-  // The window as the family's wall time (#700): its today to the end of the fortnight.
+  // The window as the family's wall time (#700): its today to the end of the window.
   const windowStart = useMemo(() => new Date(today), [today]);
   const windowEnd = useMemo(() => endOfDay(addDays(windowStart, HOME_EVENT_DAYS)), [windowStart]);
   // Public and school holidays, behind the calendar's holiday switch; one a

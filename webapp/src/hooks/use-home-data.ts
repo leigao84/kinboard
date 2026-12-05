@@ -7,7 +7,7 @@ import { useFamilyDisplayZone } from "./use-family-time";
 import { homeEventWindow, type HomeDataNeeds } from "@/lib/home-data";
 
 /**
- * Home's events: today and the next fourteen days, one request under one
+ * Home's events: today and the next sixty days, one request under one
  * query key for every widget that reads it (RFC-022 step 2). A widget that
  * shows fewer days cuts them with `eventsOverlapping` instead of asking for
  * its own window -- a window of its own is a second request on load and a
@@ -15,7 +15,7 @@ import { homeEventWindow, type HomeDataNeeds } from "@/lib/home-data";
  * that matters.
  *
  * The window follows the local day (`useToday`), so a kiosk left on for a
- * week is not still asking for the fortnight it started in.
+ * week is not still asking for the window it started in.
  */
 export function useHomeEvents(options?: { enabled?: boolean }) {
   const today = useToday();

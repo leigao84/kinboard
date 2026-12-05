@@ -16,7 +16,7 @@ type Entry = ReturnType<typeof wasteCollections>[number];
 const keyOf = (e: Entry) => e.id;
 
 /**
- * The next collection of each bin in Home's fortnight of events, soonest
+ * The next collection of each bin in Home's window of events, soonest
  * first, as many as fit. "+n" and the title open /calendar, as the card's
  * chevron does.
  */
