@@ -91,81 +91,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      # Node, the pinned npm, `npm ci`, and this job's browser with its system
+      # packages (cached by Playwright version; the .debs by week):
+      # .github/actions/setup-webapp.
+      #
+      # WebKit is here because both Playwright viewports are Chromium, so a
+      # rule Chromium honours and WebKit ignores passes everything. That is
+      # not hypothetical: `min-height: min-content` fixed the dashboard hero
+      # overlap in Chromium and did nothing in WebKit, so rc.20 shipped
+      # "fixed" and was still broken on every Mac and iPad until a user
+      # reported it from Safari.
+      - uses: ./.github/actions/setup-webapp
         with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: webapp/package-lock.json
-
-      # npm 10 (bundled with Node 20) and npm 11 disagree on lockfile
-      # shape, and `npm ci` on the wrong one fails outright. Corepack
-      # reads `packageManager` from webapp/package.json so the version
-      # is pinned in exactly one place. Plain `corepack enable` does
-      # NOT shim npm — the explicit `npm` argument is required.
-      - name: Use the pinned npm
-        run: corepack enable npm
-
-      - name: Install webapp deps
-        run: npm ci
-
-      - name: Playwright version
-        id: pw-version
-        run: echo "v=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
-        id: pw-cache
-        with:
-          path: ~/.cache/ms-playwright
-          # Keyed on the engine and Playwright's own version. It used to be the
-          # whole lockfile, so any dependency bump missed the cache and both
-          # browsers were downloaded again.
-          key: pw-${{ runner.os }}-${{ matrix.engine }}-${{ steps.pw-version.outputs.v }}
-
-      # The browser's system packages come from .deb files cached between runs,
-      # keyed by engine, Playwright version and ISO week (a fresh set weekly,
-      # for Ubuntu's updates). Restored and saved in steps of their own, so a
-      # run that fails later still keeps what it downloaded.
-      - name: Week for the package cache
-        id: week
-        run: echo "w=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore system packages
-        id: apt-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/apt-archives
-          key: apt-ubuntu-24.04-${{ matrix.engine }}-${{ steps.pw-version.outputs.v }}-${{ steps.week.outputs.w }}
-          restore-keys: apt-ubuntu-24.04-${{ matrix.engine }}-
-
-      - name: Install the browser's system packages
-        # They used to come with `playwright install --with-deps`, straight from
-        # Ubuntu's mirror on every run: ~100 packages for WebKit (libwoff1,
-        # libhyphen0, libmanette, gstreamer plugins...), fewer for Chromium. On
-        # 2026-11-19 the mirror took 10-30 s a package and the job spent all its
-        # 45 minutes there. A slow mirror now fails this step in 15 minutes
-        # instead, and a rerun starts from what was saved.
-        timeout-minutes: 15
-        run: bash scripts/ci-playwright-deps.sh ${{ matrix.engine }}
-
-      - name: Save system packages
-        if: always() && steps.apt-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/apt-archives
-          key: apt-ubuntu-24.04-${{ matrix.engine }}-${{ steps.pw-version.outputs.v }}-${{ steps.week.outputs.w }}
-
-      - name: Install Playwright browser
-        # The browser itself; cached above, so usually nothing to download.
-        #
-        # WebKit is here because both Playwright viewports are Chromium, so a
-        # rule Chromium honours and WebKit ignores passes everything. That is
-        # not hypothetical: `min-height: min-content` fixed the dashboard hero
-        # overlap in Chromium and did nothing in WebKit, so rc.20 shipped
-        # "fixed" and was still broken on every Mac and iPad until a user
-        # reported it from Safari.
-        timeout-minutes: 10
-        run: npx playwright install ${{ matrix.engine }}
+          browsers: ${{ matrix.engine }}
 
       - name: Generate stack secrets non-interactively
         working-directory: ${{ github.workspace }}

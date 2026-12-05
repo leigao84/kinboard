@@ -101,35 +101,14 @@ jobs:
           df -h / | tail -1
 
       # The stock PostgreSQL gates run Playwright specs against their stack.
-      - uses: actions/setup-node@v4
+      # Node, the pinned npm and `npm ci` (.github/actions/setup-webapp). The
+      # migration rig drives a real browser through onboarding and every page,
+      # in Chromium and in WebKit (Safari's engine: iPads on the wall);
+      # ./start.sh move-to-aio's rig signs devices in with Chromium.
+      - uses: ./.github/actions/setup-webapp
         if: startsWith(matrix.rig, 'stock-postgres') || matrix.rig == 'store-listings' || startsWith(matrix.rig, 'aio') || matrix.rig == 'migration-aio' || matrix.rig == 'move-to-aio'
         with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: webapp/package-lock.json
-      - name: Install webapp deps
-        if: startsWith(matrix.rig, 'stock-postgres') || matrix.rig == 'store-listings' || startsWith(matrix.rig, 'aio') || matrix.rig == 'migration-aio' || matrix.rig == 'move-to-aio'
-        working-directory: webapp
-        run: |
-          corepack enable npm
-          npm ci
-
-      # The migration rig drives a real browser through onboarding and every
-      # page, in Chromium and in WebKit (Safari's engine: iPads on the wall).
-      - name: Install Chromium and WebKit
-        if: matrix.rig == 'migration-aio'
-        timeout-minutes: 20
-        run: |
-          bash webapp/scripts/ci-playwright-deps.sh chromium
-          bash webapp/scripts/ci-playwright-deps.sh webkit
-          cd webapp && npx playwright install chromium webkit
-      # ./start.sh move-to-aio's rig signs devices in with Chromium.
-      - name: Install Chromium
-        if: matrix.rig == 'move-to-aio'
-        timeout-minutes: 20
-        run: |
-          bash webapp/scripts/ci-playwright-deps.sh chromium
-          cd webapp && npx playwright install chromium
+          browsers: ${{ matrix.rig == 'migration-aio' && 'chromium webkit' || matrix.rig == 'move-to-aio' && 'chromium' || '' }}
 
       - name: Run ${{ matrix.rig }}
         env:

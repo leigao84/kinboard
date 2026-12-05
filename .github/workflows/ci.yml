@@ -27,22 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: webapp/package-lock.json
-
-      # npm 10 (bundled with Node 20) and npm 11 disagree on lockfile
-      # shape, and `npm ci` on the wrong one fails outright. Corepack
-      # reads `packageManager` from webapp/package.json so the version
-      # is pinned in exactly one place. Plain `corepack enable` does
-      # NOT shim npm — the explicit `npm` argument is required.
-      - name: Use the pinned npm
-        run: corepack enable npm
-
-      - name: Install dependencies
-        run: npm ci
+      - uses: ./.github/actions/setup-webapp
 
       - name: Run ESLint
         run: npm run lint
@@ -56,22 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: webapp/package-lock.json
-
-      # npm 10 (bundled with Node 20) and npm 11 disagree on lockfile
-      # shape, and `npm ci` on the wrong one fails outright. Corepack
-      # reads `packageManager` from webapp/package.json so the version
-      # is pinned in exactly one place. Plain `corepack enable` does
-      # NOT shim npm — the explicit `npm` argument is required.
-      - name: Use the pinned npm
-        run: corepack enable npm
-
-      - name: Install dependencies
-        run: npm ci
+      - uses: ./.github/actions/setup-webapp
 
       # The ESLint config disables no-explicit-any / no-unused-vars, so type
       # regressions otherwise only surface in the Docker `next build`. This
@@ -88,23 +58,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: webapp/package-lock.json
-
-      # npm 10 (bundled with Node 20) and npm 11 disagree on lockfile
-      # shape, and `npm ci` on the wrong one fails outright. Corepack
-      # reads `packageManager` from webapp/package.json so the version
-      # is pinned in exactly one place. Plain `corepack enable` does
-      # NOT shim npm — the explicit `npm` argument is required.
-      - name: Use the pinned npm
-        run: corepack enable npm
-
       # The checker parses every message with @formatjs/icu-messageformat-parser.
-      - name: Install dependencies
-        run: npm ci --ignore-scripts
+      - uses: ./.github/actions/setup-webapp
+        with:
+          npm-ci-args: --ignore-scripts
 
       # RFC-015 §4.4. Every catalog in messages/ against en.json and the
       # language list in src/i18n/locales.ts: JSON, keys, empty values, ICU
@@ -182,15 +139,7 @@ jobs:
         working-directory: webapp
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: webapp/package-lock.json
-      - name: Use the pinned npm
-        run: corepack enable npm
-      - name: Install dependencies
-        run: npm ci
+      - uses: ./.github/actions/setup-webapp
       - name: Generated types match the migrated schema
         run: npm run db:check
 
@@ -262,18 +211,7 @@ jobs:
           # latest stable tag's docker.yml (what a git install's images are)
           # and the commit start.sh's pinned webhook was built from.
           fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: webapp/package-lock.json
-
-      # See the migrations job: corepack reads the pinned npm from
-      # webapp/package.json so the lockfile shape always matches.
-      - name: Use the pinned npm
-        run: corepack enable npm
-      - name: Install dependencies
-        run: npm ci
+      - uses: ./.github/actions/setup-webapp
 
       # The five that need a running instance, and why — kept as an explicit
       # list because it has to be read, not inferred:
@@ -318,15 +256,7 @@ jobs:
     # somebody else.
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: webapp/package-lock.json
-      - name: Use the pinned npm
-        run: corepack enable npm
-      - name: Install dependencies
-        run: npm ci
+      - uses: ./.github/actions/setup-webapp
       - name: Build
         # No NEXT_PUBLIC_* values: nothing in the app reads one that a build
         # could bake in (RFC-024 §4.6 step 3), so the build needs none.
@@ -374,17 +304,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Reclaim disk
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/share/swift || true
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: webapp/package-lock.json
       # js-yaml, which the generator reads the inputs with.
-      - name: Install webapp deps
-        working-directory: webapp
-        run: |
-          corepack enable npm
-          npm ci
+      - uses: ./.github/actions/setup-webapp
       - name: Generated listings up to date
         run: node scripts/stores/build-store-listings.mjs --check
       - name: Each store's own validation
@@ -467,17 +388,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Reclaim disk
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/share/swift || true
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: webapp/package-lock.json
       # Playwright only as a test runner (the rls-matrix spec opens no browser).
-      - name: Install webapp deps
-        working-directory: webapp
-        run: |
-          corepack enable npm
-          npm ci
+      - uses: ./.github/actions/setup-webapp
       - name: Run the rig
         env:
           KINBOARD_RIG: "1"
@@ -518,17 +430,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Reclaim disk
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/share/swift || true
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: webapp/package-lock.json
       # Playwright only as a test runner: the specs here open no browser.
-      - name: Install webapp deps
-        working-directory: webapp
-        run: |
-          corepack enable npm
-          npm ci
+      - uses: ./.github/actions/setup-webapp
       - name: Run the gates
         env:
           KINBOARD_RIG: "1"

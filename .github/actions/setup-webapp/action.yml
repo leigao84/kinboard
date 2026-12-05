@@ -1,0 +1,104 @@
+name: Set up the webapp
+description: >-
+  Node 22, the npm webapp/package.json pins (through corepack), `npm ci` in
+  webapp/, and optionally Playwright browsers with their system packages.
+  Every job that installs the webapp's dependencies uses this, so the setup
+  is written once.
+
+inputs:
+  npm-ci-args:
+    description: Extra arguments for `npm ci` (e.g. --ignore-scripts).
+    required: false
+    default: ""
+  browsers:
+    description: >-
+      Playwright browsers to install with their system packages, space
+      separated (chromium, webkit). Empty: none.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+        cache: "npm"
+        cache-dependency-path: webapp/package-lock.json
+
+    # npm 10 (bundled with Node 22) and npm 11 disagree on lockfile shape,
+    # and `npm ci` on the wrong one fails outright. Corepack reads
+    # `packageManager` from webapp/package.json, so the version is pinned in
+    # exactly one place. Plain `corepack enable` does NOT shim npm: the
+    # explicit `npm` argument is required.
+    - name: Use the pinned npm
+      shell: bash
+      working-directory: webapp
+      run: corepack enable npm
+
+    # node_modules itself is not cached: it is 1.2 GB, and restoring that
+    # takes about as long as this install from the npm cache (11-19 s).
+    - name: Install dependencies
+      shell: bash
+      working-directory: webapp
+      run: npm ci ${{ inputs.npm-ci-args }}
+
+    - name: Playwright version and engines
+      id: pw
+      if: inputs.browsers != ''
+      shell: bash
+      working-directory: webapp
+      run: |
+        echo "v=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        echo "engines=$(echo '${{ inputs.browsers }}' | xargs | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+        echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+    # Keyed on the engines and Playwright's own version, not the lockfile, so
+    # a dependency bump does not download the browsers again.
+    - name: Cache Playwright browsers
+      if: inputs.browsers != ''
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: pw-${{ runner.os }}-${{ steps.pw.outputs.engines }}-${{ steps.pw.outputs.v }}
+
+    # The browsers' system packages come from .deb files cached between runs,
+    # keyed by engines, Playwright version and ISO week (a fresh set weekly,
+    # for Ubuntu's updates). Restored and saved in steps of their own, so a
+    # run that fails later still keeps what it downloaded.
+    - name: Restore system packages
+      id: apt-cache
+      if: inputs.browsers != ''
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/apt-archives
+        key: apt-ubuntu-24.04-${{ steps.pw.outputs.engines }}-${{ steps.pw.outputs.v }}-${{ steps.pw.outputs.week }}
+        restore-keys: apt-ubuntu-24.04-${{ steps.pw.outputs.engines }}-
+
+    # They used to come with `playwright install --with-deps`, straight from
+    # Ubuntu's mirror on every run. On 2026-11-19 the mirror took 10-30 s a
+    # package and a job spent all its 45 minutes there. A slow mirror fails
+    # this step in 15 minutes instead, and a rerun starts from what was saved.
+    # (`timeout`, since a composite action's steps take no timeout-minutes.)
+    - name: Install the browsers' system packages
+      if: inputs.browsers != ''
+      shell: bash
+      working-directory: webapp
+      run: |
+        for engine in ${{ inputs.browsers }}; do
+          timeout 15m bash scripts/ci-playwright-deps.sh "$engine"
+        done
+
+    - name: Save system packages
+      if: always() && inputs.browsers != '' && steps.apt-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/apt-archives
+        key: apt-ubuntu-24.04-${{ steps.pw.outputs.engines }}-${{ steps.pw.outputs.v }}-${{ steps.pw.outputs.week }}
+
+    # The browsers themselves; cached above, so usually nothing to download.
+    - name: Install Playwright browsers
+      if: inputs.browsers != ''
+      shell: bash
+      working-directory: webapp
+      run: timeout 10m npx playwright install ${{ inputs.browsers }}
