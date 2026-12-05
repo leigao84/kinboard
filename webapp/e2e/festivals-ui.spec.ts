@@ -42,6 +42,30 @@ async function putSetting(page: Page, familyId: string, key: string, value: unkn
  * with how many pieces there were at all. A piece's box comes from its
  * resolved position: top or bottom, left or right, width and height.
  */
+/**
+ * Until every card on Home's grid stands in its own place. Widgets come in
+ * with a rise (framer-motion, `y: 20` -> 0 after a 0.5 s delay) once their
+ * data arrives, and a card still rising is drawn up to 20px below its grid
+ * slot, its dressing with it: the strip under it then reached into the card
+ * below. One that loaded late did that in CI's WebKit run (a 14.3px gap
+ * where the grid's is 24px) and here (the full 20px, at rest a moment
+ * later). Measured at rest, the dressing is what a person sees.
+ */
+async function cardsAtRest(page: Page) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          Array.from(document.querySelectorAll<HTMLElement>(".festival-grid > *")).filter((card) => {
+            const t = getComputedStyle(card).transform;
+            return t !== "none" && t !== "matrix(1, 0, 0, 1, 0, 0)";
+          }).length,
+        ),
+      { timeout: 10_000 },
+    )
+    .toBe(0);
+}
+
 async function dressingOverContent(page: Page) {
   return page.evaluate(() => {
     const hits: string[] = [];
@@ -317,6 +341,7 @@ test.describe("festivals on Home", () => {
         await expect(page.locator(".festival-grid > div").first()).toBeVisible({ timeout: 30_000 });
         await expect(page.getByText("Loading today")).toHaveCount(0, { timeout: 30_000 });
         await page.waitForTimeout(1_500);
+        await cardsAtRest(page);
         // The full-bleed card, beside the family's own; then a frame for the page to measure it.
         await dressingOverContent(page);
         await page.waitForTimeout(300);
@@ -368,6 +393,7 @@ test.describe("festivals on Home", () => {
             // The cards' content, loaded: the empty states and their buttons are what sit nearest the edges.
             await expect(page.getByText("Loading today")).toHaveCount(0, { timeout: 30_000 });
             await page.waitForTimeout(1_500);
+            await cardsAtRest(page);
             const { pieces, hits } = await dressingOverContent(page);
             // Soft: one run names every festival that fails, not just the first.
             expect.soft(pieces, `${id} ${stage ?? ""}: some dressing`).toBeGreaterThan(0);

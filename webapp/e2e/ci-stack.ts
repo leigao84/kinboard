@@ -118,13 +118,7 @@ export interface Quarantined {
   readonly test: string;
   readonly failure: string;
 }
-export const QUARANTINE: readonly Quarantined[] = [
-  {
-    spec: "festivals-ui.spec.ts",
-    test: "no festival's dressing covers a card's content, at 1920px",
-    failure: "WebKit job, 3 of 3 attempts (2026-12-05; main green 10 minutes before): a ::after piece of new-years-eve and of the lunar-new-year lanterns reaches about 3px into the card below; tracked in #711",
-  },
-];
+export const QUARANTINE: readonly Quarantined[] = [];
 
 /** The titles in QUARANTINE as one pattern for Playwright's grepInvert, which matches the end of a test's title path. */
 export function quarantinePattern(list: readonly Quarantined[] = QUARANTINE): RegExp | undefined {
