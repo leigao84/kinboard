@@ -50,12 +50,26 @@ export interface ScreensaverSettings {
   // the app — no network needed; which one serves is triviaLanguage).
   showTrivia?: boolean;
   // The trivia questions' language (Settings -> Screensaver, beside
-  // the trivia switch): "auto" or the code of a bank the app ships —
+  // the block picker): "auto" or the code of a bank the app ships —
   // the registry and the rule that reads this are lib/trivia/banks.ts.
   // Absent means auto: the bank follows the board's language, and a
   // language with no bank gets the English questions. The screensaver
   // card and the Trivia game both honour it.
   triviaLanguage?: string;
+  // Which block stands under the news: "trivia", "quotes" or "none" —
+  // one choice in Settings -> Screensaver, never both blocks at once.
+  // Read through screensaverBlock below: a blob from before the picker
+  // existed has only the trivia switch, and that switch decides, so
+  // the picker changes nothing until a family touches it. The picker
+  // also writes showTrivia alongside, so a build from before the
+  // picker still shows the trivia a family picked with it.
+  saverBlock?: string;
+  // The famous quotes' language (Settings -> Screensaver, beside the
+  // block picker): "auto" or the code of a bank the app ships — the
+  // registry and the rule that reads this are lib/quotes/banks.ts.
+  // Absent means auto: the bank follows the board's language. Every
+  // language the app speaks has a quotes bank.
+  quotesLanguage?: string;
   // The line of facts under a screensaver photo — the day it was
   // taken, the place, its caption — for the sources that know them.
   // On unless switched off; the Unsplash credit that shares the line
@@ -90,6 +104,23 @@ export const SCREENSAVER_LIST_COUNTS = [1, 2, 3, 4, 5] as const;
  */
 export function screensaverListCount(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5 ? value : fallback;
+}
+
+/** The blocks the screensaver's top-left column can show under the news. */
+export type ScreensaverBlock = "trivia" | "quotes" | "none";
+
+/**
+ * The block a family picked, read strictly: a stored saverBlock of
+ * "trivia", "quotes" or "none" wins. A settings blob from before the
+ * picker has only the trivia switch — on reads as trivia, off or
+ * absent as none — which is the behaviour those families already
+ * have, so nothing changes for them until they pick again.
+ */
+export function screensaverBlock(settings: ScreensaverSettings): ScreensaverBlock {
+  if (settings.saverBlock === "trivia" || settings.saverBlock === "quotes" || settings.saverBlock === "none") {
+    return settings.saverBlock;
+  }
+  return settings.showTrivia === true ? "trivia" : "none";
 }
 
 /** Panel opacity bounds and default, as percentages (Settings -> Screensaver). */

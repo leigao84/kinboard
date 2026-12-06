@@ -19,6 +19,7 @@ import {
   SCREENSAVER_PANEL_AMBER_RGB,
   SCREENSAVER_PANEL_RGB,
   SCREENSAVER_PANEL_TEXT_RGB,
+  screensaverBlock,
   screensaverOverlayOpacity,
   screensaverPanelColor,
   screensaverPanelTextColor,
@@ -31,6 +32,7 @@ import { WeatherEffects } from "@/components/weather-effects";
 import { ScreensaverWeather } from "@/components/screensaver-weather";
 import { ScreensaverLessons } from "@/components/screensaver-lessons";
 import { ScreensaverTrivia } from "@/components/screensaver-trivia";
+import { ScreensaverQuotes } from "@/components/screensaver-quotes";
 import { CreaturesOnIdle } from "@/components/creatures-on-home";
 import { useFitToWidth, useMediaQuery } from "@/hooks/use-fit-to-width";
 import { useSetting } from "@/hooks/use-queries";
@@ -234,7 +236,13 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
 
   const showForecast = screensaverSettings.showForecast ?? false;
   const showLessons = screensaverSettings.showLessons ?? false;
-  const showTrivia = screensaverSettings.showTrivia ?? false;
+  // The block under the news is one choice — trivia or quotes, never
+  // both (Settings -> Screensaver; the read rule, including the
+  // pre-picker fallback to the old trivia switch, is screensaverBlock
+  // in types/screensaver.ts).
+  const block = screensaverBlock(screensaverSettings);
+  const showTrivia = block === "trivia";
+  const showQuotes = block === "quotes";
   // The photo-information line under the photo — a sentence ("Photo
   // taken on 2025/03/14 in Paris, France") and the photo's own caption
   // after it: on unless the family switched it off. The Unsplash credit
@@ -410,7 +418,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [news, screensaverSettings.showNews, soon, largeDetails, selectedNews, showTrivia, noteTurn]);
+  }, [news, screensaverSettings.showNews, soon, largeDetails, selectedNews, showTrivia, showQuotes, noteTurn]);
 
   /*
     How far up the events, birthdays and lessons may reach (#282). The block
@@ -595,12 +603,13 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
 
         {showBuiltIn && (
           <>
-        {/* Top left column: the news list, with the trivia underneath it
-            when both are on; either one also stands here alone. On its
-            turns the pinned note stands here in the trivia's place, so
-            the column also renders for the note alone. (Always rendered
-            for data-no-wake.) */}
-        {(hasNews || showTrivia || noteTurn) && (
+        {/* Top left column: the news list, with the block the family
+            picked (trivia or quotes) underneath it when both are on;
+            the block also stands here alone. On its turns the pinned
+            note stands here in the block's place, so the column also
+            renders for the note alone. (Always rendered for
+            data-no-wake.) */}
+        {(hasNews || showTrivia || showQuotes || noteTurn) && (
           <div
             className="absolute top-12 left-12 w-[min(25rem,55vw)] screensaver-slide-down"
             style={{ animationDelay: "0.8s", backgroundColor: "rgba(0,0,0,0.001)", ...newsStyle, ...burnInStyle }}
@@ -627,6 +636,11 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
             {showTrivia && !noteTurn && (
               <div ref={triviaBlockRef} className={hasNews ? "mt-5" : ""}>
                 <ScreensaverTrivia large={largeDetails} />
+              </div>
+            )}
+            {showQuotes && !noteTurn && (
+              <div ref={triviaBlockRef} className={hasNews ? "mt-5" : ""}>
+                <ScreensaverQuotes large={largeDetails} />
               </div>
             )}
             {noteTurn && pinnedNote && (

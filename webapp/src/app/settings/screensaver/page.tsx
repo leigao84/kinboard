@@ -29,9 +29,11 @@ import {
   SCREENSAVER_OVERLAY_OPACITY_STEP,
   SCREENSAVER_PANEL_COLORS,
   SCREENSAVER_PANEL_RGB,
+  screensaverBlock,
   screensaverOverlayOpacity,
   screensaverPanelColor,
   screensaverPanelTextColor,
+  type ScreensaverBlock,
   type ScreensaverPanelColor,
   type ScreensaverPanelTextColor,
 } from "@/types/screensaver";
@@ -40,6 +42,7 @@ import Link from "next/link";
 import { useCreatureBedtime } from "@/hooks/use-creature-mood";
 import { formatClock } from "@/lib/creature-mood";
 import { TRIVIA_BANK_LANGUAGES, parseTriviaLanguageSetting } from "@/lib/trivia/banks";
+import { QUOTES_BANK_LANGUAGES, parseQuotesLanguageSetting } from "@/lib/quotes/banks";
 import { localeEntry } from "@/i18n/locales";
 import { ScreensaverLayoutNote } from "@/components/layouts/screensaver-layout-note";
 import { SCREENSAVER_PREVIEW_EVENT } from "@/lib/screensaver-gate";
@@ -148,6 +151,30 @@ export default function ScreensaverSettingsPage() {
     });
   };
 
+  // The block under the news is one choice — trivia, quotes or
+  // neither — stored as saverBlock and read back by screensaverBlock
+  // (types/screensaver.ts). showTrivia is written alongside it, so a
+  // build from before the picker still shows the trivia a family
+  // picked here; the quotes block has no older build to stay
+  // compatible with.
+  const handleBlockChange = (value: string) => {
+    const block: ScreensaverBlock = value === "quotes" || value === "none" ? value : "trivia";
+    updateSettings.mutate({
+      key: "screensaver",
+      value: { ...settings, saverBlock: block, showTrivia: block === "trivia" },
+    });
+  };
+
+  // The famous quotes' language, the trivia language's twin: "auto"
+  // or a bank's code, stored as picked — lib/quotes/banks.ts reads it
+  // back strictly, and its choices come from that registry too.
+  const handleQuotesLanguageChange = (value: string) => {
+    updateSettings.mutate({
+      key: "screensaver",
+      value: { ...settings, quotesLanguage: value },
+    });
+  };
+
   const handlePanelColorChange = (value: ScreensaverPanelColor) => {
     updateSettings.mutate({
       key: "screensaver",
@@ -215,12 +242,25 @@ export default function ScreensaverSettingsPage() {
             </div>
             <Switch id="screensaver-lessons" checked={settings.showLessons ?? false} onCheckedChange={(value) => updateDisplayOption("showLessons", value)} disabled={updateSettings.isPending} />
           </div>
-          <div id="trivia" data-setting="trivia" className="flex items-center justify-between gap-4">
+          <div id="block" data-setting="block" className="flex items-center justify-between gap-4">
             <div>
-              <Label htmlFor="screensaver-trivia">{t("showTriviaLabel")}</Label>
-              <p className="text-xs text-muted-foreground">{t("showTriviaDescription")}</p>
+              <Label htmlFor="screensaver-block">{t("blockLabel")}</Label>
+              <p className="text-xs text-muted-foreground">{t("blockDescription")}</p>
             </div>
-            <Switch id="screensaver-trivia" checked={settings.showTrivia ?? false} onCheckedChange={(value) => updateDisplayOption("showTrivia", value)} disabled={updateSettings.isPending} />
+            <Select
+              value={screensaverBlock(settings)}
+              onValueChange={handleBlockChange}
+              disabled={updateSettings.isPending}
+            >
+              <SelectTrigger id="screensaver-block" className="w-44" data-testid="screensaver-block">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="trivia">{t("blockTrivia")}</SelectItem>
+                <SelectItem value="quotes">{t("blockQuotes")}</SelectItem>
+                <SelectItem value="none">{t("blockNone")}</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div id="trivia-language" data-setting="trivia-language" className="flex items-center justify-between gap-4">
             <div>
@@ -238,6 +278,27 @@ export default function ScreensaverSettingsPage() {
               <SelectContent>
                 <SelectItem value="auto">{t("triviaLanguageAuto")}</SelectItem>
                 {TRIVIA_BANK_LANGUAGES.map((code) => (
+                  <SelectItem key={code} value={code}>{localeEntry(code)?.native ?? code}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div id="quotes-language" data-setting="quotes-language" className="flex items-center justify-between gap-4">
+            <div>
+              <Label htmlFor="screensaver-quotes-language">{t("quotesLanguageLabel")}</Label>
+              <p className="text-xs text-muted-foreground">{t("quotesLanguageDescription")}</p>
+            </div>
+            <Select
+              value={parseQuotesLanguageSetting(settings.quotesLanguage)}
+              onValueChange={handleQuotesLanguageChange}
+              disabled={updateSettings.isPending}
+            >
+              <SelectTrigger id="screensaver-quotes-language" className="w-44" data-testid="screensaver-quotes-language">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">{t("quotesLanguageAuto")}</SelectItem>
+                {QUOTES_BANK_LANGUAGES.map((code) => (
                   <SelectItem key={code} value={code}>{localeEntry(code)?.native ?? code}</SelectItem>
                 ))}
               </SelectContent>
