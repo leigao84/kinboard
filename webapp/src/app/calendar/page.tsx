@@ -262,18 +262,6 @@ export default function CalendarPage() {
   // Person filter — default: all selected (null = "all", lazily initialized once people load)
   const [selectedPersonIds, setSelectedPersonIds] = useState<Set<string> | null>(null);
 
-  const togglePerson = (id: string) => {
-    setSelectedPersonIds((prev) => {
-      const all = new Set((people || []).map((p) => p.id));
-      const base = prev ?? all;
-      const next = new Set(base);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      if (next.size === 0) return null;
-      return next;
-    });
-  };
-
   // Add Event Dialog State
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [newEvent, setNewEvent] = useState({
@@ -347,6 +335,22 @@ export default function CalendarPage() {
   const searchActive = searchQuery.trim().length >= 2;
   const { data: searchEventsData } = useEvents(undefined, undefined, { enabled: searchActive });
   const { data: people, isLoading: loadingPeople, error: peopleError, refetch: refetchPeople } = usePeople();
+
+  // Declared after `people`, not before it: a closure that reads a binding
+  // declared further down makes the compiler treat that binding as one that
+  // may change, and it then gave up on every memo that depends on people.
+  const togglePerson = (id: string) => {
+    setSelectedPersonIds((prev) => {
+      const all = new Set((people || []).map((p) => p.id));
+      const base = prev ?? all;
+      const next = new Set(base);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      if (next.size === 0) return null;
+      return next;
+    });
+  };
+
   const { data: calendars, isLoading: loadingCalendars, error: calendarsError, refetch: refetchCalendars } = useCalendars();
   const { data: defaultCalendarId } = useSetting<string | null>("default_calendar_id", null);
   const { region: holidayRegion } = useHolidayRegion();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Lock, ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -191,49 +191,49 @@ function PinEntryScreen({
     inputRefs.current[0]?.focus();
   }, [inputRefs]);
 
-  const checkPin = useCallback(
-    async (newDigits: string[]) => {
-      const entered = newDigits.join("");
-      if (entered.length !== PIN_LENGTH || verifying) return;
-      setVerifying(true);
-      try {
-        const res = await fetch("/api/pin", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ family_id: familyId, action: "verify", pin: entered }),
-        });
-        // Only `valid: false` is a wrong PIN. Any other failure (a server
-        // error, no session) used to read as "Wrong PIN" too, and sent people
-        // trying digits that were right all along.
-        const outcome = await readPinCheck(res);
-        if (outcome === "valid") {
-          onSuccess();
-          return;
-        }
-        if (outcome === "rateLimited" || outcome === "unavailable") {
-          setError(outcome);
-          setDigits(Array(PIN_LENGTH).fill(""));
-          inputRefs.current[0]?.focus();
-          return;
-        }
-        setError("wrong");
-        setTimeout(() => {
-          setDigits(Array(PIN_LENGTH).fill(""));
-          setError(null);
-          inputRefs.current[0]?.focus();
-        }, 600);
-      } catch (err) {
-        // The request never got an answer: the network, not the PIN.
-        console.error("pin-guard: verify failed:", err);
-        setError("unavailable");
+  // A plain function: it is only called from the input handlers, and the
+  // memo it used to have was rebuilt on every render anyway, because
+  // onSuccess is a new function from the parent each time.
+  const checkPin = async (newDigits: string[]) => {
+    const entered = newDigits.join("");
+    if (entered.length !== PIN_LENGTH || verifying) return;
+    setVerifying(true);
+    try {
+      const res = await fetch("/api/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ family_id: familyId, action: "verify", pin: entered }),
+      });
+      // Only `valid: false` is a wrong PIN. Any other failure (a server
+      // error, no session) used to read as "Wrong PIN" too, and sent people
+      // trying digits that were right all along.
+      const outcome = await readPinCheck(res);
+      if (outcome === "valid") {
+        onSuccess();
+        return;
+      }
+      if (outcome === "rateLimited" || outcome === "unavailable") {
+        setError(outcome);
         setDigits(Array(PIN_LENGTH).fill(""));
         inputRefs.current[0]?.focus();
-      } finally {
-        setVerifying(false);
+        return;
       }
-    },
-    [familyId, onSuccess, setDigits, setError, inputRefs, verifying]
-  );
+      setError("wrong");
+      setTimeout(() => {
+        setDigits(Array(PIN_LENGTH).fill(""));
+        setError(null);
+        inputRefs.current[0]?.focus();
+      }, 600);
+    } catch (err) {
+      // The request never got an answer: the network, not the PIN.
+      console.error("pin-guard: verify failed:", err);
+      setError("unavailable");
+      setDigits(Array(PIN_LENGTH).fill(""));
+      inputRefs.current[0]?.focus();
+    } finally {
+      setVerifying(false);
+    }
+  };
 
   const handleChange = (index: number, value: string) => {
     // Only accept digits

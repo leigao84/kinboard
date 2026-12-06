@@ -5,22 +5,17 @@ import next from "eslint-config-next";
 // Several existing patterns in this codebase (state updates inside effects,
 // memoization across realtime/supabase hooks, etc.) trip these — these are
 // real React anti-patterns but predate React 19 and aren't regressions.
-// The rules below are still off; turning them on, one rule at a time with
-// its violations fixed, is tracked in issue #713 (static-components and refs
-// are on now). A rule taken out of this list is back at the "error" that
-// eslint-config-next gives it, for the JS/TS files that config covers.
-// Counts when static-components was turned on (December 2026):
+// The rule below is still off; turning these rules on one at a time, each
+// with its violations fixed, is tracked in issue #713 (static-components,
+// refs and preserve-manual-memoization are on now). A rule taken out of this
+// list is back at the "error" that eslint-config-next gives it, for the
+// JS/TS files that config covers. Count when static-components was turned
+// on (December 2026):
 //  - set-state-in-effect: 107 in 83 files. Most are effects that reset or
 //    derive state from props; each fix changes when a component re-renders
 //    and wants its own look and its own specs.
-//  - preserve-manual-memoization: 14 in 8 files (calendar page, realtime and
-//    presence hooks, pin guard, camera viewer and card, barcode dialog,
-//    birthday ring):
-//    the compiler skips a useMemo/useCallback whose dependencies it cannot
-//    prove; fixing means changing those dependency lists.
 const REACT_19_TODO_RULES = {
   "react-hooks/set-state-in-effect": "off",
-  "react-hooks/preserve-manual-memoization": "off",
 };
 
 const config = [

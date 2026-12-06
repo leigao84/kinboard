@@ -20,12 +20,13 @@ export function usePresence(pollInterval = DEFAULT_POLL_INTERVAL): PresenceState
   });
 
   const isEnabled = device?.has_presence_sensor ?? false;
+  const deviceId = device?.id;
 
   const fetchPresence = useCallback(async () => {
-    if (!device?.id || !isEnabled) return;
+    if (!deviceId || !isEnabled) return;
 
     try {
-      const response = await fetch(`/api/presence?device_id=${device.id}`);
+      const response = await fetch(`/api/presence?device_id=${deviceId}`);
       if (response.ok) {
         const data = await response.json();
         setPresence({
@@ -41,7 +42,7 @@ export function usePresence(pollInterval = DEFAULT_POLL_INTERVAL): PresenceState
       // On error, mark as stale but keep last known state
       setPresence((prev) => ({ ...prev, stale: true }));
     }
-  }, [device?.id, isEnabled]);
+  }, [deviceId, isEnabled]);
 
   useEffect(() => {
     if (!isEnabled) {

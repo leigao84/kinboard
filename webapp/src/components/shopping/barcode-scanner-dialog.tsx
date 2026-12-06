@@ -84,13 +84,14 @@ export function BarcodeScannerDialog({ open, onOpenChange, onAdd }: BarcodeScann
     setCameraState((s) => (s === "blocked" || s === "missing" ? s : "off"));
   }, []);
 
+  const familyId = family?.id;
   const lookUp = useCallback(
     async (code: string) => {
-      if (!family?.id) return;
+      if (!familyId) return;
       setPhase({ kind: "looking", code });
       setAdded(null);
       try {
-        const result = await lookupBarcode(family.id, code, locale.slice(0, 2));
+        const result = await lookupBarcode(familyId, code, locale.slice(0, 2));
         if (result.status === "found") setPhase({ kind: "found", product: result.product });
         else {
           setUnknownName("");
@@ -100,7 +101,7 @@ export function BarcodeScannerDialog({ open, onOpenChange, onAdd }: BarcodeScann
         setPhase({ kind: "failed", code });
       }
     },
-    [family?.id, locale],
+    [familyId, locale],
   );
 
   const onCode = useCallback(

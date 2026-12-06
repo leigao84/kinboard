@@ -151,18 +151,19 @@ export function CameraViewer({
   // be an rtsp:// URL. The browser cannot open one, so it buys nothing, and
   // it would put the camera's password into the DOM to fail with. Null
   // instead, and the tile waits the moment out.
+  const familyId = family?.id;
   const getStreamUrl = useCallback((
     type: "snapshot" | "stream" = "snapshot",
     width?: number,
   ) => {
-    if (family?.id) {
-      return `/api/cameras?family_id=${family.id}&camera_id=${cameraId}&type=${type}`
+    if (familyId) {
+      return `/api/cameras?family_id=${familyId}&camera_id=${cameraId}&type=${type}`
         + (width ? `&w=${width}` : "")
         + `&t=${Date.now()}`;
     }
     const direct = type === "snapshot" ? (snapshot_url || stream_url) : stream_url;
     return /^rtsps?:\/\//i.test(direct ?? "") ? null : direct;
-  }, [family?.id, cameraId, snapshot_url, stream_url]);
+  }, [familyId, cameraId, snapshot_url, stream_url]);
 
   // The MJPEG stream URL, built once per mount (and per retry). The `t=`
   // stamp is what keeps the browser from reusing a finished response; taken

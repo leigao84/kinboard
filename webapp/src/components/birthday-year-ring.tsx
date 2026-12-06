@@ -104,17 +104,18 @@ export function BirthdayYearRing({
 
   const todayAngle = dayToAngle(todayDayOfYear, daysInYear);
 
-  const monthTicks = useMemo(() => {
-    return monthLabels.map((label, i) => {
-      const monthStart = new Date(currentYear, i, 1);
-      const doy = getDayOfYear(monthStart);
-      const angle = dayToAngle(doy, daysInYear);
-      const tickStart = angleToXY(angle, ringRadius - 8, center);
-      const tickEnd = angleToXY(angle, ringRadius + 8, center);
-      const labelPos = angleToXY(angle, labelRadius, center);
-      return { label, angle, tickStart, tickEnd, labelPos };
-    });
-  }, [currentYear, daysInYear, ringRadius, labelRadius, center, monthLabels]);
+  // Twelve points of arithmetic, worked out on each render: not memoized,
+  // because the year it depends on comes from a Date made in render, which
+  // the compiler has to treat as changeable, so it could not keep a memo here.
+  const monthTicks = monthLabels.map((label, i) => {
+    const monthStart = new Date(currentYear, i, 1);
+    const doy = getDayOfYear(monthStart);
+    const angle = dayToAngle(doy, daysInYear);
+    const tickStart = angleToXY(angle, ringRadius - 8, center);
+    const tickEnd = angleToXY(angle, ringRadius + 8, center);
+    const labelPos = angleToXY(angle, labelRadius, center);
+    return { label, angle, tickStart, tickEnd, labelPos };
+  });
 
   // One avatar per birthday overlapped into an unreadable smear at real
   // household volume — around fifty entries, six or more discs stack in the

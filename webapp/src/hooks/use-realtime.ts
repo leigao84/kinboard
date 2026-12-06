@@ -411,16 +411,16 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
    * reconnected, or the server's database connection came back — changes may
    * have been missed, and there is no replay.
    */
+  const familyId = family?.id;
   const resync = useCallback(() => {
-    if (!family?.id) return;
-    const familyId = family.id;
+    if (!familyId) return;
     batch.invalidateQueries({
       predicate: (query) => query.queryKey.includes(familyId),
     });
     // Keyed without the family id.
     batch.invalidateQueries({ queryKey: ["giftIdeas"] });
     invalidatePocketMoney(batch);
-  }, [batch, family?.id]);
+  }, [batch, familyId]);
 
   // The stream is opened once per family, not again whenever the family
   // object or a callback changes identity: the handlers are read through refs.
