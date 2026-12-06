@@ -19,7 +19,7 @@ import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
 import { eventLocalRange } from "@/lib/all-day";
 import { familyNow } from "@/lib/family-wall-time";
-import { HOME_EVENT_DAYS } from "@/lib/home-data";
+import { UPCOMING_EVENTS_DAYS, eventsOverlapping } from "@/lib/home-data";
 
 interface Row {
   id: string;
@@ -51,14 +51,16 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
   // Home's window as the family's wall time (#700): its today and the end of
   // the window (lib/home-data.ts).
   const windowStart = useMemo(() => new Date(today), [today]);
-  const windowEnd = useMemo(() => endOfDay(addDays(windowStart, HOME_EVENT_DAYS)), [windowStart]);
+  const windowEnd = useMemo(() => endOfDay(addDays(windowStart, UPCOMING_EVENTS_DAYS)), [windowStart]);
 
   // The same holidays the Events card lists, from the same window.
   const todayKey = toLocalDateKey(windowStart);
   const { entries: holidays } = useHolidayEntries(todayKey, toLocalDateKey(windowEnd), events, { eventList: true });
 
   const rows = useMemo<Row[]>(() => {
-    const calendarRows = (events || [])
+    // The box's own fortnight, cut from the shared window: the window is
+    // wider on a Home with the countdown card, and this list is not.
+    const calendarRows = eventsOverlapping(events, windowStart, windowEnd, zone)
       .filter((event) => !event.calendar?.is_waste_collection)
       .map((event) => {
         const personId = event.person_id || event.calendar?.person_id;

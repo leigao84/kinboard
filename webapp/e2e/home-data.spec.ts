@@ -7,8 +7,10 @@ import {
   NO_HOME_DATA,
   eventsOverlapping,
   homeDataNeeds,
+  homeEventDays,
   homeEventWindow,
 } from "../src/lib/home-data";
+import { EVENT_COUNTDOWN_HORIZON_DAYS } from "../src/lib/event-countdown";
 
 /**
  * One data source for Home (RFC-022 step 2): every Home widget that lists
@@ -17,16 +19,23 @@ import {
  * one refetch per change, not one per widget.
  */
 
-test("the window is today and the next sixty days, the countdown card's own", () => {
+test("the window is today and the next fourteen days, the Events widget's own", () => {
   const today = startOfDay(new Date(2026, 10, 23)).getTime();
-  // The start is what upcoming-events.tsx computed before it read the
-  // shared window; the end is the event countdown's horizon. The strings
-  // are the query key, so they must not move by a character.
+  // What upcoming-events.tsx computed before it read the shared window: the
+  // strings are the query key, so they must not move by a character.
   expect(homeEventWindow(today, undefined)).toEqual({
+    startDate: new Date(today).toISOString(),
+    endDate: endOfDay(addDays(new Date(today), 14)).toISOString(),
+  });
+  expect(HOME_EVENT_DAYS).toBe(14);
+  // A Home with the countdown card among its widgets asks for the card's
+  // horizon instead; a Home without it keeps the fortnight.
+  expect(homeEventWindow(today, undefined, EVENT_COUNTDOWN_HORIZON_DAYS)).toEqual({
     startDate: new Date(today).toISOString(),
     endDate: endOfDay(addDays(new Date(today), 60)).toISOString(),
   });
-  expect(HOME_EVENT_DAYS).toBe(60);
+  expect(homeEventDays(["upcomingEvents", "weekOverview"])).toBe(14);
+  expect(homeEventDays(["upcomingEvents", "eventCountdown"])).toBe(EVENT_COUNTDOWN_HORIZON_DAYS);
 });
 
 test("any moment of a day gives the same window, so the key holds all day", () => {
@@ -63,10 +72,15 @@ test("a shorter view cut from the window keeps exactly the events that overlap i
 test("the built-in Home needs every shared query; a hidden widget's query stays off", () => {
   const clock = ["todayStrip", "familyMembers"];
   const visible = Object.entries(DEFAULT_WIDGET_VISIBILITY).filter(([, on]) => on).map(([key]) => key);
-  expect(homeDataNeeds([...clock, ...visible])).toEqual({ events: true, todos: true, people: true, birthdays: true });
+  expect(homeDataNeeds([...clock, ...visible])).toEqual({ events: true, todos: true, people: true, birthdays: true, eventDays: 14 });
   // Birthdays are read by the birthday card and the week overview only.
   expect(homeDataNeeds([...clock, "upcomingEvents", "tasks"]).birthdays).toBe(false);
   expect(homeDataNeeds(["weekOverview"]).birthdays).toBe(true);
+  // The events window is a fortnight wide unless the countdown card is on
+  // the Home; then it is the card's horizon.
+  expect(homeDataNeeds(["eventCountdown"]).eventDays).toBe(EVENT_COUNTDOWN_HORIZON_DAYS);
+  expect(homeDataNeeds(["upcomingEvents"]).eventDays).toBe(14);
+  expect(NO_HOME_DATA.eventDays).toBe(14);
   // A widget whose data is its own reads none of the shared queries.
   expect(homeDataNeeds(["weather", "shopping", "notes", "mealPlan", "timers", "unknown"])).toEqual(NO_HOME_DATA);
   expect(homeDataNeeds([])).toEqual(NO_HOME_DATA);
@@ -94,15 +108,20 @@ test("useHomeData reads the widgets' own queries, so it adds no request", () => 
   expect(hook).toContain('useTodos({ enabled: want("todos") })');
   expect(hook).toContain('usePeople({ enabled: want("people") })');
   expect(hook).toContain('useBirthdays({ enabled: want("birthdays") })');
-  expect(hook).toContain('useHomeEvents({ enabled: want("events") })');
+  expect(hook).toContain('useHomeEvents({ enabled: want("events"), days: needs?.eventDays })');
   // No timers or polling of its own (RFC-022 §6, the Pi).
   expect(hook).not.toMatch(/refetchInterval|setInterval|setTimeout/);
 });
 
-test("on the family's clock (#700): a Berlin family's window and its days, on any device", () => {
+test("on the family's clock (#700): a Berlin family's fortnight and its days, on any device", () => {
   // The family's today as its wall time: midnight of 4 December on the wall.
   const today = new Date(2026, 11, 4).getTime();
   expect(homeEventWindow(today, "Europe/Berlin")).toEqual({
+    startDate: "2026-12-03T23:00:00.000Z",
+    endDate: "2026-12-18T22:59:59.999Z",
+  });
+  // The countdown card's width, on the same clock.
+  expect(homeEventWindow(today, "Europe/Berlin", EVENT_COUNTDOWN_HORIZON_DAYS)).toEqual({
     startDate: "2026-12-03T23:00:00.000Z",
     endDate: "2027-02-02T22:59:59.999Z",
   });

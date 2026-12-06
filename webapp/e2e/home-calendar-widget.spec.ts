@@ -32,7 +32,7 @@ test("its seven days fit half a portrait wall screen at M, and need more than a 
 });
 
 test("it reads Home's shared events, people and tasks, and asks for no events of its own", () => {
-  expect(homeDataNeeds(["calendar"])).toEqual({ events: true, todos: true, people: true, birthdays: false });
+  expect(homeDataNeeds(["calendar"])).toEqual({ events: true, todos: true, people: true, birthdays: false, eventDays: 14 });
   const src = code(WIDGET);
   expect(src).toContain("useHomeDataContext()");
   expect(src).not.toMatch(/\buseEvents\(/);

@@ -1,27 +1,38 @@
 "use client";
 
 import { useMemo } from "react";
-import { useBirthdays, useEvents, usePeople, useTodos } from "./use-queries";
+import { useBirthdays, useEvents, usePeople, useSetting, useTodos } from "./use-queries";
 import { useToday } from "./use-today";
 import { useFamilyDisplayZone } from "./use-family-time";
-import { homeEventWindow, type HomeDataNeeds } from "@/lib/home-data";
+import { homeEventDays, homeEventWindow, type HomeDataNeeds } from "@/lib/home-data";
+import { DEFAULT_WIDGET_VISIBILITY, type WidgetVisibility } from "@/types/widgets";
 
 /**
- * Home's events: today and the next sixty days, one request under one
- * query key for every widget that reads it (RFC-022 step 2). A widget that
- * shows fewer days cuts them with `eventsOverlapping` instead of asking for
- * its own window -- a window of its own is a second request on load and a
- * second refetch on every change to any event, which on the Pi is the cost
- * that matters.
+ * Home's events: today and the next fortnight of days, one request under
+ * one query key for every widget that reads it (RFC-022 step 2) -- or the
+ * event countdown card's sixty days, on a Home that has the card: the
+ * window is as wide as the widest widget on the Home and no wider, so a
+ * board that never turned the card on does not pay for its horizon. A
+ * widget that shows fewer days cuts them with `eventsOverlapping` instead
+ * of asking for its own window -- a window of its own is a second request
+ * on load and a second refetch on every change to any event, which on the
+ * Pi is the cost that matters.
+ *
+ * The width is passed by whoever knows the Home's widgets (`useHomeData`,
+ * from homeDataNeeds, for a designed Home or the layout editor); called
+ * without one, the built-in Home's widget visibility setting is the
+ * widget list, and it decides here.
  *
  * The window follows the local day (`useToday`), so a kiosk left on for a
  * week is not still asking for the window it started in.
  */
-export function useHomeEvents(options?: { enabled?: boolean }) {
+export function useHomeEvents(options?: { enabled?: boolean; days?: number }) {
   const today = useToday();
   const zone = useFamilyDisplayZone();
-  const { startDate, endDate } = useMemo(() => homeEventWindow(today, zone), [today, zone]);
-  const query = useEvents(startDate, endDate, options);
+  const { data: visibility } = useSetting<WidgetVisibility>("widget_visibility", DEFAULT_WIDGET_VISIBILITY);
+  const days = options?.days ?? homeEventDays(visibility?.eventCountdown ? ["eventCountdown"] : []);
+  const { startDate, endDate } = useMemo(() => homeEventWindow(today, zone, days), [today, zone, days]);
+  const query = useEvents(startDate, endDate, { enabled: options?.enabled });
   return { today, zone, startDate, endDate, ...query };
 }
 
@@ -39,8 +50,8 @@ export function useHomeEvents(options?: { enabled?: boolean }) {
  * The result is memoised: it changes only when one of its fields does.
  */
 export function useHomeData(needs?: Partial<HomeDataNeeds>) {
-  const want = (key: keyof HomeDataNeeds) => needs?.[key] ?? true;
-  const events = useHomeEvents({ enabled: want("events") });
+  const want = (key: "events" | "todos" | "people" | "birthdays") => needs?.[key] ?? true;
+  const events = useHomeEvents({ enabled: want("events"), days: needs?.eventDays });
   const todos = useTodos({ enabled: want("todos") });
   const people = usePeople({ enabled: want("people") });
   const birthdays = useBirthdays({ enabled: want("birthdays") });

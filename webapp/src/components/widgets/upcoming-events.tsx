@@ -21,7 +21,7 @@ import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
 import { eventLocalRange } from "@/lib/all-day";
 import { familyNow } from "@/lib/family-wall-time";
-import { HOME_EVENT_DAYS } from "@/lib/home-data";
+import { UPCOMING_EVENTS_DAYS, eventsOverlapping } from "@/lib/home-data";
 
 interface UpcomingEventsProps {
   maxEvents?: number;
@@ -73,7 +73,7 @@ export function UpcomingEvents({
   const { today, zone, data: events, isLoading, isError } = useHomeEvents();
   // The window as the family's wall time (#700): its today to the end of the window.
   const windowStart = useMemo(() => new Date(today), [today]);
-  const windowEnd = useMemo(() => endOfDay(addDays(windowStart, HOME_EVENT_DAYS)), [windowStart]);
+  const windowEnd = useMemo(() => endOfDay(addDays(windowStart, UPCOMING_EVENTS_DAYS)), [windowStart]);
   // Public and school holidays, behind the calendar's holiday switch; one a
   // holiday calendar already lists is not listed twice.
   const todayKey = toLocalDateKey(windowStart);
@@ -83,8 +83,14 @@ export function UpcomingEvents({
   // Events on Home"). The Tasks widget reads the same query, so Home asks once.
   const { data: todos } = useTodos();
 
+  // The list's own fortnight, cut from the shared window: the window is
+  // wider on a Home with the countdown card, and this list is not.
+  const fortnight = useMemo(
+    () => eventsOverlapping(events, windowStart, windowEnd, zone),
+    [events, windowStart, windowEnd, zone],
+  );
   // Transform events to display format
-  const calendarEvents = useMemo(() => (events || []).filter((event) => !event.calendar?.is_waste_collection).map((event) => {
+  const calendarEvents = useMemo(() => fortnight.filter((event) => !event.calendar?.is_waste_collection).map((event) => {
     // Use event's person_id first, then fall back to calendar's person_id
     const personId = event.person_id || event.calendar?.person_id;
     const person = personId ? people?.find((p) => p.id === personId) : undefined;
@@ -97,7 +103,7 @@ export function UpcomingEvents({
       allDay: event.all_day ?? false,
       holiday: false,
     };
-  }), [events, people, zone]);
+  }), [fortnight, people, zone]);
 
   // Holidays are all-day items. A school break already under way is filed
   // under today, with the day it ends, so it is not lost before the window.
