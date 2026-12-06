@@ -169,6 +169,40 @@ test.describe("event countdown pick", () => {
     expect(pickEventCountdown([bins], at("2026-12-05T10:00:00-08:00"), PT)).toBeNull();
   });
 
+  test("holiday calendars never count: a subscribed holiday tomorrow does not take the card from the family's own event", () => {
+    const holiday = ev("Christmas Day", "2026-12-06T08:00:00Z", "2026-12-07T07:59:59.999Z", {
+      ...allDay("2026-12-06", "2026-12-06"),
+      calendar: { is_holidays: true },
+    });
+    const family = ev("Grandma arrives", "2026-12-12T08:00:00Z", "2026-12-13T07:59:59.999Z", allDay("2026-12-12", "2026-12-12"));
+    expect(pickEventCountdown([holiday], at("2026-12-05T10:00:00-08:00"), PT)).toBeNull();
+    expect(pickEventCountdown([holiday, family], at("2026-12-05T10:00:00-08:00"), PT)).toMatchObject({
+      state: "upcoming",
+      title: family.title,
+      daysUntil: 7,
+    });
+  });
+
+  test("on a tie in a zone ahead of UTC, the longer event wins over an early timed start", () => {
+    // Auckland is ahead of UTC (UTC+13 in December): the timed event
+    // starts at 00:30 on Dec 10 there, which is 11:30 UTC on Dec 9 — an
+    // instant before the all-day event's day has even begun in UTC. On
+    // start instants alone the short event would win the tie; on spans
+    // the ten-day break does, as the rule says.
+    const timed = ev("Early start, a day and a bit", "2026-12-09T11:30:00Z", "2026-12-10T12:00:00Z");
+    const schoolBreak = ev("School break", "2026-12-09T11:00:00Z", "2026-12-19T10:59:59.999Z", allDay("2026-12-10", "2026-12-19"));
+    expect(pickEventCountdown([timed, schoolBreak], at("2026-12-05T10:30:00Z"), "Pacific/Auckland")).toMatchObject({
+      state: "upcoming",
+      title: "School break",
+      daysUntil: 5,
+    });
+    // The same pair starting today there: the break wins the day too.
+    expect(pickEventCountdown([timed, schoolBreak], at("2026-12-09T20:00:00Z"), "Pacific/Auckland")).toMatchObject({
+      state: "today",
+      title: "School break",
+    });
+  });
+
   test("on a tie for the day, the longer event wins — a break over a note for the same morning", () => {
     const note = ev("School photo day", "2026-12-21T08:00:00Z", "2026-12-22T07:59:59.999Z", allDay("2026-12-21", "2026-12-21"));
     expect(pickEventCountdown([note, winterBreak], at("2026-12-05T10:00:00-08:00"), PT)).toMatchObject({ title: "Winter Break" });

@@ -27,8 +27,21 @@
  * recently is what the family is in the middle of (the current hotel stay,
  * not the break it sits inside). Still to come, the soonest day wins; on a
  * tie the longer event wins, so a break beats a reminder noted for the
- * same morning. Nothing qualifies, nothing is picked: the card is not
+ * same morning. A tie is broken on the span before the start instant,
+ * and start instants are compared only within a kind: an all-day event's
+ * start is its day's UTC midnight and a timed one's is its real start,
+ * so in a zone ahead of UTC an early timed start would otherwise beat
+ * the day's all-day event on the clock alone. Nothing qualifies, nothing
+ * is picked: the card is not
  * shown at all rather than showing an empty state on a family board.
+ *
+ * Two calendars' events never count, whatever their shape: the waste
+ * collection's (its days are the waste card's to show) and a public-
+ * holiday calendar's — a subscribed "Holidays in ..." calendar is all
+ * all-day events, and the card would spend the year counting down to
+ * the next public holiday while the family's own trips and breaks
+ * waited. A break the family entered itself, on an ordinary calendar,
+ * counts as it should.
  */
 
 import { allDayDays } from "@/lib/all-day";
@@ -48,7 +61,7 @@ export interface EventCountdownEvent {
   all_day?: boolean | null;
   starts_on?: string | null;
   ends_on?: string | null;
-  calendar?: { is_waste_collection?: boolean | null } | null;
+  calendar?: { is_waste_collection?: boolean | null; is_holidays?: boolean | null } | null;
 }
 
 export type EventCountdownPick =
@@ -61,6 +74,8 @@ const dayNumber = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.
 
 interface Candidate {
   pick: EventCountdownPick;
+  /** All-day or timed: start instants are only ever compared within a kind (see the tie-breaks). */
+  allDay: boolean;
   /** The day it starts, and when on it (an all-day event: its day, at day granularity). */
   startDay: string;
   startMs: number;
@@ -93,7 +108,7 @@ export function pickEventCountdown(
   let upcomingDays = Number.POSITIVE_INFINITY;
 
   for (const event of events) {
-    if (event.calendar?.is_waste_collection) continue;
+    if (event.calendar?.is_waste_collection || event.calendar?.is_holidays) continue;
 
     let startDay: string;
     let lastDay: string;
@@ -123,6 +138,7 @@ export function pickEventCountdown(
       if (daysUntil > horizonDays) continue;
       const candidate: Candidate = {
         pick: { state: "upcoming", title: event.title, daysUntil, startDay, lastDay },
+        allDay: !!event.all_day,
         startDay,
         startMs,
         spanDays,
@@ -130,14 +146,19 @@ export function pickEventCountdown(
       if (
         !upcoming ||
         daysUntil < upcomingDays ||
-        (daysUntil === upcomingDays && (startMs < upcoming.startMs || (startMs === upcoming.startMs && spanDays > upcoming.spanDays)))
+        (daysUntil === upcomingDays &&
+          (spanDays > upcoming.spanDays || (spanDays === upcoming.spanDays && startMs < upcoming.startMs)))
       ) {
         upcoming = candidate;
         upcomingDays = daysUntil;
       }
     } else if (startDay === today) {
-      const candidate: Candidate = { pick: { state: "today", title: event.title, startDay, lastDay }, startDay, startMs, spanDays };
-      if (!startingToday || startMs < startingToday.startMs || (startMs === startingToday.startMs && spanDays > startingToday.spanDays)) {
+      const candidate: Candidate = { pick: { state: "today", title: event.title, startDay, lastDay }, allDay: !!event.all_day, startDay, startMs, spanDays };
+      if (
+        !startingToday ||
+        spanDays > startingToday.spanDays ||
+        (spanDays === startingToday.spanDays && startMs < startingToday.startMs)
+      ) {
         startingToday = candidate;
       }
     } else {
@@ -150,16 +171,22 @@ export function pickEventCountdown(
           startDay,
           lastDay,
         },
+        allDay: !!event.all_day,
         startDay,
         startMs,
         spanDays,
       };
       // The most recently begun is the one the family is in the middle of;
-      // on a tie, the one whose last day comes first.
+      // on a tie, the one whose last day comes first. Begun-when is
+      // compared only within a kind: an all-day event's start is its
+      // day's UTC midnight, a timed one's its real start, and across
+      // kinds the two numbers are not the same kind of thing.
       if (
         !inProgress ||
         startDay > inProgress.startDay ||
-        (startDay === inProgress.startDay && (startMs > inProgress.startMs || (startMs === inProgress.startMs && lastDay < inProgress.pick.lastDay)))
+        (startDay === inProgress.startDay &&
+          ((candidate.allDay === inProgress.allDay && startMs > inProgress.startMs) ||
+            ((candidate.allDay !== inProgress.allDay || startMs === inProgress.startMs) && lastDay < inProgress.pick.lastDay)))
       ) {
         inProgress = candidate;
       }

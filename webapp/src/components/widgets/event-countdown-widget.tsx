@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Hourglass } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { WidgetCard } from "@/components/widget-card";
@@ -11,20 +11,24 @@ import { pickEventCountdown, type EventCountdownPick } from "@/lib/event-countdo
  * The countdown card's pick, shared by today's Home card and the designed
  * Home's box: the next notable event on the family's calendar
  * (lib/event-countdown.ts), read from Home's shared events window — the
- * window is sixty days because this card looks that far (lib/home-data.ts),
+ * window is sixty days on a Home with this card, because the card looks
+ * that far (lib/home-data.ts),
  * and every other widget still cuts its own days from the same request.
  * Null while the events load, and whenever nothing qualifies: the card is
  * not shown at all then.
  */
 export function useEventCountdown(): EventCountdownPick | null {
-  const { data: events, zone, today } = useHomeEvents();
-  return useMemo(
-    () => pickEventCountdown(events, new Date(), zone),
-    // `today` stands in for the day turning over: the pick is recomputed
-    // when the day does, not on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [events, zone, today],
-  );
+  const { data: events, zone } = useHomeEvents();
+  // The moment, ticking each minute as the today strip's does: a stay
+  // that ends at 11:00 is past from 11:00, not from the next refetch or
+  // the day turning over. The pick is whole days on the family's clock,
+  // so a minute is all the resolution it needs.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return useMemo(() => pickEventCountdown(events, now, zone), [events, zone, now]);
 }
 
 /** The pick's state as the card's big line: a number of days, or the words for today, tomorrow and under way. */

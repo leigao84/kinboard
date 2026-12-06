@@ -192,7 +192,7 @@ const ALLOWED: Record<string, { pattern: RegExp; why: string }[]> = {
     { pattern: /useState\(\(\) => new Date\(\)\)|setNow\(new Date\(\)\)/, why: "the moment, turned into the family's wall time where it is shown" },
   ],
   "components/widgets/event-countdown-widget.tsx": [
-    { pattern: /pickEventCountdown\(events, new Date\(\), zone\)/, why: "the moment itself; the pick turns it into the family's days (familyTodayKey)" },
+    { pattern: /useState\(\(\) => new Date\(\)\)|setNow\(new Date\(\)\)/, why: "the moment, ticking each minute so an event that ends during the day drops off it; the pick turns it into the family's days (familyTodayKey)" },
   ],
   "components/screensaver-rows.tsx": [
     { pattern: /const now = new Date\(\);/, why: "how long ago a news item was published: a duration" },
