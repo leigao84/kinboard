@@ -295,7 +295,7 @@ test.describe("the note's turn in the screensaver", () => {
     expect(saver).toMatch(/<div ref=\{triviaBlockRef\}[^>]*data-testid="screensaver-note"/);
     // The news measurement re-runs when the note takes or gives back
     // the turn, so it observes the block that is really there.
-    expect(saver).toMatch(/selectedNews, showTrivia, noteTurn\]\);/);
+    expect(saver).toMatch(/selectedNews, showTrivia, showQuotes, noteTurn\]\);/);
   });
 });
 
