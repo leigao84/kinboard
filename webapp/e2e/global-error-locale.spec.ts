@@ -32,14 +32,17 @@ test("it carries every language the app ships (src/i18n/locales.ts)", () => {
 
 test("English is the default, matching the rest of the app", () => {
   // src/i18n/locales.ts sets DEFAULT_LOCALE = "en".
-  expect(source).toContain('useState<ErrorLocale>("en")');
+  expect(source).toContain('useBrowserValue<ErrorLocale>(detectLocale, "en")');
   expect(source).toContain('return "en";');
 });
 
-test("the locale is resolved after mount, not during render", () => {
+test("the locale is resolved in the browser, not during the server render", () => {
   // Neither cookies nor navigator.language exist during SSR. Reading them in
-  // render would hydrate-mismatch inside the error page itself.
-  expect(source).toContain("useEffect(() => setLocale(detectLocale()), [])");
+  // the server render would hydrate-mismatch inside the error page itself, so
+  // the server and hydration get "en" and the browser value follows
+  // (useBrowserValue, hooks/use-browser-value.ts).
+  expect(source).toContain('useBrowserValue<ErrorLocale>(detectLocale, "en")');
+  expect(source).not.toMatch(/useState<ErrorLocale>/);
 });
 
 test("it reads the same cookie the rest of the app negotiates on", () => {

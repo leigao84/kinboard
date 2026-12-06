@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { reloadOntoWaitingWorker } from "@/lib/stale-bundle";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -112,26 +113,26 @@ export function useServiceWorker() {
   return { isRegistered, isUpdateAvailable, updateServiceWorker };
 }
 
+function readStandalone(): boolean {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
 /**
  * Hook for PWA install prompt
  */
 export function useInstallPrompt() {
   const [isInstallable, setIsInstallable] = useState(false);
-  const [isInstalled, setIsInstalled] = useState(false);
+  // Already running as the installed app, or installed from here since.
+  const isStandalone = useBrowserValue(readStandalone, false);
+  const [installedHere, setIsInstalled] = useState(false);
+  const isInstalled = isStandalone || installedHere;
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    // Check if already installed
-    const isStandalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-
-    if (isStandalone) {
-      setIsInstalled(true);
-      return;
-    }
+    if (isStandalone) return;
 
     // Listen for install prompt
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -156,7 +157,7 @@ export function useInstallPrompt() {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
       window.removeEventListener("appinstalled", handleAppInstalled);
     };
-  }, []);
+  }, [isStandalone]);
 
   const promptInstall = useCallback(async () => {
     if (!deferredPrompt) return false;

@@ -158,6 +158,8 @@ const ICON_MAP: Record<string, LucideIcon> = {
 
 // Default color for subjects not in database
 const DEFAULT_COLOR = "#6b7280";
+/** The pack list of a child nothing has been ticked for yet. */
+const NOTHING_PACKED: ReadonlySet<string> = new Set();
 
 // Pack items type and defaults
 
@@ -216,31 +218,29 @@ export default function SchedulePage() {
 
   // Get children only - memoized to avoid re-creating the array every render
   const children = useMemo(() => people?.filter((p) => p.is_child) || [], [people]);
-  const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
+  const [pickedChildId, setSelectedChildId] = useState<string | null>(null);
+  // The child picked here, else the first.
+  const selectedChildId = pickedChildId ?? children[0]?.id ?? null;
 
   // Pack checklist is intentionally session-local (ephemeral): you tick items as
   // you pack for tomorrow; it resets on reload. No DB persistence by design.
-  const [packedKeys, setPackedKeys] = useState<Set<string>>(new Set());
-  const togglePacked = useCallback((key: string) => {
-    setPackedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }, []);
-
-  // Auto-select first child
-  useEffect(() => {
-    if (children.length > 0 && !selectedChildId) {
-      setSelectedChildId(children[0].id);
-    }
-  }, [children, selectedChildId]);
-
-  // Reset the ephemeral pack-check state when switching child.
-  useEffect(() => {
-    setPackedKeys(new Set());
-  }, [selectedChildId]);
+  // Kept for one child: switching child starts it empty.
+  const [packed, setPacked] = useState<{ childId: string | null; keys: Set<string> }>(() => ({
+    childId: null,
+    keys: new Set(),
+  }));
+  const packedKeys = packed.childId === selectedChildId ? packed.keys : NOTHING_PACKED;
+  const togglePacked = useCallback(
+    (key: string) => {
+      setPacked((prev) => {
+        const next = new Set(prev.childId === selectedChildId ? prev.keys : undefined);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return { childId: selectedChildId, keys: next };
+      });
+    },
+    [selectedChildId],
+  );
 
   const selectedChild = children.find((c) => c.id === selectedChildId);
   const { data: schedules, isLoading: loadingSchedules, error: schedulesError } = useSchedules(selectedChildId || undefined);

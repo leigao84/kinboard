@@ -158,8 +158,8 @@ test.describe("the provider calls only what the app has", () => {
   });
   test("the exit and fullscreen buttons appear only with the app's methods", () => {
     const controls = codeOnly(read("src/components/settings/desktop-app-controls.tsx"));
-    expect(controls).toContain('typeof bridge?.exitApp === "function"');
-    expect(controls).toContain('typeof bridge?.leaveFullscreen === "function"');
+    expect(controls).toContain('typeof desktopBridge()?.exitApp === "function"');
+    expect(controls).toContain('typeof desktopBridge()?.leaveFullscreen === "function"');
     expect(controls).toContain("if (!can.exit && !can.leave) return null;");
   });
 });

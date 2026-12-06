@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
 import { toast } from "sonner";
@@ -407,14 +407,9 @@ export default function ScheduleSettingsPage() {
     [allPeople]
   );
 
-  const [selectedPerson, setSelectedPerson] = useState<string>("");
-
-  // Set initial selected person when children are loaded
-  useEffect(() => {
-    if (children.length > 0 && !selectedPerson) {
-      setSelectedPerson(children[0].id);
-    }
-  }, [children, selectedPerson]);
+  const [pickedPerson, setSelectedPerson] = useState<string>("");
+  // The child picked here, else the first once the children are loaded.
+  const selectedPerson = pickedPerson || children[0]?.id || "";
 
   // Fetch schedules for selected person
   const { data: schedules = [], isLoading: schedulesLoading } = useSchedules(selectedPerson);

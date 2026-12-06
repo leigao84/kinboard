@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
+import { useBrowserValue, windowEvents } from "@/hooks/use-browser-value";
 
 export type HomeLayout = "classic" | "compact";
 
@@ -12,19 +13,11 @@ function readLayout(): HomeLayout {
   return window.localStorage.getItem(KEY) === "compact" ? "compact" : "classic";
 }
 
-export function useHomeLayout(): [HomeLayout, (value: HomeLayout) => void] {
-  const [layout, setLayout] = useState<HomeLayout>("classic");
+// This tab's own writes announce themselves with EVENT; other tabs' with `storage`.
+const subscribeLayout = windowEvents(EVENT, "storage");
 
-  useEffect(() => {
-    setLayout(readLayout());
-    const update = () => setLayout(readLayout());
-    window.addEventListener(EVENT, update);
-    window.addEventListener("storage", update);
-    return () => {
-      window.removeEventListener(EVENT, update);
-      window.removeEventListener("storage", update);
-    };
-  }, []);
+export function useHomeLayout(): [HomeLayout, (value: HomeLayout) => void] {
+  const layout = useBrowserValue(readLayout, "classic", subscribeLayout);
 
   const save = useCallback((value: HomeLayout) => {
     window.localStorage.setItem(KEY, value);

@@ -124,6 +124,7 @@ export function PocketMoneyHomeWidget({ item, box }: HomeWidgetProps) {
   // The title row goes when the figures cannot fit under it even at their smallest
   // (a small box, several children): the figures are the widget. Checked again when the box or the money changes.
   const [bare, setBare] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- measure-then-fit: the title row back before paint, to be measured again
   useLayoutEffect(() => setBare(false), [box.width, box.height, key]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {

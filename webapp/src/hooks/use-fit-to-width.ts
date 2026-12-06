@@ -34,6 +34,7 @@ export function useFitToWidth(
   useLayoutEffect(() => {
     const el = box.current;
     if (!enabled || !el) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- measure-then-fit: nothing to fit, so drop the last sizes before paint
       setSizes(null);
       return;
     }

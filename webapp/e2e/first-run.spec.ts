@@ -309,7 +309,7 @@ test.describe("what an all-in-one install and a plain http address are told (the
 
   test("push: 'works already' only in a secure context; on plain http it needs https and links the guide", () => {
     const page = read("src/app/setup/push/page.tsx");
-    expect(page).toContain("setInsecure(!window.isSecureContext)");
+    expect(page).toContain("useBrowserValue(() => !window.isSecureContext, false)");
     expect(page).toMatch(/instance\.pushReady && insecure \? \(\s*<p[^>]*data-testid="push-needs-https"/);
     expect(page).toContain('<HttpsGuideLink testId="push-https-guide" />');
     // The scanner's hint uses the same link, so both say "How to get HTTPS" and point at the same page.

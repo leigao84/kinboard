@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ChevronRight, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 import {
   SETTINGS_ENTRIES,
   entryHref,
@@ -54,14 +55,12 @@ export function SettingsSearch({
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
-  const [query, setQuery] = useState("");
-
-  // After mount, not in the initial state: the server render has no
-  // sessionStorage, and the first client render has to match it.
-  useEffect(() => {
-    const stored = readStored();
-    if (stored) setQuery(stored);
-  }, []);
+  // The search kept from before Back, until something is typed. Empty in the
+  // server's render and hydration: the server has no sessionStorage, and the
+  // first client render has to match it.
+  const stored = useBrowserValue(readStored, "");
+  const [typed, setQuery] = useState<string | null>(null);
+  const query = typed ?? stored;
 
   const update = (next: string) => {
     setQuery(next);

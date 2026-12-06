@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useState } from "react";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 import {
   isChunkLoadError,
   noteStaleBundleRetry,
@@ -137,8 +138,7 @@ export default function GlobalError({
   // Resolved after mount so the server and the first client render agree —
   // neither cookies nor navigator.language exist during SSR, and a mismatch
   // here would hydrate-error inside the error page itself.
-  const [locale, setLocale] = useState<ErrorLocale>("en");
-  useEffect(() => setLocale(detectLocale()), []);
+  const locale = useBrowserValue<ErrorLocale>(detectLocale, "en");
   const t = STRINGS[locale];
 
   /*

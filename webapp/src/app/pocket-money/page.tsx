@@ -2,6 +2,7 @@
 
 import { useGrowthPoints } from "@/hooks/use-point-rewards";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -84,10 +85,6 @@ export default function PocketMoneyPage() {
   const lastCelebrated = useRef<{ personId: string; to: number; at: number } | null>(null);
   const [lookSheetOpen, setLookSheetOpen] = useState(false);
 
-  useEffect(() => {
-    if (!activeId && accounts.length > 0) setActiveId(accounts[0].id);
-  }, [accounts, activeId]);
-
   const celebrateStage = useCallback((personId: string, from: number, to: number) => {
     const last = lastCelebrated.current;
     if (last && last.personId === personId && last.to === to && Date.now() - last.at < 30_000) return;
@@ -98,16 +95,15 @@ export default function PocketMoneyPage() {
   }, []);
 
   // ?child=<person id>: the shortcut on a child's profile opens their tab.
-  // Read once from the address rather than with useSearchParams, which would
+  // Read from the address rather than with useSearchParams, which would
   // need a Suspense boundary around the whole page.
-  useEffect(() => {
-    if (accounts.length === 0) return;
-    const child = new URLSearchParams(window.location.search).get("child");
-    const match = child ? accounts.find((a) => a.person_id === child) : undefined;
-    if (match) setActiveId(match.id);
-  }, [accounts]);
+  const wantedChild = useBrowserValue(() => new URLSearchParams(window.location.search).get("child"), null);
 
-  const active = accounts.find((a) => a.id === activeId) ?? accounts[0];
+  // The tab picked here, else the child the address asks for, else the first.
+  const active =
+    accounts.find((a) => a.id === activeId) ??
+    (wantedChild ? accounts.find((a) => a.person_id === wantedChild) : undefined) ??
+    accounts[0];
   const { data: goals = [] } = usePocketMoneyGoals(active?.id);
   const { data: transactions = [] } = usePocketMoneyAccountTransactions(active?.id);
   const createWithdrawalRequest = useCreateWithdrawalRequest();

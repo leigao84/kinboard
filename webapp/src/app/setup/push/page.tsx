@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 import { CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
@@ -30,8 +31,7 @@ export default function SetupPushPage() {
   // Push needs a secure context: https, or localhost. On a plain http LAN
   // address the keys are there but no browser will subscribe, so "works
   // already" would be wrong. Read after mount: the server can't know.
-  const [insecure, setInsecure] = useState(false);
-  useEffect(() => setInsecure(!window.isSecureContext), []);
+  const insecure = useBrowserValue(() => !window.isSecureContext, false);
 
   useEffect(() => {
     if (!isLoading && instance && !instance.operator) router.replace("/setup");

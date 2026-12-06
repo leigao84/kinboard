@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import {
@@ -15,8 +15,21 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { useSetupState } from "@/hooks";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 
 const COLLAPSED_KEY = "tiedenwerk:getting_started_collapsed";
+
+function readCollapsed(): boolean {
+  const stored = localStorage.getItem(COLLAPSED_KEY);
+  // On a wall display the checklist is not actionable — every step leads to
+  // a setup page you would fill in from a phone — yet expanded it took the
+  // most valuable block on the dashboard, above the clock and the family
+  // (audit KB-13). Kiosk devices therefore start collapsed. An explicit
+  // choice on this device still wins, in either direction, because the
+  // collapse state is per-device and someone may genuinely want it open.
+  const isKiosk = document.documentElement.hasAttribute("data-kiosk");
+  return stored === null ? isKiosk : stored === "true";
+}
 
 // Replaces the one-shot, dismiss-forever SetupBanner: a live checklist of the
 // onboarding steps driven by /api/setup/state. Items tick off as the family
@@ -26,25 +39,14 @@ const COLLAPSED_KEY = "tiedenwerk:getting_started_collapsed";
 export function GettingStartedChecklist() {
   const t = useTranslations("setup.checklist");
   const { data: state } = useSetupState();
-  const [collapsed, setCollapsed] = useState(false);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    const stored = localStorage.getItem(COLLAPSED_KEY);
-    // On a wall display the checklist is not actionable — every step leads to
-    // a setup page you would fill in from a phone — yet expanded it took the
-    // most valuable block on the dashboard, above the clock and the family
-    // (audit KB-13). Kiosk devices therefore start collapsed. An explicit
-    // choice on this device still wins, in either direction, because the
-    // collapse state is per-device and someone may genuinely want it open.
-    const isKiosk = document.documentElement.hasAttribute("data-kiosk");
-    setCollapsed(stored === null ? isKiosk : stored === "true");
-    setReady(true);
-  }, []);
+  // null in the server's render and hydration: storage is read after.
+  const initial = useBrowserValue(readCollapsed, null);
+  const [toggled, setCollapsed] = useState<boolean | null>(null);
+  const collapsed = toggled ?? initial ?? false;
 
   // Avoid a flash before localStorage is read, and hide once the family has
   // finished the wizard (or has no family yet).
-  if (!ready || !state || state.setup_completed) return null;
+  if (initial === null || !state || state.setup_completed) return null;
 
   const items = [
     { key: "region", done: state.has_holiday_region, href: "/setup/region" },
@@ -60,11 +62,9 @@ export function GettingStartedChecklist() {
   const allDone = doneCount === total;
 
   const toggle = () => {
-    setCollapsed((c) => {
-      const next = !c;
-      localStorage.setItem(COLLAPSED_KEY, String(next));
-      return next;
-    });
+    const next = !collapsed;
+    localStorage.setItem(COLLAPSED_KEY, String(next));
+    setCollapsed(next);
   };
 
   return (

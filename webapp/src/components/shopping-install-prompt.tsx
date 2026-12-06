@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { markEinkaufenEntry } from "@/lib/einkaufen-entry";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 
 const DISMISSED_COOKIE_NAME = "shopping-pwa-prompt-dismissed";
 // Separate dismiss state for the "open in Safari" hint shown when the
@@ -32,26 +33,25 @@ function setCookie(name: string, value: string, days: number = 365): void {
 export function ShoppingInstallPrompt() {
   const t = useTranslations("components.shoppingPrompt");
   const [showPrompt, setShowPrompt] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
+  const isIOS = useBrowserValue(() => /iPad|iPhone|iPod/.test(navigator.userAgent), false);
   // Shared with /einkaufen, which hides its out-of-scope "back" link on the
   // same signal — one definition of "installed" for both.
   const isStandalone = useIsStandalone();
-  const [dismissed, setDismissed] = useState(false);
-  const [hintDismissed, setHintDismissed] = useState(false);
+  // Dismissed before, on this device: checked in both cookie and localStorage (migration).
+  const dismissedBefore = useBrowserValue(
+    () => getCookie(DISMISSED_COOKIE_NAME) === "true" || localStorage.getItem(DISMISSED_COOKIE_NAME) === "true",
+    false,
+  );
+  const hintDismissedBefore = useBrowserValue(() => getCookie(STANDALONE_HINT_DISMISSED_COOKIE) === "true", false);
+  const [dismissedNow, setDismissed] = useState(false);
+  const [hintDismissedNow, setHintDismissed] = useState(false);
+  const dismissed = dismissedBefore || dismissedNow;
+  const hintDismissed = hintDismissedBefore || hintDismissedNow;
 
   useEffect(() => {
-    // Check if iOS
-    const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-    setIsIOS(iOS);
-
-    // Check if user has dismissed this prompt before (check both cookie and localStorage for migration)
-    const hasDismissedCookie = getCookie(DISMISSED_COOKIE_NAME) === "true";
-    const hasDismissedLocal = localStorage.getItem(DISMISSED_COOKIE_NAME) === "true";
-    const hasDismissedHint = getCookie(STANDALONE_HINT_DISMISSED_COOKIE) === "true";
-    setHintDismissed(hasDismissedHint);
-
-    if (hasDismissedCookie || hasDismissedLocal) {
-      setDismissed(true);
+    if (dismissedBefore) {
+      const hasDismissedCookie = getCookie(DISMISSED_COOKIE_NAME) === "true";
+      const hasDismissedLocal = localStorage.getItem(DISMISSED_COOKIE_NAME) === "true";
       // Migrate to cookie if only in localStorage
       if (hasDismissedLocal && !hasDismissedCookie) {
         setCookie(DISMISSED_COOKIE_NAME, "true");
@@ -67,7 +67,7 @@ export function ShoppingInstallPrompt() {
     // Depends on isStandalone because useIsStandalone resolves after mount:
     // reading it once would schedule the prompt on an installed app before the
     // real launch mode is known. Re-running clears the timer when it flips.
-  }, [isStandalone]);
+  }, [isStandalone, dismissedBefore]);
 
   const handleDismiss = () => {
     setShowPrompt(false);

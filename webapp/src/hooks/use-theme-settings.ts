@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { useBrowserValue, windowEvents } from "./use-browser-value";
 import { useSetting } from "./use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { ALL_PALETTE_CLASSES, PALETTE_CLASSES, PALETTE_STORAGE_KEY, paletteOf, type Palette } from "@/lib/palette";
@@ -115,25 +116,16 @@ function readStoredTextScale(): TextScale {
   return (VALID_TEXT_SCALES as number[]).includes(parsed) ? (parsed as TextScale) : 1;
 }
 
+const subscribeTextScale = windowEvents(TEXT_SCALE_CHANGE_EVENT, "storage");
+
 /**
  * Per-device text scale: `[scale, setScale]`, backed by localStorage.
  * Multiple hook instances (e.g. the settings control + the provider that
  * applies it) stay in sync via a same-tab CustomEvent — the native
- * `storage` event only fires in *other* tabs.
+ * `storage` event only fires in *other* tabs, which follow through it.
  */
 export function useTextScale(): [TextScale, (scale: TextScale) => void] {
-  const [scale, setScaleState] = useState<TextScale>(1);
-
-  useEffect(() => {
-    setScaleState(readStoredTextScale());
-
-    const handleChange = (event: Event) => {
-      const detail = (event as CustomEvent<TextScale>).detail;
-      if (detail !== undefined) setScaleState(detail);
-    };
-    window.addEventListener(TEXT_SCALE_CHANGE_EVENT, handleChange);
-    return () => window.removeEventListener(TEXT_SCALE_CHANGE_EVENT, handleChange);
-  }, []);
+  const scale = useBrowserValue(readStoredTextScale, 1 as TextScale, subscribeTextScale);
 
   const setScale = useCallback((next: TextScale) => {
     if (typeof window === "undefined") return;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -22,9 +22,6 @@ export default function VehiclesPage() {
   const { data: vehicles = [], isPending, error, refetch } = useVehicles();
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!activeId && vehicles.length > 0) setActiveId(vehicles[0].id);
-  }, [vehicles, activeId]);
 
   if (isPending) {
     return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import { readBedtime } from "@/lib/creature-mood";
 import { resolveLayout } from "@/lib/layouts/resolve";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { useFamilyStore } from "@/stores/family-store";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 
 const CAGE_NOTE_KEY = "tiedenwerk-desktop-kiosk-note";
 /** Someone at this PC said no to becoming a wall screen (RFC-025 §4). */
@@ -74,10 +75,13 @@ export function DesktopBridgeProvider() {
 
   // Only in the app: in a browser the queries below would be for nothing.
   // Read after hydration, so the server's render and the first client one agree.
-  const [inApp, setInApp] = useState(false);
-  useEffect(() => setInApp(desktopBridge() !== null), []);
+  const inApp = useBrowserValue(isInDesktopApp, false);
 
   return inApp && deviceId ? <WallScreenChain /> : null;
+}
+
+function isInDesktopApp(): boolean {
+  return desktopBridge() !== null;
 }
 
 /** The app's half of the wall-screen chain: the display rules and the layout's size. */

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { X, type LucideIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 
 interface PluginDiscoverCardProps {
   /** Plugin id — also keys the per-device dismissal in localStorage. */
@@ -35,11 +36,10 @@ export function PluginDiscoverCard({
   const storageKey = `tiedenwerk:plugin_discover_dismissed:${pluginId}`;
   // Start hidden until localStorage is read so the card doesn't flash in
   // during hydration before we know whether it was dismissed.
-  const [dismissed, setDismissed] = useState(true);
-
-  useEffect(() => {
-    setDismissed(localStorage.getItem(storageKey) === "true");
-  }, [storageKey]);
+  // Read again on every render, so it follows the plugin it is for.
+  const stored = useBrowserValue(() => localStorage.getItem(storageKey) === "true", true);
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  const dismissed = stored || dismissedKey === storageKey;
 
   if (dismissed) return null;
 
@@ -59,7 +59,7 @@ export function PluginDiscoverCard({
           type="button"
           onClick={() => {
             localStorage.setItem(storageKey, "true");
-            setDismissed(true);
+            setDismissedKey(storageKey);
           }}
           aria-label={t("dismiss")}
           className="text-muted-foreground hover:text-foreground transition-colors shrink-0"

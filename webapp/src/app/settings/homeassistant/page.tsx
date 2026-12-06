@@ -83,20 +83,13 @@ function HomeAssistantSettingsContent() {
   const [entityBrowserOpen, setEntityBrowserOpen] = useState(false);
   const [connectError, setConnectError] = useState("");
   const [testSuccess, setTestSuccess] = useState(false);
-  const [selectedDashboardId, setSelectedDashboardId] = useState<string | null>(initialDashboardId);
+  const [pickedDashboardId, setSelectedDashboardId] = useState<string | null>(initialDashboardId);
   const [resyncing, setResyncing] = useState(false);
 
   const isConnected = !!settings?.url && !!settings?.access_token;
 
-  // Select first custom dashboard when dashboards load
-  useEffect(() => {
-    if (dashboards.length > 0 && !selectedDashboardId) {
-      const customDashboards = dashboards.filter((d) => d.type === "custom");
-      if (customDashboards.length > 0) {
-        setSelectedDashboardId(customDashboards[0].id);
-      }
-    }
-  }, [dashboards, selectedDashboardId]);
+  // The dashboard picked here, else the first custom one once they load.
+  const selectedDashboardId = pickedDashboardId || (dashboards.find((d) => d.type === "custom")?.id ?? null);
 
   // Get current dashboard and its cards
   const currentDashboard = dashboards.find((d) => d.id === selectedDashboardId);

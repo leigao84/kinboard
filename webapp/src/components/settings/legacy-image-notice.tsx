@@ -1,15 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Info, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useVersionCheck } from "@/hooks/use-version-check";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 import { AIO_MARKER_VARIABLE, IMAGE_MARKER_LINE, NEW_AIO_IMAGE, NEW_IMAGE } from "@/lib/image-name";
 
 /** Per device: once hidden here, it stays hidden on this device. */
 export const LEGACY_IMAGE_NOTICE_KEY = "tiedenwerk:legacy_image_notice_dismissed";
+
+function readDismissed(): boolean {
+  try {
+    return localStorage.getItem(LEGACY_IMAGE_NOTICE_KEY) === "1";
+  } catch {
+    // Storage blocked: show it; dismissing then lasts for this page only.
+    return false;
+  }
+}
 
 /**
  * The one-time note for an install whose compose file still names the image
@@ -21,17 +31,9 @@ export function LegacyImageNotice() {
   const t = useTranslations("settings.legacyImage");
   const { data: version } = useVersionCheck();
   // Hidden until storage has been read, so a dismissed note never flashes in.
-  const [dismissed, setDismissed] = useState(true);
-
-  useEffect(() => {
-    let stored: string | null = null;
-    try {
-      stored = localStorage.getItem(LEGACY_IMAGE_NOTICE_KEY);
-    } catch {
-      // Storage blocked: show it; dismissing then lasts for this page only.
-    }
-    setDismissed(stored === "1");
-  }, []);
+  const stored = useBrowserValue(readDismissed, true);
+  const [dismissedNow, setDismissed] = useState(false);
+  const dismissed = stored || dismissedNow;
 
   if (dismissed || !version?.legacyImageName) return null;
   // The all-in-one image has no compose file: its words name the container's

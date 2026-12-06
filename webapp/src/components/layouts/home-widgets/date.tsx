@@ -21,9 +21,11 @@ function HomeDateFace({ item, box, editing, now }: HomeWidgetProps & { now: Cloc
   // Never drawn below the meta role's size: in a box too small for that, the
   // week badge goes first, then the date itself.
   const [noWeek, setNoWeek] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- measure-then-fit: offer the week badge again before paint when the box or day changes
   useLayoutEffect(() => setNoWeek(false), [box.width, box.height, day]);
   const { size, shrunk, dropped } = useCappedFit(frame, ref, box, HOME_VALUE_EM.date, [day, flat, noWeek]);
   useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- measure-then-fit: the date was measured too small, so the badge goes before paint
     if (dropped && !noWeek) setNoWeek(true);
   }, [dropped, noWeek]);
   const gone = dropped && noWeek;

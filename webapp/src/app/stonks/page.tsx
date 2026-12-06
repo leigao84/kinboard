@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -22,9 +22,6 @@ export default function StonksPage() {
   const { data: tickers = [], isPending, error, refetch } = useTickers();
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!activeId && tickers.length > 0) setActiveId(tickers[0].id);
-  }, [tickers, activeId]);
 
   if (isPending) {
     return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
 import {
@@ -48,8 +49,7 @@ export default function EinkaufenPage() {
   const isStandalone = useIsStandalone();
   // Where in Tiedenwerk this tab came from, if it came from Tiedenwerk at all.
   // Read after mount: sessionStorage doesn't exist during SSR.
-  const [enteredFrom, setEnteredFrom] = useState<string | null>(null);
-  useEffect(() => setEnteredFrom(readEinkaufenEntry()), []);
+  const enteredFrom = useBrowserValue(readEinkaufenEntry, null);
   const tCommon = useTranslations("common");
   const tCategories = useTranslations("shoppingCategories");
   const queryClient = useQueryClient();

@@ -106,6 +106,7 @@ export function useShrinkStep(ref: RefObject<HTMLElement | null>, steps: number,
 
   useLayoutEffect(() => {
     reset.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- measure-then-fit: back to the richest step before paint; the effect below measures it
     setStep(0);
     let live = true;
     document.fonts?.ready

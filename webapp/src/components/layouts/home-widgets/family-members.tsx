@@ -41,6 +41,7 @@ export function HomeFamilyMembersWidget({ box, editing }: HomeWidgetProps) {
   const [bare, setBare] = useState(false);
   // Measured again once the members have loaded (their placeholder is a fixed 64px circle) and when anything else changes.
   const count = people?.length ?? 0;
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- measure-then-fit: names back beside the avatars before paint, to be measured again
   useLayoutEffect(() => setBare(false), [box.width, box.height, cap, stacked, week.length, count]);
   // And once the web fonts are in: measured in the fallback font, the names can come out wider.
   useLayoutEffect(() => {
@@ -52,6 +53,7 @@ export function HomeFamilyMembersWidget({ box, editing }: HomeWidgetProps) {
   }, []);
   const fit = useFitToBox(content, box, [stacked, week, cap, bare]);
   useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- measure-then-fit: the names were measured below their size, so they go before paint
     if (!bare && fit !== null && cap !== null && fit < cap * 0.95) setBare(true);
   }, [bare, fit, cap]);
   const size = fit !== null && cap !== null ? Math.min(fit, cap) : null;

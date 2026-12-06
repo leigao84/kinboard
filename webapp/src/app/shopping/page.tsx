@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 import Link from "next/link";
 import { toast } from "sonner";
 import { BarcodeScannerDialog, type ScannedItem } from "@/components/shopping/barcode-scanner-dialog";
@@ -165,12 +166,8 @@ export default function ShoppingPage() {
 
   const locale = useLocale();
   const [isListening, setIsListening] = useState(false);
-  const [speechSupported, setSpeechSupported] = useState(false);
+  const speechSupported = useBrowserValue(() => getSpeechRecognitionCtor() !== null, false);
   const recognitionRef = useRef<MinimalSpeechRecognition | null>(null);
-
-  useEffect(() => {
-    setSpeechSupported(getSpeechRecognitionCtor() !== null);
-  }, []);
 
   const handleVoiceInput = () => {
     const Ctor = getSpeechRecognitionCtor();

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 import {
   desktopBridge,
   refusedBySystem,
@@ -51,21 +52,24 @@ async function apply(
   return { enabled: off, state: { ...after, permission: state.permission } };
 }
 
+function hasNotificationBridge(): boolean {
+  return typeof desktopBridge()?.notifications === "function";
+}
+
 export function useDesktopNotifications(failedMessage: string): DesktopNotifications {
-  const [available, setAvailable] = useState(false);
+  // Only inside the desktop app, and only once hydrated: the server never sees the bridge.
+  const available = useBrowserValue(hasNotificationBridge, false);
   const [isSubscribed, setSubscribed] = useState(false);
-  const [isLoading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
+  // Without the app there is nothing to wait for.
+  const isLoading = available && loading;
   const [error, setError] = useState<string | null>(null);
   const [background, setBackground] = useState<DesktopNotificationsState["background"]>("none");
   const [systemPermission, setSystemPermission] = useState<DesktopNotificationPermission | null>(null);
 
   useEffect(() => {
     const bridge = desktopBridge();
-    if (!bridge || typeof bridge.notifications !== "function") {
-      setLoading(false);
-      return;
-    }
-    setAvailable(true);
+    if (!available || !bridge) return;
     let cancelled = false;
     serverState("GET")
       .then(async (enabled) => {
@@ -88,7 +92,7 @@ export function useDesktopNotifications(failedMessage: string): DesktopNotificat
     return () => {
       cancelled = true;
     };
-  }, [failedMessage]);
+  }, [available, failedMessage]);
 
   const set = useCallback(
     async (on: boolean) => {

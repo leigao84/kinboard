@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { LogOut, Minimize } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { desktopBridge } from "@/lib/desktop-bridge";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 
 /**
  * "Exit app" and "Leave fullscreen" (RFC-025 §5.4), only inside the desktop
@@ -17,14 +17,9 @@ import { desktopBridge } from "@/lib/desktop-bridge";
 export function DesktopAppControls() {
   const t = useTranslations("settings.devices");
   // Read after hydration: the server never sees the bridge.
-  const [can, setCan] = useState({ exit: false, leave: false });
-  useEffect(() => {
-    const bridge = desktopBridge();
-    setCan({
-      exit: typeof bridge?.exitApp === "function",
-      leave: typeof bridge?.leaveFullscreen === "function",
-    });
-  }, []);
+  const canExit = useBrowserValue(() => typeof desktopBridge()?.exitApp === "function", false);
+  const canLeave = useBrowserValue(() => typeof desktopBridge()?.leaveFullscreen === "function", false);
+  const can = { exit: canExit, leave: canLeave };
   if (!can.exit && !can.leave) return null;
 
   const ask = (what: "exitApp" | "leaveFullscreen") => {

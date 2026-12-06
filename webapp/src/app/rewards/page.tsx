@@ -2,6 +2,7 @@
 
 import { useGrowthPoints } from "@/hooks/use-point-rewards";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -68,16 +69,10 @@ export default function RewardsPage() {
   const children = creatureChildren(people, creatures);
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  // ?child=<person id>: read once from the address, as the pocket-money page
+  // ?child=<person id>: read from the address, as the pocket-money page
   // does, rather than with useSearchParams and a Suspense boundary around the
   // whole page.
-  useEffect(() => {
-    if (children.length === 0) return;
-    const wanted = new URLSearchParams(window.location.search).get("child");
-    if (wanted && children.some((c) => c.person.id === wanted)) setActiveId(wanted);
-    // Once the children are known; a later change of the list keeps the tab.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [children.length]);
+  const wantedChild = useBrowserValue(() => new URLSearchParams(window.location.search).get("child"), null);
 
   if ((peoplePending || creaturesPending) && !isError) {
     return (
@@ -103,7 +98,11 @@ export default function RewardsPage() {
     );
   }
 
-  const active = children.find((c) => c.person.id === activeId) ?? children[0];
+  // The tab picked here, else the child the address asks for, else the first.
+  const active =
+    children.find((c) => c.person.id === activeId) ??
+    children.find((c) => c.person.id === wantedChild) ??
+    children[0];
 
   return (
     <main

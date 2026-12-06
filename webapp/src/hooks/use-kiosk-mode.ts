@@ -2,6 +2,16 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useFamilyStore } from "@/stores/family-store";
+import { useBrowserValue, useHydrated } from "@/hooks/use-browser-value";
+
+/** An installed app's own window: standalone or fullscreen (iOS: navigator.standalone). */
+function readStandaloneOrFullscreen(): boolean {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: fullscreen)").matches ||
+    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
 
 interface KioskConfig {
   hideCursorDelay?: number; // Delay before hiding cursor (ms)
@@ -29,36 +39,22 @@ export function useKioskMode(config: KioskConfig = {}) {
   } = config;
 
   const { device } = useFamilyStore();
-  const [isKioskMode, setIsKioskMode] = useState(false);
+  const standalone = useBrowserValue(readStandaloneOrFullscreen, false);
+  // Off until hydrated, as the server rendered it: the device row comes from
+  // a cookie the browser's store has already read by its first render.
+  const hydrated = useHydrated();
+  // enterKioskMode/exitKioskMode, held for the settings they were made under:
+  // a change of `enabled` or of the device's kiosk flag decides afresh.
+  const decidedBy = `${enabled}|${device?.is_kiosk ?? ""}`;
+  const [manual, setManual] = useState<{ on: boolean; decidedBy: string } | null>(null);
+  // Explicit `enabled` first, then the device's kiosk flag from the database,
+  // then an installed app's standalone or fullscreen window.
+  const detected = hydrated && (enabled ?? (device?.is_kiosk ? true : standalone));
+  const isKioskMode = manual?.decidedBy === decidedBy ? manual.on : detected;
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isCursorHidden, setIsCursorHidden] = useState(false);
   const [hasWakeLock, setHasWakeLock] = useState(false);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
-
-  // Detect if running in kiosk/standalone mode or if device is marked as kiosk
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    // If enabled is explicitly set, use that
-    if (enabled !== undefined) {
-      setIsKioskMode(enabled);
-      return;
-    }
-
-    // Check device is_kiosk setting from database
-    if (device?.is_kiosk) {
-      setIsKioskMode(true);
-      return;
-    }
-
-    // Fall back to standalone/fullscreen detection
-    const isStandalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      window.matchMedia("(display-mode: fullscreen)").matches ||
-      (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-
-    setIsKioskMode(isStandalone);
-  }, [enabled, device?.is_kiosk]);
 
   // Auto-hide cursor after inactivity
   useEffect(() => {
@@ -197,12 +193,12 @@ export function useKioskMode(config: KioskConfig = {}) {
 
   // Enter kiosk mode manually
   const enterKioskMode = useCallback(() => {
-    setIsKioskMode(true);
-  }, []);
+    setManual({ on: true, decidedBy });
+  }, [decidedBy]);
 
   // Exit kiosk mode
   const exitKioskMode = useCallback(() => {
-    setIsKioskMode(false);
+    setManual({ on: false, decidedBy });
     document.body.style.cursor = "auto";
     document.body.style.userSelect = "";
     if (wakeLockRef.current) {
@@ -210,7 +206,7 @@ export function useKioskMode(config: KioskConfig = {}) {
       wakeLockRef.current = null;
       setHasWakeLock(false);
     }
-  }, []);
+  }, [decidedBy]);
 
   return {
     isKioskMode,

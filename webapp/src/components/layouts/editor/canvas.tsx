@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as R
 import ReactGridLayout, { type EventCallback, type Layout as GridLayout } from "react-grid-layout";
 import { getCompactor, setTransform, type PositionStrategy } from "react-grid-layout/core";
 import "react-grid-layout/css/styles.css";
+import { mediaQueryChanges, useBrowserValue } from "@/hooks/use-browser-value";
 import { GRID, boxRect, textPx, type Grid } from "@/lib/layouts/grid";
 import { minOf } from "@/lib/layouts/place";
 import { homeTextPx, type SurfaceAt } from "@/lib/layouts/home-size";
@@ -68,11 +69,15 @@ function touchHandlePx(width: number, height: number): { inside: number; reach: 
 
 /** Whether the screen has a touch pointer: then a tap selects, and the selected box's corner is a finger's target. */
 function useTouch() {
-  const [touch, setTouch] = useState(false);
-  useEffect(() => {
-    setTouch(window.matchMedia?.("(any-pointer: coarse)").matches ?? false);
-  }, []);
-  return [touch, setTouch] as const;
+  const coarse = useBrowserValue(readCoarsePointer, false, coarsePointerChanges);
+  // Or a pen or finger was seen: the first touch tells, where the media query does not.
+  const [seen, setTouch] = useState(false);
+  return [coarse || seen, setTouch] as const;
+}
+const COARSE_POINTER = "(any-pointer: coarse)";
+const coarsePointerChanges = mediaQueryChanges(COARSE_POINTER);
+function readCoarsePointer(): boolean {
+  return window.matchMedia?.(COARSE_POINTER).matches ?? false;
 }
 /** Room kept under the canvas, above the navigation bar, so it fits the window without scrolling. */
 const BOTTOM_ROOM = 16;

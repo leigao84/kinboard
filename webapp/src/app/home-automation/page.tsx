@@ -54,6 +54,7 @@ import {
   isRestingUnknown, isSecretText, longTailStateWord, restingUnknownCopyKey,
 } from "@/lib/ha-entity-display";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 import { dangerousAction } from "@/lib/ha-dangerous-actions";
 /*
   The optimistic-settle rule now lives in `lib/home-assistant-optimism.ts`:
@@ -104,6 +105,16 @@ const SHEET_ONLY_DOMAINS = new Set(["media_player", "climate", "vacuum"]);
  * one of them is later added to a control set above — their tiles are quiet by
  * decision, not by omission.
  */
+/** The tab this display was last on (lib/ha-embed.ts); none without storage. */
+function readStoredTab(): string | null {
+  try {
+    return window.localStorage.getItem(TAB_STORAGE_KEY);
+  } catch {
+    // No storage (a private window, blocked site data): the devices tab it is.
+    return null;
+  }
+}
+
 function inlineControlFor(domain: string | null): "toggle" | "lock" | "cover" | "run" | null {
   if (domain === null || SHEET_ONLY_DOMAINS.has(domain)) return null;
   if (TOGGLE_DOMAINS.has(domain)) return "toggle";
@@ -218,18 +229,12 @@ export default function HausautomationPage() {
    * mount because the server's render cannot know it.
    */
   const dashboards = useMemo(() => embeddedDashboards(settings), [settings]);
-  const [rememberedTab, setRememberedTab] = useState<string | null>(null);
-  useEffect(() => {
-    try {
-      setRememberedTab(window.localStorage.getItem(TAB_STORAGE_KEY));
-    } catch {
-      // No storage (a private window, blocked site data): the devices tab it is.
-    }
-  }, []);
-  const tab = pickTab(rememberedTab, dashboards);
+  const storedTab = useBrowserValue(readStoredTab, null);
+  const [pickedTab, setPickedTab] = useState<string | null>(null);
+  const tab = pickTab(pickedTab ?? storedTab, dashboards);
   const activeDashboard = dashboards.find((d) => d.id === tab) ?? null;
   const selectTab = (value: string) => {
-    setRememberedTab(value);
+    setPickedTab(value);
     try {
       window.localStorage.setItem(TAB_STORAGE_KEY, value);
     } catch {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 import { useTranslations } from "next-intl";
 import {
   Upload,
@@ -69,8 +70,7 @@ export function UploadSection() {
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
   // Decided after mount: the server render has no document to ask.
-  const [folderPicker, setFolderPicker] = useState(false);
-  useEffect(() => setFolderPicker(supportsFolderPicker()), []);
+  const folderPicker = useBrowserValue(supportsFolderPicker, false);
 
   const { data, isLoading } = useFamilyPhotos();
   const remove = useDeleteFamilyPhoto();

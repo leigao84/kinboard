@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { useHydrated } from "@/hooks/use-browser-value";
 import { MotionConfig, MotionGlobalConfig } from "framer-motion";
 import { useMotion } from "@/hooks/use-motion";
 import { motionLevel, type MotionLevel } from "@/lib/motion";
@@ -20,8 +21,7 @@ export function MotionProvider({ children }: { children: ReactNode }) {
   // During hydration useMotion reports the server's "full". MotionConfig puts
   // nothing in the DOM, so it can use the real value from the first render.
   const [first] = useState<MotionLevel>(motionLevel);
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => setHydrated(true), []);
+  const hydrated = useHydrated();
   const level = hydrated ? live : first;
 
   useEffect(() => {

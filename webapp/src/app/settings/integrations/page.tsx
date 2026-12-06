@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 import { KeyRound, Copy, Check, Ban, Bot, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
@@ -62,11 +63,8 @@ export default function IntegrationsPage() {
   const [scopes, setScopes] = useState<string[]>(["family:read"]);
   const [secret, setSecret] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [mcpUrl, setMcpUrl] = useState("/api/mcp");
-
-  useEffect(() => {
-    setMcpUrl(`${window.location.origin}/api/mcp`);
-  }, []);
+  // The full address only in the browser; the server's render shows the path.
+  const mcpUrl = useBrowserValue(() => `${window.location.origin}/api/mcp`, "/api/mcp");
 
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ["integration-tokens"],

@@ -261,8 +261,9 @@ test("a display comes back to its tab while that still exists; picking and movin
 test("the page has tabs only when there are dashboards, keeps the display's choice, and a dashboard tab is Home Assistant's page alone", () => {
   const page = codeOnly(read("src/app/home-automation/page.tsx"));
   expect(page).toContain("const dashboards = useMemo(() => embeddedDashboards(settings), [settings]);");
-  expect(page).toContain("const tab = pickTab(rememberedTab, dashboards);");
-  expect(page).toMatch(/try \{\s*setRememberedTab\(window\.localStorage\.getItem\(TAB_STORAGE_KEY\)\);\s*\} catch/);
+  expect(page).toContain("const tab = pickTab(pickedTab ?? storedTab, dashboards);");
+  expect(page).toContain("const storedTab = useBrowserValue(readStoredTab, null);");
+  expect(page).toMatch(/try \{\s*return window\.localStorage\.getItem\(TAB_STORAGE_KEY\);\s*\} catch/);
   expect(page).toMatch(/try \{\s*window\.localStorage\.setItem\(TAB_STORAGE_KEY, value\);\s*\} catch/);
   expect(page).toContain("const tabs = dashboards.length > 0 && (");
   expect(page).toMatch(/<SegmentedControlItem value=\{DEVICES_TAB\}[^>]*>\s*\{devicesTabLabel\(settings, t\("tabDevices"\)\)\}/);
