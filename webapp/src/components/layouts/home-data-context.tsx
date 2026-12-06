@@ -1,4 +1,8 @@
 "use client";
+/** @jsxImportSource react */
+// The pragma is a no-op for Next; it makes the Playwright runner build real
+// React elements when a spec renders a Home box to markup
+// (see lib/pocket-money/creatures/skeleton.tsx).
 
 import { createContext, useContext, type ReactNode } from "react";
 import type { HomeData } from "@/hooks/use-home-data";

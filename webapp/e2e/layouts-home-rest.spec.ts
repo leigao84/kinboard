@@ -90,7 +90,7 @@ test("touch targets are at least 48px, not scaled with the text", () => {
 });
 
 test("shared data comes from Home's context, never a second request", () => {
-  for (const file of ["week-overview", "schedule", "pocket-money", "creatures"]) {
+  for (const file of ["week-overview", "schedule", "pocket-money", "creatures", "event-countdown"]) {
     const src = code(`${DIR}/${file}.tsx`);
     expect(src, file).toContain("useHomeDataContext()");
     expect(src, file).not.toMatch(/\buse(HomeData|HomeEvents|Events|People|Todos|Birthdays)\(/);
@@ -101,6 +101,8 @@ test("shared data comes from Home's context, never a second request", () => {
   expect(week).toContain("useBirthdays({ enabled: own })");
   const schedule = code("src/components/widgets/schedule-widget.tsx");
   expect(schedule).toContain("usePeople({ enabled: !shared })");
+  const countdown = code("src/components/widgets/event-countdown-widget.tsx");
+  expect(countdown).toContain("useHomeEvents({ enabled: own })");
 });
 
 test("the widgets reuse their card's logic instead of copying it", () => {

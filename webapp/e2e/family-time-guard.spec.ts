@@ -108,6 +108,7 @@ const SCREENS = [
   "components/layouts/home-widgets/birthday.tsx",
   "components/layouts/home-widgets/tasks.tsx",
   "components/layouts/home-widgets/holidays.tsx",
+  "components/layouts/home-widgets/event-countdown.tsx",
   "components/widgets/today-strip.tsx",
   "components/widgets/upcoming-events.tsx",
   "components/widgets/week-overview-widget.tsx",

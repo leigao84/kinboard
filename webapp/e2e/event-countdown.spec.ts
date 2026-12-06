@@ -1,8 +1,16 @@
 import { test, expect } from "@playwright/test";
+import { createElement, type ComponentType } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { NextIntlClientProvider } from "next-intl";
 import {
   pickEventCountdown,
   type EventCountdownEvent,
 } from "../src/lib/event-countdown";
+import { EventCountdownHomeWidget } from "../src/components/layouts/home-widgets/event-countdown";
+import { HomeDataProvider, type HomeData } from "../src/components/layouts/home-data-context";
+import type { HomeWidgetProps } from "../src/components/layouts/home-widgets/shared";
+import en from "../messages/en.json";
 
 /**
  * Home's event countdown (lib/event-countdown.ts): the next all-day or
@@ -232,4 +240,67 @@ test.describe("event countdown pick", () => {
     expect(pickEventCountdown([early], at("2026-12-05T23:30:00-08:00"), PT)).toMatchObject({ state: "upcoming", daysUntil: 1 });
     expect(pickEventCountdown([early], at("2026-12-06T00:15:00-08:00"), PT)).toMatchObject({ state: "today" });
   });
+});
+
+test("the designed box reads Home's shared data and asks for no window of its own", () => {
+  // A designed Home whose family never ticked the card in Settings →
+  // Widgets, where it is off by default: the box used to take its pick
+  // from a window of its own, sized from that visibility setting, so it
+  // sent a second, fortnight-wide request and could not see the event
+  // thirty days out that the shared sixty-day request already held. It
+  // now reads Home's events and zone from the shared data, as the other
+  // designed boxes do — and the shared data is all it needs to show the
+  // event, with no family signed in and no events query of its own on.
+  const wallDay = (instant: Date) => {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: PT,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(instant);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value;
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  };
+  const base = Date.now();
+  const startsOn = wallDay(new Date(base + 30 * 86_400_000));
+  const trip: EventCountdownEvent = {
+    title: "The Big Trip",
+    start_at: `${startsOn}T08:00:00.000Z`,
+    end_at: `${startsOn}T08:00:00.000Z`,
+    all_day: true,
+    starts_on: startsOn,
+    ends_on: wallDay(new Date(base + 31 * 86_400_000)),
+  };
+  const home = { zone: PT, events: [trip] } as unknown as HomeData;
+  const client = new QueryClient();
+  // The providers' own types ask for their children in the props, so
+  // they are named here by the props this render sets and given the box
+  // as createElement's child argument, as React takes it.
+  const IntlProvider = NextIntlClientProvider as unknown as ComponentType<{ locale: string; messages: typeof en }>;
+  const DataProvider = HomeDataProvider as ComponentType<{ value: HomeData }>;
+  const markup = renderToStaticMarkup(
+    createElement(
+      QueryClientProvider,
+      { client },
+      createElement(
+        IntlProvider,
+        { locale: "en", messages: en },
+        createElement(
+          DataProvider,
+          { value: home },
+          createElement(EventCountdownHomeWidget, {
+            item: {} as HomeWidgetProps["item"],
+            box: { width: 400, height: 200 },
+          }),
+        ),
+      ),
+    ),
+  );
+  expect(markup).toContain("The Big Trip");
+  expect(markup).toMatch(/in \d+ days/);
+  for (const query of client.getQueryCache().getAll()) {
+    if (query.queryKey[0] === "events") {
+      expect((query.options as { enabled?: boolean }).enabled).toBe(false);
+    }
+  }
 });

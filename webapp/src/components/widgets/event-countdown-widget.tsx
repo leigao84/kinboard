@@ -7,6 +7,12 @@ import { WidgetCard } from "@/components/widget-card";
 import { useHomeEvents } from "@/hooks/use-home-data";
 import { pickEventCountdown, type EventCountdownPick } from "@/lib/event-countdown";
 
+/** What the countdown reads, from Home's shared data when a designed Home hands it over (RFC-022). */
+export interface EventCountdownSource {
+  events: ReturnType<typeof useHomeEvents>["data"];
+  zone: ReturnType<typeof useHomeEvents>["zone"];
+}
+
 /**
  * The countdown card's pick, shared by today's Home card and the designed
  * Home's box: the next notable event on the family's calendar
@@ -16,9 +22,20 @@ import { pickEventCountdown, type EventCountdownPick } from "@/lib/event-countdo
  * and every other widget still cuts its own days from the same request.
  * Null while the events load, and whenever nothing qualifies: the card is
  * not shown at all then.
+ *
+ * Given `shared` (Home's data from HomeDataProvider), it takes the events
+ * and the zone from there, and its own query stays off. On a designed Home
+ * the shared request already holds the sixty days when this card is among
+ * the Home's widgets (homeDataNeeds counts it); a window of the box's own
+ * would be sized from the built-in Home's widget visibility — where the
+ * card is off by default — so it would come back a fortnight wide, and as
+ * a second request beside the shared one.
  */
-export function useEventCountdown(): EventCountdownPick | null {
-  const { data: events, zone } = useHomeEvents();
+export function useEventCountdown(shared?: EventCountdownSource): EventCountdownPick | null {
+  const own = !shared;
+  const ownEvents = useHomeEvents({ enabled: own });
+  const events = shared ? shared.events : ownEvents.data;
+  const zone = shared ? shared.zone : ownEvents.zone;
   // The moment, ticking each minute as the today strip's does: a stay
   // that ends at 11:00 is past from 11:00, not from the next refetch or
   // the day turning over. The pick is whole days on the family's clock,
