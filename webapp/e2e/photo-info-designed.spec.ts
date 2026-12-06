@@ -4,10 +4,12 @@ import { readFileSync } from "node:fs";
 /**
  * The photo-information line on a designed screensaver: a widget of
  * its own, composed from the same facts and the same function as the
- * built-in's line and governed by the same switch — while the built-in
- * overlay keeps only the Unsplash credit on a designed screen, the
- * credit being a condition of using those photos rather than a piece
- * of the layout.
+ * built-in's line and governed by the same switch. Until the family
+ * places the widget, the built-in overlay keeps printing the line on
+ * a designed screen, so no screen loses it the day it updates; once
+ * the widget is placed, the overlay steps aside and keeps only the
+ * Unsplash credit, the credit being a condition of using those
+ * photos rather than a piece of the layout.
  */
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -37,9 +39,15 @@ test("the switch governs the widget as it governs the built-in's line", () => {
   expect(src).toContain("if (!text) return editing ? <NotSetUp");
 });
 
-test("on a designed screensaver the overlay keeps only the credit", () => {
+test("on a designed screensaver the overlay keeps the line until the widget is placed", () => {
   const saver = read("src/components/screensaver.tsx");
-  expect(saver).toContain("const overlayPhotoInfo = designed ? [] : photoInfo;");
+  // The layout's own items decide. No photoInfo widget among them:
+  // the overlay keeps the line, so a designed screen loses nothing
+  // the day it updates...
+  expect(saver).toContain('designed?.items.some((item) => item.widget === "photoInfo")');
+  // ...and with the widget placed, the overlay's line is empty and
+  // only the credit remains there.
+  expect(saver).toContain("const overlayPhotoInfo = designed && layoutHasPhotoInfo ? [] : photoInfo;");
   expect(saver).toContain("overlayPhotoInfo.join(");
   expect(saver).toContain('data-testid="screensaver-photo-info"');
   // The overlay is the one place the line is printed outside a widget:

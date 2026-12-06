@@ -248,11 +248,15 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
         },
       )
     : [];
-  // A designed screensaver places the line itself (the photoInfo
-  // widget), so on one the overlay below keeps only the Unsplash
+  // A designed screensaver can place the line itself, in the layout's
+  // photoInfo widget; until the family does, the overlay below keeps
+  // printing it, so a designed screen loses nothing the day it updates
+  // and nobody has to wonder where the line went. Once the widget is
+  // placed, the overlay steps aside and keeps only the Unsplash
   // credit: the credit is a condition of using those photos, not a
   // piece of the layout, and stays where it was.
-  const overlayPhotoInfo = designed ? [] : photoInfo;
+  const layoutHasPhotoInfo = designed?.items.some((item) => item.widget === "photoInfo") ?? false;
+  const overlayPhotoInfo = designed && layoutHasPhotoInfo ? [] : photoInfo;
   const hasNews = (screensaverSettings.showNews ?? true) && !!news && news.length > 0;
   const weatherEffects = screensaverSettings.weatherEffects ?? false;
   // Every dark panel in here shares one fill (.screensaver-panel); its
@@ -959,8 +963,9 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
             family switched photo information off — the line about the
             photo itself: the sentence saying when and where it was
             taken, and its caption. Either part alone is enough to show
-            the line. On a designed screensaver only the attribution is
-            here; the line is the layout's own photoInfo widget. */}
+            the line. On a designed screensaver the line is here too,
+            until the family places the layout's photoInfo widget; from
+            then on only the attribution is here. */}
         {(currentPhotoMetadata?.photographer || overlayPhotoInfo.length > 0) && (
           <div
             className="absolute bottom-4 left-1/2 -translate-x-1/2 screensaver-fade-in"
