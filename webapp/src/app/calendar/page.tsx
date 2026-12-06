@@ -282,6 +282,7 @@ export default function CalendarPage() {
   useEffect(() => {
     const today = familyTime.now();
     if (!searchParams.get("date") && !selectedDate) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- today in the family's zone is read from the clock once the zone is known; a clock has no place in a render
       setCurrentDate((prev) => (isSameDay(prev, today) ? prev : today));
     }
     // The new-event form's default day too, unless one was picked.
@@ -627,6 +628,7 @@ export default function CalendarPage() {
     eventParamConsumedRef.current = true;
     if (deepLinkEventData) {
       isDeepLinkEventRef.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- once per deep link (ref-guarded), when its fetch has settled: the event opens, or a toast says it is gone
       selectDate(eventLocalRange(deepLinkEventData, familyZone).start);
       setSelectedEvent(toCalendarEvent(deepLinkEventData));
     } else {
@@ -649,6 +651,7 @@ export default function CalendarPage() {
     if (deepLinkColorFixedRef.current || !isDeepLinkEventRef.current) return;
     if (!people?.length || !deepLinkEventData) return;
     deepLinkColorFixedRef.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- once (ref-guarded), when the people arrive after the deep-linked event opened
     setSelectedEvent((prev) =>
       prev && prev.id === deepLinkEventData.id ? toCalendarEvent(deepLinkEventData) : prev
     );

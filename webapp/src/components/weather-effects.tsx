@@ -131,6 +131,7 @@ export function WeatherEffects({
       window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
     }
     if (effects.length === 0) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the preview comes from the address and this tab's storage, which this effect has just written and cleaned up
     setPreview(effects);
     const timer = window.setTimeout(() => {
       setPreview([]);

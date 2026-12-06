@@ -151,6 +151,7 @@ export default function GlobalError({
   const chunkError = isChunkLoadError(error);
   const [reloading, setReloading] = useState(chunkError);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- recoverFromStaleBundle starts the reload (clearing caches first) or refuses it; only that attempt can say which
     if (chunkError && !recoverFromStaleBundle()) setReloading(false);
   }, [chunkError]);
   const retry = chunkError ? () => window.location.reload() : reset;
@@ -173,6 +174,7 @@ export default function GlobalError({
     if (reloading) return;
     const delay = nextRetryDelayMs(chunkError);
     if (delay === null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the retry budget (kept outside React, across reloads for a chunk error) is read as the countdown starts, and may be spent by then
       setSecondsLeft(null);
       return;
     }

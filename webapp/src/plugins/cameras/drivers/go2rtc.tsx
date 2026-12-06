@@ -83,6 +83,7 @@ function Go2rtcCard() {
   // A show_camera push (#335) opens /cameras?live=<id>: straight into that
   // camera's full-screen view, from the one connection its tile already has.
   const [liveCameraId, setLiveCameraId] = useState<string | null>(null);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- reads ?live= once and takes it out of the address (a history write), after hydration
   useEffect(() => setLiveCameraId(consumeLiveCameraParam()), []);
 
   if (isLoading) {

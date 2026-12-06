@@ -88,6 +88,7 @@ export function WordsGame() {
 
   useEffect(() => {
     let live = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- another language: its word list loads, and its stats are read from this device's storage
     setData(null);
     setStats(readStats(lang));
     loadWordData(lang).then((d) => {

@@ -357,6 +357,7 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
   // Auto-sync when coming back online
   useEffect(() => {
     if (opts.autoSync && wasOffline && isOnline && queueStats.pendingCount > 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- back online: sends the queued changes to the server, showing the sync while it runs
       processQueue();
     }
   }, [opts.autoSync, wasOffline, isOnline, queueStats.pendingCount, processQueue]);

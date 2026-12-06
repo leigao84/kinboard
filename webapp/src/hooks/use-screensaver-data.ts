@@ -379,6 +379,7 @@ export function useScreensaverData({ photos }: { photos?: string[] } = {}) {
   const [cache, setCache] = useState<PhotoBlobCache<ScreensaverPhoto> | null>(null);
   useEffect(() => {
     const created = new PhotoBlobCache<ScreensaverPhoto>(loadPhotoBlob, (url) => URL.revokeObjectURL(url));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the cache holds object URLs and loads, made and disposed of with the effect (see above)
     setCache(created);
     return () => created.dispose();
   }, []);

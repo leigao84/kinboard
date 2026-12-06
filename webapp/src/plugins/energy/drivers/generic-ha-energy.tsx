@@ -1045,11 +1045,13 @@ function EnergyConfigForm() {
 
   const [config, setConfig] = useState<EnergyConfig>({});
 
-  useEffect(() => {
-    if (existingConfig) {
-      setConfig(existingConfig);
-    }
-  }, [existingConfig]);
+  // The form takes the saved configuration as it loads or changes, during
+  // render (query data keeps its identity while unchanged).
+  const [configSeen, setConfigSeen] = useState<EnergyConfig | undefined>(undefined);
+  if (existingConfig !== configSeen) {
+    setConfigSeen(existingConfig);
+    if (existingConfig) setConfig(existingConfig);
+  }
 
   const isConnected = !!settings?.url && !!settings?.access_token;
 

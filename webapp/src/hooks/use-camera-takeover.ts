@@ -37,6 +37,7 @@ export function useCameraTakeover(): CameraTakeoverRow | null {
   const offset = useServerClockOffset();
   const [now, setNow] = useState(() => new Date());
   // A new row is judged against the time it arrived, not the last tick.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the clock is read when a new row arrives; a clock has no place in a render
   useEffect(() => setNow(new Date()), [data]);
 
   const active = activeTakeover(data, device?.id, applyOffset(now, offset));

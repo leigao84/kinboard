@@ -144,6 +144,7 @@ export function useTakeoverMessage(): Message | null {
     so this does not fire on every refetch.
   */
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the clock is read when the set changes; a clock has no place in a render
     setNow(new Date());
   }, [messages]);
 
@@ -210,6 +211,7 @@ function consumeRequestedMessageId(): string | null {
 function useRequestedMessageId(): string | null {
   const [id, setId] = useState<string | null>(null);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads ?message= once and takes it out of the address (a history write), after hydration
     setId(consumeRequestedMessageId());
   }, []);
   return id;
