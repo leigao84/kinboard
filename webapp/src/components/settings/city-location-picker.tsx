@@ -79,18 +79,26 @@ export function CityLocationPicker({ value, onChange }: CityLocationPickerProps)
     setLon(numberToInputText(value.lon));
   }, [value.type, value.city, value.lat, value.lon]);
 
-  // Debounced city search
+  // Debounced city search. A new query is taken in during render: two letters
+  // or more is a search on its way, fewer is no search and no suggestions.
+  // (A query cut short before its search started used to leave the spinner on.)
+  const [queryTaken, setQueryTaken] = useState<string | null>(null);
+  if (searchQuery !== queryTaken) {
+    setQueryTaken(searchQuery);
+    if (searchQuery.length < 2) {
+      setSuggestions([]);
+      setIsSearching(false);
+    } else {
+      setIsSearching(true);
+    }
+  }
   useEffect(() => {
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
 
-    if (searchQuery.length < 2) {
-      setSuggestions([]);
-      return;
-    }
+    if (searchQuery.length < 2) return;
 
-    setIsSearching(true);
     searchTimeoutRef.current = setTimeout(async () => {
       try {
         const response = await fetch(`/api/cities?q=${encodeURIComponent(searchQuery)}`);

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useBrowserValue } from "@/hooks/use-browser-value";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,12 +45,16 @@ export function HaDashboardFrame({ dashboard, baseUrl }: HaDashboardFrameProps) 
   const [loaded, setLoaded] = useState(false);
   const [hint, setHint] = useState(true);
   // The page's protocol is only known in the browser; the first render is the server's.
-  const [mixed, setMixed] = useState(false);
+  const mixed = useBrowserValue(() => src !== null && blockedAsMixedContent(window.location.protocol, src), false);
 
-  useEffect(() => {
+  // Another dashboard starts over: not loaded, with its help link shown.
+  const [shownSrc, setShownSrc] = useState(src);
+  if (src !== shownSrc) {
+    setShownSrc(src);
     setLoaded(false);
     setHint(true);
-    setMixed(src !== null && blockedAsMixedContent(window.location.protocol, src));
+  }
+  useEffect(() => {
     const timer = setTimeout(() => setHint(false), FRAME_HINT_MS);
     return () => clearTimeout(timer);
   }, [src]);

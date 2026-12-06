@@ -206,13 +206,16 @@ export function WeatherModal({ open, onOpenChange }: WeatherModalProps) {
   const [selectedLayer, setSelectedLayer] = useState<MapLayer>("precipitation");
   const [showMap, setShowMap] = useState(false);
 
+  // The map comes in a moment after the dialog opens, and goes as it closes.
+  const [mapFor, setMapFor] = useState(open);
+  if (open !== mapFor) {
+    setMapFor(open);
+    if (!open) setShowMap(false);
+  }
   useEffect(() => {
-    if (open) {
-      const timer = setTimeout(() => setShowMap(true), 300);
-      return () => clearTimeout(timer);
-    } else {
-      setShowMap(false);
-    }
+    if (!open) return;
+    const timer = setTimeout(() => setShowMap(true), 300);
+    return () => clearTimeout(timer);
   }, [open]);
 
   if (!currentWeather) {

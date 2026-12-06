@@ -36,10 +36,15 @@ const DURATIONS: Record<CelebrationKind, number> = {
 
 export function CelebrationOverlay({ kind, onDone, creature }: Props) {
   const [active, setActive] = useState<CelebrationKind | null>(null);
+  // A new celebration starts showing in the render that asks for it.
+  const [startedFor, setStartedFor] = useState<CelebrationKind | null>(null);
+  if (kind !== startedFor) {
+    setStartedFor(kind);
+    if (kind) setActive(kind);
+  }
 
   useEffect(() => {
     if (!kind) return;
-    setActive(kind);
     const t = setTimeout(() => {
       setActive(null);
       onDone();

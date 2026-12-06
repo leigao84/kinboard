@@ -31,22 +31,30 @@ export function useIdleTimeout({
     setIsIdle(false);
   }, []);
 
+  // What follows from the settings and the sensor alone is set during render:
+  // presence wakes the screen at once, its absence with no grace period puts
+  // it to sleep at once, and "Screensaver: off" (a non-finite timeout, see
+  // below) keeps it awake.
+  if (presenceEnabled) {
+    if (presenceDetected && isIdle) setIsIdle(false);
+    else if (!presenceDetected && presenceTimeout <= 0 && !isIdle) setIsIdle(true);
+  } else if ((!Number.isFinite(timeout) || timeout <= 0) && isIdle) {
+    setIsIdle(false);
+  }
+
   // Handle presence-based idle detection
   useEffect(() => {
     if (!presenceEnabled) return;
 
     if (presenceDetected) {
-      // Presence detected - wake up immediately
-      setIsIdle(false);
+      // Presence detected - awake (above); no countdown to sleep
       if (noPresenceTimerRef.current) {
         clearTimeout(noPresenceTimerRef.current);
         noPresenceTimerRef.current = null;
       }
     } else {
-      // No presence - go idle immediately or after timeout
-      if (presenceTimeout <= 0) {
-        setIsIdle(true);
-      } else if (!noPresenceTimerRef.current && !isIdle) {
+      // No presence - go idle after the timeout (at once without one: above)
+      if (presenceTimeout > 0 && !noPresenceTimerRef.current && !isIdle) {
         noPresenceTimerRef.current = setTimeout(() => {
           setIsIdle(true);
           noPresenceTimerRef.current = null;
@@ -75,10 +83,7 @@ export function useIdleTimeout({
     //
     // The presence branch above already guards its degenerate value; this
     // one never did.
-    if (!Number.isFinite(timeout) || timeout <= 0) {
-      setIsIdle(false);
-      return;
-    }
+    if (!Number.isFinite(timeout) || timeout <= 0) return; // awake, above
 
     let timer: NodeJS.Timeout;
 

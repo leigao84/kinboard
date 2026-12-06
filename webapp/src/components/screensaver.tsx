@@ -198,8 +198,14 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   const pinnedNotePaper = pinnedNote ? notePaperColor(dress) : NOTE_PAPER_COLOR;
   const hasPinnedNote = pinnedNote !== null;
   const [noteSlot, setNoteSlot] = useState(0);
-  useEffect(() => {
+  // The count starts over with the note, the night and the pace.
+  const slotKey = `${hasPinnedNote}:${nightNow}:${photoRotationInterval}`;
+  const [slotsFor, setSlotsFor] = useState(slotKey);
+  if (slotKey !== slotsFor) {
+    setSlotsFor(slotKey);
     setNoteSlot(0);
+  }
+  useEffect(() => {
     if (!hasPinnedNote || nightNow) return;
     const timer = setInterval(() => setNoteSlot((n) => n + 1), Math.max(5, photoRotationInterval) * 1000);
     return () => clearInterval(timer);
@@ -269,7 +275,6 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   useEffect(() => {
     if (selectedNews) {
       document.body.setAttribute("data-modal-open", "true");
-      setModalLastInteraction(Date.now());
     } else {
       document.body.removeAttribute("data-modal-open");
     }
@@ -279,21 +284,13 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
     };
   }, [selectedNews]);
 
-  // Auto-close modal after 5 minutes of no interaction
+  // Auto-close modal after 5 minutes of no interaction: the timer starts
+  // again when an article opens and with every interaction.
   useEffect(() => {
-    if (!selectedNews || !modalLastInteraction) return;
-
-    const timeElapsed = Date.now() - modalLastInteraction;
-    const timeRemaining = MODAL_INACTIVITY_TIMEOUT - timeElapsed;
-
-    if (timeRemaining <= 0) {
-      setSelectedNews(null);
-      return;
-    }
-
+    if (!selectedNews) return;
     const timer = setTimeout(() => {
       setSelectedNews(null);
-    }, timeRemaining);
+    }, MODAL_INACTIVITY_TIMEOUT);
 
     return () => clearTimeout(timer);
   }, [selectedNews, modalLastInteraction]);
@@ -477,6 +474,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   // Start again with every entry whenever the lists or the room change.
   const eventIds = upcomingEvents.map((e) => e.id).join(",");
   const birthdayIds = upcomingBirthdays.map((b) => b.id).join(",");
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- measure-then-fit: every entry back before paint, then the effects below measure and cut
   useLayoutEffect(refit, [refit, eventIds, birthdayIds, totals, ceiling, wide, largeDetails]);
   useEffect(() => {
     if (!showBuiltIn) return;

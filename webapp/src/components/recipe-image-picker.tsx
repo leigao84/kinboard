@@ -70,12 +70,12 @@ export function RecipeImagePicker({
     }
   }, []);
 
-  // Update search query when recipe name changes
-  useEffect(() => {
-    if (recipeName && !hasSearched) {
-      setSearchQuery(recipeName);
-    }
-  }, [recipeName, hasSearched]);
+  // The search follows the recipe's name until a search has been made.
+  const [nameSeen, setNameSeen] = useState(recipeName);
+  if (recipeName !== nameSeen) {
+    setNameSeen(recipeName);
+    if (recipeName && !hasSearched) setSearchQuery(recipeName);
+  }
 
   // Cleanup camera stream on unmount
   useEffect(() => {
@@ -251,6 +251,7 @@ export function RecipeImagePicker({
   // Stop camera when leaving camera tab
   useEffect(() => {
     if (activeTab !== "camera" && isCameraActive) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- stops the camera's tracks, also a stream that arrived after its tab was left
       stopCamera();
     }
   }, [activeTab, isCameraActive, stopCamera]);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   Dialog,
@@ -55,22 +55,26 @@ export function GoalAddDialog({ accountId, open, onOpenChange, goal = null }: Pr
     setImageSource("catalog");
   };
 
-  // Load the goal being edited whenever the dialog opens, so reopening
-  // it after a cancel doesn't show the previous edit's leftovers.
-  useEffect(() => {
-    if (!open) return;
-    setError(null);
-    if (goal) {
-      setName(goal.name);
-      setTargetCents(goal.target_amount_cents);
-      setImageUrl(goal.image_url);
-      setImageSource((goal.image_source as "catalog" | "upload" | "url") ?? "catalog");
-      setSearchQuery("");
-    } else {
-      reset();
+  // Load the goal being edited whenever the dialog opens (or opens on another
+  // goal), so reopening it after a cancel doesn't show the previous edit's
+  // leftovers. Done during render, so the opening frame already shows it.
+  const loadKey = open ? `open:${goal?.id ?? ""}` : null;
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  if (loadKey !== loadedFor) {
+    setLoadedFor(loadKey);
+    if (open) {
+      setError(null);
+      if (goal) {
+        setName(goal.name);
+        setTargetCents(goal.target_amount_cents);
+        setImageUrl(goal.image_url);
+        setImageSource((goal.image_source as "catalog" | "upload" | "url") ?? "catalog");
+        setSearchQuery("");
+      } else {
+        reset();
+      }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, goal?.id]);
+  }
 
   const handleSubmit = async () => {
     if (!name || targetCents <= 0) return;

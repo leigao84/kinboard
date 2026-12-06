@@ -10,8 +10,8 @@ import next from "eslint-config-next";
 // refs and preserve-manual-memoization are on now). A rule taken out of this
 // list is back at the "error" that eslint-config-next gives it, for the
 // JS/TS files that config covers.
-//  - set-state-in-effect: 107 in 83 files when counted (December 2026); 51 in
-//    35 files now. Most are effects that reset or derive state from props;
+//  - set-state-in-effect: 107 in 83 files when counted (December 2026); 17 in
+//    12 files now. Most were effects that reset or derive state from props;
 //    each fix changes when a component re-renders and wants its own look and
 //    its own specs. It is fixed a batch at a time, and every file that is
 //    clear is listed in SET_STATE_IN_EFFECT_CLEAN below, where the rule is on,
@@ -26,9 +26,13 @@ const REACT_19_TODO_RULES = {
 // browser knows is read with useBrowserValue (hooks/use-browser-value.ts), a
 // default pick is derived during render, a form's copy of saved data is a
 // useDraft (hooks/use-draft.ts) or is filled once per record during render,
-// and a measure-then-fit layout effect keeps its setState with a per-line
-// disable that says why.
+// state reset when a dialog opens or a prop changes is reset during render
+// (React's "adjust state when a prop changes": the previous value kept in
+// state and compared), and an effect that really works with something
+// outside React (a measure-then-fit layout, a camera, a fetch it starts)
+// keeps its setState with a per-line disable that says why.
 const SET_STATE_IN_EFFECT_CLEAN = [
+  "src/app/einkaufen/page.tsx",
   "src/app/home-automation/page.tsx",
   "src/app/pocket-money/page.tsx",
   "src/app/recipes/[id]/edit/page.tsx",
@@ -48,18 +52,35 @@ const SET_STATE_IN_EFFECT_CLEAN = [
   "src/app/settings/vehicles/[id]/page.tsx",
   "src/app/settings/videos/page.tsx",
   "src/app/setup/push/page.tsx",
+  "src/app/shopping/page.tsx",
   "src/app/stonks/page.tsx",
   "src/app/vehicles/page.tsx",
+  "src/components/auth-guard.tsx",
+  "src/components/camera-viewer.tsx",
   "src/components/desktop-bridge-provider.tsx",
+  "src/components/emoji-picker.tsx",
   "src/components/getting-started-checklist.tsx",
   "src/components/home-assistant/energy-flow.tsx",
+  "src/components/home-assistant/ha-dashboard-frame.tsx",
   "src/components/layouts/editor/canvas.tsx",
+  "src/components/layouts/editor/inspector.tsx",
   "src/components/layouts/home-widgets/date.tsx",
   "src/components/layouts/home-widgets/family-members.tsx",
   "src/components/layouts/home-widgets/frame.tsx",
   "src/components/layouts/home-widgets/pocket-money.tsx",
   "src/components/location-autocomplete.tsx",
+  "src/components/media/browse-sheet.tsx",
   "src/components/motion-provider.tsx",
+  "src/components/notifications/arrival-banner.tsx",
+  "src/components/pin-guard.tsx",
+  "src/components/pocket-money/amount-dialog.tsx",
+  "src/components/pocket-money/celebration-overlay.tsx",
+  "src/components/pocket-money/goal-add-dialog.tsx",
+  "src/components/realtime-status-pill.tsx",
+  "src/components/recipe-image-picker.tsx",
+  "src/components/screensaver-trivia.tsx",
+  "src/components/screensaver.tsx",
+  "src/components/settings/city-location-picker.tsx",
   "src/components/settings/creatures-home-settings.tsx",
   "src/components/settings/desktop-app-controls.tsx",
   "src/components/settings/festival-settings.tsx",
@@ -68,14 +89,19 @@ const SET_STATE_IN_EFFECT_CLEAN = [
   "src/components/settings/settings-search.tsx",
   "src/components/settings/weather-effects-settings.tsx",
   "src/components/shopping-install-prompt.tsx",
+  "src/components/shopping/barcode-scanner-dialog.tsx",
+  "src/components/widgets/media-player-widget.tsx",
   "src/components/widgets/plugin-discover-card.tsx",
+  "src/components/widgets/weather-modal.tsx",
   "src/hooks/use-browser-value.ts",
   "src/hooks/use-desktop-notifications.ts",
   "src/hooks/use-draft.ts",
   "src/hooks/use-fit-to-box.ts",
   "src/hooks/use-fit-to-width.ts",
   "src/hooks/use-home-layout.ts",
+  "src/hooks/use-idle-timeout.ts",
   "src/hooks/use-kiosk-mode.ts",
+  "src/hooks/use-presence.ts",
   "src/hooks/use-pwa.ts",
   "src/hooks/use-theme-settings.ts",
 ];

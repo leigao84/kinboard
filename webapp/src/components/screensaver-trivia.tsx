@@ -89,6 +89,7 @@ export function ScreensaverTrivia({ large }: { large: boolean }) {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches the first batch; its questions are set when the answer arrives
     void loadBatch();
   }, [loadBatch]);
 
@@ -109,9 +110,15 @@ export function ScreensaverTrivia({ large }: { large: boolean }) {
     return { choices, strikeOrder };
   }, [current]);
 
+  // A new question starts with every choice standing.
+  const [roundShown, setRoundShown] = useState(round);
+  if (round !== roundShown) {
+    setRoundShown(round);
+    setEliminated(0);
+  }
+
   useEffect(() => {
     if (!current || !round) return;
-    setEliminated(0);
     const timers = eliminationTimes(round.strikeOrder.length).map((at, k) =>
       setTimeout(() => setEliminated(k + 1), at),
     );

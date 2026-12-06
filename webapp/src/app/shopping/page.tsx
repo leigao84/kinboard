@@ -134,6 +134,9 @@ const UNITS = [
   { value: "TL", label: "TL" },
 ];
 
+/** No catalogue search yet: one empty list, the same on every render. */
+const NO_CATALOG_RESULTS: CatalogSearchResult[] = [];
+
 export default function ShoppingPage() {
   // Enable keyboard shortcuts and swipe navigation
   useKeyboardShortcuts();
@@ -237,16 +240,18 @@ export default function ShoppingPage() {
   const [editCategory, setEditCategory] = useState("");
 
   // Use catalog search hook
-  const { data: catalogResults = [], isLoading: catalogLoading } = useCatalogSearch(inputValue, {
+  const { data: catalogData, isLoading: catalogLoading } = useCatalogSearch(inputValue, {
     enabled: inputValue.length >= 2,
   });
+  const catalogResults = catalogData ?? NO_CATALOG_RESULTS;
 
-  // Show suggestions when we have results
-  useEffect(() => {
-    if (catalogResults.length > 0 && inputValue.length >= 2) {
-      setShowSuggestions(true);
-    }
-  }, [catalogResults, inputValue]);
+  // Show suggestions when results arrive, and again as the input changes
+  // while there are some (set during render, as the results come in).
+  const [resultsSeen, setResultsSeen] = useState({ data: catalogData, input: inputValue });
+  if (catalogData !== resultsSeen.data || inputValue !== resultsSeen.input) {
+    setResultsSeen({ data: catalogData, input: inputValue });
+    if (catalogResults.length > 0 && inputValue.length >= 2) setShowSuggestions(true);
+  }
 
   // Parse input and update fields
   const handleInputChange = (value: string) => {

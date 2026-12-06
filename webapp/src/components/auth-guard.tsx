@@ -15,6 +15,7 @@ import { Loader2, MonitorX, ServerOff } from "lucide-react";
 import { onFamilySessionRevoked } from "@/lib/db/family-token";
 import { screenWasRemoved } from "@/lib/stored-family-check";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useHydrated } from "@/hooks/use-browser-value";
 import { BrandLogo } from "@/components/brand-logo";
 
 // The dev fixtures (src/app/dev) are public outside production; the pages 404 in production.
@@ -47,7 +48,9 @@ export function AuthGuard({ children }: AuthGuardProps) {
   const searchParams = useSearchParams();
   const t = useTranslations("common");
   const { family, device, clearSession } = useFamilyStore();
-  const [isHydrated, setIsHydrated] = useState(false);
+  // Zustand hydrates from cookies on the client: false in the server's render
+  // and hydration, true from then on.
+  const isHydrated = useHydrated();
   const [restoreAttempted, setRestoreAttempted] = useState(false);
   const updateLastSeen = useUpdateDeviceLastSeen();
   const restoreSession = useRestoreDeviceSession();
@@ -86,11 +89,6 @@ export function AuthGuard({ children }: AuthGuardProps) {
   // backoff below and nothing else.
   const [recheckAttempt, setRecheckAttempt] = useState(0);
 
-  // Wait for Zustand to hydrate from cookies
-  useEffect(() => {
-    setIsHydrated(true);
-  }, []);
-
   // Stable restore function
   const attemptRestore = useCallback(async () => {
     if (restoreAttemptedRef.current) return;
@@ -109,17 +107,13 @@ export function AuthGuard({ children }: AuthGuardProps) {
     }
   }, [restoreSession]);
 
+  // If family already exists (from cookie), no need to restore: settled
+  // during render, so the guard goes straight on to the page.
+  if (isHydrated && family && !restoreAttempted) setRestoreAttempted(true);
+
   // Try to restore session from hardware ID if no family is set
   useEffect(() => {
-    if (!isHydrated) return;
-
-    // If family already exists (from cookie), no need to restore
-    if (family) {
-      setRestoreAttempted(true);
-      return;
-    }
-
-    // Try to restore from hardware ID
+    if (!isHydrated || family) return;
     attemptRestore();
   }, [isHydrated, family, attemptRestore]);
 

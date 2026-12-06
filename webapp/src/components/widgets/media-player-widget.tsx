@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useFamilyStore } from "@/stores/family-store";
 import { useMediaPlayers } from "@/hooks/use-media-players";
@@ -15,25 +15,19 @@ import { PlayerCard } from "@/components/media/player-card";
  * most recently started wins, measured as the first render in which we saw the
  * device playing, because not every driver reports a start time. RFC-003 §7.
  *
- * The "first seen playing" bookkeeping is state, not derived render output, so
- * it is written from a `useEffect`, never mutated inline during render. An
- * earlier draft kept a `Map` in a `useState` initializer and mutated it inside
- * the `useMemo` that computed the play order — a side effect during the render
- * phase, the same class of bug PR #241 fixed elsewhere in this codebase
- * ("Cannot update a component while rendering a different component"). Under
- * StrictMode's double-render that mutation would double-apply. Here the effect
- * updates `seenPlayingAt` via a functional `setState`, which only produces a
- * new Map (and thus a re-render) when the set of playing devices actually
- * changed, so a duplicate StrictMode invocation is a no-op rather than a
- * second mutation.
+ * The "first seen playing" bookkeeping is state, never a Map mutated during
+ * render: an earlier draft kept a `Map` in a `useState` initializer and
+ * mutated it inside the `useMemo` that computed the play order — a side effect
+ * during the render phase, the same class of bug PR #241 fixed elsewhere in
+ * this codebase, which StrictMode's double render would apply twice. It is a
+ * turn number rather than a time: the order is all it is for. A new Map is
+ * set, during render, only when the set of playing devices changed, so
+ * rendering twice changes nothing.
  */
 export function useNowPlaying() {
   const { family } = useFamilyStore();
   const { data: players = [] } = useMediaPlayers();
   const [selected, setSelected] = useState<string | undefined>();
-  const [seenPlayingAt, setSeenPlayingAt] = useState<Map<string, number>>(
-    () => new Map(),
-  );
 
   const states = useMediaPlayerStates(players, selected);
 
@@ -42,29 +36,21 @@ export function useNowPlaying() {
     [players, states],
   );
 
-  // Record first-seen and prune stopped devices — a commit-phase effect, not
-  // a render-phase mutation. Bails out (returns `prev` unchanged) when the
-  // playing set hasn't actually changed, so it is safe to run twice.
-  useEffect(() => {
-    setSeenPlayingAt((prev) => {
-      const now = Date.now();
-      let changed = false;
-      const next = new Map(prev);
-      for (const id of playingIds) {
-        if (!next.has(id)) {
-          next.set(id, now);
-          changed = true;
-        }
-      }
-      for (const id of [...next.keys()]) {
-        if (!playingIds.includes(id)) {
-          next.delete(id);
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-  }, [playingIds]);
+  // The turn each playing device was first seen in; devices seen together
+  // share one, and a stopped device is forgotten.
+  const playingKey = playingIds.join(",");
+  const [seen, setSeen] = useState<{ key: string; turn: number; at: Map<string, number> }>(() => ({
+    key: "",
+    turn: 0,
+    at: new Map(),
+  }));
+  if (playingKey !== seen.key) {
+    const turn = seen.turn + 1;
+    const at = new Map<string, number>();
+    for (const id of playingIds) at.set(id, seen.at.get(id) ?? turn);
+    setSeen({ key: playingKey, turn, at });
+  }
+  const seenPlayingAt = seen.at;
 
   const playing = useMemo(
     () =>

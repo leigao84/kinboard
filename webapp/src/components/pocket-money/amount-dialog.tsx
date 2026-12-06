@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   Dialog,
@@ -80,14 +80,17 @@ export function AmountDialog({
   const [error, setError] = useState<string | null>(null);
 
   // Reset state every time the dialog opens so a previous attempt's
-  // value doesn't leak into the next interaction.
-  useEffect(() => {
+  // value doesn't leak into the next interaction. Done during render, so the
+  // opening frame is already blank.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setAmount("");
       setReason("");
       setError(null);
     }
-  }, [open]);
+  }
 
   const cents = Math.round(Number(amount.replace(",", ".")) * 100);
   const valid = Number.isFinite(cents) && cents > 0;

@@ -99,16 +99,16 @@ export function NotificationArrivalBanner() {
   const night = useMemo(() => policy === null || isNight(policy, new Date(minute)), [policy, minute]);
   const allowed = bannerAllowed({ kiosk: wall, onHome: pathname === "/", visible, screensaver, night });
 
+  // A banner goes the moment it stops being allowed, in that same render.
+  if (!allowed && current) setCurrent(null);
+
   useEffect(() => {
-    if (!allowed) {
-      setCurrent(null);
-      return;
-    }
-    if (current || !deviceId) return;
+    if (!allowed || current || !deviceId) return;
     const shown = readShown(deviceId);
     const next = bannerCandidates(rows, new Set(shown), Date.now());
     if (next.length === 0) return;
     writeShown(deviceId, rememberShown(shown, next.map((n) => n.id)));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the pick is recorded as shown in this screen's storage first, a write that has no place in a render
     setCurrent(next);
   }, [allowed, rows, current, deviceId]);
 

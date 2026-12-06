@@ -288,8 +288,10 @@ test("the frame: Home Assistant's address, a name, no sandbox, and a message ins
   expect(frame).not.toContain("allow-top-navigation");
   // What the frame may use comes from the tab: the microphone only when switched on.
   expect(frame).toContain("allow={frameAllow(dashboard)}");
-  // Only the browser knows the page's protocol: checked after mount.
-  expect(frame).toMatch(/useEffect\(\(\) => \{[\s\S]*?setMixed\(src !== null && blockedAsMixedContent\(window\.location\.protocol, src\)\);/);
+  // Only the browser knows the page's protocol: read in the browser, never in the server's render.
+  expect(frame).toContain(
+    "const mixed = useBrowserValue(() => src !== null && blockedAsMixedContent(window.location.protocol, src), false);",
+  );
   expect(frame).toContain("if (src === null || mixed) {");
   expect(frame).toContain('role="alert"');
   // The help link shows for the first seconds whether or not the frame says it loaded:

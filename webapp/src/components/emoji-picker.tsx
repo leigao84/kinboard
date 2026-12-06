@@ -41,9 +41,11 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
   const [catalog, setCatalog] = useState<EmojiCatalog | null>(null);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
-  const [recent, setRecent] = useState<string[]>([]);
-  const [tone, setTone] = useState(0);
-  const [tab, setTab] = useState<Tab>(0);
+  // This device's recent emoji and skin tone, read as the picker mounts: it
+  // mounts only when opened, never in the server's render.
+  const [recent, setRecent] = useState<string[]>(readRecentEmoji);
+  const [tone, setTone] = useState(readSkinTone);
+  const [tab, setTab] = useState<Tab>(() => (recent.length > 0 ? "recent" : 0));
   const [shown, setShown] = useState(CHUNK);
   const gridRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -51,10 +53,6 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
 
   useEffect(() => {
     let live = true;
-    const r = readRecentEmoji();
-    setRecent(r);
-    setTone(readSkinTone());
-    if (r.length > 0) setTab("recent");
     loadEmojiCatalog(locale)
       .then((c) => live && setCatalog(c))
       .catch(() => live && setFailed(true));
@@ -84,9 +82,15 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
     return rows.map((r) => ({ emoji: withTone(r, tone), name: r[2] }));
   }, [catalog, query, tab, tone, recent, nameOf]);
 
-  // A new list starts at the top, one chunk drawn.
-  useEffect(() => {
+  // A new list starts at the top, one chunk drawn: the chunk during render,
+  // the scroll once it is on screen.
+  const listKey = `${query}|${tab}|${tone}`;
+  const [listShown, setListShown] = useState(listKey);
+  if (listKey !== listShown) {
+    setListShown(listKey);
     setShown(CHUNK);
+  }
+  useEffect(() => {
     gridRef.current?.scrollTo({ top: 0 });
   }, [query, tab, tone]);
 

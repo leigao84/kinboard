@@ -119,6 +119,7 @@ export function BarcodeScannerDialog({ open, onOpenChange, onAdd }: BarcodeScann
   useEffect(() => {
     if (!open || !cameraAvailable()) return;
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the camera is being asked for, here and now; the answer sets the state again
     setCameraState("starting");
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
@@ -168,15 +169,21 @@ export function BarcodeScannerDialog({ open, onOpenChange, onAdd }: BarcodeScann
     return () => window.clearInterval(timer);
   }, [open, cameraState, decoder, onCode]);
 
-  // A fresh start each time it opens.
+  // A fresh start each time it opens: what is shown during render, the
+  // repeat guard (a ref) once it has opened.
+  const [openedFor, setOpenedFor] = useState(open);
+  if (open !== openedFor) {
+    setOpenedFor(open);
+    if (open) {
+      setPhase({ kind: "scanning" });
+      setManual("");
+      setManualError(false);
+      setPhotoMissed(false);
+      setAdded(null);
+    }
+  }
   useEffect(() => {
-    if (!open) return;
-    setPhase({ kind: "scanning" });
-    setManual("");
-    setManualError(false);
-    setPhotoMissed(false);
-    setAdded(null);
-    lastCode.current = null;
+    if (open) lastCode.current = null;
   }, [open]);
 
   const readPhoto = async (file: File | undefined) => {

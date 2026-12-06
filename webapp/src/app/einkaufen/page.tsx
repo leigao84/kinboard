@@ -43,6 +43,9 @@ import { createClient } from "@/lib/db/client";
 import { useFamilyStore } from "@/stores/family-store";
 import { readEinkaufenEntry } from "@/lib/einkaufen-entry";
 
+/** No catalogue search yet: one empty list, the same on every render. */
+const NO_CATALOG_RESULTS: CatalogSearchResult[] = [];
+
 export default function EinkaufenPage() {
   const t = useTranslations("einkaufen");
   // Drives whether the out-of-scope "back" link is rendered at all (see below).
@@ -83,16 +86,18 @@ export default function EinkaufenPage() {
   const PULL_THRESHOLD = 80;
 
   // Use catalog search hook
-  const { data: catalogResults = [] } = useCatalogSearch(inputValue, {
+  const { data: catalogData } = useCatalogSearch(inputValue, {
     enabled: inputValue.length >= 2,
   });
+  const catalogResults = catalogData ?? NO_CATALOG_RESULTS;
 
-  // Show suggestions when we have results
-  useEffect(() => {
-    if (catalogResults.length > 0 && inputValue.length >= 2) {
-      setShowSuggestions(true);
-    }
-  }, [catalogResults, inputValue]);
+  // Show suggestions when results arrive, and again as the input changes
+  // while there are some (set during render, as the results come in).
+  const [resultsSeen, setResultsSeen] = useState({ data: catalogData, input: inputValue });
+  if (catalogData !== resultsSeen.data || inputValue !== resultsSeen.input) {
+    setResultsSeen({ data: catalogData, input: inputValue });
+    if (catalogResults.length > 0 && inputValue.length >= 2) setShowSuggestions(true);
+  }
 
   // Haptic feedback on check (if supported)
   const triggerHaptic = useCallback(() => {

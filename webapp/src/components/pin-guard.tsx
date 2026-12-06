@@ -87,16 +87,14 @@ export function PinGuard({ children, cancelHref = "/" }: PinGuardProps) {
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const router = useRouter();
 
-  useEffect(() => {
-    if (!statusKnown) return;
-    if (!pinIsSet) {
-      setUnlocked(false);
-      return;
-    }
-    if (!isUnlocked(family?.id)) {
-      setUnlocked(false);
-    }
-  }, [statusKnown, pinIsSet, family?.id]);
+  // Reconciled during render, once per answer and family: a lapsed unlock
+  // never shows the settings for the one frame an effect would have.
+  const statusKey = statusKnown ? `${pinIsSet}:${family?.id ?? ""}` : null;
+  const [reconciledFor, setReconciledFor] = useState<string | null>(null);
+  if (statusKey !== null && statusKey !== reconciledFor) {
+    setReconciledFor(statusKey);
+    if (unlocked && (!pinIsSet || !isUnlocked(family?.id))) setUnlocked(false);
+  }
 
   /*
     The unlock lapses on its own while the screen is open.

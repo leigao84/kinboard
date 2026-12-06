@@ -13,12 +13,11 @@ export function RealtimeStatusPill() {
   const t = useTranslations("common");
   const status = useRealtimeStatusStore((s) => s.status);
   const [visible, setVisible] = useState(false);
+  // Back online hides it in that same render; the next outage waits again.
+  if (status !== "disconnected" && visible) setVisible(false);
 
   useEffect(() => {
-    if (status !== "disconnected") {
-      setVisible(false);
-      return;
-    }
+    if (status !== "disconnected") return;
     const timer = setTimeout(() => setVisible(true), SHOW_AFTER_MS);
     return () => clearTimeout(timer);
   }, [status]);

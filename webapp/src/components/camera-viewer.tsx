@@ -99,10 +99,13 @@ export function CameraViewer({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fullscreenOpen, setFullscreenOpen] = useState(fullscreenOnly || defaultFullscreen);
-  // The tile can mount before the page has read which camera to open.
-  useEffect(() => {
+  // The tile can mount before the page has read which camera to open: it
+  // opens full screen in the render that is told to.
+  const [askedFullscreen, setAskedFullscreen] = useState(defaultFullscreen);
+  if (defaultFullscreen !== askedFullscreen) {
+    setAskedFullscreen(defaultFullscreen);
     if (defaultFullscreen) setFullscreenOpen(true);
-  }, [defaultFullscreen]);
+  }
   const [isMuted, setIsMuted] = useState(true);
   // An RTSP camera starts on the snapshot and upgrades to live video if the
   // WebRTC connection comes up. See `signalingUrl` below for why both.
@@ -382,7 +385,10 @@ export function CameraViewer({
   useEffect(() => {
     if (!autoPlay) return;
 
+    // The stream is (re)opened here, and shows loading until its first frame
+    // or an error arrives.
     if (signalingUrl) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- opens the WebRTC connection, an external system
       initWebRTC();
     }
     if (stream_type !== "webrtc") {
@@ -750,6 +756,7 @@ function AutoRefreshSnapshot({
   useEffect(() => {
     // Re-read immediately as well as on the interval: getUrl changes identity
     // when the family hydrates, and until then it can have nothing to give.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- each address carries the time it was asked for (a fresh frame from the camera), which has no place in a render
     setImageUrl(getUrl());
 
     // Refresh rate: 2s in fullscreen, 5s in thumbnail

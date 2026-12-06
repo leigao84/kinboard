@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import {
   AlignCenterHorizontal,
@@ -242,8 +242,13 @@ export function EditorInspector({
   const fills = isValue && (plain === "screensaver" || item?.widget === "clock");
   const below = !!item && !!spec && (item.w < spec.min.w || item.h < spec.min.h);
   const [fitFailed, setFitFailed] = useState(false);
+  // "No room to fit" belongs to the box it was said for: selecting another drops it.
   const selectedId = item?.id;
-  useEffect(() => setFitFailed(false), [selectedId]);
+  const [fitFor, setFitFor] = useState(selectedId);
+  if (selectedId !== fitFor) {
+    setFitFor(selectedId);
+    setFitFailed(false);
+  }
 
   return (
     <Card className="flex flex-col gap-4 p-4" data-testid="inspector">

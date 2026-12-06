@@ -81,10 +81,17 @@ export function MediaBrowseSheet({
   );
 
   // Start at the player's own root each time it opens, rather than wherever
-  // somebody left off — a wall panel is used by whoever walks up to it.
+  // somebody left off — a wall panel is used by whoever walks up to it. The
+  // trail is cleared during render, the root fetched by the effect.
+  const rootKey = open ? `${familyId}:${player.id}` : null;
+  const [rootFor, setRootFor] = useState<string | null>(null);
+  if (rootKey !== rootFor) {
+    setRootFor(rootKey);
+    if (rootKey !== null) setTrail([]);
+  }
   useEffect(() => {
     if (!open) return;
-    setTrail([]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- asks Home Assistant for the root level; loading is shown until it answers
     void load(undefined);
   }, [open, load]);
 
