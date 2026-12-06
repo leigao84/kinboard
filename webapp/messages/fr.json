@@ -233,7 +233,8 @@
         "forecast": "Prévisions : aucun service météo n'est configuré sur ce serveur Tiedenwerk – aucun réglage de l'application ne peut y remédier",
         "energy": "Énergie : activer l'affichage sur l'économiseur d'écran dans Paramètres → Énergie",
         "vehicles": "Tesla : activer « Afficher sur l'économiseur d'écran » dans Paramètres → Tesla",
-        "photoCount": "Photos : choisir une source de photos dans Paramètres → Photos"
+        "photoCount": "Photos : choisir une source de photos dans Paramètres → Photos",
+        "photoInfo": "Informations sur la photo : l'activer dans Paramètres → Économiseur d'écran"
       },
       "weatherFailed": "La météo n'a pas pu être chargée – vérifier le lieu dans Paramètres → Météo",
       "idle": {
@@ -3865,7 +3866,8 @@
           "lessons": "Emploi du temps",
           "energy": "Énergie",
           "vehicles": "Tesla",
-          "photoCount": "Nombre de photos"
+          "photoCount": "Nombre de photos",
+          "photoInfo": "Informations sur la photo"
         },
         "draft": {
           "restored": "Modifications non enregistrées restaurées.",

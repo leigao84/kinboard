@@ -22,7 +22,8 @@ export type SaverWidgetKey =
   | "lessons"
   | "energy"
   | "vehicles"
-  | "photoCount";
+  | "photoCount"
+  | "photoInfo";
 
 /**
  * The widgets Home can place: every card of Settings -> Widgets (the keys of

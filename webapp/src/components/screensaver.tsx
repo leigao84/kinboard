@@ -248,6 +248,11 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
         },
       )
     : [];
+  // A designed screensaver places the line itself (the photoInfo
+  // widget), so on one the overlay below keeps only the Unsplash
+  // credit: the credit is a condition of using those photos, not a
+  // piece of the layout, and stays where it was.
+  const overlayPhotoInfo = designed ? [] : photoInfo;
   const hasNews = (screensaverSettings.showNews ?? true) && !!news && news.length > 0;
   const weatherEffects = screensaverSettings.weatherEffects ?? false;
   // Every dark panel in here shares one fill (.screensaver-panel); its
@@ -954,8 +959,9 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
             family switched photo information off — the line about the
             photo itself: the sentence saying when and where it was
             taken, and its caption. Either part alone is enough to show
-            the line. */}
-        {(currentPhotoMetadata?.photographer || photoInfo.length > 0) && (
+            the line. On a designed screensaver only the attribution is
+            here; the line is the layout's own photoInfo widget. */}
+        {(currentPhotoMetadata?.photographer || overlayPhotoInfo.length > 0) && (
           <div
             className="absolute bottom-4 left-1/2 -translate-x-1/2 screensaver-fade-in"
             style={{ animationDelay: "1s", ...burnInStyle }}
@@ -982,8 +988,8 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
                 ) : (
                   t("photoCredit", { photographer: currentPhotoMetadata.photographer })
                 ))}
-              {currentPhotoMetadata?.photographer && photoInfo.length > 0 && ` · ${photoInfo.join(" · ")}`}
-              {!currentPhotoMetadata?.photographer && photoInfo.join(" · ")}
+              {currentPhotoMetadata?.photographer && overlayPhotoInfo.length > 0 && ` · ${overlayPhotoInfo.join(" · ")}`}
+              {!currentPhotoMetadata?.photographer && overlayPhotoInfo.join(" · ")}
             </p>
           </div>
         )}

@@ -233,7 +233,8 @@
         "forecast": "Forecast: no weather service is set up on this Tiedenwerk server – no setting in the app can change that",
         "energy": "Energy: turn on the screensaver display under Settings → Energy",
         "vehicles": "Tesla: turn on “Show on screensaver” under Settings → Tesla",
-        "photoCount": "Photos: choose a photo source under Settings → Photos"
+        "photoCount": "Photos: choose a photo source under Settings → Photos",
+        "photoInfo": "Photo information: turn it on under Settings → Screensaver"
       },
       "weatherFailed": "The weather could not be loaded – check the location under Settings → Weather",
       "idle": {
@@ -3865,7 +3866,8 @@
           "lessons": "Lessons",
           "energy": "Energy",
           "vehicles": "Tesla",
-          "photoCount": "Photo count"
+          "photoCount": "Photo count",
+          "photoInfo": "Photo information"
         },
         "draft": {
           "restored": "Unsaved changes restored.",

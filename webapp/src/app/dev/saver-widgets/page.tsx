@@ -24,6 +24,7 @@ const HEIGHT = 1920;
 const EXTRA: LayoutItem[] = [
   { id: "nextEvent", widget: "nextEvent", x: 24, y: 36, w: 24, h: 4, text: "M" },
   { id: "photoCount", widget: "photoCount", x: 24, y: 40, w: 8, h: 4, text: "M" },
+  { id: "photoInfo", widget: "photoInfo", x: 32, y: 40, w: 16, h: 4, text: "M" },
   { id: "holidays", widget: "holidays", x: 0, y: 44, w: 24, h: 12, text: "M" },
   { id: "lessons", widget: "lessons", x: 24, y: 44, w: 24, h: 12, text: "M" },
   { id: "energy", widget: "energy", x: 0, y: 56, w: 24, h: 12, text: "M" },

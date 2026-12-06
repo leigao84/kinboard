@@ -140,7 +140,7 @@ export function fitItems(
 const REPLACE_ORDER: { [S in Surface]: readonly WidgetKeyOf<S>[] } = {
   screensaver: [
     "clock", "date", "events", "weatherNow", "news", "birthdays", "forecast",
-    "nextEvent", "lessons", "holidays", "energy", "vehicles", "photoCount",
+    "nextEvent", "lessons", "holidays", "energy", "vehicles", "photoCount", "photoInfo",
   ] satisfies SaverWidgetKey[],
   // Home: the clock block as it stands today, then the cards in the catalogue's order.
   home: Object.keys(HOME_WIDGETS) as HomeWidgetKey[],

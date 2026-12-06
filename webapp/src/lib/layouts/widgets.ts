@@ -40,6 +40,8 @@ export const SAVER_WIDGETS: Record<SaverWidgetKey, WidgetSpec> = {
   energy: spec("fixed", 2, 1, { w: 3, h: 2 }),
   vehicles: spec("fixed", 2, 1, { w: 3, h: 2 }),
   photoCount: spec("value", 1, 1),
+  // One line of text: it needs the width a sentence takes, not the counter's cell.
+  photoInfo: spec("value", 4, 1, { w: 8, h: 1 }),
 };
 
 /**

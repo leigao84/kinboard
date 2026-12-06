@@ -233,7 +233,8 @@
         "forecast": "预报：此 Tiedenwerk 服务器上未设置天气服务 — 应用内没有任何设置可以更改这一点",
         "energy": "能源：在 设置 → 能源 中打开屏保显示",
         "vehicles": "Tesla：在 设置 → Tesla 中打开“在屏保上显示”",
-        "photoCount": "照片：在 设置 → 照片 中选择照片来源"
+        "photoCount": "照片：在 设置 → 照片 中选择照片来源",
+        "photoInfo": "照片信息：在 设置 → 屏保 中打开照片信息"
       },
       "weatherFailed": "天气无法加载 — 请在 设置 → 天气 中检查地点",
       "idle": {
@@ -3865,7 +3866,8 @@
           "lessons": "课程",
           "energy": "能源",
           "vehicles": "Tesla",
-          "photoCount": "照片数量"
+          "photoCount": "照片数量",
+          "photoInfo": "照片信息"
         },
         "draft": {
           "restored": "未保存的更改已恢复。",

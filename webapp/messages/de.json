@@ -233,7 +233,8 @@
         "forecast": "Wettervorhersage: Auf diesem Tiedenwerk-Server ist kein Wetterdienst eingerichtet – das lässt sich in den Einstellungen nicht ändern",
         "energy": "Energie: unter Einstellungen → Energie die Anzeige im Bildschirmschoner einschalten",
         "vehicles": "Tesla: unter Einstellungen → Tesla „Auf Bildschirmschoner anzeigen“ einschalten",
-        "photoCount": "Fotos: eine Fotoquelle unter Einstellungen → Fotos wählen"
+        "photoCount": "Fotos: eine Fotoquelle unter Einstellungen → Fotos wählen",
+        "photoInfo": "Fotoinformationen: unter Einstellungen → Bildschirmschoner einschalten"
       },
       "weatherFailed": "Wetter konnte nicht geladen werden – Ort unter Einstellungen → Wetter prüfen",
       "idle": {
@@ -3865,7 +3866,8 @@
           "lessons": "Stundenplan",
           "energy": "Energie",
           "vehicles": "Tesla",
-          "photoCount": "Fotoanzahl"
+          "photoCount": "Fotoanzahl",
+          "photoInfo": "Fotoinformationen"
         },
         "draft": {
           "restored": "Nicht gespeicherte Änderungen wiederhergestellt.",

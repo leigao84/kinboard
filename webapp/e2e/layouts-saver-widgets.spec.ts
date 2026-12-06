@@ -26,6 +26,7 @@ const FILES: Record<string, string> = {
   energy: "energy",
   vehicles: "vehicles",
   photoCount: "photo-count",
+  photoInfo: "photo-info",
 };
 
 const specKinds = (): Record<string, string> => {
@@ -58,13 +59,13 @@ test("list widgets clip through ListBox, value widgets fit through useFitToBox",
 });
 
 test("a widget not set up shows its hint only while editing", () => {
-  for (const key of ["weatherNow", "forecast", "energy", "vehicles", "photoCount"]) {
+  for (const key of ["weatherNow", "forecast", "energy", "vehicles", "photoCount", "photoInfo"]) {
     const src = read(`${DIR}/${FILES[key]}.tsx`);
     expect(src, key).toMatch(new RegExp(`return editing \\? <NotSetUp[^>]*t\\("notSetUp\\.${key}"\\)[^>]*/> : null;`));
   }
   for (const locale of ["de", "en", "fr"]) {
     const layouts = JSON.parse(read(`messages/${locale}.json`)).components.layouts;
-    for (const key of ["weatherNow", "forecast", "energy", "vehicles", "photoCount"]) {
+    for (const key of ["weatherNow", "forecast", "energy", "vehicles", "photoCount", "photoInfo"]) {
       expect(layouts.notSetUp[key], `${locale} ${key}`).toBeTruthy();
     }
   }
