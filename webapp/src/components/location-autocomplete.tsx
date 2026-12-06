@@ -59,10 +59,13 @@ export function LocationAutocomplete({
     countryCode: resolveRegion(region)?.country,
   });
 
-  // Sync input value with external value
-  useEffect(() => {
+  // Follow the value when the form changes it (a reset, a loaded record),
+  // during render rather than in an effect, so the old text is never drawn.
+  const [lastValue, setLastValue] = useState(value);
+  if (value !== lastValue) {
+    setLastValue(value);
     setInputValue(value);
-  }, [value]);
+  }
 
   // Close dropdown when clicking outside
   useEffect(() => {

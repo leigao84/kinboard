@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/page-header";
 import { useUpdateSetting } from "@/hooks";
 import { useNewsSources, useNewsProviders, useCustomFeeds } from "@/hooks/use-news";
+import { useDraft } from "@/hooks/use-draft";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { safeRandomUUID } from "@/lib/uuid";
 import { CUSTOM_FEED_PREFIX, type CustomFeed } from "@/lib/news-providers";
@@ -48,7 +49,10 @@ export default function NewsSettingsPage() {
   const updateSources = useUpdateSetting<string[]>();
   const updateFeeds = useUpdateSetting<CustomFeed[]>();
 
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Each switch is saved at once; the copy shows it while the save runs, so a
+  // refetch landing meanwhile cannot flip it back.
+  const selectedDraft = useDraft(savedSources, (saved) => new Set(saved ?? []));
+  const selected = selectedDraft.value;
 
   // Add-a-feed form. Kept inline rather than in a dialog: on the wall
   // display this page is often driven by touch, and a dialog over a
@@ -60,12 +64,6 @@ export default function NewsSettingsPage() {
   const [test, setTest] = useState<TestResult | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (savedSources) {
-      setSelected(new Set(savedSources));
-    }
-  }, [savedSources]);
-
   const feeds = useMemo(() => savedFeeds ?? [], [savedFeeds]);
 
   const grouped = useMemo(() => {
@@ -76,12 +74,13 @@ export default function NewsSettingsPage() {
   }, [providers]);
 
   function persistSources(next: Set<string>) {
-    setSelected(next);
+    selectedDraft.set(next);
     updateSources.mutate(
       { key: SETTINGS_KEYS.newsSources, value: Array.from(next) },
       {
+        onSuccess: () => selectedDraft.settle(),
         onError: () => {
-          setSelected(new Set(savedSources ?? []));
+          selectedDraft.reset();
           toast.error(t("saveFailed"));
         },
       },

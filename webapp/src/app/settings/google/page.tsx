@@ -74,6 +74,7 @@ import {
   useEvents,
 } from "@/hooks";
 import { useFamilyStore } from "@/stores/family-store";
+import { useDraft } from "@/hooks/use-draft";
 
 import { addDays, startOfDay } from "date-fns";
 
@@ -114,24 +115,18 @@ export default function GoogleSettingsPage() {
   const updateAutoSync = useUpdateAutoSync();
 
   // Local state
-  const [enabledCalendarIds, setEnabledCalendarIds] = useState<string[]>([]);
-  const [mappingRules, setMappingRules] = useState<PersonMappingRule[]>([]);
+  // Each change is saved at once; the copy here shows it while the save runs,
+  // so a refetch landing meanwhile (a window focus) cannot flip it back.
+  const enabledDraft = useDraft(googleStatus?.enabled_calendars, (ids) => ids ?? []);
+  const enabledCalendarIds = enabledDraft.value;
+  const rulesDraft = useDraft(googleStatus?.mapping_rules, (rules) => rules ?? []);
+  const mappingRules = rulesDraft.value;
   const [ruleDialogOpen, setRuleDialogOpen] = useState(false);
   const [newRulePattern, setNewRulePattern] = useState("");
   const [newRulePerson, setNewRulePerson] = useState("");
   const [newRuleMatchType, setNewRuleMatchType] = useState<MatchType>("contains");
   const [showTestResults, setShowTestResults] = useState(false);
   const [syncProgress, setSyncProgress] = useState(0);
-
-  // Initialize local state from server data
-  useEffect(() => {
-    if (googleStatus?.enabled_calendars) {
-      setEnabledCalendarIds(googleStatus.enabled_calendars);
-    }
-    if (googleStatus?.mapping_rules) {
-      setMappingRules(googleStatus.mapping_rules);
-    }
-  }, [googleStatus]);
 
   // Handle OAuth callback messages
   useEffect(() => {
@@ -175,13 +170,14 @@ export default function GoogleSettingsPage() {
       ? enabledCalendarIds.filter((c) => c !== id)
       : [...enabledCalendarIds, id];
 
-    setEnabledCalendarIds(newEnabled);
+    enabledDraft.set(newEnabled);
 
     try {
       await updateEnabledCalendars.mutateAsync(newEnabled);
+      enabledDraft.settle();
     } catch {
       // Revert on error
-      setEnabledCalendarIds(enabledCalendarIds);
+      enabledDraft.reset();
       toast.error(t("errorToastTitle"), {
         description: t("toggleFailedToast"),
       });
@@ -200,7 +196,7 @@ export default function GoogleSettingsPage() {
     };
 
     const newRules = [...mappingRules, newRule];
-    setMappingRules(newRules);
+    rulesDraft.set(newRules);
     setNewRulePattern("");
     setNewRulePerson("");
     setNewRuleMatchType("contains");
@@ -208,8 +204,9 @@ export default function GoogleSettingsPage() {
 
     try {
       await updateMappingRules.mutateAsync(newRules);
+      rulesDraft.settle();
     } catch {
-      setMappingRules(mappingRules);
+      rulesDraft.reset();
       toast.error(t("errorToastTitle"), {
         description: t("ruleAddFailedToast"),
       });
@@ -218,12 +215,13 @@ export default function GoogleSettingsPage() {
 
   const handleDeleteRule = async (id: string) => {
     const newRules = mappingRules.filter((r) => r.id !== id);
-    setMappingRules(newRules);
+    rulesDraft.set(newRules);
 
     try {
       await updateMappingRules.mutateAsync(newRules);
+      rulesDraft.settle();
     } catch {
-      setMappingRules(mappingRules);
+      rulesDraft.reset();
       toast.error(t("errorToastTitle"), {
         description: t("ruleDeleteFailedToast"),
       });

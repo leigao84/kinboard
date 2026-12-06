@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ChevronRight, StickyNote } from "lucide-react";
@@ -8,6 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { fetchSetting, useSetting, useUpdateSetting } from "@/hooks/use-queries";
 import { useFamilyStore } from "@/stores/family-store";
+import { useDraft } from "@/hooks/use-draft";
 import { createClient } from "@/lib/db/client";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import {
@@ -39,24 +39,23 @@ export default function NotesSettingsPage() {
   const updateSetting = useUpdateSetting<Record<string, unknown>>();
 
   // null until the saved dress has been read: the pickers are not shown
-  // with the defaults for a moment and then corrected.
-  const [style, setStyle] = useState<NoteStyle | null>(null);
-  const [paper, setPaper] = useState<NotePaperId | null>(null);
-
-  useEffect(() => {
-    if (saved === undefined || style !== null) return;
-    const dress = parseNoteDress(saved);
-    setStyle(noteStyle(dress));
-    setPaper(
-      NOTE_PAPERS.some((p) => p.id === dress.paper)
+  // with the defaults for a moment and then corrected. A pick shows at once
+  // and stays while it is saved, whatever a refetch brings meanwhile.
+  const dressDraft = useDraft(saved, (stored): { style: NoteStyle; paper: NotePaperId } | null => {
+    if (stored === undefined) return null;
+    const dress = parseNoteDress(stored);
+    return {
+      style: noteStyle(dress),
+      paper: NOTE_PAPERS.some((p) => p.id === dress.paper)
         ? (dress.paper as NotePaperId)
         : DEFAULT_NOTE_PAPER_ID,
-    );
-  }, [saved, style]);
+    };
+  });
+  const style = dressDraft.value?.style ?? null;
+  const paper = dressDraft.value?.paper ?? null;
 
   const choose = async (nextStyle: NoteStyle, nextPaper: NotePaperId) => {
-    setStyle(nextStyle);
-    setPaper(nextPaper);
+    dressDraft.set({ style: nextStyle, paper: nextPaper });
     if (!family?.id) return;
     const db = createClient();
     const stored = await fetchSetting<Record<string, unknown> | null>(
@@ -65,10 +64,13 @@ export default function NotesSettingsPage() {
       SETTINGS_KEYS.familyNote,
       null,
     );
-    updateSetting.mutate({
-      key: SETTINGS_KEYS.familyNote,
-      value: { ...(stored ?? {}), style: nextStyle, paper: nextPaper },
-    });
+    updateSetting.mutate(
+      {
+        key: SETTINGS_KEYS.familyNote,
+        value: { ...(stored ?? {}), style: nextStyle, paper: nextPaper },
+      },
+      { onSuccess: () => dressDraft.settle() },
+    );
   };
 
   const paperColor =

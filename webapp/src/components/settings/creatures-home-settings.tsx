@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Monitor, Moon, PawPrint } from "lucide-react";
@@ -9,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useSetting, useUpdateSetting } from "@/hooks/use-queries";
+import { useDraft } from "@/hooks/use-draft";
 import { DEFAULT_BEDTIME, formatClock, parseClock, readBedtime } from "@/lib/creature-mood";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 
@@ -26,32 +26,34 @@ export function CreaturesHomeSettings() {
   const { data: storedBedtime } = useSetting<unknown>(SETTINGS_KEYS.creatureBedtime, null);
   const update = useUpdateSetting();
   const bedtime = readBedtime(storedBedtime);
-  const [sleep, setSleep] = useState(formatClock(bedtime.sleep));
-  const [wake, setWake] = useState(formatClock(bedtime.wake));
+  // The two times as typed: a refetch does not overwrite them while they are
+  // being edited, and a saved change shows until the stored one arrives.
+  const times = useDraft(storedBedtime, (stored) => {
+    const saved = readBedtime(stored);
+    return { sleep: formatClock(saved.sleep), wake: formatClock(saved.wake) };
+  });
+  const { sleep, wake } = times.value;
 
-  useEffect(() => {
-    setSleep(formatClock(bedtime.sleep));
-    setWake(formatClock(bedtime.wake));
-  }, [bedtime.sleep, bedtime.wake]);
-
-  const save = async (key: string, value: unknown) => {
+  const save = async (key: string, value: unknown): Promise<boolean> => {
     try {
       await update.mutateAsync({ key, value });
+      return true;
     } catch {
       toast.error(t("errorGeneric"));
+      return false;
     }
   };
 
   const commitBedtime = (nextSleep: string, nextWake: string) => {
     const s = parseClock(nextSleep);
     const w = parseClock(nextWake);
-    if (s === null || w === null) {
-      setSleep(formatClock(bedtime.sleep));
-      setWake(formatClock(bedtime.wake));
+    if (s === null || w === null || (s === bedtime.sleep && w === bedtime.wake)) {
+      times.reset();
       return;
     }
-    if (s === bedtime.sleep && w === bedtime.wake) return;
-    void save(SETTINGS_KEYS.creatureBedtime, { sleep: formatClock(s), wake: formatClock(w) });
+    void save(SETTINGS_KEYS.creatureBedtime, { sleep: formatClock(s), wake: formatClock(w) }).then((saved) =>
+      saved ? times.settle() : times.reset(),
+    );
   };
 
   return (
@@ -103,7 +105,7 @@ export function CreaturesHomeSettings() {
               id="creature-sleep"
               type="time"
               value={sleep}
-              onChange={(e) => setSleep(e.target.value)}
+              onChange={(e) => times.set({ ...times.value, sleep: e.target.value })}
               onBlur={() => commitBedtime(sleep, wake)}
             />
           </div>
@@ -113,7 +115,7 @@ export function CreaturesHomeSettings() {
               id="creature-wake"
               type="time"
               value={wake}
-              onChange={(e) => setWake(e.target.value)}
+              onChange={(e) => times.set({ ...times.value, wake: e.target.value })}
               onBlur={() => commitBedtime(sleep, wake)}
             />
           </div>

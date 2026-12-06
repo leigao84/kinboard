@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Clapperboard, Plus, RotateCcw, Trash2 } from "lucide-react";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSetting, useUpdateSetting } from "@/hooks/use-queries";
+import { useDraft } from "@/hooks/use-draft";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import {
   DEFAULT_VIDEO_SITES,
@@ -43,13 +44,15 @@ export default function VideosSettingsPage() {
   const t = useTranslations("settings.videos");
   const { data: saved, isPending } = useSetting(SETTINGS_KEYS.videosServices, null);
   const update = useUpdateSetting<VideoSite[]>();
-  const [sites, setSites] = useState<VideoSite[] | null>(null);
+  // null until the saved list has been read. Edits stay until saved, whatever
+  // a refetch brings meanwhile.
+  const sitesDraft = useDraft(saved, (stored): VideoSite[] | null =>
+    stored === undefined ? null : parseVideoSites(stored),
+  );
+  const sites = sitesDraft.value;
+  const setSites = sitesDraft.set;
   const [addName, setAddName] = useState("");
   const [addUrl, setAddUrl] = useState("");
-
-  useEffect(() => {
-    if (saved !== undefined && sites === null) setSites(parseVideoSites(saved));
-  }, [saved, sites]);
 
   const list = sites ?? [];
 
@@ -95,6 +98,7 @@ export default function VideosSettingsPage() {
         key: SETTINGS_KEYS.videosServices,
         value: parseVideoSites(list),
       });
+      sitesDraft.settle();
       toast.success(t("saved"));
     } catch {
       toast.error(t("saveFailed"));

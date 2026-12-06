@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { DlnaSection } from "./dlna-section";
 import { IcloudSection } from "./icloud-section";
@@ -61,6 +61,7 @@ import {
 } from "@/hooks";
 import { toast } from "sonner";
 import { DEFAULT_MONTHLY_TERMS, allMonthTerms, customizedTerms } from "@/lib/unsplash-defaults";
+import { useDraft } from "@/hooks/use-draft";
 import { PageHeader } from "@/components/page-header";
 import { IntegrationConfigHint } from "@/components/integration-config-hint";
 import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
@@ -119,17 +120,14 @@ export default function PhotoSettingsPage() {
   const [unsplashDialogOpen, setUnsplashDialogOpen] = useState(false);
   const [unsplashError, setUnsplashError] = useState("");
   const [unsplashTestSuccess, setUnsplashTestSuccess] = useState(false);
-  const [monthlyTerms, setMonthlyTerms] = useState<Record<string, string[]>>(
-    Object.fromEntries(Object.entries(DEFAULT_MONTHLY_TERMS).map(([k, v]) => [k, [...v]]))
-  );
-  const [termsChanged, setTermsChanged] = useState(false);
-  const [newTermInputs, setNewTermInputs] = useState<Record<string, string>>({});
-
   // Show what each month actually uses: the household's own list where they
-  // edited one, the current defaults everywhere else.
-  useEffect(() => {
-    setMonthlyTerms(allMonthTerms(unsplashSettings?.monthly_terms));
-  }, [unsplashSettings?.monthly_terms]);
+  // edited one, the current defaults everywhere else. Edits stay until saved,
+  // whatever a refetch brings meanwhile.
+  const termsDraft = useDraft(unsplashSettings?.monthly_terms, allMonthTerms);
+  const monthlyTerms = termsDraft.value;
+  const setMonthlyTerms = termsDraft.set;
+  const termsChanged = termsDraft.dirty;
+  const [newTermInputs, setNewTermInputs] = useState<Record<string, string>>({});
 
   // ── Loading state ──
   const isLoading = loadingSource || loadingImmich || loadingUnsplash;
@@ -263,7 +261,6 @@ export default function PhotoSettingsPage() {
       Object.fromEntries(Object.entries(DEFAULT_MONTHLY_TERMS).map(([k, v]) => [k, [...v]]))
     );
     setNewTermInputs({});
-    setTermsChanged(true);
   };
 
   const handleAddTerm = (month: string) => {
@@ -274,7 +271,6 @@ export default function PhotoSettingsPage() {
       [month]: [...(prev[month] || []), term],
     }));
     setNewTermInputs((prev) => ({ ...prev, [month]: "" }));
-    setTermsChanged(true);
   };
 
   const handleRemoveTerm = (month: string, index: number) => {
@@ -282,7 +278,6 @@ export default function PhotoSettingsPage() {
       ...prev,
       [month]: prev[month].filter((_, i) => i !== index),
     }));
-    setTermsChanged(true);
   };
 
   const handleSaveTerms = async () => {
@@ -293,7 +288,7 @@ export default function PhotoSettingsPage() {
         ...unsplashSettings,
         monthly_terms: customizedTerms(monthlyTerms),
       });
-      setTermsChanged(false);
+      termsDraft.settle();
       toast.success(t("termsSavedToast"));
     } catch {
       toast.error(t("termsSaveFailed"));

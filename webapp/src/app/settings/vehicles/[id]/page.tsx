@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState, useEffect, useMemo, useRef } from "react";
+import { use, useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { useVehicle, useSaveVehicle, useDeleteVehicle } from "@/hooks/use-vehicles";
 import { useVehicleImageUpload } from "@/hooks/use-vehicle-image-upload";
 import { getDriver } from "@/plugins/vehicles/drivers/registry";
-import type { Json } from "@/types/database";
+import type { Json, Vehicle } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,14 +41,19 @@ export default function EditVehiclePage({
   const upload = useVehicleImageUpload();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (vehicle) {
-      setNickname(vehicle.nickname);
-      setColor(vehicle.color ?? "");
-      setConfig(vehicle.config as Record<string, unknown>);
-      setImageUrl(vehicle.image_url ?? null);
-    }
-  }, [vehicle]);
+  // The form is filled once per vehicle, during render, and again from what a
+  // save stored: a refetch (a window focus) leaves what is being typed alone.
+  const fill = (v: Vehicle) => {
+    setNickname(v.nickname);
+    setColor(v.color ?? "");
+    setConfig(v.config as Record<string, unknown>);
+    setImageUrl(v.image_url ?? null);
+  };
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  if (vehicle && vehicle.id !== loadedId) {
+    setLoadedId(vehicle.id);
+    fill(vehicle);
+  }
 
   async function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -94,7 +99,7 @@ export default function EditVehiclePage({
     // never fired and nothing else did either, so a failed save was silent and
     // looked identical to no interaction at all.
     try {
-      await save({ id: vehicle.id, nickname, color: color || undefined, config: config as Json, image_url: imageUrl });
+      fill(await save({ id: vehicle.id, nickname, color: color || undefined, config: config as Json, image_url: imageUrl }));
       toast.success(t("saved"));
     } catch {
       toast.error(t("saveError"));

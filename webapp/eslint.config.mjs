@@ -10,8 +10,8 @@ import next from "eslint-config-next";
 // refs and preserve-manual-memoization are on now). A rule taken out of this
 // list is back at the "error" that eslint-config-next gives it, for the
 // JS/TS files that config covers.
-//  - set-state-in-effect: 107 in 83 files when counted (December 2026); 69 in
-//    52 files now. Most are effects that reset or derive state from props;
+//  - set-state-in-effect: 107 in 83 files when counted (December 2026); 51 in
+//    35 files now. Most are effects that reset or derive state from props;
 //    each fix changes when a component re-renders and wants its own look and
 //    its own specs. It is fixed a batch at a time, and every file that is
 //    clear is listed in SET_STATE_IN_EFFECT_CLEAN below, where the rule is on,
@@ -24,34 +24,54 @@ const REACT_19_TODO_RULES = {
 
 // The files clear of react-hooks/set-state-in-effect (#713). A value only the
 // browser knows is read with useBrowserValue (hooks/use-browser-value.ts), a
-// default pick is derived during render, and a measure-then-fit layout effect
-// keeps its setState with a per-line disable that says why.
+// default pick is derived during render, a form's copy of saved data is a
+// useDraft (hooks/use-draft.ts) or is filled once per record during render,
+// and a measure-then-fit layout effect keeps its setState with a per-line
+// disable that says why.
 const SET_STATE_IN_EFFECT_CLEAN = [
   "src/app/home-automation/page.tsx",
   "src/app/pocket-money/page.tsx",
+  "src/app/recipes/[id]/edit/page.tsx",
   "src/app/rewards/page.tsx",
   "src/app/schedule/page.tsx",
+  "src/app/settings/google/page.tsx",
+  "src/app/settings/homeassistant/dashboards/page.tsx",
+  "src/app/settings/homeassistant/page.tsx",
+  "src/app/settings/homeassistant/rooms/page.tsx",
   "src/app/settings/integrations/page.tsx",
+  "src/app/settings/navigation/page.tsx",
+  "src/app/settings/news/page.tsx",
+  "src/app/settings/notes/page.tsx",
+  "src/app/settings/photos/page.tsx",
   "src/app/settings/photos/upload-section.tsx",
   "src/app/settings/schedule/page.tsx",
+  "src/app/settings/vehicles/[id]/page.tsx",
+  "src/app/settings/videos/page.tsx",
   "src/app/setup/push/page.tsx",
   "src/app/stonks/page.tsx",
   "src/app/vehicles/page.tsx",
   "src/components/desktop-bridge-provider.tsx",
   "src/components/getting-started-checklist.tsx",
+  "src/components/home-assistant/energy-flow.tsx",
   "src/components/layouts/editor/canvas.tsx",
   "src/components/layouts/home-widgets/date.tsx",
   "src/components/layouts/home-widgets/family-members.tsx",
   "src/components/layouts/home-widgets/frame.tsx",
   "src/components/layouts/home-widgets/pocket-money.tsx",
+  "src/components/location-autocomplete.tsx",
   "src/components/motion-provider.tsx",
+  "src/components/settings/creatures-home-settings.tsx",
   "src/components/settings/desktop-app-controls.tsx",
+  "src/components/settings/festival-settings.tsx",
   "src/components/settings/legacy-image-notice.tsx",
+  "src/components/settings/scheduled-backup-section.tsx",
   "src/components/settings/settings-search.tsx",
+  "src/components/settings/weather-effects-settings.tsx",
   "src/components/shopping-install-prompt.tsx",
   "src/components/widgets/plugin-discover-card.tsx",
   "src/hooks/use-browser-value.ts",
   "src/hooks/use-desktop-notifications.ts",
+  "src/hooks/use-draft.ts",
   "src/hooks/use-fit-to-box.ts",
   "src/hooks/use-fit-to-width.ts",
   "src/hooks/use-home-layout.ts",

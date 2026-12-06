@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useSetting, useUpdateSetting } from "@/hooks/use-queries";
+import { useDraft } from "@/hooks/use-draft";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { UNIT_LABELS, type UnitSystem } from "@/lib/weather-units";
 import {
@@ -33,8 +34,19 @@ export function WeatherEffectsSettings({ units }: { units: UnitSystem }) {
   const t = useTranslations("settings.weather");
   const { data: stored } = useSetting<unknown>(SETTINGS_KEYS.weatherEffects, DEFAULT_WEATHER_EFFECTS);
   const update = useUpdateSetting();
-  const [value, setValue] = useState<WeatherEffectsSettings>(() => normalizeWeatherEffects(stored));
-  const [typed, setTyped] = useState<Record<ThresholdKey, string>>({ freezingAtC: "", heatAtC: "", windAtKmh: "", rainChanceAt: "" });
+  // Each change is saved at once; the copy shows it while the save runs, so a
+  // refetch landing meanwhile cannot flip it back.
+  const draft = useDraft(stored, normalizeWeatherEffects);
+  const value: WeatherEffectsSettings = draft.value;
+  // A threshold while it is typed; otherwise the field shows the setting.
+  const [typing, setTyping] = useState<Partial<Record<ThresholdKey, string>>>({});
+  const typed = (key: ThresholdKey) => typing[key] ?? String(displayThreshold(key, value, units));
+  const doneTyping = (key: ThresholdKey) =>
+    setTyping((s) => {
+      const rest = { ...s };
+      delete rest[key];
+      return rest;
+    });
   // An effect shown right here, over this page, for a minute (or until Stop).
   const [previewing, setPreviewing] = useState<WeatherEffect | null>(null);
   useEffect(() => {
@@ -43,36 +55,23 @@ export function WeatherEffectsSettings({ units }: { units: UnitSystem }) {
     return () => window.clearTimeout(timer);
   }, [previewing]);
 
-  useEffect(() => {
-    const next = normalizeWeatherEffects(stored);
-    setValue(next);
-    setTyped({
-      freezingAtC: String(displayThreshold("freezingAtC", next, units)),
-      heatAtC: String(displayThreshold("heatAtC", next, units)),
-      windAtKmh: String(displayThreshold("windAtKmh", next, units)),
-      rainChanceAt: String(displayThreshold("rainChanceAt", next, units)),
-    });
-  }, [stored, units]);
-
   const save = async (next: WeatherEffectsSettings) => {
-    const before = value;
-    setValue(next);
+    draft.set(next);
     try {
       await update.mutateAsync({ key: SETTINGS_KEYS.weatherEffects, value: next });
+      draft.settle();
     } catch {
-      setValue(before);
+      draft.reset();
       toast.error(t("saveFailed"));
     }
   };
 
   const commitThreshold = (key: ThresholdKey) => {
-    const number = Number(typed[key]);
-    if (typed[key].trim() === "" || !Number.isFinite(number)) {
-      setTyped((s) => ({ ...s, [key]: String(displayThreshold(key, value, units)) }));
-      return;
-    }
+    const text = typed(key);
+    const number = Number(text);
+    doneTyping(key);
+    if (text.trim() === "" || !Number.isFinite(number)) return;
     const next = { ...value, [key]: storedThreshold(key, number, units) };
-    setTyped((s) => ({ ...s, [key]: String(displayThreshold(key, next, units)) }));
     if (next[key] !== value[key]) void save(next);
   };
 
@@ -151,8 +150,8 @@ export function WeatherEffectsSettings({ units }: { units: UnitSystem }) {
                     id={`weather-effects-${key}`}
                     type="number"
                     inputMode="numeric"
-                    value={typed[key]}
-                    onChange={(e) => setTyped((s) => ({ ...s, [key]: e.target.value }))}
+                    value={typed(key)}
+                    onChange={(e) => setTyping({ ...typing, [key]: e.target.value })}
                     onBlur={() => commitThreshold(key)}
                     onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
                     className="tabular-nums"

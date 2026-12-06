@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useDraft } from "@/hooks/use-draft";
 import { Switch } from "@/components/ui/switch";
 import {
   Select,
@@ -71,10 +72,9 @@ export default function HaDashboardsSettingsPage() {
   const [picked, setPicked] = useState("");
   const [path, setPath] = useState("");
   const [title, setTitle] = useState("");
-  const [address, setAddress] = useState("");
-  useEffect(() => {
-    setAddress(settings?.embed_url ?? "");
-  }, [settings?.embed_url]);
+  // The address being typed: a refetch does not overwrite it, a save shows what was stored.
+  const addressDraft = useDraft(settings?.embed_url ?? "", (saved) => saved);
+  const address = addressDraft.value;
 
   // Home Assistant's own list leaves out its default dashboard; the server adds
   // it as "lovelace", and it is named here in the app's language.
@@ -134,7 +134,10 @@ export default function HaDashboardsSettingsPage() {
       toast.error(t("addressInvalid"));
       return;
     }
-    if (await save({ embed_url: value })) toast.success(t("toastAddressSaved"));
+    if (await save({ embed_url: value })) {
+      addressDraft.reset();
+      toast.success(t("toastAddressSaved"));
+    }
   };
 
   return (
@@ -431,7 +434,7 @@ export default function HaDashboardsSettingsPage() {
               <Input
                 id="ha-embed-url"
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
+                onChange={(e) => addressDraft.set(e.target.value)}
                 placeholder={settings?.url}
                 inputMode="url"
                 autoCapitalize="none"
@@ -474,21 +477,20 @@ interface TabNameFieldProps {
  * TAB_NAME_MAX long, and saved only when it changed.
  */
 function TabNameField({ id, value, placeholder, ariaLabel, allowEmpty, busy, saveLabel, onSave }: TabNameFieldProps) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
+  // What is typed stays through a refetch; a save shows the name as stored.
+  const nameDraft = useDraft(value, (saved) => saved);
+  const draft = nameDraft.value;
   const name = draft.trim().slice(0, TAB_NAME_MAX);
   const canSave = !busy && name !== value.trim() && (allowEmpty || name !== "");
   const submit = () => {
-    if (canSave) void onSave(name);
+    if (canSave) void onSave(name).then((saved) => saved && nameDraft.reset());
   };
   return (
     <div className="flex gap-2">
       <Input
         id={id}
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => nameDraft.set(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") submit();
         }}

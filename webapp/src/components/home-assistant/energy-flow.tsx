@@ -110,8 +110,14 @@ export function EnergyFlow({
     .map((v) => Math.round(v / 25))
     .join(",");
   const [flowing, setFlowing] = useState(true);
-  useEffect(() => {
+  // A new signature starts the dashes again, during render, so the moving
+  // numbers are never drawn still; the effect below only times the quiet.
+  const [lastSignature, setLastSignature] = useState(flowSignature);
+  if (flowSignature !== lastSignature) {
+    setLastSignature(flowSignature);
     setFlowing(true);
+  }
+  useEffect(() => {
     const timer = setTimeout(() => setFlowing(false), 30_000);
     return () => clearTimeout(timer);
   }, [flowSignature]);

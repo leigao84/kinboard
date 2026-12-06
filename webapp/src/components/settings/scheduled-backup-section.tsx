@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { format } from "date-fns";
@@ -23,6 +23,7 @@ import { formatSize } from "@/components/settings/old-database-notice";
 import type { ScheduledBackupStatus } from "@/lib/scheduled-backup/runner";
 import type { Frequency } from "@/lib/scheduled-backup/schedule";
 import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
+import { useDraft } from "@/hooks/use-draft";
 
 /** What the route's refusals mean, as the key of their words. */
 const ERRORS: Record<string, string> = {
@@ -46,6 +47,25 @@ function useWhen() {
   };
 }
 
+/** The form's fields, as typed. */
+interface BackupForm {
+  frequency: Frequency;
+  time: string;
+  day: string;
+  keep: string;
+}
+
+/** The form as the server has it, from the key built of its four values ("" before it loads). */
+function formFromKey(key: string): BackupForm {
+  const [frequency, time, day, keep] = key === "" ? [] : key.split("|");
+  return {
+    frequency: (frequency as Frequency | undefined) ?? "off",
+    time: time ?? "03:00",
+    day: day ?? "0",
+    keep: keep ?? "7",
+  };
+}
+
 /**
  * Settings → Data & safety, in the all-in-one image, for the install's
  * operator: the automatic backups (lib/scheduled-backup/). Off until switched
@@ -60,25 +80,17 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
   const when = useWhen();
   const queryClient = useQueryClient();
   const cfg = status?.config;
-  const [frequency, setFrequency] = useState<Frequency>(cfg?.frequency ?? "off");
-  const [time, setTime] = useState(cfg?.time ?? "03:00");
-  const [day, setDay] = useState(String(cfg?.day ?? 0));
-  const [keep, setKeep] = useState(String(cfg?.keep ?? 7));
   const [pending, setPending] = useState<Action | null>(null);
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Follow what the server says until the household starts editing.
+  // Follow what the server says until the household starts editing; a save
+  // shows what the server stored.
   const serverKey = cfg ? `${cfg.frequency}|${cfg.time}|${cfg.day}|${cfg.keep}` : "";
-  useEffect(() => {
-    if (!cfg) return;
-    setFrequency(cfg.frequency);
-    setTime(cfg.time);
-    setDay(String(cfg.day));
-    setKeep(String(cfg.keep));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverKey]);
+  const form = useDraft(serverKey, formFromKey);
+  const { frequency, time, day, keep } = form.value;
+  const edit = (patch: Partial<BackupForm>) => form.set({ ...form.value, ...patch });
 
   const dayNames = useMemo(() => {
     const f = new Intl.DateTimeFormat(intlLocale, { weekday: "long", timeZone: "UTC" });
@@ -132,6 +144,7 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
       setPending(null);
       setPin("");
       await queryClient.invalidateQueries({ queryKey: ["scheduled-backup"] });
+      if (pending === "save") form.reset();
     } catch (err) {
       console.error("scheduled-backup:", err);
       setError(t("failed"));
@@ -168,7 +181,7 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
           <p className="mb-1 text-xs font-medium" id="scheduled-backup-frequency">{t("frequencyLabel")}</p>
           <SegmentedControl
             value={frequency}
-            onValueChange={(v) => setFrequency(v as Frequency)}
+            onValueChange={(v) => edit({ frequency: v as Frequency })}
             aria-labelledby="scheduled-backup-frequency"
             className="w-full"
             disabled={fromServer}
@@ -183,7 +196,7 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
             {frequency === "weekly" && (
               <div>
                 <Label htmlFor="scheduled-backup-day" className="mb-1 block text-xs">{t("dayLabel")}</Label>
-                <Select value={day} onValueChange={setDay} disabled={fromServer}>
+                <Select value={day} onValueChange={(v) => edit({ day: v })} disabled={fromServer}>
                   <SelectTrigger id="scheduled-backup-day" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
@@ -197,7 +210,7 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
             )}
             <div>
               <Label htmlFor="scheduled-backup-time" className="mb-1 block text-xs">{t("timeLabel", { zone: status.timeZone })}</Label>
-              <Input id="scheduled-backup-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+              <Input id="scheduled-backup-time" type="time" value={time} onChange={(e) => edit({ time: e.target.value })} />
             </div>
             <div>
               <Label htmlFor="scheduled-backup-keep" className="mb-1 block text-xs">{t("keepLabel")}</Label>
@@ -208,7 +221,7 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
                 min={1}
                 max={365}
                 value={keep}
-                onChange={(e) => setKeep(e.target.value.replace(/\D/g, ""))}
+                onChange={(e) => edit({ keep: e.target.value.replace(/\D/g, "") })}
               />
             </div>
           </div>

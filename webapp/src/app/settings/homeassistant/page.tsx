@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -105,13 +105,6 @@ function HomeAssistantSettingsContent() {
   // reconnect — distinct from HA being unreachable.
   const { data: connectionState } = useHomeAssistantConnectionCheck(isConnected);
   const needsReauth = isConnected && connectionState === "unauthorized";
-
-  // Prefill the URL when reconnecting so the user only re-pastes the token.
-  useEffect(() => {
-    if (needsReauth && settings?.url && !url) {
-      setUrl(settings.url);
-    }
-  }, [needsReauth, settings?.url, url]);
 
   // Show loading state
   if (loadingSettings || loadingDashboards) {
@@ -296,7 +289,13 @@ function HomeAssistantSettingsContent() {
               ? [{ label: t("versionLabel"), value: String(config.config.version) }]
               : []),
           ]}
-          onConnect={() => setConnectDialogOpen(true)}
+          onConnect={() => {
+            // Reconnecting: the saved URL is filled in once, as the dialog
+            // opens, so only the token needs pasting again. Filled in from an
+            // effect, it came straight back whenever the field was emptied.
+            if (needsReauth && settings?.url && !url) setUrl(settings.url);
+            setConnectDialogOpen(true);
+          }}
           onDisconnect={isConnected && !needsReauth ? handleDisconnect : undefined}
           connectLabel={t("connectButton")}
           disconnectLabel={t("disconnectButton")}

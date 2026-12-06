@@ -116,7 +116,9 @@ test.describe("the videos list, wired", () => {
 
   test("Settings → Videos manages the one list, through the same parser and key", () => {
     const page = read(join(SRC, "app", "settings", "videos", "page.tsx"));
-    expect(page).toContain("parseVideoSites(saved)");
+    // The saved list becomes the draft through the same parser (useDraft).
+    expect(page).toContain("useDraft(saved,");
+    expect(page).toContain("parseVideoSites(stored)");
     expect(page).toContain("parseVideoSites(list)");
     expect(page).toContain("SETTINGS_KEYS.videosServices");
     expect(page).toContain('data-setting="services"');

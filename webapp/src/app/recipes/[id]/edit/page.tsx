@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -76,43 +76,41 @@ export default function EditRecipePage() {
   ]);
   const [instructions, setInstructions] = useState<string[]>([""]);
   const [tags, setTags] = useState<string[]>([]);
-  const [initialized, setInitialized] = useState(false);
+  // The recipe the form was filled from. Filled once per recipe, during
+  // render: a refetch (a window focus) leaves what is being typed alone, and
+  // opening another recipe's edit page fills the form with that one.
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  if (recipe && recipe.id !== loadedId) {
+    setLoadedId(recipe.id);
+    setTitle(recipe.title || "");
+    setDescription(recipe.description || "");
+    setImageUrl(recipe.image_url || null);
+    setServings(String(recipe.servings || 4));
+    setPrepTime(recipe.prep_time_minutes ? String(recipe.prep_time_minutes) : "");
+    setCookTime(recipe.cook_time_minutes ? String(recipe.cook_time_minutes) : "");
+    setDifficulty((recipe.difficulty as "einfach" | "mittel" | "schwer") || "mittel");
 
-  // Initialize form with recipe data
-  useEffect(() => {
-    if (recipe && !initialized) {
-      setTitle(recipe.title || "");
-      setDescription(recipe.description || "");
-      setImageUrl(recipe.image_url || null);
-      setServings(String(recipe.servings || 4));
-      setPrepTime(recipe.prep_time_minutes ? String(recipe.prep_time_minutes) : "");
-      setCookTime(recipe.cook_time_minutes ? String(recipe.cook_time_minutes) : "");
-      setDifficulty((recipe.difficulty as "einfach" | "mittel" | "schwer") || "mittel");
-
-      // Initialize ingredients
-      if (recipe.ingredients && recipe.ingredients.length > 0) {
-        setIngredients(
-          recipe.ingredients.map((ing) => ({
-            id: ing.id,
-            name: ing.name || "",
-            quantity: ing.quantity ? String(ing.quantity) : "",
-            unit: ing.unit || "",
-            notes: ing.notes || "",
-          }))
-        );
-      }
-
-      // Initialize instructions
-      const parsedInstructions: RecipeInstruction[] = parseInstructions(recipe.instructions);
-      if (parsedInstructions.length > 0) {
-        setInstructions(parsedInstructions.map((i) => i.text));
-      }
-
-      setTags((recipe.tags ?? []).map((tag) => tag.name));
-
-      setInitialized(true);
+    // Initialize ingredients
+    if (recipe.ingredients && recipe.ingredients.length > 0) {
+      setIngredients(
+        recipe.ingredients.map((ing) => ({
+          id: ing.id,
+          name: ing.name || "",
+          quantity: ing.quantity ? String(ing.quantity) : "",
+          unit: ing.unit || "",
+          notes: ing.notes || "",
+        }))
+      );
     }
-  }, [recipe, initialized]);
+
+    // Initialize instructions
+    const parsedInstructions: RecipeInstruction[] = parseInstructions(recipe.instructions);
+    if (parsedInstructions.length > 0) {
+      setInstructions(parsedInstructions.map((i) => i.text));
+    }
+
+    setTags((recipe.tags ?? []).map((tag) => tag.name));
+  }
 
   // Handle save
   const handleSave = async () => {

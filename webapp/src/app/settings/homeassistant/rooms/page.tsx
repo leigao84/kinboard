@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { motion, AnimatePresence, Reorder } from "framer-motion";
 import { useTranslations } from "next-intl";
@@ -244,6 +244,13 @@ function RoomCard({
   );
 }
 
+/** Whether two id lists hold the same ids, in any order. */
+function sameMembers(a: readonly string[], b: readonly string[]): boolean {
+  const setA = new Set(a);
+  const setB = new Set(b);
+  return setA.size === setB.size && [...setB].every((id) => setA.has(id));
+}
+
 export default function RoomsSettingsPage() {
   const t = useTranslations("settings.homeassistantRooms");
   const roomsQuery = useRooms();
@@ -266,16 +273,10 @@ export default function RoomsSettingsPage() {
   const [orderIds, setOrderIds] = useState<string[]>(() =>
     roomsQuery.data.map((r) => r.id),
   );
-  useEffect(() => {
-    const nextIds = roomsQuery.data.map((r) => r.id);
-    const nextSet = new Set(nextIds);
-    const currentSet = new Set(orderIds);
-    const same =
-      nextSet.size === currentSet.size &&
-      [...nextSet].every((id) => currentSet.has(id));
-    if (!same) setOrderIds(nextIds);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomsQuery.data]);
+  // Resynced during render, not in an effect: the list is never drawn in the
+  // stale order first.
+  const nextIds = roomsQuery.data.map((r) => r.id);
+  if (!sameMembers(orderIds, nextIds)) setOrderIds(nextIds);
 
   const roomsById = new Map(roomsQuery.data.map((r) => [r.id, r]));
   const order = orderIds

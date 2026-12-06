@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { GripVertical, ListOrdered, Pin, RotateCcw } from "lucide-react";
@@ -43,16 +43,15 @@ export default function NavigationSettingsPage() {
 
   // Sync if upstream visibility changes (e.g., a plugin gets toggled
   // in another tab). Only resets the order when the underlying set
-  // changes — preserves an in-progress drag otherwise.
-  useEffect(() => {
-    const visibleSet = new Set(draggableItems.map((i) => i.href));
-    const currentSet = new Set(order);
-    const same =
-      visibleSet.size === currentSet.size &&
-      [...visibleSet].every((h) => currentSet.has(h));
-    if (!same) setOrder(draggableItems.map((i) => i.href));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visibleItems]);
+  // changes — preserves an in-progress drag otherwise. Done during render,
+  // so the list is never drawn in the stale order first.
+  const visibleHrefs = draggableItems.map((i) => i.href);
+  const visibleSet = new Set(visibleHrefs);
+  const currentSet = new Set(order);
+  const same =
+    visibleSet.size === currentSet.size &&
+    [...visibleSet].every((h) => currentSet.has(h));
+  if (!same) setOrder(visibleHrefs);
 
   const handleReorder = (next: string[]) => {
     setOrder(next);

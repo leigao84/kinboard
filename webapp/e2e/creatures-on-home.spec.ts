@@ -407,7 +407,7 @@ test("the mood hook and settings: one family bedtime, re-read every minute; the 
   expect(keys).toContain('creaturesOnHome: "creatures_on_home",');
   const settings = codeOnly(read("src/components/settings/creatures-home-settings.tsx"));
   expect(settings).toContain('<Card id="home" data-setting="home" className="p-4 space-y-4">');
-  expect(settings).toContain("void save(SETTINGS_KEYS.creatureBedtime, { sleep: formatClock(s), wake: formatClock(w) });");
+  expect(settings).toContain("void save(SETTINGS_KEYS.creatureBedtime, { sleep: formatClock(s), wake: formatClock(w) }).then(");
   expect(settings).toContain("onCheckedChange={(next) => void save(SETTINGS_KEYS.creaturesOnHome, next)}");
   // "Back to 20:00-06:30" saves the default times: a setting can't be saved empty.
   expect(settings).toContain("void save(SETTINGS_KEYS.creatureBedtime, { sleep: formatClock(DEFAULT_BEDTIME.sleep), wake: formatClock(DEFAULT_BEDTIME.wake) })");

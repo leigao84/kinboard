@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { PartyPopper } from "lucide-react";
@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { FestivalVisitor } from "@/components/weather-effects";
 import { FestivalSampleCards } from "@/components/festival-sample-cards";
 import { useSetting, useUpdateSetting } from "@/hooks/use-queries";
+import { useDraft } from "@/hooks/use-draft";
 import { useHolidayRegion } from "@/hooks/use-holiday-region";
 import { startFestivalPreview, stopFestivalPreview, useFestival } from "@/hooks/use-festival";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
@@ -34,8 +35,10 @@ export function FestivalSettingsCard() {
   const { data: stored } = useSetting<unknown>(SETTINGS_KEYS.festivals, DEFAULT_FESTIVAL_SETTINGS);
   const update = useUpdateSetting();
   const { region } = useHolidayRegion();
-  const [value, setValue] = useState<FestivalSettings>(() => normalizeFestivalSettings(stored));
-  useEffect(() => setValue(normalizeFestivalSettings(stored)), [stored]);
+  // Each change is saved at once; the copy shows it while the save runs, so a
+  // refetch landing meanwhile cannot flip it back.
+  const draft = useDraft(stored, normalizeFestivalSettings);
+  const value = draft.value;
   const common = useMemo(() => commonFestivals(region), [region]);
   const ticked = new Set<FestivalId>(value.chosen ?? common);
   const shown = useFestival();
@@ -44,12 +47,12 @@ export function FestivalSettingsCard() {
   useEffect(() => () => stopFestivalPreview(), []);
 
   const save = async (next: FestivalSettings) => {
-    const before = value;
-    setValue(next);
+    draft.set(next);
     try {
       await update.mutateAsync({ key: SETTINGS_KEYS.festivals, value: next });
+      draft.settle();
     } catch {
-      setValue(before);
+      draft.reset();
       toast.error(t("festivalsSaveFailed"));
     }
   };
