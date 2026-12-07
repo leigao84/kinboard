@@ -36,6 +36,11 @@ const allowlist = JSON.parse(readFileSync("scripts/quotes-allowlist.json", "utf8
   string,
   string[]
 >;
+const blocklist = JSON.parse(readFileSync("scripts/quotes-blocklist.json", "utf8")) as {
+  blocked: Record<string, string[]>;
+  notes: Record<string, string[]>;
+  exclude: Record<string, string[]>;
+};
 
 const BANK_FILES: Record<string, string> = {
   en: "src/lib/quotes/bank.json",
@@ -105,6 +110,95 @@ test("every bank is full-size, in the length window, with no repeats", () => {
       if (seen.has(key)) problems.push(`${code}[${i}]: repeat of an earlier quote`);
       seen.add(key);
     });
+  }
+  expect(problems).toEqual([]);
+});
+
+test("no bank carries a blocked word: slurs, swearing, lines about a group", () => {
+  // The blocklist is the builder's own data (scripts/quotes-blocklist.json),
+  // read here the way the allowlist is: the spec pins that none of its
+  // words reached a shipped bank, in any of the four languages.
+  const problems: string[] = [];
+  for (const code of QUOTES_BANK_LANGUAGES) {
+    const patterns = blocklist.blocked[code].map((p) => new RegExp(p, "iu"));
+    expect(patterns.length).toBeGreaterThan(10);
+    for (const [text] of loadBank(code)) {
+      for (const pat of patterns) {
+        if (pat.test(text)) problems.push(`${code}: ${pat.source} in ${JSON.stringify(text)}`);
+      }
+    }
+  }
+  expect(problems).toEqual([]);
+});
+
+test("no bank carries a non-quote shape or a line excluded by name", () => {
+  // Mirrors shape_ok in build-quotes-bank.py: source lines, editor's
+  // notes, title-only lines, bracketed-ellipsis fragments, page
+  // references, unclosed quotations, markdown or empty-parenthesis
+  // residue and lines under a few words are not quotes; the manual
+  // exclude list names the lines a word list cannot judge.
+  const problems: string[] = [];
+  const bracketEllipsis = /\[[^\]]*(\.\.\.|…)|\(\.\.\.\)|\(…\)/;
+  const pageRef = /\(p{1,2}\.\s*\d+/;
+  const titleOnly = /^《[^》]*》[。．.、，,；;！!？?\s]*$/;
+  const keyOf = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  for (const code of QUOTES_BANK_LANGUAGES) {
+    const notes = blocklist.notes[code].map((p) => new RegExp(p, "iu"));
+    const excluded = new Set(blocklist.exclude[code].map(keyOf));
+    for (const [text] of loadBank(code)) {
+      const shapes: string[] = [];
+      if (text.startsWith(":") || text.startsWith("：")) shapes.push("leading colon");
+      if (text.startsWith("#")) shapes.push("markdown heading residue");
+      if (text.includes("（）") || text.includes("()")) shapes.push("empty parentheses");
+      if (code === "zh" && (text.startsWith("—") || text.startsWith("–"))) shapes.push("leading dash");
+      const openers = "»„«\"“「『";
+      const closers = "«»“”」』\"";
+      if (text.length > 0 && openers.includes(text[0]) && ![...text.slice(1)].some((c) => closers.includes(c))) {
+        shapes.push("unclosed quotation");
+      }
+      if (bracketEllipsis.test(text)) shapes.push("bracketed ellipsis");
+      if (pageRef.test(text)) shapes.push("page reference");
+      if (titleOnly.test(text)) shapes.push("title only");
+      if (code === "zh" && (text.startsWith("《") || text.startsWith("〈")) && !/[。！？]/.test(text)) {
+        shapes.push("title line");
+      }
+      if (notes.some((pat) => pat.test(text))) shapes.push("editor's note");
+      if (code === "zh") {
+        const cjk = [...text].filter((ch) => ch >= "\u4e00" && ch <= "\u9fff").length;
+        if (cjk < 5) shapes.push("under five CJK characters");
+      } else if ((text.toLowerCase().match(/[a-zà-ÿ]+/g) ?? []).length < 3) {
+        shapes.push("under three words");
+      }
+      if (shapes.length) problems.push(`${code}: ${shapes.join(", ")}: ${JSON.stringify(text)}`);
+      if (excluded.has(keyOf(text))) problems.push(`${code}: excluded by name: ${JSON.stringify(text)}`);
+    }
+  }
+  expect(problems).toEqual([]);
+});
+
+test("no en, de or fr bank line is a Latin original", () => {
+  // Mirrors the Latin veto in language_ok (build-quotes-bank.py):
+  // short Latin originals slip a plain stopword check on shared
+  // words ("in", "et", "est"), so a line whose Latin function words
+  // outnumber its own language's stopwords is an original, not a
+  // translation.
+  const stopwords: Record<string, string[]> = {
+    en: "the of and to in is you that it he was for on are as with his they i at be this have from or one had by but not what all were we when your can said there use an each which she do how their if will".split(" "),
+    de: "der die das und ist ich nicht es von zu den mit sich des auf für im ein eine als auch an werden aus er hat dass sie nach wird bei einer um am sind noch wie einem über einen so zum haben nur oder aber vor bis mehr durch man sein war".split(" "),
+    fr: "le la les de des du un une et est il ils elle nous vous ce cette qui que dans sur pour pas plus par au aux en se son sa ses mon ma mes ton être avoir fait comme mais ou où donc alors si ne je tu on y à".split(" "),
+  };
+  const latin = new Set(
+    "est sunt erat erant fuit esse et cum per sub sine inter ante post enim autem nam atque nec ergo igitur tamen etiam iam nunc sic ita ut mihi tibi sibi nobis vobis cui cuius quem quam quo quod quae qui ille illa illud illum illo hic haec hoc eius eorum".split(" "),
+  );
+  const problems: string[] = [];
+  for (const code of ["en", "de", "fr"] as const) {
+    const own = new Set(stopwords[code]);
+    for (const [text] of loadBank(code)) {
+      const words = text.toLowerCase().match(/[a-zà-ÿ]+/g) ?? [];
+      const ownCount = words.filter((w) => own.has(w)).length;
+      const latinCount = words.filter((w) => latin.has(w)).length;
+      if (ownCount < 1 || latinCount > ownCount) problems.push(`${code}: ${JSON.stringify(text)}`);
+    }
   }
   expect(problems).toEqual([]);
 });

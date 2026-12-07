@@ -25,8 +25,23 @@ Curation (the substance of these banks — see the investigation notes):
 * Length window 10–140 characters; the attribution is the page title, split
   off the quote text; a work is attached only when the page structure states
   it plainly (a work subsection heading, or fr's {{réf}} source parameter).
+* Two further passes keep a family wall clean (both pinned by spec, their
+  data in scripts/quotes-blocklist.json): a per-language BLOCKLIST drops
+  lines carrying slurs, swearing, or lines about an ethnic or religious
+  group — the allowlist judges authors, not lines, and the right author
+  can still say the wrong thing — and a short MANUAL EXCLUDE list drops
+  specific lines a word list cannot judge. A SHAPE filter drops entries
+  that are not quotes at all: source lines (a leading ":"), editor's
+  notes ("According to…", "Compare…" and their equivalents in each
+  edition's language), 《…》-only title lines, fragments carrying a
+  bracketed ellipsis ([…], [...]), page-reference tails, unclosed
+  quotations, markdown or empty-parenthesis residue, and lines under
+  a few words.
 * A stopword language check keeps other languages' originals out of the
-  en/de/fr banks; zh additionally requires a CJK majority.
+  en/de/fr banks — with a Latin veto, since short Latin originals slip
+  the stopwords on shared words ("in", "et", "est"): a line whose Latin
+  function words outnumber its own language's stopwords is an original,
+  not a translation. zh additionally requires a CJK majority.
 * zh is packed in Simplified Chinese (OpenCC t2s over text, author and
   work) — the zh dump mixes both scripts (~48% Traditional by
   distinguishing characters) and the household reads Simplified.
@@ -126,6 +141,19 @@ STOPWORDS = {
 }
 WORD_RE = re.compile(r"[a-zà-ÿ]+")
 
+# Latin function words. The stopword check alone lets short Latin
+# originals through on shared words ("in", "et", "est" are also
+# English or French stopwords), and the classical authors' English
+# pages mix originals with translations — so a line whose Latin
+# function words outnumber its own language's stopwords is not in
+# that language at all.
+LATIN_STOPWORDS = set(
+    "est sunt erat erant fuit esse et cum per sub sine inter ante post "
+    "enim autem nam atque nec ergo igitur tamen etiam iam nunc sic ita "
+    "ut mihi tibi sibi nobis vobis cui cuius quem quam quo quod quae "
+    "qui ille illa illud illum illo hic haec hoc eius eorum".split()
+)
+
 
 def language_ok(lang, text):
     if lang == "zh":
@@ -139,7 +167,8 @@ def language_ok(lang, text):
         return False
     scores = {code: sum(1 for w in words if w in stops) for code, stops in STOPWORDS.items()}
     own = scores[lang]
-    return own >= 1 and all(own >= s for code, s in scores.items() if code != lang)
+    latin = sum(1 for w in words if w in LATIN_STOPWORDS)
+    return own >= 1 and latin <= own and all(own >= s for code, s in scores.items() if code != lang)
 
 
 def plausible(text):
@@ -148,6 +177,56 @@ def plausible(text):
     if any(junk in text for junk in ("http", "www.", "{{", "[[", "ISBN", "File:", "Image:")):
         return False
     return True
+
+
+# --------------------------------------------------------------------------
+# the wall-safety passes: blocklist, manual excludes, shape filter.
+#
+# The data lives in scripts/quotes-blocklist.json so the spec that pins
+# these passes reads the same lists the builder applies:
+#   blocked — per-language regexes; a quote whose text matches any of
+#             them is dropped (slurs, swearing, and lines about an
+#             ethnic or religious group). The zh entries carry no
+#             regex metacharacters and match as plain substrings.
+#   notes   — per-language regexes for an editor's-note opening
+#             ("According to…", "Compare…", "Selon…", 据…, …).
+#   exclude — per-language exact quote texts, matched on the packed
+#             (post-conversion) text by norm_key: the lines a word
+#             list cannot judge, dropped by name after a read-through.
+
+BRACKET_ELLIPSIS_RE = re.compile(r"\[[^\]]*(\.\.\.|…)|\(\.\.\.\)|\(…\)")
+PAGE_REF_RE = re.compile(r"\(p{1,2}\.\s*\d+")
+TITLE_ONLY_RE = re.compile(r"^《[^》]*》[。．.、，,；;！!？?\s]*$")
+QUOTE_OPENERS = set("»„«\"“「『")
+QUOTE_CLOSERS = set("«»“”」』\"")
+
+
+def shape_ok(lang, text, note_res):
+    """False for entries that are not quotes at all: source lines,
+    editor's notes, title-only lines, bracketed-ellipsis fragments,
+    page-reference tails, unclosed quotations, markdown or
+    empty-parenthesis residue, and lines under a few words."""
+    if text.startswith((":", "：")):
+        return False
+    if text.startswith("#"):
+        return False
+    if "（）" in text or "()" in text:
+        return False
+    if lang == "zh" and text.startswith(("—", "–")):
+        return False
+    if text[:1] in QUOTE_OPENERS and not any(c in text[1:] for c in QUOTE_CLOSERS):
+        return False
+    if BRACKET_ELLIPSIS_RE.search(text) or PAGE_REF_RE.search(text):
+        return False
+    if TITLE_ONLY_RE.match(text):
+        return False
+    if lang == "zh" and text[:1] in "《〈" and not re.search(r"[。！？]", text):
+        return False
+    if any(pat.search(text) for pat in note_res):
+        return False
+    if lang == "zh":
+        return sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff") >= 5
+    return len(WORD_RE.findall(text.lower())) >= 3
 
 
 # --------------------------------------------------------------------------
@@ -499,6 +578,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dump-dir", required=True, help="directory holding the four Wikiquote dumps")
     parser.add_argument("--allowlist", default=str(Path(__file__).with_name("quotes-allowlist.json")))
+    parser.add_argument("--blocklist", default=str(Path(__file__).with_name("quotes-blocklist.json")))
     parser.add_argument("--out-dir", default=str(Path(__file__).resolve().parent.parent / "src" / "lib" / "quotes"))
     args = parser.parse_args()
 
@@ -509,6 +589,13 @@ def main():
         sys.exit("opencc is required for the zh Simplified pass: pip install opencc-python-reimplemented")
 
     allowlist = json.loads(Path(args.allowlist).read_text(encoding="utf-8"))
+    blocklist = json.loads(Path(args.blocklist).read_text(encoding="utf-8"))
+    blocked_res = {lang: [re.compile(p, re.I) for p in blocklist["blocked"][lang]]
+                   for lang in ("en", "de", "fr", "zh")}
+    note_res = {lang: [re.compile(p, re.I) for p in blocklist["notes"][lang]]
+                for lang in ("en", "de", "fr", "zh")}
+    exclude_keys = {lang: {norm_key(t) for t in blocklist["exclude"][lang]}
+                    for lang in ("en", "de", "fr", "zh")}
     dump_dir = Path(args.dump_dir)
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -524,7 +611,7 @@ def main():
         pages = collect_pages(dump_path, titles)
 
         per_author, seen = {}, set()
-        stats = {"raw": 0, "language": 0, "dedupe": 0}
+        stats = {"raw": 0, "language": 0, "shape": 0, "blocked": 0, "excluded": 0, "dedupe": 0}
         for author in sorted(pages):
             for text, work in EXTRACTORS[lang](pages[author]):
                 stats["raw"] += 1
@@ -533,6 +620,15 @@ def main():
                     work = t2s.convert(work) if work else None
                 if not language_ok(lang, text):
                     stats["language"] += 1
+                    continue
+                if not shape_ok(lang, text, note_res[lang]):
+                    stats["shape"] += 1
+                    continue
+                if any(pat.search(text) for pat in blocked_res[lang]):
+                    stats["blocked"] += 1
+                    continue
+                if norm_key(text) in exclude_keys[lang]:
+                    stats["excluded"] += 1
                     continue
                 key = norm_key(text)
                 if key in seen:
@@ -569,7 +665,9 @@ def main():
         )
         with_work = sum(1 for row in bank if len(row) > 2)
         print(f"{lang}: pages {len(pages)}/{len(titles)} · extracted {stats['raw']} · "
-              f"language-cut {stats['language']} · dupes {stats['dedupe']} · "
+              f"language-cut {stats['language']} · shape-cut {stats['shape']} · "
+              f"blocked {stats['blocked']} · excluded {stats['excluded']} · "
+              f"dupes {stats['dedupe']} · "
               f"pool {pool} · bank {len(bank)} ({with_work} with work) -> {out_path.name}")
 
 

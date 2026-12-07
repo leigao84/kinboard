@@ -38,6 +38,17 @@ quote is packed only when all of these hold:
   enough for a wall — and in the bank's language (a stopword check
   keeps the original-language strays the editions keep on person
   pages out of the English, German and French banks).
+- **It passes the wall-safety passes** (`scripts/quotes-blocklist.json`):
+  a per-language blocklist drops lines carrying slurs, swearing, or
+  lines about an ethnic or religious group — the allowlist judges
+  authors, not lines, and the right author can still say the wrong
+  thing — a manual exclude list drops specific lines a word list
+  cannot judge, and a shape filter drops entries that are not quotes
+  at all (source lines, editor's notes, title-only lines,
+  bracketed-ellipsis fragments, page-reference tails, unclosed
+  quotations, markdown or empty-parenthesis residue, and lines under
+  a few words). A spec pins both passes
+  against the shipped banks.
 - **Its attribution travels separately**: the author is the page's
   title, never part of the quote text. A work is attached only when
   the page states it plainly — a work subsection's heading, the
