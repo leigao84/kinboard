@@ -23,6 +23,7 @@ import {
   screensaverOverlayOpacity,
   screensaverPanelColor,
   screensaverPanelTextColor,
+  screensaverSlotBlock,
 } from "@/types/screensaver";
 import { NewsArticleSheet } from "@/components/news-article-sheet";
 import { Cake, Calendar, Newspaper, X, ExternalLink, BookOpen, Clock, Pin } from "lucide-react";
@@ -199,19 +200,26 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   const pinnedNoteSticky = pinnedNote ? noteStyle(dress) === "sticky" : false;
   const pinnedNotePaper = pinnedNote ? notePaperColor(dress) : NOTE_PAPER_COLOR;
   const hasPinnedNote = pinnedNote !== null;
+  // The block under the news (Settings -> Screensaver; the read rule,
+  // including the pre-picker fallback to the old trivia switch, is
+  // screensaverBlock in types/screensaver.ts). The slot count below
+  // is also the mixture's metronome: a family that picked "both" gets
+  // the two blocks dealt out over the same slots the note counts on,
+  // so the count runs for the mixture even with no note pinned.
+  const block = screensaverBlock(screensaverSettings);
   const [noteSlot, setNoteSlot] = useState(0);
-  // The count starts over with the note, the night and the pace.
-  const slotKey = `${hasPinnedNote}:${nightNow}:${photoRotationInterval}`;
+  // The count starts over with the note, the night, the pace and the pick.
+  const slotKey = `${hasPinnedNote}:${nightNow}:${photoRotationInterval}:${block}`;
   const [slotsFor, setSlotsFor] = useState(slotKey);
   if (slotKey !== slotsFor) {
     setSlotsFor(slotKey);
     setNoteSlot(0);
   }
   useEffect(() => {
-    if (!hasPinnedNote || nightNow) return;
+    if ((!hasPinnedNote && block !== "both") || nightNow) return;
     const timer = setInterval(() => setNoteSlot((n) => n + 1), Math.max(5, photoRotationInterval) * 1000);
     return () => clearInterval(timer);
-  }, [hasPinnedNote, nightNow, photoRotationInterval]);
+  }, [hasPinnedNote, block, nightNow, photoRotationInterval]);
   const noteTurn = hasPinnedNote && isNoteTurn(noteSlot);
   // The screen's own shape, which decides whether a photo is cropped or
   // letterboxed. Tiedenwerk runs on portrait wall panels as well as landscape
@@ -230,19 +238,19 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   }, []);
   const [selectedNews, setSelectedNews] = useState<NewsItem | null>(null);
   // A designed layout's news widget opens the same modal as the built-in news column.
-  const designedActions = useMemo(() => ({ onSelectNews: setSelectedNews }), []);
+  const designedActions = useMemo(() => ({ onSelectNews: setSelectedNews }), [setSelectedNews]);
   const [readerOpen, setReaderOpen] = useState(false);
   const [modalLastInteraction, setModalLastInteraction] = useState<number>(0);
 
   const showForecast = screensaverSettings.showForecast ?? false;
   const showLessons = screensaverSettings.showLessons ?? false;
-  // The block under the news is one choice — trivia or quotes, never
-  // both (Settings -> Screensaver; the read rule, including the
-  // pre-picker fallback to the old trivia switch, is screensaverBlock
-  // in types/screensaver.ts).
-  const block = screensaverBlock(screensaverSettings);
-  const showTrivia = block === "trivia";
-  const showQuotes = block === "quotes";
+  // The block this slot shows: the pick itself, or — under "both" —
+  // the slot's deal (screensaverSlotBlock in types/screensaver.ts).
+  // On its turns the note takes the dealt block's place, as it takes
+  // a single pick's.
+  const slotBlock = screensaverSlotBlock(block, noteSlot);
+  const showTrivia = slotBlock === "trivia";
+  const showQuotes = slotBlock === "quotes";
   // The photo-information line under the photo — a sentence ("Photo
   // taken on 2025/03/14 in Paris, France") and the photo's own caption
   // after it: on unless the family switched it off. The Unsplash credit

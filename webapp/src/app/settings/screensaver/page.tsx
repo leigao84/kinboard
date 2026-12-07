@@ -151,17 +151,18 @@ export default function ScreensaverSettingsPage() {
     });
   };
 
-  // The block under the news is one choice — trivia, quotes or
-  // neither — stored as saverBlock and read back by screensaverBlock
-  // (types/screensaver.ts). showTrivia is written alongside it, so a
-  // build from before the picker still shows the trivia a family
-  // picked here; the quotes block has no older build to stay
-  // compatible with.
+  // The block under the news is one choice — trivia, quotes, the two
+  // in turn ("both"), or neither — stored as saverBlock and read back
+  // by screensaverBlock (types/screensaver.ts). showTrivia is written
+  // alongside it, so a build from before the picker still shows the
+  // trivia a family picked here — under "both" that older build shows
+  // the trivia half of the mixture; the quotes block has no older
+  // build to stay compatible with.
   const handleBlockChange = (value: string) => {
-    const block: ScreensaverBlock = value === "quotes" || value === "none" ? value : "trivia";
+    const block: ScreensaverBlock = value === "quotes" || value === "both" || value === "none" ? value : "trivia";
     updateSettings.mutate({
       key: "screensaver",
-      value: { ...settings, saverBlock: block, showTrivia: block === "trivia" },
+      value: { ...settings, saverBlock: block, showTrivia: block === "trivia" || block === "both" },
     });
   };
 
@@ -258,6 +259,7 @@ export default function ScreensaverSettingsPage() {
               <SelectContent>
                 <SelectItem value="trivia">{t("blockTrivia")}</SelectItem>
                 <SelectItem value="quotes">{t("blockQuotes")}</SelectItem>
+                <SelectItem value="both">{t("blockBoth")}</SelectItem>
                 <SelectItem value="none">{t("blockNone")}</SelectItem>
               </SelectContent>
             </Select>
