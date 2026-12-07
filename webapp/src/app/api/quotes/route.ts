@@ -15,12 +15,13 @@ export const dynamic = "force-dynamic";
 
 /**
  * A random handful of famous quotes for the screensaver's quotes card,
- * from the bank for the family's quotes language: the choice in
- * Settings -> Screensaver when the family made one, else the language
- * this request is being read in, else English (the one rule is
- * resolveQuotesBankLanguages in lib/quotes/banks.ts). On the Mix
- * choice the handful is dealt across all four banks, consecutive
- * quotes in different languages. The banks are baked into the app
+ * from the banks for the family's quotes languages: the languages
+ * ticked in Settings -> Screensaver when the family ticked any, else
+ * the language this request is being read in, else English (the one
+ * rule is resolveQuotesBankLanguages in lib/quotes/banks.ts). With
+ * several languages ticked the handful is dealt across those banks,
+ * consecutive quotes in different languages. The banks are baked
+ * into the app
  * (sources, licences and the curation in lib/quotes/NOTICE.md), so
  * this works with no internet and never touches an outside service.
  * Each quote travels as its text and its author, with the work it
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
     request.cookies.get(LOCALE_COOKIE)?.value,
     request.headers.get("accept-language"),
   );
-  const languages = resolveQuotesBankLanguages(settings?.quotesLanguage, locale);
+  const languages = resolveQuotesBankLanguages(settings, locale);
   const banks = await Promise.all(
     languages.map(async (language) => ({
       language,

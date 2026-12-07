@@ -4,9 +4,8 @@ import {
   DEFAULT_QUOTES_BANK_LANGUAGE,
   QUOTES_BANK_LANGUAGES,
   isQuotesBankLanguage,
-  parseQuotesLanguageSetting,
+  parseQuotesLanguagesSelection,
   quotesBankSource,
-  resolveQuotesBankLanguage,
   resolveQuotesBankLanguages,
   sampleQuotesAcrossBanks,
   type QuotesBank,
@@ -19,12 +18,12 @@ import { screensaverBlock, screensaverSlotBlock } from "../src/types/screensaver
  * (lib/quotes/banks.ts, mirroring the trivia banks), Settings ->
  * Screensaver picks the block — trivia, quotes, the two in turn, or
  * neither — and each block keeps its own language choice; the quotes
- * language can itself be a mix of all four banks. These specs pin
- * the registry, the banks' integrity and curation, the stored
- * values' parsing, the block choice (including the pre-picker
- * fallback), the block mixture's deal and the language mix's deal,
- * and guard the wiring in the route, the card, the saver, the
- * settings page and the settings search.
+ * languages are a multiselect, several ticked languages dealt in
+ * turn. These specs pin the registry, the banks' integrity and
+ * curation, the stored values' parsing, the block choice (including
+ * the pre-picker fallback), the block mixture's deal and the
+ * language selection's deal, and guard the wiring in the route, the
+ * card, the saver, the settings page and the settings search.
  */
 
 const route = readFileSync("src/app/api/quotes/route.ts", "utf8");
@@ -137,42 +136,55 @@ test("the zh bank is Simplified: no Traditional-only characters survive", () => 
   }
 });
 
-test("a stored quotes language reads strictly: a bank's code or auto", () => {
-  expect(parseQuotesLanguageSetting(undefined)).toBe("auto");
-  expect(parseQuotesLanguageSetting(null)).toBe("auto");
-  expect(parseQuotesLanguageSetting("auto")).toBe("auto");
-  expect(parseQuotesLanguageSetting("mix")).toBe("mix");
-  expect(parseQuotesLanguageSetting("MIX")).toBe("auto");
-  expect(parseQuotesLanguageSetting("de")).toBe("de");
-  expect(parseQuotesLanguageSetting("zh")).toBe("zh");
-  expect(parseQuotesLanguageSetting("es")).toBe("auto");
-  expect(parseQuotesLanguageSetting("DE")).toBe("auto");
-  expect(parseQuotesLanguageSetting("")).toBe("auto");
-  expect(parseQuotesLanguageSetting(42)).toBe("auto");
+test("the quotes selection: a stored array wins, read strictly", () => {
+  // No stored selection at all reads as no ticks — Automatic.
+  expect(parseQuotesLanguagesSelection(undefined)).toEqual([]);
+  expect(parseQuotesLanguagesSelection(null)).toEqual([]);
+  expect(parseQuotesLanguagesSelection({})).toEqual([]);
+  // Ticks come back in registry order, however they were stored...
+  expect(parseQuotesLanguagesSelection({ quotesLanguages: ["zh", "en"] })).toEqual(["en", "zh"]);
+  expect(parseQuotesLanguagesSelection({ quotesLanguages: ["de"] })).toEqual(["de"]);
+  // ...with repeats and codes the app ships no bank for dropped.
+  expect(parseQuotesLanguagesSelection({ quotesLanguages: ["en", "en", "es", 42, null] })).toEqual(["en"]);
+  expect(parseQuotesLanguagesSelection({ quotesLanguages: ["es"] })).toEqual([]);
+  // An empty array is how Settings writes no ticks: it wins over a
+  // stale single choice stored beside it, as a non-empty one does.
+  expect(parseQuotesLanguagesSelection({ quotesLanguages: [], quotesLanguage: "de" })).toEqual([]);
+  expect(parseQuotesLanguagesSelection({ quotesLanguages: ["fr"], quotesLanguage: "de" })).toEqual(["fr"]);
+  // A value that is not an array does not count as a selection.
+  expect(parseQuotesLanguagesSelection({ quotesLanguages: "de" })).toEqual([]);
 });
 
-test("resolution: an explicit choice beats the board's language", () => {
-  expect(resolveQuotesBankLanguage("zh", "en")).toBe("zh");
-  expect(resolveQuotesBankLanguage("en", "fr")).toBe("en");
+test("the quotes selection: the pre-multiselect choice still reads", () => {
+  // One stored code is that one language ticked.
+  expect(parseQuotesLanguagesSelection({ quotesLanguage: "de" })).toEqual(["de"]);
+  expect(parseQuotesLanguagesSelection({ quotesLanguage: "zh" })).toEqual(["zh"]);
+  // "mix" — the choice offered only briefly — is every bank ticked.
+  expect(parseQuotesLanguagesSelection({ quotesLanguage: "mix" })).toEqual(["en", "de", "fr", "zh"]);
+  // "auto" and anything unrecognised are no ticks.
+  expect(parseQuotesLanguagesSelection({ quotesLanguage: "auto" })).toEqual([]);
+  expect(parseQuotesLanguagesSelection({ quotesLanguage: "MIX" })).toEqual([]);
+  expect(parseQuotesLanguagesSelection({ quotesLanguage: "es" })).toEqual([]);
+  expect(parseQuotesLanguagesSelection({ quotesLanguage: 42 })).toEqual([]);
 });
 
-test("resolution: automatic follows the board's language to its bank", () => {
+test("resolution: ticked languages win over the board's language", () => {
+  expect(resolveQuotesBankLanguages({ quotesLanguages: ["zh"] }, "en")).toEqual(["zh"]);
+  expect(resolveQuotesBankLanguages({ quotesLanguages: ["en", "zh"] }, "de")).toEqual(["en", "zh"]);
+  expect(resolveQuotesBankLanguages({ quotesLanguage: "de" }, "en")).toEqual(["de"]);
+  expect(resolveQuotesBankLanguages({ quotesLanguage: "mix" }, "en")).toEqual(["en", "de", "fr", "zh"]);
+});
+
+test("resolution: no ticks follows the board's language to its bank", () => {
   // Every language the app speaks has a quotes bank — German and
   // Chinese included, unlike the trivia banks.
-  expect(resolveQuotesBankLanguage("auto", "de")).toBe("de");
-  expect(resolveQuotesBankLanguage("auto", "zh")).toBe("zh");
-  expect(resolveQuotesBankLanguage(undefined, "fr")).toBe("fr");
+  expect(resolveQuotesBankLanguages({}, "de")).toEqual(["de"]);
+  expect(resolveQuotesBankLanguages({}, "zh")).toEqual(["zh"]);
+  expect(resolveQuotesBankLanguages(undefined, "fr")).toEqual(["fr"]);
+  expect(resolveQuotesBankLanguages({ quotesLanguages: [] }, "de")).toEqual(["de"]);
   // A regional tag still finds its language's bank.
-  expect(resolveQuotesBankLanguage("auto", "zh-Hans")).toBe("zh");
-  expect(resolveQuotesBankLanguage("auto", "en-GB")).toBe("en");
-});
-
-test("resolution: 'mix' names every bank; a single choice names its one", () => {
-  expect(resolveQuotesBankLanguages("mix", "en")).toEqual(["en", "de", "fr", "zh"]);
-  expect(resolveQuotesBankLanguages("mix", null)).toEqual(["en", "de", "fr", "zh"]);
-  expect(resolveQuotesBankLanguages("de", "en")).toEqual(["de"]);
-  expect(resolveQuotesBankLanguages("auto", "fr")).toEqual(["fr"]);
-  expect(resolveQuotesBankLanguages(undefined, "es")).toEqual(["en"]);
+  expect(resolveQuotesBankLanguages({}, "zh-Hans")).toEqual(["zh"]);
+  expect(resolveQuotesBankLanguages({}, "en-GB")).toEqual(["en"]);
 });
 
 test("a mixed batch is dealt across the banks, each quote carrying its bank's source", () => {
@@ -202,12 +214,36 @@ test("a mixed batch is dealt across the banks, each quote carrying its bank's so
   expect(new Set(single.map((item) => item.source.url))).toEqual(new Set(["de.wikiquote.org"]));
 });
 
+test("a batch over a ticked subset deals only those banks, in turn", () => {
+  const fake = (
+    code: QuotesBankLanguage,
+    n: number,
+  ): { language: QuotesBankLanguage; quotes: QuotesBank["quotes"] } => ({
+    language: code,
+    quotes: Array.from({ length: n }, (_, i) => [`${code} quote ${i}`, `${code} author`] as [string, string]),
+  });
+  // English and Chinese ticked: the batch draws on those two only...
+  const batch = sampleQuotesAcrossBanks([fake("en", 50), fake("zh", 50)], 10);
+  expect(batch).toHaveLength(10);
+  expect(new Set(batch.map((item) => item.source.url))).toEqual(
+    new Set(["en.wikiquote.org", "zh.wikiquote.org"]),
+  );
+  // ...dealt in turn, so neighbours never share a language...
+  for (let i = 1; i < batch.length; i++) {
+    expect(batch[i].source.url).not.toBe(batch[i - 1].source.url);
+  }
+  // ...and each quote's source is its own bank's.
+  for (const item of batch) {
+    expect(item.source.url).toBe(`${item.q.split(" ")[0]}.wikiquote.org`);
+  }
+});
+
 test("resolution: a language with no bank falls back to English", () => {
-  expect(resolveQuotesBankLanguage("auto", "es")).toBe("en");
-  expect(resolveQuotesBankLanguage("auto", null)).toBe("en");
-  expect(resolveQuotesBankLanguage("auto", undefined)).toBe("en");
-  expect(resolveQuotesBankLanguage("klingon", "de")).toBe("de");
-  expect(resolveQuotesBankLanguage("klingon", "es")).toBe("en");
+  expect(resolveQuotesBankLanguages({}, "es")).toEqual(["en"]);
+  expect(resolveQuotesBankLanguages({}, null)).toEqual(["en"]);
+  expect(resolveQuotesBankLanguages(undefined, undefined)).toEqual(["en"]);
+  expect(resolveQuotesBankLanguages({ quotesLanguage: "klingon" }, "de")).toEqual(["de"]);
+  expect(resolveQuotesBankLanguages({ quotesLanguage: "klingon" }, "es")).toEqual(["en"]);
 });
 
 test("the block choice: a stored saverBlock wins, trivia switch and all", () => {
@@ -249,7 +285,7 @@ test("the API route resolves the family's banks and deals the batch", () => {
   expect(route).toContain("auth.session.familyId");
   expect(route).toContain("SETTINGS_KEYS.screensaver");
   expect(route).toContain("negotiateLocale(");
-  expect(route).toContain("resolveQuotesBankLanguages(settings?.quotesLanguage, locale)");
+  expect(route).toContain("resolveQuotesBankLanguages(settings, locale)");
   expect(route).toContain("loadQuotesBank(language)");
   // The batch is dealt across the resolved banks; each quote's own
   // source travels with it (the sampler attaches it), for the credit.
@@ -286,6 +322,7 @@ test("the saver shows the slot's block, in the trivia block's slot", () => {
 test("the choice lives on the Screensaver settings, with both language pickers", () => {
   expect(screensaverTypes).toContain("saverBlock?: string");
   expect(screensaverTypes).toContain("quotesLanguage?: string");
+  expect(screensaverTypes).toContain("quotesLanguages?: string[]");
   // One picker for the block, writing saverBlock and the legacy switch together.
   expect(settingsPage).toContain('data-setting="block"');
   expect(settingsPage).toContain('data-testid="screensaver-block"');
@@ -299,12 +336,21 @@ test("the choice lives on the Screensaver settings, with both language pickers",
   expect(settingsPage).toContain('t("blockAlternate")');
   // Each block keeps its own language picker, from its own registry.
   expect(settingsPage).toContain('data-setting="quotes-language"');
-  expect(settingsPage).toContain("parseQuotesLanguageSetting(settings.quotesLanguage)");
-  expect(settingsPage).toContain("quotesLanguage: value");
-  // The quotes picker also offers the mix, stored as its own value.
-  expect(settingsPage).toContain('value="mix"');
-  expect(settingsPage).toContain('t("quotesLanguageMix")');
   expect(settingsPage).toContain("QUOTES_BANK_LANGUAGES.map");
+  // The quotes languages are a multiselect: one checkbox per bank,
+  // the selection read strictly and stored as the ticked codes, with
+  // the pre-multiselect single choice written beside them (its code
+  // for one tick, "mix" for several, "auto" for none).
+  expect(settingsPage).toContain("parseQuotesLanguagesSelection(settings)");
+  expect(settingsPage).toContain("quotesLanguages: next");
+  expect(settingsPage).toContain('quotesLanguage: next.length === 1 ? next[0] : next.length > 1 ? "mix" : "auto"');
+  expect(settingsPage).toContain('data-testid="screensaver-quotes-languages"');
+  expect(settingsPage).toContain("screensaver-quotes-language-${code}");
+  // No ticks is Automatic, and the hint under the group says so; the
+  // old single-choice Select and its Mix item are gone.
+  expect(settingsPage).toContain('t("quotesLanguageHint")');
+  expect(settingsPage).not.toContain('value="mix"');
+  expect(settingsPage).not.toContain("quotesLanguageMix");
   // Settings search finds both new rows by their own anchors.
   expect(searchRegistry).toContain('anchor: "block"');
   expect(searchRegistry).toContain("settings.screensaver.blockLabel");
@@ -328,8 +374,7 @@ test("the picker and the card are labelled in every language the app ships", () 
       "blockNone",
       "quotesLanguageLabel",
       "quotesLanguageDescription",
-      "quotesLanguageAuto",
-      "quotesLanguageMix",
+      "quotesLanguageHint",
     ]) {
       expect(ss[key].length).toBeGreaterThan(0);
     }

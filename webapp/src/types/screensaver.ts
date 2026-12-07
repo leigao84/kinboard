@@ -66,12 +66,19 @@ export interface ScreensaverSettings {
   // also writes showTrivia alongside, so a build from before the
   // picker still shows the trivia a family picked with it.
   saverBlock?: string;
-  // The famous quotes' language (Settings -> Screensaver, beside the
-  // block picker): "auto", "mix" or the code of a bank the app ships
-  // — the registry and the rule that reads this are
-  // lib/quotes/banks.ts. Absent means auto: the bank follows the
-  // board's language; "mix" deals a batch out across every bank in
-  // turn. Every language the app speaks has a quotes bank.
+  // The famous quotes' languages (Settings -> Screensaver, beside
+  // the block picker): the bank codes the family ticked, read
+  // strictly by parseQuotesLanguagesSelection in lib/quotes/banks.ts.
+  // No ticks — absent or empty — is Automatic: the quotes follow the
+  // board's language; several ticks deal the quotes out across those
+  // banks in turn. Every language the app speaks has a quotes bank.
+  quotesLanguages?: string[];
+  // The quotes language as the setting stored it before the
+  // multiselect — "auto", "mix" or one bank's code — and still
+  // written beside quotesLanguages (the code for one tick, "mix" for
+  // several, "auto" for none), so a build from before the multiselect
+  // shows roughly what the family picked. The reader falls back to
+  // it when no quotesLanguages array is stored.
   quotesLanguage?: string;
   // The line of facts under a screensaver photo — the day it was
   // taken, the place, its caption — for the sources that know them.

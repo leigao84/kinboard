@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
 import {
   Select,
@@ -42,7 +43,11 @@ import Link from "next/link";
 import { useCreatureBedtime } from "@/hooks/use-creature-mood";
 import { formatClock } from "@/lib/creature-mood";
 import { TRIVIA_BANK_LANGUAGES, parseTriviaLanguageSetting } from "@/lib/trivia/banks";
-import { QUOTES_BANK_LANGUAGES, parseQuotesLanguageSetting } from "@/lib/quotes/banks";
+import {
+  QUOTES_BANK_LANGUAGES,
+  parseQuotesLanguagesSelection,
+  type QuotesBankLanguage,
+} from "@/lib/quotes/banks";
 import { localeEntry } from "@/i18n/locales";
 import { ScreensaverLayoutNote } from "@/components/layouts/screensaver-layout-note";
 import { SCREENSAVER_PREVIEW_EVENT } from "@/lib/screensaver-gate";
@@ -166,13 +171,26 @@ export default function ScreensaverSettingsPage() {
     });
   };
 
-  // The famous quotes' language, the trivia language's twin: "auto"
-  // or a bank's code, stored as picked — lib/quotes/banks.ts reads it
-  // back strictly, and its choices come from that registry too.
-  const handleQuotesLanguageChange = (value: string) => {
+  // The famous quotes' languages: one checkbox per bank, none
+  // ticked meaning Automatic. The ticked codes are stored in
+  // registry order as quotesLanguages, and the single choice the
+  // setting was before the multiselect is written beside them — the
+  // code for one tick, "mix" for several, "auto" for none — so a
+  // build from before the multiselect shows roughly what the family
+  // picked here. lib/quotes/banks.ts reads the selection back
+  // strictly, and the choices come from that registry too.
+  const quotesLanguagesPicked = parseQuotesLanguagesSelection(settings);
+  const handleQuotesLanguageToggle = (code: QuotesBankLanguage) => {
+    const next = quotesLanguagesPicked.includes(code)
+      ? quotesLanguagesPicked.filter((other) => other !== code)
+      : QUOTES_BANK_LANGUAGES.filter((bank) => bank === code || quotesLanguagesPicked.includes(bank));
     updateSettings.mutate({
       key: "screensaver",
-      value: { ...settings, quotesLanguage: value },
+      value: {
+        ...settings,
+        quotesLanguages: next,
+        quotesLanguage: next.length === 1 ? next[0] : next.length > 1 ? "mix" : "auto",
+      },
     });
   };
 
@@ -285,27 +303,26 @@ export default function ScreensaverSettingsPage() {
               </SelectContent>
             </Select>
           </div>
-          <div id="quotes-language" data-setting="quotes-language" className="flex items-center justify-between gap-4">
+          <div id="quotes-language" data-setting="quotes-language" className="flex flex-col gap-2">
             <div>
-              <Label htmlFor="screensaver-quotes-language">{t("quotesLanguageLabel")}</Label>
+              <Label>{t("quotesLanguageLabel")}</Label>
               <p className="text-xs text-muted-foreground">{t("quotesLanguageDescription")}</p>
             </div>
-            <Select
-              value={parseQuotesLanguageSetting(settings.quotesLanguage)}
-              onValueChange={handleQuotesLanguageChange}
-              disabled={updateSettings.isPending}
-            >
-              <SelectTrigger id="screensaver-quotes-language" className="w-44" data-testid="screensaver-quotes-language">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="auto">{t("quotesLanguageAuto")}</SelectItem>
-                <SelectItem value="mix">{t("quotesLanguageMix")}</SelectItem>
-                {QUOTES_BANK_LANGUAGES.map((code) => (
-                  <SelectItem key={code} value={code}>{localeEntry(code)?.native ?? code}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex flex-wrap gap-x-5 gap-y-2" data-testid="screensaver-quotes-languages">
+              {QUOTES_BANK_LANGUAGES.map((code) => (
+                <div key={code} className="flex items-center gap-2">
+                  <Checkbox
+                    id={`screensaver-quotes-language-${code}`}
+                    data-testid={`screensaver-quotes-language-${code}`}
+                    checked={quotesLanguagesPicked.includes(code)}
+                    onCheckedChange={() => handleQuotesLanguageToggle(code)}
+                    disabled={updateSettings.isPending}
+                  />
+                  <Label htmlFor={`screensaver-quotes-language-${code}`}>{localeEntry(code)?.native ?? code}</Label>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">{t("quotesLanguageHint")}</p>
           </div>
           <div id="weather-effects" data-setting="weather-effects" className="flex items-center justify-between gap-4">
             <div>

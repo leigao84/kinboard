@@ -99,52 +99,57 @@ export function loadQuotesBank(language: QuotesBankLanguage): Promise<QuotesBank
   return bank;
 }
 
-/** The family's quotes-language choice as Settings stores it. */
-export type QuotesLanguageSetting = "auto" | "mix" | QuotesBankLanguage;
+/**
+ * The family's quotes-language selection as Settings stores it: the
+ * bank codes ticked beside the block picker, in `quotesLanguages` on
+ * the screensaver settings. The interface is the two stored fields
+ * the reader understands, nothing more.
+ */
+export interface QuotesLanguagesSource {
+  quotesLanguages?: unknown;
+  quotesLanguage?: unknown;
+}
 
 /**
- * A stored quotes-language value, read strictly: "auto", "mix", or
- * the code of a bank the app ships. Anything else — absent, a
- * language whose bank has since gone, a value from before this
- * setting existed — reads as "auto", so a stale value can never
+ * The ticked banks, read strictly, in registry order. A stored
+ * `quotesLanguages` array wins outright — even an empty one, which is
+ * how Settings writes no ticks — and anything in it that is not the
+ * code of a bank the app ships is dropped. Without an array, the
+ * single choice the setting was before the multiselect decides: a
+ * bank's code is that one bank ticked, "mix" — a choice offered only
+ * briefly — is every bank ticked, and anything else is no ticks. No
+ * ticks is Automatic. So a stale or hand-edited value can never
  * strand a family on a bank that isn't there.
  */
-export function parseQuotesLanguageSetting(value: unknown): QuotesLanguageSetting {
-  if (value === "auto" || value === "mix") return value;
-  return isQuotesBankLanguage(value) ? value : "auto";
+export function parseQuotesLanguagesSelection(
+  source: QuotesLanguagesSource | null | undefined,
+): QuotesBankLanguage[] {
+  if (Array.isArray(source?.quotesLanguages)) {
+    const ticked = new Set(source.quotesLanguages.filter(isQuotesBankLanguage));
+    return QUOTES_BANK_LANGUAGES.filter((code) => ticked.has(code));
+  }
+  if (source?.quotesLanguage === "mix") return [...QUOTES_BANK_LANGUAGES];
+  return isQuotesBankLanguage(source?.quotesLanguage) ? [source.quotesLanguage] : [];
 }
 
 /**
- * The one resolution rule: an explicit choice in Settings wins; on
- * Automatic the bank follows the request's negotiated locale (the
- * board's language); a language with no bank gets the English one.
- * Every language the app speaks has a quotes bank, so the fallback is
- * for locales the app doesn't speak at all.
- */
-export function resolveQuotesBankLanguage(
-  setting: unknown,
-  negotiatedLocale: string | null | undefined,
-): QuotesBankLanguage {
-  const parsed = parseQuotesLanguageSetting(setting);
-  if (parsed !== "auto" && parsed !== "mix") return parsed;
-  const base = (negotiatedLocale ?? "").toLowerCase().split(/[-_]/)[0];
-  return isQuotesBankLanguage(base) ? base : DEFAULT_QUOTES_BANK_LANGUAGE;
-}
-
-/**
- * The banks a batch is drawn from: the one resolved bank, or — on
- * "mix" — every bank there is, in registry order. The mix is a
- * sampling choice, not a bank of its own, so it is settled here and
- * nowhere else; the card still shows one bank's quote at a time and
- * credits that bank (sampleQuotesAcrossBanks keeps each quote's
- * source with it).
+ * The banks a batch is drawn from: the ticked ones, in registry
+ * order; with none ticked, the one bank for the request's negotiated
+ * locale (the board's language), with English for a language that
+ * has no bank. Every language the app speaks has a quotes bank, so
+ * the fallback is for locales the app doesn't speak at all. With
+ * more than one bank the batch is dealt across them
+ * (sampleQuotesAcrossBanks), and the card still shows one bank's
+ * quote at a time and credits that bank.
  */
 export function resolveQuotesBankLanguages(
-  setting: unknown,
+  source: QuotesLanguagesSource | null | undefined,
   negotiatedLocale: string | null | undefined,
 ): QuotesBankLanguage[] {
-  if (parseQuotesLanguageSetting(setting) === "mix") return [...QUOTES_BANK_LANGUAGES];
-  return [resolveQuotesBankLanguage(setting, negotiatedLocale)];
+  const ticked = parseQuotesLanguagesSelection(source);
+  if (ticked.length > 0) return ticked;
+  const base = (negotiatedLocale ?? "").toLowerCase().split(/[-_]/)[0];
+  return [isQuotesBankLanguage(base) ? base : DEFAULT_QUOTES_BANK_LANGUAGE];
 }
 
 /** A quote sampled for the card, with the source of the bank it came from. */
