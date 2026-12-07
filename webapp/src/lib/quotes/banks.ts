@@ -100,17 +100,17 @@ export function loadQuotesBank(language: QuotesBankLanguage): Promise<QuotesBank
 }
 
 /** The family's quotes-language choice as Settings stores it. */
-export type QuotesLanguageSetting = "auto" | QuotesBankLanguage;
+export type QuotesLanguageSetting = "auto" | "mix" | QuotesBankLanguage;
 
 /**
- * A stored quotes-language value, read strictly: "auto", or the code
- * of a bank the app ships. Anything else — absent, a language whose
- * bank has since gone, a value from before this setting existed —
- * reads as "auto", so a stale value can never strand a family on a
- * bank that isn't there.
+ * A stored quotes-language value, read strictly: "auto", "mix", or
+ * the code of a bank the app ships. Anything else — absent, a
+ * language whose bank has since gone, a value from before this
+ * setting existed — reads as "auto", so a stale value can never
+ * strand a family on a bank that isn't there.
  */
 export function parseQuotesLanguageSetting(value: unknown): QuotesLanguageSetting {
-  if (value === "auto") return "auto";
+  if (value === "auto" || value === "mix") return value;
   return isQuotesBankLanguage(value) ? value : "auto";
 }
 
@@ -126,7 +126,74 @@ export function resolveQuotesBankLanguage(
   negotiatedLocale: string | null | undefined,
 ): QuotesBankLanguage {
   const parsed = parseQuotesLanguageSetting(setting);
-  if (parsed !== "auto") return parsed;
+  if (parsed !== "auto" && parsed !== "mix") return parsed;
   const base = (negotiatedLocale ?? "").toLowerCase().split(/[-_]/)[0];
   return isQuotesBankLanguage(base) ? base : DEFAULT_QUOTES_BANK_LANGUAGE;
+}
+
+/**
+ * The banks a batch is drawn from: the one resolved bank, or — on
+ * "mix" — every bank there is, in registry order. The mix is a
+ * sampling choice, not a bank of its own, so it is settled here and
+ * nowhere else; the card still shows one bank's quote at a time and
+ * credits that bank (sampleQuotesAcrossBanks keeps each quote's
+ * source with it).
+ */
+export function resolveQuotesBankLanguages(
+  setting: unknown,
+  negotiatedLocale: string | null | undefined,
+): QuotesBankLanguage[] {
+  if (parseQuotesLanguageSetting(setting) === "mix") return [...QUOTES_BANK_LANGUAGES];
+  return [resolveQuotesBankLanguage(setting, negotiatedLocale)];
+}
+
+/** A quote sampled for the card, with the source of the bank it came from. */
+export interface SampledQuote {
+  q: string;
+  a: string;
+  w?: string;
+  source: QuotesBankSource;
+}
+
+/**
+ * A batch of `count` quotes sampled across the given banks. Each
+ * bank's own sample is drawn without replacement; the batch is then
+ * dealt out round-robin from a bank picked at random, so with more
+ * than one bank consecutive quotes always come from different banks.
+ * Every quote carries its bank's source with it, so the card credits
+ * the edition the quote on screen actually came from. With one bank
+ * this is a plain sample of that bank, as it always was.
+ */
+export function sampleQuotesAcrossBanks(
+  banks: ReadonlyArray<{ language: QuotesBankLanguage; quotes: QuotesBank["quotes"] }>,
+  count: number,
+): SampledQuote[] {
+  const batch: SampledQuote[] = [];
+  if (banks.length === 0 || count < 1) return batch;
+  const perBank = banks.map(({ language, quotes }) => {
+    const wanted = Math.min(Math.ceil(count / banks.length), quotes.length);
+    const picked = new Set<number>();
+    while (picked.size < wanted) {
+      picked.add(Math.floor(Math.random() * quotes.length));
+    }
+    const source = quotesBankSource(language);
+    return [...picked].map((i) => {
+      const [q, a, w] = quotes[i];
+      return w ? { q, a, w, source } : { q, a, source };
+    });
+  });
+  let bank = Math.floor(Math.random() * perBank.length);
+  while (batch.length < count) {
+    let dealt = false;
+    for (let step = 0; step < perBank.length && batch.length < count; step++) {
+      const next = perBank[bank].shift();
+      if (next) {
+        batch.push(next);
+        dealt = true;
+      }
+      bank = (bank + 1) % perBank.length;
+    }
+    if (!dealt) break;
+  }
+  return batch;
 }

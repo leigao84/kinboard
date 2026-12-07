@@ -300,6 +300,7 @@ export default function ScreensaverSettingsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="auto">{t("quotesLanguageAuto")}</SelectItem>
+                <SelectItem value="mix">{t("quotesLanguageMix")}</SelectItem>
                 {QUOTES_BANK_LANGUAGES.map((code) => (
                   <SelectItem key={code} value={code}>{localeEntry(code)?.native ?? code}</SelectItem>
                 ))}

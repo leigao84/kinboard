@@ -14,6 +14,8 @@ interface FamousQuote {
   q: string;
   a: string;
   w?: string;
+  /** The bank this quote came from — under the Mix choice, each quote in a batch can carry a different one. */
+  source?: QuotesBankSource;
 }
 
 /** How long one quote stays up — the trivia card's pace. */
@@ -26,8 +28,9 @@ const BATCH = 12;
  * picked instead of the trivia quiz in Settings -> Screensaver ->
  * Trivia or quotes; the two never show at once. Quotes come from
  * /api/quotes, which samples the bank for the family's quotes language
- * (the registry and the rule are lib/quotes/banks.ts), baked into the
- * app, so the screensaver needs no internet for them.
+ * — or, on the Mix choice, all four banks in turn (the registry and
+ * the rule are lib/quotes/banks.ts), baked into the app, so the
+ * screensaver needs no internet for them.
  *
  * Mounted only while the block is the family's pick, so a family
  * without it fetches nothing for the screensaver.
@@ -35,7 +38,6 @@ const BATCH = 12;
 export function ScreensaverQuotes({ large }: { large: boolean }) {
   const t = useTranslations("components.screensaver");
   const [quotes, setQuotes] = useState<FamousQuote[]>([]);
-  const [source, setSource] = useState<QuotesBankSource | null>(null);
   const [index, setIndex] = useState(0);
   const fetching = useRef(false);
 
@@ -45,10 +47,9 @@ export function ScreensaverQuotes({ large }: { large: boolean }) {
     try {
       const res = await fetch(`/api/quotes?count=${BATCH}`);
       if (!res.ok) return;
-      const data = (await res.json()) as { quotes?: FamousQuote[]; source?: QuotesBankSource };
+      const data = (await res.json()) as { quotes?: FamousQuote[] };
       if (data.quotes && data.quotes.length > 0) {
         setQuotes(data.quotes);
-        setSource(data.source ?? null);
         setIndex(0);
       }
     } catch {
@@ -79,9 +80,10 @@ export function ScreensaverQuotes({ large }: { large: boolean }) {
 
   if (!current) return null;
 
-  // The credit names the bank this batch came from; the English bank is
-  // the fallback for a response that doesn't name one.
-  const credit = source ?? quotesBankSource(DEFAULT_QUOTES_BANK_LANGUAGE);
+  // The credit names the bank the quote on screen came from — under
+  // the Mix choice that is the quote's own bank, not the batch's; the
+  // English bank is the fallback for a quote that doesn't name one.
+  const credit = current.source ?? quotesBankSource(DEFAULT_QUOTES_BANK_LANGUAGE);
 
   return (
     <div className="flex flex-col gap-2 landscape:lg:gap-3" data-testid="screensaver-quotes">
@@ -95,7 +97,7 @@ export function ScreensaverQuotes({ large }: { large: boolean }) {
           {current.w && <span className="panel-fg-60">, {current.w}</span>}
         </p>
         {/* The banks are CC BY-SA 4.0: their source is credited wherever a quote shows —
-            the bank the quotes actually came from, which the route names. */}
+            the bank the quote on screen actually came from, which travels with it. */}
         <p className={`mt-2 panel-fg-60 ${large ? "text-sm" : "text-[10px]"}`}>
           {t("quotesCredit", { source: credit.name, url: credit.url, licence: credit.licence })}
         </p>

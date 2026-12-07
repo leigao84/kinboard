@@ -7,6 +7,10 @@ import {
   parseQuotesLanguageSetting,
   quotesBankSource,
   resolveQuotesBankLanguage,
+  resolveQuotesBankLanguages,
+  sampleQuotesAcrossBanks,
+  type QuotesBank,
+  type QuotesBankLanguage,
 } from "../src/lib/quotes/banks";
 import { screensaverBlock, screensaverSlotBlock } from "../src/types/screensaver";
 
@@ -14,12 +18,13 @@ import { screensaverBlock, screensaverSlotBlock } from "../src/types/screensaver
  * The famous quotes on the screensaver: the banks sit in one registry
  * (lib/quotes/banks.ts, mirroring the trivia banks), Settings ->
  * Screensaver picks the block — trivia, quotes, the two in turn, or
- * neither — and each block keeps its own language choice. These
- * specs pin the registry, the banks' integrity and curation, the
- * stored values' parsing, the block choice (including the pre-picker
- * fallback) and the mixture's deal, and guard the wiring in the
- * route, the card, the saver, the settings page and the settings
- * search.
+ * neither — and each block keeps its own language choice; the quotes
+ * language can itself be a mix of all four banks. These specs pin
+ * the registry, the banks' integrity and curation, the stored
+ * values' parsing, the block choice (including the pre-picker
+ * fallback), the block mixture's deal and the language mix's deal,
+ * and guard the wiring in the route, the card, the saver, the
+ * settings page and the settings search.
  */
 
 const route = readFileSync("src/app/api/quotes/route.ts", "utf8");
@@ -136,6 +141,8 @@ test("a stored quotes language reads strictly: a bank's code or auto", () => {
   expect(parseQuotesLanguageSetting(undefined)).toBe("auto");
   expect(parseQuotesLanguageSetting(null)).toBe("auto");
   expect(parseQuotesLanguageSetting("auto")).toBe("auto");
+  expect(parseQuotesLanguageSetting("mix")).toBe("mix");
+  expect(parseQuotesLanguageSetting("MIX")).toBe("auto");
   expect(parseQuotesLanguageSetting("de")).toBe("de");
   expect(parseQuotesLanguageSetting("zh")).toBe("zh");
   expect(parseQuotesLanguageSetting("es")).toBe("auto");
@@ -158,6 +165,41 @@ test("resolution: automatic follows the board's language to its bank", () => {
   // A regional tag still finds its language's bank.
   expect(resolveQuotesBankLanguage("auto", "zh-Hans")).toBe("zh");
   expect(resolveQuotesBankLanguage("auto", "en-GB")).toBe("en");
+});
+
+test("resolution: 'mix' names every bank; a single choice names its one", () => {
+  expect(resolveQuotesBankLanguages("mix", "en")).toEqual(["en", "de", "fr", "zh"]);
+  expect(resolveQuotesBankLanguages("mix", null)).toEqual(["en", "de", "fr", "zh"]);
+  expect(resolveQuotesBankLanguages("de", "en")).toEqual(["de"]);
+  expect(resolveQuotesBankLanguages("auto", "fr")).toEqual(["fr"]);
+  expect(resolveQuotesBankLanguages(undefined, "es")).toEqual(["en"]);
+});
+
+test("a mixed batch is dealt across the banks, each quote carrying its bank's source", () => {
+  const fake = (
+    code: QuotesBankLanguage,
+    n: number,
+  ): { language: QuotesBankLanguage; quotes: QuotesBank["quotes"] } => ({
+    language: code,
+    quotes: Array.from({ length: n }, (_, i) => [`${code} quote ${i}`, `${code} author`] as [string, string]),
+  });
+  const batch = sampleQuotesAcrossBanks([fake("en", 50), fake("de", 50), fake("fr", 50), fake("zh", 50)], 12);
+  expect(batch).toHaveLength(12);
+  // All four banks are drawn on, dealt round-robin...
+  expect(new Set(batch.map((item) => item.source.url)).size).toBe(4);
+  // ...so consecutive quotes never come from the same bank.
+  for (let i = 1; i < batch.length; i++) {
+    expect(batch[i].source.url).not.toBe(batch[i - 1].source.url);
+  }
+  // Each quote's source is its own bank's: the text names its language.
+  for (const item of batch) {
+    expect(item.source.url).toBe(`${item.q.split(" ")[0]}.wikiquote.org`);
+    expect(item.source.name).toBe("Wikiquote");
+  }
+  // A single bank samples as it always did: one source throughout.
+  const single = sampleQuotesAcrossBanks([fake("de", 50)], 5);
+  expect(single).toHaveLength(5);
+  expect(new Set(single.map((item) => item.source.url))).toEqual(new Set(["de.wikiquote.org"]));
 });
 
 test("resolution: a language with no bank falls back to English", () => {
@@ -198,22 +240,26 @@ test("the block choice: a pre-picker blob falls back to its trivia switch", () =
   expect(screensaverBlock({ saverBlock: "bogus" } as never)).toBe("none");
 });
 
-test("the API route resolves the family's bank and names its source", () => {
+test("the API route resolves the family's banks and deals the batch", () => {
   // The family comes from the session, never from the query string.
   expect(route).toContain("requireSession");
   expect(route).toContain("auth.session.familyId");
   expect(route).toContain("SETTINGS_KEYS.screensaver");
   expect(route).toContain("negotiateLocale(");
-  expect(route).toContain("resolveQuotesBankLanguage(settings?.quotesLanguage, locale)");
+  expect(route).toContain("resolveQuotesBankLanguages(settings?.quotesLanguage, locale)");
   expect(route).toContain("loadQuotesBank(language)");
-  // The bank's source travels with the quotes, for the credit line.
-  expect(route).toContain("source: quotesBankSource(language)");
+  // The batch is dealt across the resolved banks; each quote's own
+  // source travels with it (the sampler attaches it), for the credit.
+  expect(route).toContain("sampleQuotesAcrossBanks(banks, count)");
 });
 
-test("the card credits the bank its batch came from", () => {
+test("the card credits the bank each quote came from", () => {
   expect(card).toContain('data-testid="screensaver-quotes"');
   expect(card).toContain("fetch(`/api/quotes?count=");
-  expect(card).toContain("setSource(data.source");
+  // The credit follows the quote on screen — under a mixed batch,
+  // each quote's own bank — not one source held for the whole batch.
+  expect(card).toContain("current.source ?? quotesBankSource(DEFAULT_QUOTES_BANK_LANGUAGE)");
+  expect(card).not.toContain("setSource(data.source");
   expect(card).toContain('t("quotesCredit", {');
   expect(card).toContain("credit.name");
 });
@@ -252,6 +298,9 @@ test("the choice lives on the Screensaver settings, with both language pickers",
   expect(settingsPage).toContain('data-setting="quotes-language"');
   expect(settingsPage).toContain("parseQuotesLanguageSetting(settings.quotesLanguage)");
   expect(settingsPage).toContain("quotesLanguage: value");
+  // The quotes picker also offers the mix, stored as its own value.
+  expect(settingsPage).toContain('value="mix"');
+  expect(settingsPage).toContain('t("quotesLanguageMix")');
   expect(settingsPage).toContain("QUOTES_BANK_LANGUAGES.map");
   // Settings search finds both new rows by their own anchors.
   expect(searchRegistry).toContain('anchor: "block"');
@@ -277,6 +326,7 @@ test("the picker and the card are labelled in every language the app ships", () 
       "quotesLanguageLabel",
       "quotesLanguageDescription",
       "quotesLanguageAuto",
+      "quotesLanguageMix",
     ]) {
       expect(ss[key].length).toBeGreaterThan(0);
     }

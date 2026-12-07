@@ -66,10 +66,11 @@ export interface ScreensaverSettings {
   // picker still shows the trivia a family picked with it.
   saverBlock?: string;
   // The famous quotes' language (Settings -> Screensaver, beside the
-  // block picker): "auto" or the code of a bank the app ships — the
-  // registry and the rule that reads this are lib/quotes/banks.ts.
-  // Absent means auto: the bank follows the board's language. Every
-  // language the app speaks has a quotes bank.
+  // block picker): "auto", "mix" or the code of a bank the app ships
+  // — the registry and the rule that reads this are
+  // lib/quotes/banks.ts. Absent means auto: the bank follows the
+  // board's language; "mix" deals a batch out across every bank in
+  // turn. Every language the app speaks has a quotes bank.
   quotesLanguage?: string;
   // The line of facts under a screensaver photo — the day it was
   // taken, the place, its caption — for the sources that know them.
