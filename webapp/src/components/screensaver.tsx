@@ -203,7 +203,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   // The block under the news (Settings -> Screensaver; the read rule,
   // including the pre-picker fallback to the old trivia switch, is
   // screensaverBlock in types/screensaver.ts). The slot count below
-  // is also the mixture's metronome: a family that picked "both" gets
+  // is also the mixture's metronome: a family that picked "alternate" gets
   // the two blocks dealt out over the same slots the note counts on,
   // so the count runs for the mixture even with no note pinned.
   const block = screensaverBlock(screensaverSettings);
@@ -216,7 +216,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
     setNoteSlot(0);
   }
   useEffect(() => {
-    if ((!hasPinnedNote && block !== "both") || nightNow) return;
+    if ((!hasPinnedNote && block !== "alternate") || nightNow) return;
     const timer = setInterval(() => setNoteSlot((n) => n + 1), Math.max(5, photoRotationInterval) * 1000);
     return () => clearInterval(timer);
   }, [hasPinnedNote, block, nightNow, photoRotationInterval]);
@@ -244,7 +244,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
 
   const showForecast = screensaverSettings.showForecast ?? false;
   const showLessons = screensaverSettings.showLessons ?? false;
-  // The block this slot shows: the pick itself, or — under "both" —
+  // The block this slot shows: the pick itself, or — under "alternate" —
   // the slot's deal (screensaverSlotBlock in types/screensaver.ts).
   // On its turns the note takes the dealt block's place, as it takes
   // a single pick's.

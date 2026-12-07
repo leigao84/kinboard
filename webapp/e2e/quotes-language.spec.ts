@@ -213,21 +213,24 @@ test("resolution: a language with no bank falls back to English", () => {
 test("the block choice: a stored saverBlock wins, trivia switch and all", () => {
   expect(screensaverBlock({ saverBlock: "quotes", showTrivia: true } as never)).toBe("quotes");
   expect(screensaverBlock({ saverBlock: "trivia" } as never)).toBe("trivia");
-  expect(screensaverBlock({ saverBlock: "both", showTrivia: false } as never)).toBe("both");
+  expect(screensaverBlock({ saverBlock: "alternate", showTrivia: false } as never)).toBe("alternate");
+  // The mixture's first builds stored it as "both" — that spelling
+  // still reads as the mixture, so a blob from that window keeps it.
+  expect(screensaverBlock({ saverBlock: "both", showTrivia: false } as never)).toBe("alternate");
   expect(screensaverBlock({ saverBlock: "none", showTrivia: true } as never)).toBe("none");
 });
 
-test("the mixture: 'both' deals the slots out, trivia first", () => {
+test("the mixture: 'alternate' deals the slots out, trivia first", () => {
   // A single pick is itself on every slot.
   for (const slot of [0, 1, 2, 3]) {
     expect(screensaverSlotBlock("trivia", slot)).toBe("trivia");
     expect(screensaverSlotBlock("quotes", slot)).toBe("quotes");
     expect(screensaverSlotBlock("none", slot)).toBe("none");
   }
-  // "both" alternates per block appearance — trivia on the even
+  // "alternate" deals them out per block appearance — trivia on the even
   // slots, quotes on the odd ones — so the two never stand twice in
   // a row and neither waits more than one slot for its turn.
-  const dealt = [0, 1, 2, 3, 4, 5].map((slot) => screensaverSlotBlock("both", slot));
+  const dealt = [0, 1, 2, 3, 4, 5].map((slot) => screensaverSlotBlock("alternate", slot));
   expect(dealt).toEqual(["trivia", "quotes", "trivia", "quotes", "trivia", "quotes"]);
 });
 
@@ -273,7 +276,7 @@ test("the saver shows the slot's block, in the trivia block's slot", () => {
   expect(saver).toContain('slotBlock === "trivia"');
   expect(saver).toContain('slotBlock === "quotes"');
   // The slot count runs for the mixture even with no note pinned.
-  expect(saver).toContain('block !== "both"');
+  expect(saver).toContain('block !== "alternate"');
   expect(saver).toContain("showQuotes && !noteTurn");
   expect(saver).toContain("<ScreensaverQuotes");
   // The note still takes the dealt block's place on its turns.
@@ -288,12 +291,12 @@ test("the choice lives on the Screensaver settings, with both language pickers",
   expect(settingsPage).toContain('data-testid="screensaver-block"');
   expect(settingsPage).toContain("screensaverBlock(settings)");
   expect(settingsPage).toContain("saverBlock: block");
-  expect(settingsPage).toContain('showTrivia: block === "trivia"');
+  expect(settingsPage).toContain('showTrivia: block === "trivia" || block === "alternate"');
   // The mixture is a picker value of its own, and an older build
   // meeting it falls back to the trivia half (showTrivia above).
-  expect(settingsPage).toContain('value === "both"');
-  expect(settingsPage).toContain('value="both"');
-  expect(settingsPage).toContain('t("blockBoth")');
+  expect(settingsPage).toContain('value === "alternate"');
+  expect(settingsPage).toContain('value="alternate"');
+  expect(settingsPage).toContain('t("blockAlternate")');
   // Each block keeps its own language picker, from its own registry.
   expect(settingsPage).toContain('data-setting="quotes-language"');
   expect(settingsPage).toContain("parseQuotesLanguageSetting(settings.quotesLanguage)");
@@ -321,7 +324,7 @@ test("the picker and the card are labelled in every language the app ships", () 
       "blockDescription",
       "blockTrivia",
       "blockQuotes",
-      "blockBoth",
+      "blockAlternate",
       "blockNone",
       "quotesLanguageLabel",
       "quotesLanguageDescription",

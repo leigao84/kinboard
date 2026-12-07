@@ -56,9 +56,10 @@ export interface ScreensaverSettings {
   // language with no bank gets the English questions. The screensaver
   // card and the Trivia game both honour it.
   triviaLanguage?: string;
-  // Which block stands under the news: "trivia", "quotes", "both" or
-  // "none" — one choice in Settings -> Screensaver; "both" deals the
-  // block's turns out between the two (screensaverSlotBlock below).
+  // Which block stands under the news: "trivia", "quotes",
+  // "alternate" or "none" — one choice in Settings -> Screensaver;
+  // "alternate" deals the block's turns out between the two
+  // (screensaverSlotBlock below).
   // Read through screensaverBlock below: a blob from before the picker
   // existed has only the trivia switch, and that switch decides, so
   // the picker changes nothing until a family touches it. The picker
@@ -109,22 +110,24 @@ export function screensaverListCount(value: unknown, fallback: number): number {
 }
 
 /** The blocks the screensaver's top-left column can show under the news. */
-export type ScreensaverBlock = "trivia" | "quotes" | "both" | "none";
+export type ScreensaverBlock = "trivia" | "quotes" | "alternate" | "none";
 
 /**
  * The block a family picked, read strictly: a stored saverBlock of
- * "trivia", "quotes", "both" or "none" wins. A settings blob from
- * before the picker has only the trivia switch — on reads as trivia,
- * off or absent as none — which is the behaviour those families
- * already have, so nothing changes for them until they pick again.
- * ("both" is newer than the picker itself, so no older blob can hold
- * it and the fallback never has to invent it.)
+ * "trivia", "quotes", "alternate" or "none" wins. A settings blob
+ * from before the picker has only the trivia switch — on reads as
+ * trivia, off or absent as none — which is the behaviour those
+ * families already have, so nothing changes for them until they
+ * pick again. (The mixture's first builds stored it as "both";
+ * that spelling still reads as "alternate" here, so a blob written
+ * in that window keeps the mixture its family picked.)
  */
 export function screensaverBlock(settings: ScreensaverSettings): ScreensaverBlock {
+  if (settings.saverBlock === "both") return "alternate";
   if (
     settings.saverBlock === "trivia" ||
     settings.saverBlock === "quotes" ||
-    settings.saverBlock === "both" ||
+    settings.saverBlock === "alternate" ||
     settings.saverBlock === "none"
   ) {
     return settings.saverBlock;
@@ -134,14 +137,14 @@ export function screensaverBlock(settings: ScreensaverSettings): ScreensaverBloc
 
 /**
  * The block one slot of the saver's rotation shows. A single pick is
- * itself on every slot; "both" deals the slots out in turn — trivia
+ * itself on every slot; "alternate" deals the slots out in turn — trivia
  * on the even slots, quotes on the odd ones. The slot count is the
  * pinned note's (components/screensaver.tsx): a note turn lands on
  * its slot like any other, the render stands the note in the dealt
  * block's place, and the deal moves on to the next slot.
  */
 export function screensaverSlotBlock(block: ScreensaverBlock, slot: number): "trivia" | "quotes" | "none" {
-  if (block !== "both") return block;
+  if (block !== "alternate") return block;
   return slot % 2 === 0 ? "trivia" : "quotes";
 }
 
