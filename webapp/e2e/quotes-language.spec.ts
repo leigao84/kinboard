@@ -11,19 +11,18 @@ import {
   type QuotesBank,
   type QuotesBankLanguage,
 } from "../src/lib/quotes/banks";
-import { screensaverBlock, screensaverSlotBlock } from "../src/types/screensaver";
 
 /**
  * The famous quotes on the screensaver: the banks sit in one registry
  * (lib/quotes/banks.ts, mirroring the trivia banks), Settings ->
- * Screensaver picks the block — trivia, quotes, the two in turn, or
- * neither — and each block keeps its own language choice; the quotes
- * languages are a multiselect, several ticked languages dealt in
- * turn. These specs pin the registry, the banks' integrity and
- * curation, the stored values' parsing, the block choice (including
- * the pre-picker fallback), the block mixture's deal and the
- * language selection's deal, and guard the wiring in the route, the
- * card, the saver, the settings page and the settings search.
+ * Screensaver's block is ticked beside trivia, and each block
+ * keeps its own language choice; the quotes languages are a
+ * multiselect, several ticked languages dealt in turn. These specs
+ * pin the registry, the banks' integrity and curation, the stored
+ * values' parsing and the language selection's deal, and guard the
+ * wiring in the route, the card, the saver, the settings page and
+ * the settings search. The block ticks themselves are pinned by
+ * screensaver-blocks.spec.ts.
  */
 
 const route = readFileSync("src/app/api/quotes/route.ts", "utf8");
@@ -246,39 +245,6 @@ test("resolution: a language with no bank falls back to English", () => {
   expect(resolveQuotesBankLanguages({ quotesLanguage: "klingon" }, "es")).toEqual(["en"]);
 });
 
-test("the block choice: a stored saverBlock wins, trivia switch and all", () => {
-  expect(screensaverBlock({ saverBlock: "quotes", showTrivia: true } as never)).toBe("quotes");
-  expect(screensaverBlock({ saverBlock: "trivia" } as never)).toBe("trivia");
-  expect(screensaverBlock({ saverBlock: "alternate", showTrivia: false } as never)).toBe("alternate");
-  // The mixture's first builds stored it as "both" — that spelling
-  // still reads as the mixture, so a blob from that window keeps it.
-  expect(screensaverBlock({ saverBlock: "both", showTrivia: false } as never)).toBe("alternate");
-  expect(screensaverBlock({ saverBlock: "none", showTrivia: true } as never)).toBe("none");
-});
-
-test("the mixture: 'alternate' deals the slots out, trivia first", () => {
-  // A single pick is itself on every slot.
-  for (const slot of [0, 1, 2, 3]) {
-    expect(screensaverSlotBlock("trivia", slot)).toBe("trivia");
-    expect(screensaverSlotBlock("quotes", slot)).toBe("quotes");
-    expect(screensaverSlotBlock("none", slot)).toBe("none");
-  }
-  // "alternate" deals them out per block appearance — trivia on the even
-  // slots, quotes on the odd ones — so the two never stand twice in
-  // a row and neither waits more than one slot for its turn.
-  const dealt = [0, 1, 2, 3, 4, 5].map((slot) => screensaverSlotBlock("alternate", slot));
-  expect(dealt).toEqual(["trivia", "quotes", "trivia", "quotes", "trivia", "quotes"]);
-});
-
-test("the block choice: a pre-picker blob falls back to its trivia switch", () => {
-  expect(screensaverBlock({ showTrivia: true } as never)).toBe("trivia");
-  expect(screensaverBlock({ showTrivia: false } as never)).toBe("none");
-  expect(screensaverBlock({} as never)).toBe("none");
-  // A nonsense stored block reads through the same fallback.
-  expect(screensaverBlock({ saverBlock: "bogus", showTrivia: true } as never)).toBe("trivia");
-  expect(screensaverBlock({ saverBlock: "bogus" } as never)).toBe("none");
-});
-
 test("the API route resolves the family's banks and deals the batch", () => {
   // The family comes from the session, never from the query string.
   expect(route).toContain("requireSession");
@@ -304,15 +270,15 @@ test("the card credits the bank each quote came from", () => {
 });
 
 test("the saver shows the slot's block, in the trivia block's slot", () => {
-  expect(saver).toContain("screensaverBlock(screensaverSettings)");
-  // The slot's deal decides which block stands: the pick itself, or
-  // the mixture's alternation over the note's slot count — so at most
-  // one block ever stands, as before.
-  expect(saver).toContain("screensaverSlotBlock(block, noteSlot)");
+  expect(saver).toContain("parseSaverBlocksSelection(screensaverSettings)");
+  // The slot's deal decides which block stands: the ticked block
+  // itself, or the two ticked blocks' alternation over the note's
+  // slot count — so at most one block ever stands, as before.
+  expect(saver).toContain("screensaverSlotBlock(blocks, noteSlot)");
   expect(saver).toContain('slotBlock === "trivia"');
   expect(saver).toContain('slotBlock === "quotes"');
-  // The slot count runs for the mixture even with no note pinned.
-  expect(saver).toContain('block !== "alternate"');
+  // The slot count runs for the deal even with no note pinned.
+  expect(saver).toContain("blocks.length < 2");
   expect(saver).toContain("showQuotes && !noteTurn");
   expect(saver).toContain("<ScreensaverQuotes");
   // The note still takes the dealt block's place on its turns.
@@ -323,17 +289,6 @@ test("the choice lives on the Screensaver settings, with both language pickers",
   expect(screensaverTypes).toContain("saverBlock?: string");
   expect(screensaverTypes).toContain("quotesLanguage?: string");
   expect(screensaverTypes).toContain("quotesLanguages?: string[]");
-  // One picker for the block, writing saverBlock and the legacy switch together.
-  expect(settingsPage).toContain('data-setting="block"');
-  expect(settingsPage).toContain('data-testid="screensaver-block"');
-  expect(settingsPage).toContain("screensaverBlock(settings)");
-  expect(settingsPage).toContain("saverBlock: block");
-  expect(settingsPage).toContain('showTrivia: block === "trivia" || block === "alternate"');
-  // The mixture is a picker value of its own, and an older build
-  // meeting it falls back to the trivia half (showTrivia above).
-  expect(settingsPage).toContain('value === "alternate"');
-  expect(settingsPage).toContain('value="alternate"');
-  expect(settingsPage).toContain('t("blockAlternate")');
   // Each block keeps its own language picker, from its own registry.
   expect(settingsPage).toContain('data-setting="quotes-language"');
   expect(settingsPage).toContain("QUOTES_BANK_LANGUAGES.map");
@@ -351,9 +306,7 @@ test("the choice lives on the Screensaver settings, with both language pickers",
   expect(settingsPage).toContain('t("quotesLanguageHint")');
   expect(settingsPage).not.toContain('value="mix"');
   expect(settingsPage).not.toContain("quotesLanguageMix");
-  // Settings search finds both new rows by their own anchors.
-  expect(searchRegistry).toContain('anchor: "block"');
-  expect(searchRegistry).toContain("settings.screensaver.blockLabel");
+  // Settings search finds the language row by its own anchor.
   expect(searchRegistry).toContain('anchor: "quotes-language"');
   expect(searchRegistry).toContain("settings.screensaver.quotesLanguageLabel");
 });
@@ -368,10 +321,9 @@ test("the picker and the card are labelled in every language the app ships", () 
     for (const key of [
       "blockLabel",
       "blockDescription",
+      "blockHint",
       "blockTrivia",
       "blockQuotes",
-      "blockAlternate",
-      "blockNone",
       "quotesLanguageLabel",
       "quotesLanguageDescription",
       "quotesLanguageHint",

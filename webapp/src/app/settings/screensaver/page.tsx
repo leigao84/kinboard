@@ -23,6 +23,7 @@ import { useFamilyStore } from "@/stores/family-store";
 import { usePresence } from "@/hooks/use-presence";
 import { PageHeader } from "@/components/page-header";
 import {
+  SCREENSAVER_BLOCK_IDS,
   SCREENSAVER_LIST_COUNTS,
   screensaverListCount,
   SCREENSAVER_OVERLAY_OPACITY_MAX,
@@ -30,11 +31,11 @@ import {
   SCREENSAVER_OVERLAY_OPACITY_STEP,
   SCREENSAVER_PANEL_COLORS,
   SCREENSAVER_PANEL_RGB,
-  screensaverBlock,
+  parseSaverBlocksSelection,
   screensaverOverlayOpacity,
   screensaverPanelColor,
   screensaverPanelTextColor,
-  type ScreensaverBlock,
+  type ScreensaverBlockId,
   type ScreensaverPanelColor,
   type ScreensaverPanelTextColor,
 } from "@/types/screensaver";
@@ -156,18 +157,28 @@ export default function ScreensaverSettingsPage() {
     });
   };
 
-  // The block under the news is one choice — trivia, quotes, the two
-  // in turn ("alternate"), or neither — stored as saverBlock and read
-  // back by screensaverBlock (types/screensaver.ts). showTrivia is
-  // written alongside it, so a build from before the picker still
-  // shows the trivia a family picked here — under "alternate" that
-  // older build shows the trivia half of the mixture; the quotes
-  // block has no older build to stay compatible with.
-  const handleBlockChange = (value: string) => {
-    const block: ScreensaverBlock = value === "quotes" || value === "alternate" || value === "none" ? value : "trivia";
+  // The blocks under the news are ticked — trivia, quotes, the two
+  // together, or none of them — stored as saverBlocks in deal order
+  // and read back by parseSaverBlocksSelection
+  // (types/screensaver.ts). The single choice the setting was
+  // before the checkboxes is written beside the ticks — the block
+  // for one tick, "alternate" for both, "none" for none — and
+  // showTrivia beside that, so a build from before the checkboxes
+  // shows what the family picked here, and one from before the
+  // picker shows the trivia half of it.
+  const saverBlocksPicked = parseSaverBlocksSelection(settings);
+  const handleBlockToggle = (id: ScreensaverBlockId) => {
+    const next = saverBlocksPicked.includes(id)
+      ? saverBlocksPicked.filter((other) => other !== id)
+      : SCREENSAVER_BLOCK_IDS.filter((block) => block === id || saverBlocksPicked.includes(block));
     updateSettings.mutate({
       key: "screensaver",
-      value: { ...settings, saverBlock: block, showTrivia: block === "trivia" || block === "alternate" },
+      value: {
+        ...settings,
+        saverBlocks: next,
+        saverBlock: next.length === 2 ? "alternate" : next.length === 1 ? next[0] : "none",
+        showTrivia: next.includes("trivia"),
+      },
     });
   };
 
@@ -261,26 +272,26 @@ export default function ScreensaverSettingsPage() {
             </div>
             <Switch id="screensaver-lessons" checked={settings.showLessons ?? false} onCheckedChange={(value) => updateDisplayOption("showLessons", value)} disabled={updateSettings.isPending} />
           </div>
-          <div id="block" data-setting="block" className="flex items-center justify-between gap-4">
+          <div id="block" data-setting="block" className="flex flex-col gap-2">
             <div>
-              <Label htmlFor="screensaver-block">{t("blockLabel")}</Label>
+              <Label>{t("blockLabel")}</Label>
               <p className="text-xs text-muted-foreground">{t("blockDescription")}</p>
             </div>
-            <Select
-              value={screensaverBlock(settings)}
-              onValueChange={handleBlockChange}
-              disabled={updateSettings.isPending}
-            >
-              <SelectTrigger id="screensaver-block" className="w-44" data-testid="screensaver-block">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="trivia">{t("blockTrivia")}</SelectItem>
-                <SelectItem value="quotes">{t("blockQuotes")}</SelectItem>
-                <SelectItem value="alternate">{t("blockAlternate")}</SelectItem>
-                <SelectItem value="none">{t("blockNone")}</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="flex flex-wrap gap-x-5 gap-y-2" data-testid="screensaver-blocks">
+              {SCREENSAVER_BLOCK_IDS.map((id) => (
+                <div key={id} className="flex items-center gap-2">
+                  <Checkbox
+                    id={`screensaver-block-${id}`}
+                    data-testid={`screensaver-block-${id}`}
+                    checked={saverBlocksPicked.includes(id)}
+                    onCheckedChange={() => handleBlockToggle(id)}
+                    disabled={updateSettings.isPending}
+                  />
+                  <Label htmlFor={`screensaver-block-${id}`}>{t(id === "trivia" ? "blockTrivia" : "blockQuotes")}</Label>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">{t("blockHint")}</p>
           </div>
           <div id="trivia-language" data-setting="trivia-language" className="flex items-center justify-between gap-4">
             <div>

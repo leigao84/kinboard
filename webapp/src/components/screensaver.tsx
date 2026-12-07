@@ -19,7 +19,7 @@ import {
   SCREENSAVER_PANEL_AMBER_RGB,
   SCREENSAVER_PANEL_RGB,
   SCREENSAVER_PANEL_TEXT_RGB,
-  screensaverBlock,
+  parseSaverBlocksSelection,
   screensaverOverlayOpacity,
   screensaverPanelColor,
   screensaverPanelTextColor,
@@ -200,26 +200,28 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   const pinnedNoteSticky = pinnedNote ? noteStyle(dress) === "sticky" : false;
   const pinnedNotePaper = pinnedNote ? notePaperColor(dress) : NOTE_PAPER_COLOR;
   const hasPinnedNote = pinnedNote !== null;
-  // The block under the news (Settings -> Screensaver; the read rule,
-  // including the pre-picker fallback to the old trivia switch, is
-  // screensaverBlock in types/screensaver.ts). The slot count below
-  // is also the mixture's metronome: a family that picked "alternate" gets
-  // the two blocks dealt out over the same slots the note counts on,
-  // so the count runs for the mixture even with no note pinned.
-  const block = screensaverBlock(screensaverSettings);
+  // The blocks under the news (Settings -> Screensaver; the read
+  // rule, including the fallbacks to the single choice and the
+  // pre-picker trivia switch behind it, is parseSaverBlocksSelection
+  // in types/screensaver.ts). The slot count below is also the
+  // deal's metronome: a family that ticked both blocks gets them
+  // dealt out over the same slots the note counts on, so the count
+  // runs for the deal even with no note pinned.
+  const blocks = parseSaverBlocksSelection(screensaverSettings);
+  const blocksKey = blocks.join("+");
   const [noteSlot, setNoteSlot] = useState(0);
   // The count starts over with the note, the night, the pace and the pick.
-  const slotKey = `${hasPinnedNote}:${nightNow}:${photoRotationInterval}:${block}`;
+  const slotKey = `${hasPinnedNote}:${nightNow}:${photoRotationInterval}:${blocksKey}`;
   const [slotsFor, setSlotsFor] = useState(slotKey);
   if (slotKey !== slotsFor) {
     setSlotsFor(slotKey);
     setNoteSlot(0);
   }
   useEffect(() => {
-    if ((!hasPinnedNote && block !== "alternate") || nightNow) return;
+    if ((!hasPinnedNote && blocks.length < 2) || nightNow) return;
     const timer = setInterval(() => setNoteSlot((n) => n + 1), Math.max(5, photoRotationInterval) * 1000);
     return () => clearInterval(timer);
-  }, [hasPinnedNote, block, nightNow, photoRotationInterval]);
+  }, [hasPinnedNote, blocks.length, nightNow, photoRotationInterval]);
   const noteTurn = hasPinnedNote && isNoteTurn(noteSlot);
   // The screen's own shape, which decides whether a photo is cropped or
   // letterboxed. Tiedenwerk runs on portrait wall panels as well as landscape
@@ -244,11 +246,11 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
 
   const showForecast = screensaverSettings.showForecast ?? false;
   const showLessons = screensaverSettings.showLessons ?? false;
-  // The block this slot shows: the pick itself, or — under "alternate" —
-  // the slot's deal (screensaverSlotBlock in types/screensaver.ts).
-  // On its turns the note takes the dealt block's place, as it takes
-  // a single pick's.
-  const slotBlock = screensaverSlotBlock(block, noteSlot);
+  // The block this slot shows: the ticked block itself, or — with
+  // both ticked — the slot's deal (screensaverSlotBlock in
+  // types/screensaver.ts). On its turns the note takes the dealt
+  // block's place, as it takes a single block's.
+  const slotBlock = screensaverSlotBlock(blocks, noteSlot);
   const showTrivia = slotBlock === "trivia";
   const showQuotes = slotBlock === "quotes";
   // The photo-information line under the photo — a sentence ("Photo
