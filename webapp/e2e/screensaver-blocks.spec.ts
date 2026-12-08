@@ -19,6 +19,7 @@ import {
  */
 
 const saver = readFileSync("src/components/screensaver.tsx", "utf8");
+const triviaCard = readFileSync("src/components/screensaver-trivia.tsx", "utf8");
 const settingsPage = readFileSync("src/app/settings/screensaver/page.tsx", "utf8");
 const screensaverTypes = readFileSync("src/types/screensaver.ts", "utf8");
 const searchRegistry = readFileSync("src/lib/settings-search/registry.ts", "utf8");
@@ -90,6 +91,24 @@ test("the saver deals the ticked blocks over the note's slots", () => {
   // The slot count runs while two blocks are ticked, even with no
   // note pinned — it is the deal's metronome, not only the note's.
   expect(saver).toContain("blocks.length < 2");
+});
+
+test("a slot tick never cuts a trivia question short", () => {
+  // The deal ticks at the photo pace, a question runs 24 s of its
+  // own: the tick that lands mid-run is held, and spent only when
+  // the card reports the run's end — so the correct answer is always
+  // revealed, and left standing, before the deal moves to a quote.
+  expect(saver).toContain("triviaDealt.current && triviaBusy.current");
+  expect(saver).toContain("heldSlotTick.current = true");
+  expect(saver).toContain("onQuestionCycleEnd={spendHeldSlotTick}");
+  expect(saver).toContain("onBusyChange={noteTriviaBusy}");
+  // The card reports the run's end from its question timer — the
+  // same timer that advances the question, so the two cannot drift
+  // apart — and its busyness from whether a question is on stage, so
+  // a card with no question never holds the deal.
+  expect(triviaCard).toContain("onQuestionCycleEnd?.()");
+  expect(triviaCard).toContain("const busy = Boolean(current && round)");
+  expect(triviaCard).toContain("onBusyChange?.(busy)");
 });
 
 test("the ticks live on the Screensaver settings, beside the language groups", () => {

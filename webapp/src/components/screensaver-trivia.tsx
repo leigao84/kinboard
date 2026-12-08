@@ -59,8 +59,23 @@ function shuffled<T>(items: T[]): T[] {
  *
  * Mounted only while the option is on, so a family without it fetches
  * nothing for the screensaver.
+ *
+ * Two reports to the saver that mounts it, both optional: whether a
+ * question is on stage (onBusyChange), and the moment a question's
+ * run ends (onQuestionCycleEnd). The saver's block deal ticks at the
+ * photo pace, which is no whole number of questions, so it holds a
+ * tick that lands mid-run and spends it on the run's end — a
+ * question is never cut off before its correct answer has shown.
  */
-export function ScreensaverTrivia({ large }: { large: boolean }) {
+export function ScreensaverTrivia({
+  large,
+  onBusyChange,
+  onQuestionCycleEnd,
+}: {
+  large: boolean;
+  onBusyChange?: (busy: boolean) => void;
+  onQuestionCycleEnd?: () => void;
+}) {
   const t = useTranslations("components.screensaver");
   const [questions, setQuestions] = useState<TriviaQuestion[]>([]);
   const [source, setSource] = useState<TriviaBankSource | null>(null);
@@ -123,6 +138,10 @@ export function ScreensaverTrivia({ large }: { large: boolean }) {
       setTimeout(() => setEliminated(k + 1), at),
     );
     const nextTimer = setTimeout(() => {
+      // The run is complete — the wrong answers struck, the correct
+      // one shown and left standing for its moment — so a slot tick
+      // the saver held for this question may be spent now.
+      onQuestionCycleEnd?.();
       if (index + 1 < questions.length) {
         setIndex(index + 1);
       } else {
@@ -133,7 +152,16 @@ export function ScreensaverTrivia({ large }: { large: boolean }) {
       for (const timer of timers) clearTimeout(timer);
       clearTimeout(nextTimer);
     };
-  }, [current, round, index, questions.length, loadBatch]);
+  }, [current, round, index, questions.length, loadBatch, onQuestionCycleEnd]);
+
+  // Busy is simply "a question is on stage": a card whose fetch came
+  // back empty has nothing the deal must wait for, and the cleanup
+  // keeps the report honest when the card unmounts.
+  const busy = Boolean(current && round);
+  useEffect(() => {
+    onBusyChange?.(busy);
+    return () => onBusyChange?.(false);
+  }, [busy, onBusyChange]);
 
   if (!current || !round) return null;
 

@@ -210,6 +210,26 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   const blocks = parseSaverBlocksSelection(screensaverSettings);
   const blocksKey = blocks.join("+");
   const [noteSlot, setNoteSlot] = useState(0);
+  // A tick that lands while a trivia question is mid-run is held, not
+  // spent. The slot's pace is the photo interval, but a question runs
+  // on its own clock — 24 s, its wrong answers struck one by one, the
+  // correct one left standing at the end — so at any pace that is not
+  // a whole number of questions, spending the tick on time cuts the
+  // last question of a trivia turn short, its answer never shown, and
+  // the card's unmount throws the run away. Instead the card reports
+  // each question's end (spendHeldSlotTick below) and the held tick
+  // is spent there, so a trivia turn always finishes its question
+  // before the deal moves on. Quotes have no run to finish, so their
+  // turns keep the pace, and a trivia-only board never runs this
+  // count at all.
+  const heldSlotTick = useRef(false);
+  // The mirrors the tick reads, since it fires between renders:
+  // whether the trivia card stands in the dealt block's place right
+  // now, and whether it has a question on stage. A card with no
+  // question — its fetch came back empty — reports not busy, so a
+  // broken bank can never hold the deal hostage.
+  const triviaDealt = useRef(false);
+  const triviaBusy = useRef(false);
   // The count starts over with the note, the night, the pace and the pick.
   const slotKey = `${hasPinnedNote}:${nightNow}:${photoRotationInterval}:${blocksKey}`;
   const [slotsFor, setSlotsFor] = useState(slotKey);
@@ -219,9 +239,32 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   }
   useEffect(() => {
     if ((!hasPinnedNote && blocks.length < 2) || nightNow) return;
-    const timer = setInterval(() => setNoteSlot((n) => n + 1), Math.max(5, photoRotationInterval) * 1000);
+    const timer = setInterval(() => {
+      if (triviaDealt.current && triviaBusy.current) {
+        heldSlotTick.current = true;
+      } else {
+        setNoteSlot((n) => n + 1);
+      }
+    }, Math.max(5, photoRotationInterval) * 1000);
     return () => clearInterval(timer);
   }, [hasPinnedNote, blocks.length, nightNow, photoRotationInterval]);
+  // A fresh count starts with no tick held over from the old one.
+  useEffect(() => {
+    heldSlotTick.current = false;
+  }, [slotKey]);
+  // The trivia card's report that a question's run has ended: the
+  // moment a held tick is spent, so the deal moves on exactly at a
+  // question boundary — never mid-question, and no later than the
+  // question's own end.
+  const spendHeldSlotTick = useCallback(() => {
+    if (heldSlotTick.current) {
+      heldSlotTick.current = false;
+      setNoteSlot((n) => n + 1);
+    }
+  }, []);
+  const noteTriviaBusy = useCallback((busy: boolean) => {
+    triviaBusy.current = busy;
+  }, []);
   const noteTurn = hasPinnedNote && isNoteTurn(noteSlot);
   // The screen's own shape, which decides whether a photo is cropped or
   // letterboxed. Tiedenwerk runs on portrait wall panels as well as landscape
@@ -253,6 +296,13 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   const slotBlock = screensaverSlotBlock(blocks, noteSlot);
   const showTrivia = slotBlock === "trivia";
   const showQuotes = slotBlock === "quotes";
+  // The tick's mirror of what stands in the block's place (above):
+  // the trivia card, and not the note standing in for it. Kept by an
+  // effect, so it settles a commit behind the render — the tick
+  // fires seconds later and always reads the current stand.
+  useEffect(() => {
+    triviaDealt.current = showTrivia && !noteTurn;
+  }, [showTrivia, noteTurn]);
   // The photo-information line under the photo — a sentence ("Photo
   // taken on 2025/03/14 in Paris, France") and the photo's own caption
   // after it: on unless the family switched it off. The Unsplash credit
@@ -645,7 +695,7 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
             )}
             {showTrivia && !noteTurn && (
               <div ref={triviaBlockRef} className={hasNews ? "mt-5" : ""}>
-                <ScreensaverTrivia large={largeDetails} />
+                <ScreensaverTrivia large={largeDetails} onBusyChange={noteTriviaBusy} onQuestionCycleEnd={spendHeldSlotTick} />
               </div>
             )}
             {showQuotes && !noteTurn && (
