@@ -4,7 +4,7 @@ Two-way sync between Tiedenwerk's shopping list and the [Bring!](https://www.get
 
 ![Shopping list — Tiedenwerk's built-in list, optionally Bring-synced](images/shopping-list-mixed.png)
 
-> TODO: shot showing the Bring sync indicator badge in the page header
+<!-- TODO screenshot: the Bring sync indicator badge in the page header -->
 
 ## What it does
 

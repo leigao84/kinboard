@@ -4,7 +4,7 @@ The home screen at `/` — the page that's on the kitchen wall ~99% of the time.
 
 ![Dashboard in portrait, kitchen-kiosk view: clock, family avatars, weather + schedule + birthdays + notes widgets](images/dashboard-portrait.png)
 
-> TODO: landscape variant on desktop · light-mode variant in `images/dashboard-portrait-light.png`
+<!-- TODO screenshot: landscape variant on desktop · light-mode variant in `images/dashboard-portrait-light.png` -->
 
 ## Layout
 
@@ -71,6 +71,8 @@ Configure people in [Settings → Family members](People-and-Devices).
 Every value on the dashboard updates within ~100 ms of a database change anywhere — events synced from Google, todos checked off on a phone, shopping items ticked at the supermarket. See [Architecture](Architecture#real-time-invalidation).
 
 ## Alerts
+
+> **New in 1.52.** On 1.51 and earlier no screen warns about smoke, water, gas or carbon monoxide.
 
 If a smoke, leak or gas sensor in Home Assistant goes off, a red banner sits at the top of this page and of every page except the join and setup pages, with no way to close it until the sensor clears. See [Smart Home → Smoke, leak and gas alerts](Smart-Home#smoke-leak-and-gas-alerts).
 

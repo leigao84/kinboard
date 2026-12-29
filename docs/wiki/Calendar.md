@@ -4,7 +4,7 @@ The `/calendar` page — month and week views of your family's calendar, synced 
 
 ![Calendar — month view with per-person color-coded events](images/calendar-month-view.png)
 
-> TODO: week view variant
+<!-- TODO screenshot: week view variant -->
 
 ## Sources of events
 

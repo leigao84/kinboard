@@ -16,7 +16,7 @@ Vastly nicer than a fixed sleep timeout. The display stays on while you're cooki
 - **USB-UART adapter**: any FTDI FT232 or CH340-based 3.3V USB-to-serial dongle. €3-€10. Make sure it's 3.3V — the LD2410 doesn't tolerate 5V.
 - **Wiring**: 4 pins on the LD2410 (GND, +5V, TX, RX) → 4 pins on the USB-UART (GND, VCC, RX, TX — note the swap, TX-to-RX and vice versa).
 
-> TODO: photo of the LD2410 wired to a USB-UART adapter
+<!-- TODO screenshot: photo of the LD2410 wired to a USB-UART adapter -->
 
 Place the sensor pointing at the area in front of the kiosk display, with line-of-sight (it sees through wood and drywall, not metal). Mount it 1-2m above the floor at chest height.
 

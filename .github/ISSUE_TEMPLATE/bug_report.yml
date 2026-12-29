@@ -41,16 +41,31 @@ body:
     id: actual
     attributes:
       label: Actual behavior
-      description: Include screenshots, console errors, or relevant log lines.
+      description: What you see instead. Screenshots help; logs have their own field below.
     validations:
       required: true
 
   - type: input
     id: version
     attributes:
-      label: Version / commit
-      description: "Tagged release, or `git rev-parse --short HEAD`"
-      placeholder: "v1.0.0 or 1f4dec0f"
+      label: Version
+      description: "**Settings → About & diagnostics → App version.** If the app doesn't open: the image tag your server runs, or on a git checkout `git rev-parse --short HEAD`."
+      placeholder: "1.51.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is your server installed?
+      description: Phones, tablets and the desktop app only show the server, so pick what the server runs on.
+      options:
+        - One compose file (compose.yml, also in Dockge, Portainer or another Compose UI)
+        - All-in-one image, from Unraid's Docker page
+        - All-in-one image, elsewhere
+        - Git checkout (webapp/docker)
+        - I only use it, someone else runs the server
+        - Something else / not sure
     validations:
       required: true
 
@@ -64,6 +79,7 @@ body:
         - Phone
         - Tablet
         - Desktop browser
+        - Tiedenwerk desktop app
         - Other
     validations:
       required: true
@@ -82,6 +98,7 @@ body:
         - English (en)
         - German (de)
         - French (fr)
+        - Simplified Chinese (zh)
         - Other / mixed
     validations:
       required: true
@@ -91,6 +108,23 @@ body:
     attributes:
       label: Integrations involved
       description: Which integrations were active when the bug happened? (e.g. Google Calendar, Home Assistant, Immich)
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Optional, but often the quickest way to the cause. Right after the problem, run on the server:
+
+        - One compose file or git checkout: `docker logs --tail 200 tiedenwerk-webapp`
+        - All-in-one from Unraid's Docker page: `docker logs --tail 200 Tiedenwerk`, or click the container's icon → **Logs**
+        - All-in-one elsewhere: `docker logs --tail 200 tiedenwerk`
+        - Desktop app: app menu → **Copy log**
+
+        "No such container"? An install from before 1.50 can still have `kinboard` in the name; `docker ps` lists them. For a page that looks broken, the errors from the browser's console (F12) help too.
+
+        This issue is public: remove passwords, tokens, addresses and names first.
+      render: text
 
   - type: textarea
     id: extra

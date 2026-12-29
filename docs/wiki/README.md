@@ -37,6 +37,14 @@ needed for a manual out-of-band push. The manual process is what let
 `CalDAV.md` ship finished-but-unpublished, with every link to it returning
 a 404.
 
+**Pages say when they are ahead of the stable release.** The wiki follows
+`main`, and most people run the newest stable version. The workflow compares
+each page with the one in the newest stable release and puts a note under the
+title of every page that differs, linking to the page as that release had it.
+A manual push leaves the notes out. For something people would rely on, such
+as a warning or a safety feature, also write in the section itself which
+version it is new in.
+
 Note that `README.md` (this file) is excluded — publishing it would create
 a stray "README" page in the wiki navigation.
 

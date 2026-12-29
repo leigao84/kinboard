@@ -43,8 +43,21 @@ jobs:
       # would create a stray "README" page in the wiki's navigation. The
       # script refuses a source without Home.md, or one that would remove
       # more than half the wiki's pages, so a broken checkout cannot empty it.
+      #
+      # main is ahead of the stable release most people run, so a page that
+      # differs from the one in that release says so (see the script).
+      - name: Fetch the stable release's pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          git fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+          mkdir stable
+          git archive "$tag" docs/wiki | tar -x -C stable
+          echo "STABLE_TAG=$tag" >> "$GITHUB_ENV"
+
       - name: Sync
-        run: scripts/ci/wiki-mirror.sh docs/wiki wiki
+        run: scripts/ci/wiki-mirror.sh docs/wiki wiki stable/docs/wiki "$STABLE_TAG"
 
       - name: Commit + push
         working-directory: wiki

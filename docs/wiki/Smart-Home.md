@@ -81,6 +81,8 @@ State updates are real-time — toggle a light from the kiosk, the actual bulb c
 
 ## Smoke, leak and gas alerts
 
+> **New in 1.52.** On 1.51 and earlier no screen warns about smoke, water, gas or carbon monoxide.
+
 If a smoke, water-leak, gas or carbon monoxide sensor in Home Assistant goes off, every screen shows a red banner at the top of every page except the join and setup pages, and a screen on the [screensaver](Screensaver) wakes up to show it. Every such sensor counts, whether or not you added it to Things in your house. The banner names the detector and its room and says how long ago it started; tap it to see the sensor. It has no close button: it stays while any of these sensors reports an alarm and goes by itself when all of them are clear. A sensor that is merely unavailable doesn't raise it (the "A device has gone quiet" [hint](Home-Assistant#hints-from-home-assistant) is for that). If Home Assistant can't be reached while an alarm is showing, the banner stays and says it isn't confirmed. If a screen has had no reading for three minutes, a quiet line says the detectors aren't being watched and when they were last read, over the screensaver too.
 
 It is on by default. To switch it off: **Settings → Home Assistant → Smoke, leak and gas alarms → Show on every screen**. Changing it needs the settings PIN. Off means no banner and no waking, so leave it on unless something else already looks after your smoke alarms.

@@ -9,7 +9,7 @@ Tiedenwerk talks to Home Assistant via its REST + WebSocket API to display entit
 - Browse all your HA entities, group them into Tiedenwerk "Rooms", or fill the rooms in from your Home Assistant areas
 - Real-time entity state (lights, switches, sensors, climate, covers, locks, alarms, media players, scenes, vacuums, weather, person trackers)
 - One tile per device with the right control on it (slider for lights, set-point for climate, etc.), favourites and your own order
-- A red banner on every page (except the join and setup pages) when a smoke, leak or gas sensor goes off
+- A red banner on every page (except the join and setup pages) when a smoke, leak or gas sensor goes off (new in 1.52)
 - Cars (battery, charging, and control you switch on per car)
 - Dedicated **energy dashboard** wiring solar / battery / grid / home-consumption sensors → live power flow, charts, daily/weekly/monthly aggregates
 
@@ -104,6 +104,8 @@ Each device gets a tile with the right control on it: slider for lights, set-poi
 **Alarm panels and codes.** Tiedenwerk never sends a code. An alarm panel or a lock that needs one can only be used from Tiedenwerk if a default code is saved for it in Home Assistant (the entity's settings, *Default code*), which Home Assistant then fills in itself. The device's sheet says so under the buttons, and so does the message when Home Assistant refuses. Without a default code, use Home Assistant or the panel itself. A panel without a code can be: arming acts at once, and disarming asks you to confirm first.
 
 ## Smoke, leak and gas alerts
+
+> **New in 1.52.** On 1.51 and earlier no screen warns about smoke, water, gas or carbon monoxide.
 
 Every smoke, water-leak, gas and carbon monoxide sensor in Home Assistant raises a banner on every Tiedenwerk page except the join and setup pages while it reports an alarm, wakes a screen from the screensaver, and clears by itself when the sensor does. There is no dismiss button. It is on by default; the switch is **Settings → Home Assistant → Show on every screen** under *Smoke, leak and gas alarms*, and it needs the settings PIN.
 

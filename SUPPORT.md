@@ -22,8 +22,8 @@ Open an issue if Tiedenwerk does the wrong thing or doesn't do the thing it's su
 
 - What went wrong + what you expected
 - Repro steps
-- Your install method (source-build vs. ghcr.io image), browser, hardware
-- Browser console + relevant container logs
+- Your version, how the server is installed, device and browser
+- The logs, with the command for each kind of install
 
 A good repro on a clean install is the single biggest accelerator for getting it fixed.
 

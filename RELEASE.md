@@ -289,6 +289,7 @@ What each event publishes, from the `*_TAGS` lists in `docker.yml`:
 ## Post-release
 
 - [ ] Test the published image on a fresh box (a git install's `./start.sh up`, or `compose.yml` with `docker compose up -d`)
+- [ ] After a stable release, run the "Publish wiki" workflow by hand (Actions → Publish wiki → Run workflow): it compares the pages with the new release, so the "changed since version …" notes from the previous one go away
 - [ ] Tweet / Mastodon post / Discussions announcement (link to the GitHub Release page, mention 1–2 highlights)
 - [ ] If breaking change: write a wiki migration note linked from the release notes
 - [ ] If the release forces users to re-authenticate, or changes what the

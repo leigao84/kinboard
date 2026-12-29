@@ -197,9 +197,14 @@ What CI checks on a migration:
 
 Tiedenwerk follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/). **Every PR with user-visible behavior must update `CHANGELOG.md`** under `[Unreleased]` in the matching section (`Added` / `Changed` / `Fixed` / `Security` / `Removed`).
 
-You do not need to worry about conflicting with other branches there. `CHANGELOG.md` is marked `merge=union` in `.gitattributes`, so git keeps both sides when two branches add entries to the same section instead of raising a conflict. Add your line and leave it alone — just skim the merged section when cutting a release, since union can order two same-section entries oddly.
+You do not need to worry about conflicting with other branches there. `CHANGELOG.md` is marked `merge=union` in `.gitattributes`, so git keeps both sides when two branches add entries to the same section instead of raising a conflict. Add your line and leave it alone. The exception is an entry you *reword*: if another branch reworded it too, union keeps both versions, and the format check asks you to delete the older one.
 
 The reader is a self-hoster deciding whether to update — write for them, not for the maintainer. Lead with the user-visible effect; reference the implementation only when the cause matters (e.g. a security fix).
+
+- **Short.** Two to four sentences, about 80 words at most. Details belong in the wiki.
+- **What is true now.** If an entry under `[Unreleased]` already covers the page, change that entry instead of adding a second one that contradicts it.
+- **English names.** Call pages and buttons what the English app calls them ("Meals", not "Mahlzeiten").
+- **Something to do?** If the reader has to act before or after updating, say that in the first sentence.
 
 Skip the changelog entry for: CI/lockfile-only changes, pure internal refactors with no behavioral effect, doc-only edits.
 
@@ -208,7 +213,8 @@ that changes anything under `webapp/src/` without touching `CHANGELOG.md`.
 A change there with nothing user-visible skips it with the `skip-changelog`
 label. Only maintainers can set labels, so from a fork, say in the pull
 request that it needs no entry and a maintainer adds the label. A second
-check, "Changelog format", keeps the section headings in shape
+check, "Changelog format", keeps the section headings in shape and refuses two
+entries with the same bold title under one heading of `[Unreleased]`
 (`scripts/check-changelog-sections.mjs`).
 
 ## Pull request workflow

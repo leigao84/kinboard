@@ -6,7 +6,7 @@ For families that already use [Bring!](https://www.getbring.com/), the Bring int
 
 ![Shopping list — items grouped by category, mixed checked + unchecked states](images/shopping-list-mixed.png)
 
-> TODO: offline-mode banner variant
+<!-- TODO screenshot: offline-mode banner variant -->
 
 There's also a legacy `/einkaufen` route for German URL muscle-memory; both render the same page.
 

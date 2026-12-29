@@ -9,12 +9,17 @@
 //
 // This catches it on the next PR instead.
 //
-// Four rules, three of them enforced on every section:
+// Five rules, three of them enforced on every section:
 //
 //   1. no `###` heading twice in the same release section
 //   2. headings come from the Keep a Changelog set
 //   3. no byte-identical entry twice in the same section
 //   4. headings in Keep a Changelog order — [Unreleased] ONLY
+//   5. no bold title twice under the same heading — [Unreleased] ONLY
+//
+// Rule 5 is for `merge=union` (.gitattributes): when two branches each reword
+// the same entry, git keeps both versions, one under the other, and a reader
+// gets the same news twice with small differences. Rule 3 can't see that.
 //
 // Rule 4 is deliberately not applied to released sections: six of them
 // ([1.6.10], [1.6.9], [1.6.7], [1.6.0], [1.5.0], [1.0.2]) put Security before
@@ -23,7 +28,7 @@
 // [Unreleased] is the only section anyone still edits, so it is the only one
 // where order is worth enforcing.
 //
-// Run: node scripts/check-changelog-sections.mjs   (from repo root)
+// Run: node scripts/check-changelog-sections.mjs [CHANGELOG.md]
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -34,18 +39,20 @@ import { dirname, join } from "node:path";
 const ORDER = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"];
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const path = join(repoRoot, "CHANGELOG.md");
+const path = process.argv[2] ?? join(repoRoot, "CHANGELOG.md");
 const lines = readFileSync(path, "utf8").split(/\r?\n/);
 
 // Split into `## …` sections, remembering line numbers so failures point at
 // somewhere you can actually go and look.
 const sections = [];
 let current = null;
+let heading3 = "";
 lines.forEach((line, i) => {
   const heading = line.match(/^## (.+)$/);
   if (heading) {
     current = { title: heading[1].trim(), line: i + 1, headings: [], entries: [] };
     sections.push(current);
+    heading3 = "";
     return;
   }
   if (!current) return; // preamble above the first section
@@ -53,9 +60,10 @@ lines.forEach((line, i) => {
   const sub = line.match(/^### (.+)$/);
   if (sub) {
     current.headings.push({ text: sub[1].trim(), line: i + 1 });
+    heading3 = sub[1].trim();
     return;
   }
-  if (/^- /.test(line)) current.entries.push({ text: line, line: i + 1 });
+  if (/^- /.test(line)) current.entries.push({ text: line, line: i + 1, heading: heading3 });
 });
 
 const problems = [];
@@ -115,6 +123,25 @@ for (const section of sections) {
             `${ORDER.join(" → ")}.`,
         );
       }
+    }
+  }
+}
+
+// 5. One title, one entry — [Unreleased] only, like the order.
+for (const section of sections.filter(isUnreleased)) {
+  const seenTitle = new Map();
+  for (const e of section.entries) {
+    const title = e.text.match(/^- \*\*(.+?)\*\*/)?.[1].replace(/[.:,]$/, "").trim().toLowerCase();
+    if (!title) continue;
+    const key = `${e.heading}\n${title}`;
+    const first = seenTitle.get(key);
+    if (first !== undefined) {
+      problems.push(
+        `${section.title} (line ${section.line}): two entries under "### ${e.heading}" are called "${title}" — ` +
+          `line ${first} and line ${e.line}. Keep the newer text if it is one entry, or give them different titles.`,
+      );
+    } else {
+      seenTitle.set(key, e.line);
     }
   }
 }
