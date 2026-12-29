@@ -390,6 +390,7 @@
     "createError": "创建家庭失败。",
     "restoreButton": "从备份恢复",
     "restoreFailed": "恢复失败。原因见下方。Tiedenwerk 备份是“设置 → 数据与安全”中的 .zip 文件（或以前的 .json 文件）。",
+    "restoreNewer": "此备份来自 {version} 版本，比此服务器更新。请先更新此服务器，然后重新恢复。",
     "restoreReport": {
       "title": "您的家庭已恢复，但有少许缺失",
       "body": "以下内容未能从备份中恢复：",
@@ -404,6 +405,7 @@
       "pictures_refused": "{count} 张图片被略过，因为文件属于另一个家庭。",
       "photos_sign_in": "{count} 张照片被略过：该家庭仍在此服务器上，只有已登录该家庭的设备才能复制其照片。",
       "photos_refused": "{count} 张照片被略过，因为此服务器无法确认文件属于谁。",
+      "unknown": "有 {count} 条内容未恢复，因为此版本的 Tiedenwerk 不认识它们。请更新此服务器后重新恢复。",
       "done": "知道了"
     },
     "restoreUploading": "正在上传备份… {percent}%",

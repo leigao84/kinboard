@@ -86,8 +86,10 @@ server's identity key. If a different machine ever answers at that address
 it closes the dashboard and says so, and only someone at this PC can accept a
 new key. If your router gives the server a new address, the app finds it
 again by itself, but only a server that proves the same key. The key lives in
-the server's database, so a restored or moved server (export/import) is still
-the same server.
+the server's database, so a moved server (export/import) or one restored from
+a full backup, [all steps of it](Self-hosting#restoring-one), is still the
+same server. A family backup (the `.zip`) restored on a new server doesn't
+carry it.
 
 ### Being found on the network
 
@@ -177,8 +179,9 @@ release is out that it doesn't have yet.
   Authorities*, on Linux with `update-ca-certificates` (one added only to the
   browser doesn't count). The app keeps trying; no restart needed.
 - **"This isn't the server you connected to"**: see *Your server's
-  identity* above. If you really did replace the server (a fresh install, no
-  backup restored), accept the new key at this PC. If you didn't, look
+  identity* above. If you really did replace the server (a fresh install, a
+  family backup restored on a new one, or a full backup restored without its
+  identity step), accept the new key at this PC. If you didn't, look
   for what else answers at that address before you do.
 - **Not listed under "On this network"**: the container isn't on host
   networking or macvlan, or the PC is on another network segment (guest

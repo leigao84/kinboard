@@ -390,6 +390,7 @@
     "createError": "Failed to create family.",
     "restoreButton": "Restore from backup",
     "restoreFailed": "Restore failed. The reason is below. A Tiedenwerk backup is the .zip file (or, from before, the .json file) from Settings → Data & safety.",
+    "restoreNewer": "This backup was made with version {version}, which is newer than this server. Update this server first, then restore again.",
     "restoreReport": {
       "title": "Your family is back, with a few gaps",
       "body": "These things did not come out of the backup:",
@@ -404,6 +405,7 @@
       "pictures_refused": "{count, plural, one {# picture was} other {# pictures were}} left out, because the files belong to another family.",
       "photos_sign_in": "{count, plural, one {# photo was} other {# photos were}} left out: the family is still on this server, and only a device signed in to it may copy its photos.",
       "photos_refused": "{count, plural, one {# photo was} other {# photos were}} left out, because this server could not confirm whose files they are.",
+      "unknown": "{count, plural, one {# entry was} other {# entries were}} left out, because this version of Tiedenwerk does not know {count, plural, one {it} other {them}}. Update this server and restore again to get {count, plural, one {it} other {them}} back.",
       "done": "Got it"
     },
     "restoreUploading": "Uploading the backup… {percent}%",

@@ -27,11 +27,10 @@ import {
 const SRC = join(__dirname, "..", "src");
 const MIGRATION = join(__dirname, "..", "docker", "migrations/067_delete_family.sql");
 
-/** The three places that delete a family: the route, and two rollbacks. */
+/** The two places that delete a family: the route, and a rollback. (A failed restore is a transaction that never commits.) */
 const CALLERS = [
   join(SRC, "app", "api", "family", "route.ts"),
   join(SRC, "lib", "family-create.ts"),
-  join(SRC, "app", "api", "import", "route.ts"),
 ];
 
 test.describe("source", () => {

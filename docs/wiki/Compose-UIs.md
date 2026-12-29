@@ -347,12 +347,16 @@ Onto a new server, or after the volumes are gone:
    docker exec -i tiedenwerk-db psql -U supabase_admin -d postgres -c "TRUNCATE public.instance_settings, public.system_heartbeats"
    docker exec -i tiedenwerk-db pg_restore -U supabase_admin -d postgres \
      --data-only --disable-triggers -n public < /backups/tiedenwerk-2026-12-01.pgdump
+   docker exec -i tiedenwerk-db psql -U supabase_admin -d postgres -c "TRUNCATE tiedenwerk.server_identity, tiedenwerk.todo_rotation_leaves"
+   docker exec -i tiedenwerk-db pg_restore -U supabase_admin -d postgres \
+     --data-only --disable-triggers -n tiedenwerk -t server_identity -t todo_rotation_leaves < /backups/tiedenwerk-2026-12-01.pgdump
    docker run --rm -v tiedenwerk-storage:/storage -v /backups:/in:ro --entrypoint sh supabase/postgres:15.14.1.159 \
      -c 'tar -xzf /in/tiedenwerk-storage-2026-12-01.tar.gz -C /storage'
    ```
 
 4. **Restart the webapp** (`docker restart tiedenwerk-webapp`), so it reads
-   the restored settings, and reload the page.
+   the restored settings and the server's identity (which connected
+   [desktop apps](Desktop-App) know it by), and reload the page.
 
 A good restore prints nothing and exits 0. Self-hosting →
 [Restoring one](Self-hosting#restoring-one) says why each flag is there.

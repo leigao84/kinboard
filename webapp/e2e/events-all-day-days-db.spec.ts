@@ -52,10 +52,11 @@ function psqlError(sql: string): string {
 let migrated = false;
 function applyMigration(force = false): void {
   if (migrated && !force) return;
-  // 121 replaces 120's trigger body, so it always comes after 120 again.
+  // 121 replaces 120's trigger body, so it always comes after 120 again;
+  // 140 replaces one of 066's functions.
   const files = force
     ? ["migrations/120_events_all_day_days.sql", "migrations/121_events_all_day_times.sql"]
-    : ["migrations/065_instance_settings.sql", "migrations/066_todo_turns.sql",
+    : ["migrations/065_instance_settings.sql", "migrations/066_todo_turns.sql", "migrations/140_todo_schedule_restore.sql",
        "migrations/120_events_all_day_days.sql", "migrations/121_events_all_day_times.sql"];
   for (const file of files) {
     for (let attempt = 1; ; attempt++) {

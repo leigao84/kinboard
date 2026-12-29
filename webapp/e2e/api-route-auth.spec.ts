@@ -922,6 +922,13 @@ const ORDER_ONLY: Record<string, Protection> = {
     before: ["assistantsGate"],
     reason: "an assistant has no session; its bearer token is the credential",
   },
+  // One part of a backup archive's upload. The first part goes through
+  // import/archive's own handler, which makes that route's checks before it
+  // reads any of it; the rest name the upload by its random id.
+  "import/archive/parts/route.ts": {
+    by: "import/archive's own handler for the first part, the upload's 128-bit random id for the rest",
+    reason: "the same restore as import/archive, its archive sent in parts; on a fresh install there is no session yet",
+  },
   // RFC-025 §4, §3.5: the desktop app checks the server it is about to join.
   "desktop/identity/route.ts": {
     by: "nothing: the server's public key, a signature over the caller's challenge, and its signed addresses",

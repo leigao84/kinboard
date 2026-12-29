@@ -390,6 +390,7 @@
     "createError": "Fehler beim Erstellen der Familie.",
     "restoreButton": "Aus Sicherung wiederherstellen",
     "restoreFailed": "Wiederherstellung fehlgeschlagen. Der Grund steht unten. Eine Tiedenwerk-Sicherung ist die .zip-Datei (oder, von früher, die .json-Datei) aus Einstellungen → Daten & Sicherheit.",
+    "restoreNewer": "Diese Sicherung stammt aus Version {version}, und die ist neuer als dieser Server. Aktualisiere zuerst diesen Server und stelle die Sicherung dann noch einmal wieder her.",
     "restoreReport": {
       "title": "Deine Familie ist zurück, mit ein paar Lücken",
       "body": "Das kam nicht aus der Sicherung zurück:",
@@ -404,6 +405,7 @@
       "pictures_refused": "{count, plural, one {# Bild wurde} other {# Bilder wurden}} ausgelassen, weil die Dateien zu einer anderen Familie gehören.",
       "photos_sign_in": "{count, plural, one {# Foto wurde} other {# Fotos wurden}} ausgelassen: Die Familie ist noch auf diesem Server, und nur ein dort angemeldetes Gerät darf ihre Fotos kopieren.",
       "photos_refused": "{count, plural, one {# Foto wurde} other {# Fotos wurden}} ausgelassen, weil dieser Server nicht feststellen konnte, wem die Dateien gehören.",
+      "unknown": "{count, plural, one {# Eintrag wurde} other {# Einträge wurden}} ausgelassen, weil diese Tiedenwerk-Version {count, plural, one {ihn} other {sie}} nicht kennt. Aktualisiere diesen Server und stelle die Sicherung noch einmal wieder her.",
       "done": "Verstanden"
     },
     "restoreUploading": "Sicherung wird hochgeladen … {percent} %",

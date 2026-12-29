@@ -1,6 +1,8 @@
 import { MAX_JSON_BYTES, documentTooLarge, ownStorageObject } from "@/lib/backup/archive";
 import { isForArchive } from "@/lib/backup/archive-context";
 import { connectionsLeftOut } from "@/lib/backup/reconnect";
+import { databaseSchema } from "@/lib/backup/restore-db";
+import { BUILD_VERSION } from "@/lib/user-agent";
 import { withSourceAddresses } from "@/lib/recipe-image-keep";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError, logApiError } from "@/lib/api-error";
@@ -366,12 +368,17 @@ export async function GET(request: NextRequest) {
       family_photos,
     });
 
+    const schema = await databaseSchema();
     const exportedAt = new Date().toISOString();
     const payload = {
       // "kinboard-export" before the rename; /api/import reads both.
       format: "tiedenwerk-export",
       version: 2,
       exported_at: exportedAt,
+      // What made it: a restore onto an older server refuses it by this
+      // rather than dropping what that server does not know.
+      app_version: BUILD_VERSION,
+      ...(schema ? { schema } : {}),
       family,
       storage: {
         /** File contents are not in this file — only the references to them. */

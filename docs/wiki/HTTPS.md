@@ -271,8 +271,8 @@ On the *SSL* tab request a Let's Encrypt certificate and switch on *Force
 SSL*. It sends `X-Forwarded-Proto` on its own.
 
 For both: live updates pass through (they honour Tiedenwerk's
-`X-Accel-Buffering: no`). `client_max_body_size 0;` lets a family backup be
-restored through the proxy; Nginx Proxy Manager needs it in the host's
+`X-Accel-Buffering: no`). `client_max_body_size 0;` lets photos and an
+older `.json` family backup through (a `.zip` is sent in small parts); Nginx Proxy Manager needs it in the host's
 *Advanced* tab ([Restoring a family backup](Self-hosting#behind-a-reverse-proxy)). `SITE_URL` and moving screens as
 [above](#whichever-way-you-choose). **Not tested by us.**
 

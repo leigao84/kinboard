@@ -36,7 +36,8 @@ let migrated = false;
 function applyMigration(): void {
   if (migrated) return;
   // instance_settings first: family_time_zone() reads it.
-  for (const file of ["migrations/065_instance_settings.sql", "migrations/066_todo_turns.sql"]) {
+  // 140 last: it replaces a function of 066's, which another spec's restore relies on.
+  for (const file of ["migrations/065_instance_settings.sql", "migrations/066_todo_turns.sql", "migrations/140_todo_schedule_restore.sql"]) {
     for (let attempt = 1; ; attempt++) {
       try {
         execFileSync("bash", ["-c",
@@ -368,3 +369,58 @@ test("the schedule functions give what lib/todo-turns.ts gives, day by day", () 
   expect(differ.slice(0, 5)).toEqual([]);
 });
 
+/** A task as a restore inserts it (migrations/140): with the schedule its row says. */
+function restoreTask(f: Family, title: string, columns: Record<string, string>): string {
+  const row = { recurrence: "'daily'", track_completion: "true", rotation_person_ids: `ARRAY['${f.a}','${f.b}','${f.c}']::uuid[]`, ...columns };
+  return psql(`BEGIN; SET LOCAL kinboard.restore = 'on';
+    INSERT INTO todos (family_id, title, ${Object.keys(row).join(", ")}) VALUES ('${f.id}', '${title.replaceAll("'", "")}', ${Object.values(row).join(", ")}) RETURNING id; COMMIT;`);
+}
+
+test("a restored task keeps the schedule a real backup has, and one that cannot be real starts afresh", () => {
+  const f = makeFamily();
+  const state = (id: string) => psql(`SELECT rotation_offset, carry_day, schedule_start_day, schedule_anchor_day, tracking_started_day FROM todos WHERE id = '${id}'`);
+  const day = (offset: number) => psql(`SELECT family_today('${f.id}') + ${offset}`);
+  const today = day(0);
+  const fresh = `0||${today}|${today}|${today}`;
+  const good = { schedule_start_day: `'${day(-5)}'`, schedule_anchor_day: `'${day(-5)}'`, tracking_started_day: `'${day(-5)}'` };
+
+  // The day the dates count from is the due date, however long ago that was.
+  expect(state(restoreTask(f, "old anchor", { ...good, schedule_anchor_day: "'1987-05-03'", rotation_offset: "2" }))).toBe(`2||${day(-5)}|1987-05-03|${day(-5)}`);
+  expect(state(restoreTask(f, "far start", { ...good, schedule_start_day: "'2099-01-01'", schedule_anchor_day: "'2099-01-01'", carry_day: `'${day(-1)}'` })))
+    .toBe(`0|${day(-1)}|2099-01-01|2099-01-01|${day(-5)}`);
+  // 2147483647 % 3 = 1: the same person as counting that far round.
+  expect(state(restoreTask(f, "offset", { ...good, rotation_offset: "2147483647" }))).toBe(`1||${day(-5)}|${day(-5)}|${day(-5)}`);
+  expect(state(restoreTask(f, "no turns", { ...good, rotation_person_ids: "NULL", rotation_offset: "2147483647" }))).toBe(`0||${day(-5)}|${day(-5)}|${day(-5)}`);
+
+  for (const bad of ["'-infinity'", "'infinity'", "'1000-01-01'"]) {
+    for (const column of ["schedule_start_day", "carry_day"]) {
+      expect(state(restoreTask(f, `${column} ${bad}`, { ...good, [column]: bad })), `${column} ${bad}`).toBe(fresh);
+    }
+    expect(state(restoreTask(f, `tracking ${bad}`, { ...good, tracking_started_day: bad }))).toBe(`0||${day(-5)}|${day(-5)}|${today}`);
+    // A one-off task that is tracked has no schedule, only the day tracking began.
+    expect(state(restoreTask(f, `once ${bad}`, { recurrence: "'once'", rotation_person_ids: "NULL", tracking_started_day: bad }))).toBe(`0||||${today}`);
+  }
+  for (const bad of ["'-infinity'", "'infinity'"]) {
+    expect(state(restoreTask(f, `anchor ${bad}`, { ...good, schedule_anchor_day: bad }))).toBe(fresh);
+  }
+});
+
+test("a task whose days cannot be worked out does not stop another family's", () => {
+  const broken = makeFamily();
+  const healthy = makeFamily();
+  const good = { schedule_start_day: "current_date - 5", schedule_anchor_day: "current_date - 5", tracking_started_day: "current_date - 5" };
+  // A written day at the end of the calendar, and a schedule without a beginning.
+  const written = restoreTask(broken, "written", good);
+  psql(`INSERT INTO todo_occurrences (family_id, todo_id, day, status) VALUES ('${broken.id}', '${written}', '5874897-12-31', 'missed')`);
+  const endless = restoreTask(broken, "endless", good);
+  psql(`BEGIN; SELECT set_config('kinboard.todo_system', 'on', true); UPDATE todos SET schedule_start_day = '-infinity' WHERE id = '${endless}'; COMMIT;`);
+  const task = restoreTask(healthy, "healthy", good);
+
+  const log = execFileSync("bash", ["-c", `docker exec -i ${dbContainer()} psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "SELECT close_todo_days('UTC')" 2>&1`], { encoding: "utf8" });
+  expect(log).toContain(written);
+  expect(log).toContain(endless);
+  expect(log).not.toContain(task);
+  expect(psql(`SELECT count(*) FROM todo_occurrences WHERE todo_id = '${task}' AND status = 'missed'`)).toBe("5");
+  // The fifth day after A's is C's: 5 % 3 = 2.
+  expect(psql(`SELECT person_id FROM todos WHERE id = '${task}'`)).toBe(healthy.c);
+});

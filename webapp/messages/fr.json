@@ -390,6 +390,7 @@
     "createError": "Échec de la création de la famille.",
     "restoreButton": "Restaurer depuis une sauvegarde",
     "restoreFailed": "La restauration a échoué. La raison est indiquée ci-dessous. Une sauvegarde Tiedenwerk est le fichier .zip (ou, auparavant, le fichier .json) de Paramètres → Données & sécurité.",
+    "restoreNewer": "Cette sauvegarde provient de la version {version}, plus récente que ce serveur. Mettez d’abord ce serveur à jour, puis relancez la restauration.",
     "restoreReport": {
       "title": "Votre famille est de retour, avec quelques manques",
       "body": "Ces éléments ne sont pas revenus de la sauvegarde :",
@@ -404,6 +405,7 @@
       "pictures_refused": "{count, plural, one {# image a été laissée} other {# images ont été laissées}} de côté, car les fichiers appartiennent à une autre famille.",
       "photos_sign_in": "{count, plural, one {# photo a été laissée} other {# photos ont été laissées}} de côté : la famille est toujours sur ce serveur, et seul un appareil qui y est connecté peut copier ses photos.",
       "photos_refused": "{count, plural, one {# photo a été laissée} other {# photos ont été laissées}} de côté, car ce serveur n'a pas pu vérifier à qui sont les fichiers.",
+      "unknown": "{count, plural, one {# entrée a été omise} other {# entrées ont été omises}}, car cette version de Tiedenwerk ne {count, plural, one {la} other {les}} connaît pas. Mettez ce serveur à jour, puis relancez la restauration.",
       "done": "Compris"
     },
     "restoreUploading": "Envoi de la sauvegarde… {percent} %",

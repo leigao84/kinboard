@@ -154,6 +154,12 @@ snapshot_schema() {
         || '/' || (SELECT count(*) FROM information_schema.triggers WHERE trigger_schema='public');"
 }
 
+# The key desktop apps know this server by, as the app answers it.
+server_key() {
+  curl -s --max-time 10 "$BASE_URL/api/desktop/identity?challenge=$(head -c 32 /dev/zero | base64 | tr '+/' '-_' | tr -d '=')" \
+    | sed -n 's/.*"key":"\([^"]*\)".*/\1/p'
+}
+
 run_cycle() {
   local n="$1"
   printf '\n\033[1m-- backup/restore cycle %s/%s --\033[0m\n' "$n" "$ITERATIONS"
@@ -183,6 +189,13 @@ run_cycle() {
   objects_before="$(count_files)"
   if ! photo_is_served; then
     fail "cycle $n: the seeded photo is not served before the backup even starts"
+    return 1
+  fi
+
+  local key_before key_rebuilt
+  key_before="$(server_key)"
+  if [ -z "$key_before" ]; then
+    fail "cycle $n: the server does not answer with its identity"
     return 1
   fi
 
@@ -271,6 +284,19 @@ run_cycle() {
     > "$DUMP_DIR/restore.out" 2> "$DUMP_DIR/restore.err" < "$DUMP"
   local restore_rc=$?
 
+  # The server's identity, and the turns of people in the recycle bin: in the
+  # tiedenwerk schema, beside the migration record, which must stay the new
+  # stack's own. The rebuilt stack has made an identity by now (asked for
+  # here, as a desktop app on the network would), and the backup's replaces it.
+  key_rebuilt="$(server_key)"
+  if [ -z "$key_rebuilt" ] || [ "$key_rebuilt" = "$key_before" ]; then
+    fail "cycle $n: the rebuilt stack has no identity of its own, so nothing would show whether the backup's came back"
+  fi
+  docker exec -i "${RIG_PROJECT}-db" psql -U supabase_admin -d postgres -qc "TRUNCATE tiedenwerk.server_identity, tiedenwerk.todo_rotation_leaves" >/dev/null
+  docker exec -i "${RIG_PROJECT}-db" pg_restore -U supabase_admin -d postgres \
+    --data-only --disable-triggers -n tiedenwerk -t server_identity -t todo_rotation_leaves \
+    >> "$DUMP_DIR/restore.out" 2>> "$DUMP_DIR/restore.err" < "$DUMP" || restore_rc=$?
+
   # Errors are kept rather than discarded: the first version of this sent them
   # to /dev/null and the failure read as "could not restore the storage
   # directory" with nothing saying why — which was a permission error the
@@ -331,6 +357,15 @@ run_cycle() {
     pass "the uploaded photo is still served after the restore"
   else
     fail "cycle $n: the uploaded photo is gone or unreadable after the restore"
+  fi
+
+  # As documented: the webapp reads its identity once, so it is restarted.
+  docker restart "${RIG_PROJECT}-webapp" >/dev/null
+  rig_wait_healthy "cycle $n after the restore" 60 || return 1
+  if [ "$(server_key)" = "$key_before" ]; then
+    pass "desktop apps still know the server (same identity key)"
+  else
+    fail "cycle $n: the server's identity key changed"
   fi
 
   # The migration runner refuses to start against a half-applied schema, so a

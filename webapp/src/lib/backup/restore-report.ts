@@ -27,6 +27,8 @@ const KINDS = [
   "photos_sign_in",
   /** Photos this server could not hand over. */
   "photos_refused",
+  /** Parts of the backup this version does not know. */
+  "unknown",
 ] as const;
 export type RestoreNoticeKind = (typeof KINDS)[number];
 

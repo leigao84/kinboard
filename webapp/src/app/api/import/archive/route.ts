@@ -28,7 +28,9 @@ import {
 import { ZipFormatError, readZip } from "@/lib/backup/zip";
 
 // POST /api/import/archive — restore a family from a backup archive (the
-// .zip "Download backup" makes; lib/backup/archive.ts), read as a stream.
+// .zip "Download backup" makes; lib/backup/archive.ts), read as a stream. The
+// join page sends it in parts, through ./parts, which hands them to this
+// handler as one body; one request with the whole archive works as well.
 //
 // Outside proxy.ts on purpose (see its matcher): Next buffers a body for the
 // proxy, up to 26 MB, and cuts off the rest without an error. So this route
@@ -57,15 +59,16 @@ import { ZipFormatError, readZip } from "@/lib/backup/zip";
 // archive has been read and checked, by /api/import's own restore, called in
 // process with the archive's document. Its files are placed through the
 // storage layer (lib/files/store.ts placeObject: under the new family's keys,
-// never over an existing file), and when any insert fails that restore
-// deletes the family and every file it placed. The staging folder goes in
+// never over an existing file), its rows go in in one transaction, and when
+// that fails that restore removes every file it placed. The staging folder goes in
 // every case, and a staging folder left by a process that died mid-restore
 // goes at the start of the next one.
 
 const MIN_FREE_BYTES = 1024 ** 3;
 const STAGING = ".restore";
 
-let running = false;
+// On globalThis: the parts route has its own copy of this module.
+const lock = ((globalThis as Record<symbol, unknown>)[Symbol.for("tiedenwerk.backup.restore")] ??= { running: false }) as { running: boolean };
 
 function json(body: unknown, status: number) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -129,8 +132,8 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  if (running) return json({ error: "restore_running", message: "Another backup is being restored on this server. Try again when it has finished." }, 409);
-  running = true;
+  if (lock.running) return json({ error: "restore_running", message: "Another backup is being restored on this server. Try again when it has finished." }, 409);
+  lock.running = true;
 
   const stagingRoot = path.join(root, STAGING);
   const staging = path.join(stagingRoot, randomUUID());
@@ -213,6 +216,6 @@ export async function POST(request: NextRequest) {
     // Placed files are links of their own; the staged names can go.
     await rm(staging, { recursive: true, force: true }).catch(() => {});
     await rmdir(stagingRoot).catch(() => {}); // only when empty
-    running = false;
+    lock.running = false;
   }
 }

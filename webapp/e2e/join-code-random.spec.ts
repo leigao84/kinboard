@@ -68,7 +68,7 @@ test("the generator ignores Math.random entirely and keeps the alphabet and leng
 
 test("creating and importing a family use the secure generator", () => {
   const read = (...p: string[]) => readFileSync(join(SRC, ...p), "utf8");
-  for (const file of [["lib", "family-create.ts"], ["app", "api", "import", "route.ts"], ["app", "api", "family", "join-code", "route.ts"]]) {
+  for (const file of [["lib", "family-create.ts"], ["lib", "backup", "restore-db.ts"], ["app", "api", "family", "join-code", "route.ts"]]) {
     expect(read(...file), file.join("/")).toMatch(/import \{[^}]*generateJoinCode[^}]*\} from "@\/lib\/join-code"/);
   }
 });

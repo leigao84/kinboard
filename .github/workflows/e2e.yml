@@ -226,6 +226,10 @@ jobs:
           mkdir -p "$FILES_DIR"
           TIEDENWERK_SERVICE_ROLE_KEY="$(grep -E '^SERVICE_ROLE_KEY=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"
           echo "::add-mask::$TIEDENWERK_SERVICE_ROLE_KEY"
+          # A restore writes to the database directly, in one transaction (lib/backup/restore-db.ts).
+          POSTGRES_PASSWORD="$(grep -E '^POSTGRES_PASSWORD=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          export POSTGRES_PASSWORD
           export TIEDENWERK_SERVICE_ROLE_KEY SUPABASE_URL="http://localhost:3001" POSTGREST_URL="http://localhost:3010"
           # The unit specs named *-migration that talk to the stack's database (e2e/ci-stack.ts):
           # the hand-proven ones in the blocking job, the rest in the extended one.
@@ -272,6 +276,10 @@ jobs:
           JWT_SECRET="$(grep -E '^JWT_SECRET=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"
           echo "::add-mask::$TIEDENWERK_SERVICE_ROLE_KEY"
           echo "::add-mask::$JWT_SECRET"
+          # A restore writes to the database directly, in one transaction (lib/backup/restore-db.ts).
+          POSTGRES_PASSWORD="$(grep -E '^POSTGRES_PASSWORD=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          export POSTGRES_PASSWORD
           export TIEDENWERK_SERVICE_ROLE_KEY JWT_SECRET SUPABASE_URL="http://localhost:3001" POSTGREST_URL="http://localhost:3010"
           if [ "${{ matrix.tier }}" = blocking ]; then
             # The hand-proven list (BLOCKING_CHROMIUM in e2e/ci-stack.ts).
