@@ -13,7 +13,9 @@ import { HomeDataProvider } from "@/components/layouts/home-data-context";
 import { useScreensaverData } from "@/hooks/use-screensaver-data";
 import { useHomeData } from "@/hooks/use-home-data";
 import { usePeople } from "@/hooks/use-queries";
+import type { HomeCards } from "@/hooks/use-home-cards";
 import { useLayoutHistory } from "@/hooks/use-layout-history";
+import { readWidgetOrder } from "@/hooks/use-widget-order";
 import { LayoutRequestError, useSaveLayout } from "@/hooks/use-layouts";
 import { homeDataNeeds } from "@/lib/home-data";
 import { builtInHome, builtInScreensaver } from "@/lib/layouts/built-in";
@@ -32,6 +34,7 @@ import { EditorPalette, type PaletteEntry } from "./palette";
 import { EditorInspector, type ArrangeCommand } from "./inspector";
 import { withAlign, type Align } from "@/lib/layouts/align";
 import { ScreenPicker, type ScreenChoice } from "./screen-picker";
+import { LeaveDialog } from "./leave-dialog";
 import { CopyForSize, readCopyDropped, releaseCopyDropped } from "./copy-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
@@ -99,6 +102,15 @@ function writeDraft(id: string, draft: Draft | null): void {
   }
 }
 
+/** Today's Home for this family on an area: the cards it has switched on, in this browser's order (builtInHome). */
+const todaysHome = (area: { width: number; height: number }, cards: HomeCards) =>
+  builtInHome(area.width, area.height, {
+    visible: cards.visible,
+    order: readWidgetOrder(),
+    scheduleChildren: cards.scheduleChildren,
+    pocketMoneyChildren: cards.pocketMoneyChildren,
+  });
+
 /**
  * The editor of one layout, both of its faces: a Home | Screensaver switch
  * at the top, then for the face shown the palette, the canvas with the real
@@ -113,7 +125,7 @@ function writeDraft(id: string, draft: Draft | null): void {
  * Home is empty starts its Home tab from today's Home for that area
  * (builtInHome), and stays on the built-in until a change there is saved.
  */
-export function LayoutEditor({ layout, onReload }: { layout: Layout; onReload: () => Promise<void> }) {
+export function LayoutEditor({ layout, homeCards, onReload }: { layout: Layout; homeCards: HomeCards; onReload: () => Promise<void> }) {
   const t = useTranslations("settings.layouts.editor");
   const tw = useTranslations("settings.layouts.editor.widgets");
   const th = useTranslations("settings.layouts.editor.homeWidgets");
@@ -140,7 +152,7 @@ export function LayoutEditor({ layout, onReload }: { layout: Layout; onReload: (
     const own = knownWidgetItems(layout.home, "home");
     if (own.length > 0) return own;
     const area = homeArea(layout.width, layout.height);
-    return gridFor(area.width, area.height) ? builtInHome(area.width, area.height) : [];
+    return gridFor(area.width, area.height) ? todaysHome(area, homeCards) : [];
   });
   const listNames = useNameList();
   const [stamp, setStamp] = useState(layout.updated_at);
@@ -376,7 +388,7 @@ export function LayoutEditor({ layout, onReload }: { layout: Layout; onReload: (
     if (selected) commit(items.map((i) => (i.id === selected.id ? (withAlign(i as LayoutItem, align) as Item) : i)));
   };
 
-  // Leaving with unsaved changes asks first.
+  // Closing the tab or reloading with unsaved changes asks first; leaving inside the app is LeaveDialog's.
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -549,6 +561,7 @@ export function LayoutEditor({ layout, onReload }: { layout: Layout; onReload: (
 
   return (
     <div className="flex flex-col gap-4" data-testid="layout-editor" data-surface={surface} data-dirty={dirty}>
+      <LeaveDialog dirty={dirty} onSave={save} onDiscard={() => writeDraft(layout.id, null)} />
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3 elev-sm">
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           {/* In the toolbar's row, not a row of its own: the canvas keeps the height it had. */}
@@ -618,7 +631,7 @@ export function LayoutEditor({ layout, onReload }: { layout: Layout; onReload: (
             confirmTestId="editor-reset-confirm"
             onConfirm={() => {
               setSelectedIds([]);
-              commit(surface === "home" ? builtInHome(homeSize.width, homeSize.height) : builtInScreensaver(layout.width, layout.height));
+              commit(surface === "home" ? todaysHome(homeSize, homeCards) : builtInScreensaver(layout.width, layout.height));
             }}
           >
             <Button variant="outline" size="sm" className="min-h-11 gap-2" disabled={!editable} data-testid="editor-reset">

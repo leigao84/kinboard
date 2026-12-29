@@ -5,8 +5,12 @@
  * assigned; it is not counted for a default, since which one applies
  * depends on how it is turned.
  */
+import { gridFor } from "./grid";
+import { homeArea } from "./home-area";
+import { rescaleItems } from "./rescale";
 import { resolveLayout } from "./resolve";
-import type { Layout, LayoutDefaults } from "./types";
+import type { HomeLayoutItem, Layout, LayoutDefaults, LayoutItem } from "./types";
+import { knownWidgetItems } from "./widgets";
 
 /** The parts of a device the resolution needs. */
 export interface UsageDevice {
@@ -32,6 +36,30 @@ export function runningLayout(device: UsageDevice, layouts: Layout[], defaults: 
   const viewport = viewportOf(device);
   if (!viewport) return undefined;
   return resolveLayout({ device, layouts, defaults, viewport });
+}
+
+/**
+ * What a layout leaves out on a screen of this size, on each face, as the
+ * screen itself works it out (use-active-layout.ts); null when that screen
+ * has no grid and draws no layout at all.
+ */
+export function leftOut(
+  layout: Pick<Layout, "width" | "height" | "screensaver" | "home">,
+  screen: { width: number; height: number },
+): { screensaver: LayoutItem[]; home: HomeLayoutItem[] } | null {
+  const from = gridFor(layout.width, layout.height);
+  const to = gridFor(screen.width, screen.height);
+  if (!from || !to) return null;
+  const saver = knownWidgetItems(layout.screensaver);
+  const gone = new Set(rescaleItems(saver, from, to).dropped);
+  // Home's grid is the screen less the navigation bar.
+  const fromHome = homeArea(layout.width, layout.height);
+  const toHome = homeArea(screen.width, screen.height);
+  const a = gridFor(fromHome.width, fromHome.height);
+  const b = gridFor(toHome.width, toHome.height);
+  const home = knownWidgetItems(layout.home, "home");
+  const goneHome = new Set(a && b ? rescaleItems(home, a, b, "home").dropped : []);
+  return { screensaver: saver.filter((i) => gone.has(i.id)), home: home.filter((i) => goneHome.has(i.id)) };
 }
 
 /** For every layout of the family, the screens showing it (empty lists for one nobody sees). */

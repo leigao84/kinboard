@@ -37,9 +37,9 @@ A **Home | Screensaver** switch at the top picks which face you are arranging. E
 - **Inspector** (right) — the selected widget's position and size (X, Y, W, H, in steps; the minimum size is shown), its **text size** (Small, Medium, Large, Extra large) and **Remove**.
 - **Undo / Redo** — every change in this session, also with Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y).
 - **Keyboard** — see the table under Tools; Delete removes the selection, Escape deselects.
-- **Reset** puts the built-in arrangement back (undoable until you leave the page); **Save** writes the layout, and the screens using it update within a second or two.
+- **Reset** puts the built-in arrangement back (undoable until you leave the page); on Home that is today's Home with the cards your family has switched on, in the order this browser shows them; **Save** writes the layout, and the screens using it update within a second or two.
 
-Unsaved changes survive the settings PIN locking in the middle of an edit. If someone else saved the same layout meanwhile, Save says so and offers to reload rather than overwrite their work.
+Leaving the editor with unsaved changes, by a link or with Back, asks whether to save them, discard them or stay. Unsaved changes survive the settings PIN locking in the middle of an edit. If someone else saved the same layout meanwhile, Save says so and offers to reload rather than overwrite their work.
 
 ### Tools
 
@@ -147,7 +147,7 @@ Settings → Devices says what each screen will show: "Uses the default layout �
 
 ## On screens of other sizes
 
-A layout drawn for 1080×1920 also runs on a 720×1280 screen (the same panel at 150%): positions and sizes are stored in grid steps, so it scales. When the other screen has a different number of rows — a tablet at 800×1280, say — the rows are scaled proportionally, minimum sizes win, and a widget that no longer fits is left out. Settings → Devices lists what a screen leaves out ("Not shown on this screen: Birthdays").
+A layout drawn for 1080×1920 also runs on a 720×1280 screen (the same panel at 150%): positions and sizes are stored in grid steps, so it scales. When the other screen has a different number of rows — a tablet at 800×1280, say — the rows are scaled proportionally, minimum sizes win, and a widget that no longer fits is left out. On Home, boxes that are taller than they need to be, such as the clock, first give up height so that more cards stay. Settings → Devices lists what a screen leaves out of the screensaver ("Not shown on this screen: Birthdays") and of Home ("No room on this screen’s Home for: Messages"), and Settings → Layouts says the same under a default.
 
 In the editor, the screen picker previews the layout on any other size. The preview is read-only and names what does not fit. To arrange the layout for that size, **Make a copy for this size**: the copy is a new layout of that size, redrawn from the saved one. Widgets that lost their place are moved into free cells first, shrinking toward their minimum, and only those that still do not fit are left out; the new editor lists them ("Not on this size: Birthdays") so you can make room and add them back from the palette.
 

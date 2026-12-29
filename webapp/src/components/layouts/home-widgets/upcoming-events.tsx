@@ -19,7 +19,9 @@ import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
 import { agendaStart } from "@/lib/all-day";
 import { familyNow } from "@/lib/family-wall-time";
-import { UPCOMING_EVENTS_DAYS, eventsOverlapping } from "@/lib/home-data";
+import { useMinuteClock } from "@/hooks/use-minute-clock";
+import { MINUTE_MS } from "@/lib/minute-clock";
+import { UPCOMING_EVENTS_DAYS, eventsOverlapping, isOver } from "@/lib/home-data";
 
 interface Row {
   id: string;
@@ -53,6 +55,9 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
   const windowStart = useMemo(() => new Date(today), [today]);
   const windowEnd = useMemo(() => endOfDay(addDays(windowStart, UPCOMING_EVENTS_DAYS)), [windowStart]);
 
+  // An appointment that has ended leaves the list, as it leaves the today strip.
+  const minute = useMinuteClock() * MINUTE_MS;
+
   // The same holidays the Events card lists, from the same window.
   const todayKey = toLocalDateKey(windowStart);
   const { entries: holidays } = useHolidayEntries(todayKey, toLocalDateKey(windowEnd), events, { eventList: true });
@@ -61,7 +66,7 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
     // The box's own fortnight, cut from the shared window: the window is
     // wider on a Home with the countdown card, and this list is not.
     const calendarRows = eventsOverlapping(events, windowStart, windowEnd, zone)
-      .filter((event) => !event.calendar?.is_waste_collection)
+      .filter((event) => !event.calendar?.is_waste_collection && !isOver(event, minute))
       .map((event) => {
         const personId = event.person_id || event.calendar?.person_id;
         const person = personId ? people?.find((p) => p.id === personId) : undefined;
@@ -120,7 +125,7 @@ export function HomeUpcomingEventsWidget({ editing }: HomeWidgetProps) {
           : formatDay(r.start, intlLocale, "longWeekdayDayMonth"),
     );
     return sorted.map((r, i) => ({ ...r, dayLabel: i === 0 || labels[i - 1] !== labels[i] ? labels[i] : null }));
-  }, [events, people, holidays, todos, windowStart, windowEnd, zone, todayKey, t, tCalendar, today, intlLocale]);
+  }, [events, people, holidays, todos, windowStart, windowEnd, zone, minute, todayKey, t, tCalendar, today, intlLocale]);
 
   const moreLabel = useCallback((count: number) => tLayouts("more", { count }), [tLayouts]);
   const renderMore = useCallback(

@@ -16,7 +16,7 @@ import { VehiclesWidget } from "@/components/widgets/vehicles-widget";
 import { EnergyWidget } from "@/components/widgets/energy-widget";
 import { StonksWidget } from "@/components/widgets/stonks-widget";
 import { PhotosWidget } from "@/components/widgets/photos-widget";
-import { PocketMoneyWidget, usePocketMoneyChildren } from "@/components/widgets/pocket-money-widget";
+import { PocketMoneyWidget } from "@/components/widgets/pocket-money-widget";
 import { CreaturesWidget } from "@/components/widgets/creatures-widget";
 import { TimerWidget } from "@/components/widgets/timer-widget";
 import { CountdownWidget } from "@/components/widgets/countdown-widget";
@@ -43,26 +43,15 @@ import {
   useKeyboardShortcuts,
   useSwipeNavigation,
   useThemeSettings,
-  useSetting,
-  usePeople,
-  useSchedules,
   useNotes,
 } from "@/hooks";
-import { timetabledChildren } from "@/lib/timetabled-children";
-import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { useHomeCards } from "@/hooks/use-home-cards";
 import { useHomeLayout } from "@/hooks/use-home-layout";
 import { useIsPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { useStartRedirect } from "@/hooks/use-device-owner";
 import { mergeWidgetOrder, useWidgetOrder } from "@/hooks/use-widget-order";
 import type { WidgetKey } from "@/hooks/use-widget-order";
-import {
-  DEFAULT_SCHEDULE_WIDGET_SETTINGS,
-  type ScheduleWidgetSettings,
-  DEFAULT_POCKET_MONEY_WIDGET_SETTINGS,
-  type PocketMoneyWidgetSettings,
-} from "@/types/widgets";
-import { DEFAULT_WIDGET_VISIBILITY, DEFAULT_WIDGET_ORDER, migrateLegacyWidgetVisibility } from "@/types/widgets";
-import type { WidgetVisibility } from "@/types/widgets";
+import { DEFAULT_WIDGET_ORDER } from "@/types/widgets";
 import { HomeWithLayout, useHomeLayoutsOn } from "@/components/layouts/designed-home";
 
 /** A screen with a designed Home draws it (RFC-022); every other screen gets today's Home below, unchanged. */
@@ -78,58 +67,8 @@ function BuiltInHome() {
   const [homeLayout] = useHomeLayout();
   const [savedWidgetOrder] = useWidgetOrder();
 
-  // Load widget visibility settings
-  const { data: widgets } = useSetting<WidgetVisibility>(
-    "widget_visibility",
-    DEFAULT_WIDGET_VISIBILITY
-  );
-  // Merge the stored blob over the defaults rather than trusting it as-is.
-  // `useSetting` only falls back to `DEFAULT_WIDGET_VISIBILITY` when a family
-  // has *no* widget_visibility row at all — any family that has ever saved
-  // one has a blob shaped like the widget list on the day they saved it, with
-  // no key for anything added since. Read verbatim, a widget added after that
-  // save reads as `undefined` (falsy) forever, no matter what its default
-  // says, which defeats defaulting a new widget on. A key the blob has never
-  // heard of takes its default here; a widget someone deliberately switched
-  // off (an explicit `false`) survives the merge unchanged. General fix —
-  // every widget added from here on hits this the same way.
-  const w = widgets
-    ? { ...DEFAULT_WIDGET_VISIBILITY, ...migrateLegacyWidgetVisibility(widgets) }
-    : DEFAULT_WIDGET_VISIBILITY;
-
-  // One Stundenplan card per child, from discussion #264: a family with two
-  // kids wants both timetables on the wall at once rather than switching
-  // between them. Off by default — the single card with its switcher is
-  // still the right shape for one child, and for a wall that is already full.
-  //
-  // Deliberately its own settings row rather than another key in
-  // `widget_visibility`: every key in that blob is treated as a widget, and
-  // Settings → Widgets counts the true ones against `WIDGET_CONFIGS.length`
-  // for its "7 von 17" subtitle. A non-widget boolean in there makes that
-  // number quietly wrong.
-  const { data: scheduleWidget } = useSetting<ScheduleWidgetSettings>(
-    SETTINGS_KEYS.scheduleWidget,
-    DEFAULT_SCHEDULE_WIDGET_SETTINGS,
-  );
-  const perChild = scheduleWidget?.perChild ?? DEFAULT_SCHEDULE_WIDGET_SETTINGS.perChild;
-
-  // Both already cached for the dashboard's other widgets: `useSchedules()`
-  // with no argument is the whole family's rows in one query, the same one
-  // the nav visibility check reads.
-  const { data: people } = usePeople();
-  const { data: schedules } = useSchedules();
-  const perChildCards =
-    w.schedule && perChild ? timetabledChildren(people, schedules) : [];
-
-  // One pocket-money card per child when the widget's layout is "perChild"
-  // (Settings -> Widgets -> Pocket Money), like the schedule's above; with
-  // one child there is nothing to split and the widget renders as usual.
-  const { data: pocketMoneyWidgetSettings } = useSetting<PocketMoneyWidgetSettings>(
-    SETTINGS_KEYS.pocketMoneyWidget,
-    DEFAULT_POCKET_MONEY_WIDGET_SETTINGS,
-  );
-  const pocketMoneyChildren = usePocketMoneyChildren();
-  const pmPluginEnabled = useIsPluginEnabled("pocket-money");
+  // Which cards are on, and which children get one of their own.
+  const { visible: w, scheduleChildren, pocketMoneyChildren } = useHomeCards();
 
   // The pinned note, read here as well as in its card: the clock block
   // steps its column aside only while a note is really pinned, so the
@@ -141,18 +80,11 @@ function BuiltInHome() {
   const { data: wallNotes } = useNotes();
   const notesPluginEnabled = useIsPluginEnabled("notes", true);
   const hasPinnedNote = notesPluginEnabled && pinnedWallNote(wallNotes) !== null;
-  const pmPerChild =
-    w.pocketMoney &&
-    pmPluginEnabled &&
-    (pocketMoneyWidgetSettings?.displayMode ?? DEFAULT_POCKET_MONEY_WIDGET_SETTINGS.displayMode) === "perChild" &&
-    pocketMoneyChildren.length > 1
-      ? pocketMoneyChildren
-      : [];
   const widgetCards: Record<WidgetKey, React.ReactNode> = {
     weather: <Weather />,
     upcomingEvents: <UpcomingEvents maxEvents={3} />,
-    schedule: perChildCards.length > 0
-      ? perChildCards.map((child) => <ScheduleWidget key={child.id} personId={child.id} />)
+    schedule: scheduleChildren.length > 0
+      ? scheduleChildren.map((id) => <ScheduleWidget key={id} personId={id} />)
       : <ScheduleWidget />,
     birthday: <BirthdayWidget maxItems={3} />,
     holidays: <HolidayWidget maxItems={3} />,
@@ -166,8 +98,8 @@ function BuiltInHome() {
     vehicles: <VehiclesWidget />,
     energy: <EnergyWidget />,
     stonks: <StonksWidget />,
-    pocketMoney: pmPerChild.length > 0
-      ? pmPerChild.map((c) => <PocketMoneyWidget key={c.personId} personId={c.personId} />)
+    pocketMoney: pocketMoneyChildren.length > 0
+      ? pocketMoneyChildren.map((id) => <PocketMoneyWidget key={id} personId={id} />)
       : <PocketMoneyWidget />,
     creatures: <CreaturesWidget />,
     photos: <PhotosWidget />,

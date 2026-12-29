@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "@/components/intent-link";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Home, CalendarDays, ShoppingCart, MoreHorizontal } from "lucide-react";
 import { isNoNavPath, navEntryLabel } from "@/lib/constants";
@@ -19,7 +19,6 @@ export function MobileNav() {
   const tNav = useTranslations("nav");
   const tCommon = useTranslations("common");
   const pathname = usePathname();
-  const router = useRouter();
   const badges = useNavBadges();
   const navItems = useVisibleNavItems();
   const hiddenItems = useHiddenNavItems();
@@ -135,12 +134,10 @@ export function MobileNav() {
               (item.href !== "/" && pathname.startsWith(item.href + "/"));
             return (
               <li key={item.href}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMoreOpen(false);
-                    router.push(item.href);
-                  }}
+                <Link
+                  href={item.href}
+                  prefetch={false}
+                  onClick={() => setMoreOpen(false)}
                   aria-current={active ? "page" : undefined}
                   className={`flex min-h-[56px] w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     active ? "border-primary/30 bg-primary/10 text-primary" : "border-border bg-card text-foreground hover:bg-accent"
@@ -155,7 +152,7 @@ export function MobileNav() {
                       {badge}
                     </span>
                   )}
-                </button>
+                </Link>
               </li>
             );
           })}

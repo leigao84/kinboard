@@ -72,6 +72,8 @@ test("loading state — undefined inputs yield nobody, not a crash", () => {
 test.describe("wiring", () => {
   const widget = readFileSync("src/components/widgets/schedule-widget.tsx", "utf8");
   const dashboard = readFileSync("src/app/page.tsx", "utf8");
+  // Who gets a card of their own is worked out here, for Home and the layout editor alike.
+  const cards = readFileSync("src/hooks/use-home-cards.ts", "utf8");
 
   test("a pinned card hides the child switcher instead of showing dead buttons", () => {
     // `personId = propPersonId || selectedChildId || firstChild?.id` means a
@@ -88,8 +90,9 @@ test.describe("wiring", () => {
   });
 
   test("the dashboard renders one card per timetabled child", () => {
+    expect(dashboard).toContain("useHomeCards()");
     expect(
-      dashboard,
+      cards,
       "the dashboard never asks who has a timetable, so it cannot render a card each",
     ).toContain("timetabledChildren");
     expect(
@@ -105,6 +108,6 @@ test.describe("wiring", () => {
       dashboard,
       "no length check on the per-child list — the widget disappears instead of " +
         "falling back to the single card",
-    ).toMatch(/perChildCards\.length\s*>\s*0/);
+    ).toMatch(/scheduleChildren\.length\s*>\s*0/);
   });
 });

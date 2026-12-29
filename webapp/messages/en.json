@@ -2107,6 +2107,7 @@
       "layoutBuiltIn": "Built-in",
       "layoutAspect": "Made for {layoutWidth}×{layoutHeight} — this screen is {width}×{height}",
       "layoutDropped": "Not shown on this screen: {names}",
+      "layoutDroppedHome": "No room on this screen’s Home for: {names}",
       "layoutUsesDefault": "Uses the default layout “{name}”",
       "layoutOtherOrientationDefault": "“{name}” is for {orientation, select, portrait {portrait} other {landscape}} screens; while this screen is turned this way it shows the default “{fallback}”.",
       "layoutOtherOrientationBuiltIn": "“{name}” is for {orientation, select, portrait {portrait} other {landscape}} screens; while this screen is turned this way it shows the built-in screensaver.",
@@ -4095,7 +4096,8 @@
         "portrait": "Portrait default",
         "landscape": "Landscape default",
         "builtIn": "Built-in",
-        "failed": "The default could not be saved. Please try again."
+        "failed": "The default could not be saved. Please try again.",
+        "droppedHome": "{screen}: no room on Home for {names}"
       },
       "editor": {
         "title": "Layout",
@@ -4112,7 +4114,7 @@
         "reset": "Reset",
         "resetTitle": "Reset to the built-in arrangement?",
         "resetDescription": "The screen gets today's standard screensaver arrangement for its shape. You can undo this until you leave the page.",
-        "resetDescriptionHome": "Home gets today's standard arrangement for this size. You can undo this until you leave the page.",
+        "resetDescriptionHome": "Home gets today's arrangement with your cards for this size. You can undo this until you leave the page.",
         "resetConfirm": "Reset",
         "resetCancel": "Cancel",
         "save": "Save",
@@ -4264,6 +4266,13 @@
           "restored": "Unsaved changes restored.",
           "lost": "This layout changed meanwhile; your unsaved changes could not be restored."
         },
+        "leave": {
+          "title": "Unsaved changes",
+          "description": "You changed this layout and have not saved it yet. Screens keep showing the saved version.",
+          "stay": "Keep editing",
+          "discard": "Discard",
+          "save": "Save"
+        },
         "copy": {
           "button": "Make a copy for this size",
           "title": "Copy for {width}×{height}",
@@ -4326,6 +4335,7 @@
           "media": "Media",
           "messages": "Messages",
           "countdown": "Countdown",
+          "eventCountdown": "Event countdown",
           "calendar": "Calendar",
           "notifications": "Notifications"
         },

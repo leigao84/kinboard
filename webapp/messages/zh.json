@@ -2107,6 +2107,7 @@
       "layoutBuiltIn": "内置",
       "layoutAspect": "为 {layoutWidth}×{layoutHeight} 制作 — 此屏幕是 {width}×{height}",
       "layoutDropped": "在此屏幕上不显示：{names}",
+      "layoutDroppedHome": "此屏幕的主页上没有空间容纳：{names}",
       "layoutUsesDefault": "使用默认布局“{name}”",
       "layoutOtherOrientationDefault": "“{name}”适用于 {orientation, select, portrait {竖屏} other {横屏}} 屏幕；当此屏幕以这个方向显示时，它显示默认布局“{fallback}”。",
       "layoutOtherOrientationBuiltIn": "“{name}”适用于 {orientation, select, portrait {竖屏} other {横屏}} 屏幕；当此屏幕以这个方向显示时，它显示内置屏保。",
@@ -4095,7 +4096,8 @@
         "portrait": "竖屏默认",
         "landscape": "横屏默认",
         "builtIn": "内置",
-        "failed": "默认布局无法保存。请重试。"
+        "failed": "默认布局无法保存。请重试。",
+        "droppedHome": "{screen}：主页上没有空间容纳{names}"
       },
       "editor": {
         "title": "布局",
@@ -4112,7 +4114,7 @@
         "reset": "重置",
         "resetTitle": "重置为内置排列？",
         "resetDescription": "该屏幕将获得其形状的今日标准屏保排列。你可以在离开页面之前撤销此操作。",
-        "resetDescriptionHome": "主页将获得此尺寸的今日标准排列。你可以在离开页面之前撤销此操作。",
+        "resetDescriptionHome": "主页将获得此尺寸的当前排列，包含你的卡片。你可以在离开页面之前撤销此操作。",
         "resetConfirm": "重置",
         "resetCancel": "取消",
         "save": "保存",
@@ -4264,6 +4266,13 @@
           "restored": "未保存的更改已恢复。",
           "lost": "此布局在此期间已更改；你未保存的更改无法恢复。"
         },
+        "leave": {
+          "title": "未保存的更改",
+          "description": "你更改了此布局但尚未保存。屏幕会继续显示已保存的版本。",
+          "stay": "继续编辑",
+          "discard": "放弃",
+          "save": "保存"
+        },
         "copy": {
           "button": "为此尺寸制作副本",
           "title": "为 {width}×{height} 复制",
@@ -4326,6 +4335,7 @@
           "media": "媒体",
           "messages": "消息",
           "countdown": "倒计时",
+          "eventCountdown": "活动倒计时",
           "calendar": "日历",
           "notifications": "通知"
         },

@@ -22,7 +22,9 @@ import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
 import { agendaStart } from "@/lib/all-day";
 import { familyNow } from "@/lib/family-wall-time";
-import { UPCOMING_EVENTS_DAYS, eventsOverlapping } from "@/lib/home-data";
+import { useMinuteClock } from "@/hooks/use-minute-clock";
+import { MINUTE_MS } from "@/lib/minute-clock";
+import { UPCOMING_EVENTS_DAYS, eventsOverlapping, isOver } from "@/lib/home-data";
 
 interface UpcomingEventsProps {
   maxEvents?: number;
@@ -86,10 +88,12 @@ export function UpcomingEvents({
   const { data: todos } = useTodos();
 
   // The list's own fortnight, cut from the shared window: the window is
-  // wider on a Home with the countdown card, and this list is not.
+  // wider on a Home with the countdown card, and this list is not. An
+  // appointment that has ended leaves it, as it leaves the today strip.
+  const minute = useMinuteClock() * MINUTE_MS;
   const fortnight = useMemo(
-    () => eventsOverlapping(events, windowStart, windowEnd, zone),
-    [events, windowStart, windowEnd, zone],
+    () => eventsOverlapping(events, windowStart, windowEnd, zone).filter((event) => !isOver(event, minute)),
+    [events, windowStart, windowEnd, zone, minute],
   );
   // Transform events to display format
   const calendarEvents = useMemo(() => fortnight.filter((event) => !event.calendar?.is_waste_collection).map((event) => {

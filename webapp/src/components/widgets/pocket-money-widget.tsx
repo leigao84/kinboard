@@ -47,9 +47,9 @@ export type Child = PocketMoneyChild<PocketMoneyAccount>;
 /**
  * The children the widget shows: those with an account, then those whose
  * creature grows with points alone (lib/pocket-money/widget-children.ts).
- * The dashboard uses it too, for one card per child.
+ * Home picks from the same list for one card per child (hooks/use-home-cards.ts).
  */
-export function usePocketMoneyChildren(): Child[] {
+function usePocketMoneyChildren(): Child[] {
   const { data: accounts = [] } = usePocketMoneyAccounts();
   const { data: people } = usePeople();
   const { data: creatures } = useCreatures();

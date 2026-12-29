@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { PageHeader } from "@/components/page-header";
 import { ScreenPicker, sizeFits, type ScreenChoice } from "@/components/layouts/editor/screen-picker";
 import { useDevices } from "@/hooks/use-queries";
+import { useHomeItemNames } from "@/hooks/use-home-item-names";
 import { useNameList } from "@/hooks/use-name-list";
 import {
   LayoutRequestError,
@@ -30,7 +31,7 @@ import {
   useAssignLayout,
 } from "@/hooks/use-layouts";
 import { orientationOf } from "@/lib/layouts/grid";
-import { fallbackAfterDelete, layoutUsage, type LayoutUse } from "@/lib/layouts/usage";
+import { fallbackAfterDelete, layoutUsage, leftOut, type LayoutUse } from "@/lib/layouts/usage";
 import type { Layout, LayoutDefaults } from "@/lib/layouts/types";
 import type { Device } from "@/types/database";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
@@ -108,7 +109,7 @@ export default function LayoutsSettingsPage() {
           )}
         </Card>
 
-        {layouts && <DefaultsCard layouts={layouts} defaults={defaults} />}
+        {layouts && <DefaultsCard layouts={layouts} defaults={defaults} usageOf={usageOf} />}
       </div>
 
       <NewLayoutDialog open={newOpen} onOpenChange={setNewOpen} devices={devices} />
@@ -204,9 +205,23 @@ function LayoutRow({
   );
 }
 
-/** The two defaults: each offers the built-in screensaver and the layouts drawn in its orientation. */
-function DefaultsCard({ layouts, defaults }: { layouts: Layout[]; defaults: LayoutDefaults | undefined }) {
+/**
+ * The two defaults: each offers the built-in screensaver and the layouts drawn
+ * in its orientation, and names the wall screens whose Home would lose a
+ * widget with the one chosen.
+ */
+function DefaultsCard({
+  layouts,
+  defaults,
+  usageOf,
+}: {
+  layouts: Layout[];
+  defaults: LayoutDefaults | undefined;
+  usageOf: (id: string) => LayoutUse<Device>;
+}) {
   const t = useTranslations("settings.layouts.defaults");
+  const names = useNameList();
+  const homeNames = useHomeItemNames();
   const setDefaults = useSetLayoutDefaults();
   // What each picker shows: a stored id that is not one of the family's
   // layouts of that orientation (deleted elsewhere, say) is the built-in, and
@@ -235,8 +250,14 @@ function DefaultsCard({ layouts, defaults }: { layouts: Layout[]; defaults: Layo
       {(["portrait", "landscape"] as const).map((slot) => {
         const options = layouts.filter((l) => orientationOf(l.width, l.height) === slot);
         const value = current[slot] ?? BUILT_IN;
+        const chosen = options.find((l) => l.id === current[slot]);
+        const losing = (chosen ? usageOf(chosen.id).viaDefault : []).flatMap((d) => {
+          const gone = d.screen && chosen && leftOut(chosen, { width: Math.round(d.screen.viewportWidth), height: Math.round(d.screen.viewportHeight) });
+          return gone && gone.home.length > 0 ? [{ id: d.id, name: d.name, items: gone.home }] : [];
+        });
         return (
-          <div key={slot} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div key={slot} className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <Label id={`default-${slot}-label`}>{t(slot)}</Label>
             <Select value={value} onValueChange={(v) => void change(slot, v)} disabled={setDefaults.isPending}>
               <SelectTrigger className="w-full sm:w-64" aria-labelledby={`default-${slot}-label`} data-testid={`default-${slot}`}>
@@ -251,6 +272,12 @@ function DefaultsCard({ layouts, defaults }: { layouts: Layout[]; defaults: Layo
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          {losing.map((d) => (
+            <p key={d.id} className="text-xs text-amber-700 dark:text-amber-400" data-testid={`default-${slot}-dropped-home`}>
+              {t("droppedHome", { screen: d.name, names: names(homeNames(d.items)) })}
+            </p>
+          ))}
           </div>
         );
       })}

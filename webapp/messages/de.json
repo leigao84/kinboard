@@ -2107,6 +2107,7 @@
       "layoutBuiltIn": "Eingebaut",
       "layoutAspect": "Gestaltet für {layoutWidth}×{layoutHeight} – dieser Bildschirm hat {width}×{height}",
       "layoutDropped": "Auf diesem Bildschirm nicht zu sehen: {names}",
+      "layoutDroppedHome": "Auf der Startseite dieses Bildschirms kein Platz für: {names}",
       "layoutUsesDefault": "Nutzt das Standard-Layout „{name}“",
       "layoutOtherOrientationDefault": "„{name}“ ist für {orientation, select, portrait {hochkant} other {quer}} gestellte Bildschirme; solange dieser Bildschirm so gedreht ist, zeigt er das Standard-Layout „{fallback}“.",
       "layoutOtherOrientationBuiltIn": "„{name}“ ist für {orientation, select, portrait {hochkant} other {quer}} gestellte Bildschirme; solange dieser Bildschirm so gedreht ist, zeigt er den eingebauten Bildschirmschoner.",
@@ -4095,7 +4096,8 @@
         "portrait": "Standard hochkant",
         "landscape": "Standard quer",
         "builtIn": "Eingebaut",
-        "failed": "Das Standard-Layout konnte nicht gespeichert werden. Bitte versuche es noch einmal."
+        "failed": "Das Standard-Layout konnte nicht gespeichert werden. Bitte versuche es noch einmal.",
+        "droppedHome": "{screen}: Auf der Startseite kein Platz für {names}"
       },
       "editor": {
         "title": "Layout",
@@ -4112,7 +4114,7 @@
         "reset": "Zurücksetzen",
         "resetTitle": "Auf die Standardanordnung zurücksetzen?",
         "resetDescription": "Der Bildschirm bekommt die heutige Standardanordnung des Bildschirmschoners für sein Format. Bis du die Seite verlässt, kannst du das rückgängig machen.",
-        "resetDescriptionHome": "Die Startseite bekommt die heutige Standardanordnung für diese Größe. Bis du die Seite verlässt, kannst du das rückgängig machen.",
+        "resetDescriptionHome": "Die Startseite bekommt die heutige Anordnung mit deinen Karten für diese Größe. Bis du die Seite verlässt, kannst du das rückgängig machen.",
         "resetConfirm": "Zurücksetzen",
         "resetCancel": "Abbrechen",
         "save": "Speichern",
@@ -4264,6 +4266,13 @@
           "restored": "Nicht gespeicherte Änderungen wiederhergestellt.",
           "lost": "Dieses Layout wurde inzwischen geändert; deine nicht gespeicherten Änderungen konnten nicht wiederhergestellt werden."
         },
+        "leave": {
+          "title": "Ungespeicherte Änderungen",
+          "description": "Du hast dieses Layout geändert und noch nicht gespeichert. Bildschirme zeigen weiter die gespeicherte Fassung.",
+          "stay": "Weiter bearbeiten",
+          "discard": "Verwerfen",
+          "save": "Speichern"
+        },
         "copy": {
           "button": "Kopie für diese Größe anlegen",
           "title": "Kopie für {width}×{height}",
@@ -4326,6 +4335,7 @@
           "media": "Medien",
           "messages": "Nachrichten",
           "countdown": "Countdown",
+          "eventCountdown": "Ereignis-Countdown",
           "calendar": "Kalender",
           "notifications": "Benachrichtigungen"
         },

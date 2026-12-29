@@ -483,7 +483,8 @@ export function EditorCanvas({
                             : undefined,
                       }}
                     >
-                      <div className="pointer-events-none size-full overflow-hidden">
+                      {/* Inert for both faces, whatever the widget does itself: arranging must not start a timer or leave the page, by keyboard either. */}
+                      <div inert className="pointer-events-none size-full overflow-hidden">
                         <BoxContent surface={surface} item={item} box={box} label={label(item)} />
                       </div>
                     </div>

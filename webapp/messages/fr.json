@@ -2107,6 +2107,7 @@
       "layoutBuiltIn": "Intégrée",
       "layoutAspect": "Conçue pour {layoutWidth}×{layoutHeight} — cet écran fait {width}×{height}",
       "layoutDropped": "Non affiché sur cet écran : {names}",
+      "layoutDroppedHome": "Pas de place sur l’accueil de cet écran pour : {names}",
       "layoutUsesDefault": "Utilise la disposition par défaut « {name} »",
       "layoutOtherOrientationDefault": "« {name} » est prévue pour les écrans en {orientation, select, portrait {portrait} other {paysage}} ; tant que cet écran est orienté ainsi, il affiche la disposition par défaut « {fallback} ».",
       "layoutOtherOrientationBuiltIn": "« {name} » est prévue pour les écrans en {orientation, select, portrait {portrait} other {paysage}} ; tant que cet écran est orienté ainsi, il affiche l’économiseur intégré.",
@@ -4095,7 +4096,8 @@
         "portrait": "Par défaut en portrait",
         "landscape": "Par défaut en paysage",
         "builtIn": "Intégrée",
-        "failed": "La disposition par défaut n’a pas pu être enregistrée. Veuillez réessayer."
+        "failed": "La disposition par défaut n’a pas pu être enregistrée. Veuillez réessayer.",
+        "droppedHome": "{screen} : pas de place sur l’accueil pour {names}"
       },
       "editor": {
         "title": "Disposition",
@@ -4112,7 +4114,7 @@
         "reset": "Réinitialiser",
         "resetTitle": "Revenir à la disposition standard ?",
         "resetDescription": "L’écran reprend la disposition standard actuelle de l’économiseur pour son format. Vous pouvez l’annuler tant que vous restez sur la page.",
-        "resetDescriptionHome": "L’accueil reprend la disposition standard actuelle pour cette taille. Vous pouvez l’annuler tant que vous restez sur la page.",
+        "resetDescriptionHome": "L’accueil reprend la disposition actuelle avec vos cartes pour cette taille. Vous pouvez l’annuler tant que vous restez sur la page.",
         "resetConfirm": "Réinitialiser",
         "resetCancel": "Annuler",
         "save": "Enregistrer",
@@ -4264,6 +4266,13 @@
           "restored": "Modifications non enregistrées restaurées.",
           "lost": "Cette disposition a été modifiée entre-temps ; vos modifications non enregistrées n’ont pas pu être restaurées."
         },
+        "leave": {
+          "title": "Modifications non enregistrées",
+          "description": "Vous avez modifié cette disposition sans l’enregistrer. Les écrans continuent d’afficher la version enregistrée.",
+          "stay": "Continuer",
+          "discard": "Abandonner",
+          "save": "Enregistrer"
+        },
         "copy": {
           "button": "Créer une copie pour cette taille",
           "title": "Copie pour {width}×{height}",
@@ -4326,6 +4335,7 @@
           "media": "Média",
           "messages": "Messages",
           "countdown": "Compte à rebours",
+          "eventCountdown": "Compte à rebours des événements",
           "calendar": "Calendrier",
           "notifications": "Notifications"
         },

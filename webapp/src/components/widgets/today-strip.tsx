@@ -24,7 +24,10 @@ export function TodayStrip() {
     <motion.div
       {...entrance}
       role="group"
-      className="relative flex w-full items-center justify-center py-1"
+      data-testid="today-strip"
+      // As tall on every day and while loading as with entries: the cards
+      // below moved by the difference just as somebody reached for one.
+      className="relative flex min-h-[56px] w-full items-center justify-center py-1"
       // Not role="status": this is standing content, not an async status
       // message, and announcing the whole strip on every event edit is noise.
       aria-label={t("ariaLabel")}

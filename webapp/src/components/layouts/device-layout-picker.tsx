@@ -5,11 +5,11 @@ import { useTranslations } from "next-intl";
 import { AlertTriangle } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LayoutRequestError, useAssignLayout } from "@/hooks/use-layouts";
-import { aspectDiffers, gridFor, orientationOf } from "@/lib/layouts/grid";
-import { runningLayout } from "@/lib/layouts/usage";
+import { aspectDiffers, orientationOf } from "@/lib/layouts/grid";
+import { leftOut, runningLayout } from "@/lib/layouts/usage";
+import { useHomeItemNames } from "@/hooks/use-home-item-names";
 import { useNameList } from "@/hooks/use-name-list";
-import { rescaleItems } from "@/lib/layouts/rescale";
-import type { Layout, LayoutDefaults, SaverWidgetKey } from "@/lib/layouts/types";
+import type { Layout, LayoutDefaults } from "@/lib/layouts/types";
 import type { Device } from "@/types/database";
 
 const BUILT_IN = "builtin";
@@ -17,17 +17,16 @@ const BUILT_IN = "builtin";
 /**
  * What a screen draws at the size it last reported: the running layout (its
  * own, or for a wall screen the default for the way it is turned) and the
- * widgets that do not fit when it is rescaled to that size.
+ * widgets of either face that do not fit when it is rescaled to that size.
  */
 function applied(device: Device, layouts: Layout[], defaults: LayoutDefaults) {
   const layout = runningLayout(device, layouts, defaults);
   if (!layout || !device.screen) return null;
-  const from = gridFor(layout.width, layout.height);
-  const to = gridFor(Math.round(device.screen.viewportWidth), Math.round(device.screen.viewportHeight));
-  if (!from || !to) return null;
-  const { dropped } = rescaleItems(layout.screensaver, from, to);
-  const widgetOf = new Map(layout.screensaver.map((i) => [i.id, i.widget]));
-  return { layout, dropped: dropped.map((id) => widgetOf.get(id)).filter((w): w is SaverWidgetKey => !!w) };
+  const dropped = leftOut(layout, {
+    width: Math.round(device.screen.viewportWidth),
+    height: Math.round(device.screen.viewportHeight),
+  });
+  return dropped && { layout, dropped };
 }
 
 /**
@@ -57,6 +56,7 @@ export function DeviceLayoutPicker({
     : null;
   const result = applied(device, layouts, defaults);
   const names = useNameList();
+  const homeNames = useHomeItemNames();
   // Its own layout is drawn for the other orientation, so the screen shows something else while turned this way.
   const ownIdle = !!own && !!screen && orientationOf(own.width, own.height) !== orientationOf(screen.width, screen.height);
 
@@ -119,9 +119,14 @@ export function DeviceLayoutPicker({
           {t("layoutAspect", { layoutWidth: result.layout.width, layoutHeight: result.layout.height, width: screen.width, height: screen.height })}
         </p>
       )}
-      {result && result.dropped.length > 0 && (
+      {result && result.dropped.screensaver.length > 0 && (
         <p className="text-xs text-amber-700 dark:text-amber-400" data-testid="device-layout-dropped">
-          {t("layoutDropped", { names: names(result.dropped.map((w) => widgetNames(w))) })}
+          {t("layoutDropped", { names: names(result.dropped.screensaver.map((i) => widgetNames(i.widget))) })}
+        </p>
+      )}
+      {result && result.dropped.home.length > 0 && (
+        <p className="text-xs text-amber-700 dark:text-amber-400" data-testid="device-layout-dropped-home">
+          {t("layoutDroppedHome", { names: names(homeNames(result.dropped.home)) })}
         </p>
       )}
       {!own && !device.is_kiosk && (defaults.portrait || defaults.landscape) && (

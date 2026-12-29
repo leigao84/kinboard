@@ -12,14 +12,14 @@ test("More keeps long labels readable and returns focus to the tab on Escape", a
   const trigger = page.locator('nav button[aria-haspopup="dialog"]').filter({ hasText: "Mehr" });
   await trigger.click();
   const sheet = page.getByRole("dialog", { name: "Mehr" });
-  const entries = sheet.locator("li button");
+  const entries = sheet.locator("li a");
   await expect(entries.first()).toBeVisible();
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 640 });
     await expect.poll(() => sheet.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await expect.poll(() => entries.evaluateAll((buttons) => buttons.every((button) => {
-      const label = button.querySelector("span");
-      return label && label.scrollWidth <= label.clientWidth && button.clientHeight >= 44;
+    await expect.poll(() => entries.evaluateAll((links) => links.every((link) => {
+      const label = link.querySelector("span");
+      return label && label.scrollWidth <= label.clientWidth && link.clientHeight >= 44;
     }))).toBe(true);
     await entries.last().scrollIntoViewIfNeeded();
     await expect(entries.last()).toBeInViewport();

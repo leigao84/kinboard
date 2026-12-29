@@ -4,6 +4,7 @@
  * change: scaled by the ratio of whole-cell rows, held at the widget's
  * minimum, and pushed down past whatever they now collide with. What no longer fits is returned as dropped rather
  * than squeezed below readable, so the designer can tell the family.
+ * Home first tries to make room for it (makeRoom).
  *
  * Per surface, the screensaver when left out: the minimums held are the
  * widgets' on that surface (Home's from HOME_WIDGETS). For Home, `from` and
@@ -67,7 +68,63 @@ export function rescaleItems<T extends Item = LayoutItem>(
     if (y + i.h > to.rows) dropped.push(i.id);
     else placed.set(i.id, moved);
   }
-  return { items: items.flatMap((i) => placed.get(i.id) ?? []), dropped };
+  const out = { items: items.flatMap((i) => placed.get(i.id) ?? []), dropped };
+  if (surface !== "home" || dropped.length === 0) return out;
+  // The scaled boxes without their minimums: makeRoom shares the rows out itself.
+  // An edge on a whole cell can round past the next one that is not (24 to 20, 25 to 19), so
+  // a box starts no higher than where the ones that were above it end.
+  const flat: T[] = [];
+  for (const i of [...items].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const above = flat.filter((o) => o.x < i.x + i.w && i.x < o.x + o.w);
+    const y = Math.max(edge(i.y), ...above.map((o) => o.y + o.h));
+    flat.push({ ...i, y, h: Math.max(1, edge(i.y + i.h) - y) });
+  }
+  const roomier = makeRoom(flat, items, to);
+  // Only a screen that gets a box back is drawn differently.
+  return roomier.dropped.length < dropped.length ? roomier : out;
+}
+
+/**
+ * Home's boxes when plain scaling loses some: the boxes with more height than
+ * they need give it up first (growToMinimums; the clock, usually), and only
+ * when that is not enough is a box left out. That is the greeting, the piece
+ * that says least, if it is enough by itself, else the lowest card without
+ * which the rest fits. The clock block's pieces go last. Whatever was left
+ * out then gets any free steps there still are.
+ */
+function makeRoom<T extends Item>(flat: T[], original: T[], to: Grid): { items: T[]; dropped: string[] } {
+  /** The boxes stacked at their minimums or more, or null when they do not all fit or any two overlap. */
+  const fit = (list: T[]): T[] | null => {
+    const grown = growToMinimums(list, to.width, to.height).items;
+    const sound = grown.every(
+      (i, n) => i.y + i.h <= to.rows && i.h >= minOf(i, "home", to).h && !grown.some((o, m) => m > n && collides(i, o)),
+    );
+    return sound ? grown : null;
+  };
+  const block = (i: Item) => !!HOME_WIDGETS[i.widget as HomeWidgetKey]?.clockBlock;
+  const lowestFirst = [...flat].sort((a, b) => b.y - a.y || b.x - a.x);
+  const greeting = flat.filter((i) => i.widget === "greeting");
+  const cards = lowestFirst.filter((i) => !block(i));
+  const pieces = lowestFirst.filter((i) => block(i) && i.widget !== "greeting");
+  let kept = flat;
+  let fitted = fit(kept);
+  while (!fitted && kept.length > 0) {
+    const here = (i: T) => kept.includes(i);
+    const enough = [...greeting, ...cards, ...pieces].find((i) => here(i) && fit(kept.filter((k) => k !== i)));
+    const out = enough ?? [...cards, ...greeting, ...pieces].find(here);
+    kept = kept.filter((k) => k !== out);
+    fitted = fit(kept);
+  }
+  const left = original.filter((i) => !kept.some((k) => k.id === i.id));
+  const done = placeDropped(fitted ?? [], left, left.map((i) => i.id), to.rows, to, "home");
+  // Room a card left behind goes to the boxes above it that gave up height.
+  const boxes = done.items as T[];
+  boxes.forEach((box, n) => {
+    const h = flat.find((i) => i.id === box.id)?.h ?? box.h;
+    boxes[n] = { ...box, ...growToward(box, { w: box.w, h }, boxes.filter((_, m) => m !== n), to.rows) };
+  });
+  const byId = new Map(boxes.map((i) => [i.id, i]));
+  return { items: original.flatMap((i) => byId.get(i.id) ?? []), dropped: done.dropped };
 }
 
 /**

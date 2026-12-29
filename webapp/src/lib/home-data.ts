@@ -88,6 +88,11 @@ export function eventsOverlapping<T extends Timed>(
   });
 }
 
+/** Whether an appointment has ended at the instant `now`. An all-day one lasts its whole day, whatever its stored end. */
+export function isOver(event: Pick<Timed, "start_at" | "end_at" | "all_day">, now: number): boolean {
+  return !event.all_day && Date.parse(event.end_at ?? event.start_at) <= now;
+}
+
 /** Still relevant today on the family clock. All-day rows have inclusive dates
  * even if their stored end instant has passed. Keep the next appointment first. */
 export function todayStripEvents<T extends Timed & { calendar?: { is_waste_collection: boolean } | null }>(
@@ -97,7 +102,7 @@ export function todayStripEvents<T extends Timed & { calendar?: { is_waste_colle
   now: number,
 ): T[] {
   return eventsOverlapping(events, new Date(today), endOfDay(today), zone)
-    .filter((e) => !e.calendar?.is_waste_collection && (e.all_day || Date.parse(e.end_at ?? e.start_at) > now))
+    .filter((e) => !e.calendar?.is_waste_collection && !isOver(e, now))
     .sort((a, b) => Number(!!a.all_day) - Number(!!b.all_day) || Date.parse(a.start_at) - Date.parse(b.start_at));
 }
 

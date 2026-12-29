@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LayoutEditor } from "@/components/layouts/editor/layout-editor";
 import { LayoutUnusedNotice } from "@/components/layouts/layout-unused-notice";
 import { useLayoutDefaults, useLayouts } from "@/hooks/use-layouts";
+import { useHomeCards } from "@/hooks/use-home-cards";
 import { useDevices } from "@/hooks/use-queries";
 import { LAYOUT_GRID } from "@/lib/layouts/grid";
 
@@ -25,6 +26,8 @@ export default function LayoutEditorPage({ params }: { params: Promise<{ id: str
   const devices = useDevices();
   const defaults = useLayoutDefaults();
   const usageLoading = (devices.isLoading && !devices.error) || (defaults.isLoading && !defaults.error);
+  // A layout without a Home of its own starts from today's, with the family's cards.
+  const homeCards = useHomeCards();
   // A reload after someone else's save starts the editor over from the server's copy.
   const [generation, setGeneration] = useState(0);
 
@@ -38,7 +41,7 @@ export default function LayoutEditorPage({ params }: { params: Promise<{ id: str
           className="mb-6"
         />
         {/* A copy just made may not be in the list yet: wait for the refetch rather than say "not found". */}
-        {isLoading || usageLoading || (!layouts && !error) || (!layout && isFetching) ? (
+        {isLoading || usageLoading || homeCards.isLoading || (!layouts && !error) || (!layout && isFetching) ? (
           <Skeleton className="h-[60vh] w-full rounded-xl" />
         ) : !layout ? (
           <p className="text-sm text-muted-foreground" data-testid="editor-not-found">
@@ -62,6 +65,7 @@ export default function LayoutEditorPage({ params }: { params: Promise<{ id: str
           <LayoutEditor
             key={`${layout.id}:${generation}`}
             layout={layout}
+            homeCards={homeCards}
             onReload={async () => {
               await refetch();
               setGeneration((g) => g + 1);

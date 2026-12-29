@@ -8,7 +8,8 @@ export type WidgetKey = keyof WidgetVisibility;
 const KEY = "tiedenwerk.widget-order";
 const EVENT = "tiedenwerk:widget-order-change";
 
-function readOrder(): WidgetKey[] {
+/** The order as stored in this browser now, for a one-off read; Home follows it with useWidgetOrder. */
+export function readWidgetOrder(): WidgetKey[] {
   if (typeof window === "undefined") return [];
   try {
     const parsed = JSON.parse(window.localStorage.getItem(KEY) ?? "[]");
@@ -27,7 +28,7 @@ export function mergeWidgetOrder(defaults: readonly WidgetKey[], saved: readonly
 export function useWidgetOrder(): [WidgetKey[], (keys: WidgetKey[]) => void] {
   const [order, setOrder] = useState<WidgetKey[]>([]);
   useEffect(() => {
-    const update = () => setOrder(readOrder());
+    const update = () => setOrder(readWidgetOrder());
     update();
     window.addEventListener(EVENT, update);
     window.addEventListener("storage", update);
