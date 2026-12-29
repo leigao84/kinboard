@@ -150,6 +150,20 @@ token, no device ID to copy.
 - **The screen stays awake** while it should be on; Windows' and Linux's own
   sleep timers don't switch it off in between.
 
+### The bar at the bottom
+
+The bar holds **Home**, this screen's favourites and **All pages**. *All
+pages* opens every page right above the bar, sorted into family, kitchen,
+house and leisure; under some of them a line says what is going on, such as
+"14 items" under Shopping. Light and dark, and Settings, are at its top.
+
+**Choose favourites** there turns the pages into stars: tap the ones this
+screen should have in its bar. A portrait screen holds four, a wide one six, a
+phone three. **Settings → Navigation** has the same stars, and there you also
+set the order, hide pages, or switch to **Icons only**, which fits more of
+them. All of it is for this device alone. A page that is no favourite stands
+in the bar while it is open.
+
 ## Updates
 
 On Windows a wall screen never asks. It checks every six hours and installs

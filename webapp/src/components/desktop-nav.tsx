@@ -1,226 +1,156 @@
 "use client";
 
-import { useRef, useEffect, useState, useCallback } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Link from "@/components/intent-link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationBell } from "@/components/notifications/notification-bell";
-import { isNoNavPath, navEntryLabel } from "@/lib/constants";
+import { AllPagesIcon, isCurrentPage, PageOverview, useWaitingElsewhere } from "@/components/page-overview";
+import { isNoNavPath, navEntryLabel, type NavEntry } from "@/lib/constants";
 import { useVisibleNavItems } from "@/hooks/use-visible-nav-items";
-import { useNavIconsOnly, useSettingsIconOnly } from "@/hooks/use-hidden-nav-items";
+import { useNavIconsOnly } from "@/hooks/use-hidden-nav-items";
 import { useNavBadges } from "@/hooks/use-nav-badges";
-import { scrollBehavior } from "@/lib/motion";
+import { useNavFavourites } from "@/hooks/use-nav-favourites";
+import { cn } from "@/lib/utils";
 
+/**
+ * How many of `count` entries the bar has room for, measured: it starts with
+ * all of them and leaves the last out until the row fits. Names differ in
+ * length by language, and a Home Assistant dashboard is called what the
+ * family calls it, so a number per screen width is only the upper limit.
+ */
+function useFitting(ref: React.RefObject<HTMLElement | null>, count: number, key: string): number {
+  const [fit, setFit] = useState({ key, dropped: 0 });
+  const dropped = fit.key === key ? fit.dropped : 0;
+  const [round, setRound] = useState(0);
+  useLayoutEffect(() => {
+    const again = () => {
+      setRound((n) => n + 1);
+      setFit({ key: "", dropped: 0 });
+    };
+    window.addEventListener("resize", again);
+    let live = true;
+    document.fonts?.ready.then(() => live && again()).catch(() => undefined);
+    return () => {
+      live = false;
+      window.removeEventListener("resize", again);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const row = ref.current;
+    if (!row || row.clientWidth === 0 || dropped >= count) return;
+    if (row.scrollWidth > row.clientWidth + 1) setFit({ key, dropped: dropped + 1 });
+  }, [ref, key, count, dropped, round]);
+  return count - Math.min(dropped, count);
+}
+
+/**
+ * The bar of a wall screen, tablet or computer: Home, this device's
+ * favourites, and "All pages" for everything else. It never scrolls. A page
+ * that is not a favourite stands in the bar while it is open, so the bar
+ * always says where one is.
+ */
 export function DesktopNav() {
   const tNav = useTranslations("nav");
-  const tCommon = useTranslations("common");
   const pathname = usePathname();
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const activeRef = useRef<HTMLAnchorElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-  const badges = useNavBadges();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
   const navItems = useVisibleNavItems();
-  const settingsIconOnly = useSettingsIconOnly();
+  const favourites = useNavFavourites(navItems);
   const iconsOnly = useNavIconsOnly();
-  const hidden = isNoNavPath(pathname);
-  const links = navItems.map((item) => item.href).join("|");
 
-  const updateScrollIndicators = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 4);
-    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 4);
-  }, []);
+  const home = navItems.find((item) => item.href === "/");
+  const current = navItems.find((item) => item.href !== "/" && isCurrentPage(pathname, item.href));
+  const wanted = favourites.inBar;
+  const label = (item: NavEntry) => navEntryLabel(item, tNav);
+  const fitting = useFitting(rowRef, wanted.length, `${iconsOnly} ${current?.href} ${wanted.map((item) => item.href + label(item)).join("|")}`);
+  const pages = wanted.slice(0, fitting);
+  const guest = current && !pages.some((item) => item.href === current.href) ? current : null;
+  const waiting = useWaitingElsewhere(guest ? [...pages, guest] : pages, navItems);
 
-  const pageMenu = (direction: -1 | 1) => {
-    const el = scrollRef.current;
-    if (!el) return;
-    el.scrollBy({ left: direction * Math.floor(el.clientWidth * 0.6), behavior: scrollBehavior() });
-  };
-
-  useEffect(() => {
-    if (hidden) return;
-    if (pathname === "/") {
-      scrollRef.current?.scrollTo({ left: 0, behavior: scrollBehavior() });
-    } else {
-      activeRef.current?.scrollIntoView({ inline: "center", block: "nearest", behavior: scrollBehavior() });
-    }
-  }, [pathname, hidden]);
-
-  // The dock can first mount after joining. Plugin results, translated labels
-  // and a rotation can all change the available room without a route change.
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el || hidden) return;
-    const observer = new ResizeObserver(updateScrollIndicators);
-    observer.observe(el);
-    for (const child of el.children) observer.observe(child);
-    el.addEventListener("scroll", updateScrollIndicators, { passive: true });
-    return () => {
-      observer.disconnect();
-      el.removeEventListener("scroll", updateScrollIndicators);
-    };
-  }, [hidden, links, updateScrollIndicators]);
-
-  if (hidden) return null;
-
-  const arrowClass = "absolute inset-y-0 z-10 flex w-12 items-center justify-center bg-card text-primary hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring";
+  if (isNoNavPath(pathname)) return null;
+  const close = () => setOpen(false);
 
   return (
-    <nav
-      className="signature-dock hidden md:block fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border py-3"
-      data-compact={iconsOnly ? "" : undefined}
-      aria-label={tNav("main")}
-    >
-      {/* Home is pinned outside the scroll container. Inside it, `scrollIntoView`
-          on route change centres the active item, which pushed Home off the left
-          edge on deeper routes — on a kiosk with no browser chrome and no back
-          button that left no way home (audit KB-22). MobileNav already treats
-          Home as fixed; this brings the wall in line. */}
-      {(() => {
-        const home = navItems.find((i) => i.href === "/");
-        if (!home) return null;
-        const HomeIcon = home.icon;
-        const isActive = pathname === "/";
-        return (
-          // Width is pinned to --nav-home-pin, the same token the scroller uses
-          // for its left padding, and overflow is clipped: the opaque block now
-          // covers the reserved strip exactly, leaving no gap for a scrolled
-          // item to peek through.
-          <div
-            className={`absolute left-0 top-0 bottom-0 z-20 flex items-center overflow-hidden pr-2 bg-card ${iconsOnly ? "pl-2" : "pl-4"}`}
-            style={{ width: "var(--nav-home-pin)" }}
-          >
-            <Link
-              href="/"
-              aria-current={isActive ? "page" : undefined}
-              className={`group relative flex min-h-[44px] flex-shrink-0 items-center gap-2 rounded-full ${iconsOnly ? "px-2" : "px-4 lg:px-5"} py-2 transition-colors duration-200 lg:min-h-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
-                isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"
-              }`}
-            >
-              <HomeIcon className="size-4 lg:size-5" strokeWidth={1.75} />
-              <span className="whitespace-nowrap text-sm font-medium lg:text-base">
-                {navEntryLabel(home, tNav)}
-              </span>
-              {isActive && (
-                <div className="absolute -bottom-0.5 left-1/2 h-[3px] w-8 -translate-x-1/2 rounded-full bg-primary" />
-              )}
-            </Link>
-            <div className="ml-auto h-6 w-px bg-border" aria-hidden="true" />
-          </div>
-        );
-      })()}
-
-      {canScrollLeft && (
-        <button
-          type="button"
-          className={`${arrowClass} border-r border-border`}
-          style={{ left: "var(--nav-home-pin)" }}
-          aria-label={tNav("scrollLeft")}
-          aria-controls="desktop-menu"
-          onClick={() => pageMenu(-1)}
-        >
-          <ChevronLeft className="size-6" aria-hidden="true" />
-        </button>
-      )}
-
-      <div
-        id="desktop-menu"
-        ref={scrollRef}
-        className={`flex items-center overflow-x-auto scrollbar-hide pr-4 overscroll-x-contain touch-pan-x ${
-          // Icons only: the entries share the row evenly instead of each taking
-          // its label's width, so the bar fits without scrolling. Still a
-          // scroller, for a narrow screen with many entries.
-          iconsOnly ? "gap-0" : "gap-2"
-        }`}
-        data-icons-only={iconsOnly ? "" : undefined}
-        style={{
-          paddingLeft: "var(--nav-home-pin)",
-          scrollPaddingLeft: "calc(var(--nav-home-pin) + 3.25rem)",
-          scrollPaddingRight: "3.25rem",
-        }}
-        onFocusCapture={(event) => {
-          if (event.target.matches(":focus-visible")) {
-            event.target.scrollIntoView({ inline: "nearest", block: "nearest" });
-          }
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-            e.preventDefault();
-            scrollRef.current?.scrollBy({
-              left: e.key === "ArrowRight" ? 120 : -120,
-              behavior: scrollBehavior(),
-            });
-          }
-        }}
-        onTouchMove={(e) => e.stopPropagation()}
+    <>
+      <nav
+        data-nav-bar
+        // Above the overview's dimming while that is open, and usable through it.
+        className={cn("signature-dock pointer-events-auto fixed bottom-0 left-0 right-0 hidden border-t border-border bg-card py-3 md:block", open ? "z-[51]" : "z-50")}
+        aria-label={tNav("main")}
       >
-        {navItems.filter((item) => item.href !== "/").map((item) => {
-          // Home is rendered separately above, so the old `href !== "/"` guard
-          // here is now unreachable. Matching on `href + "/"` rather than a bare
-          // prefix also stops "/settings" claiming a hypothetical "/settings-x".
-          const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
-          const Icon = item.icon;
-          const labelHidden = iconsOnly || (item.href === "/settings" && settingsIconOnly);
-
-          return (
-            <Link
-              key={item.href}
-              ref={isActive ? activeRef : undefined}
-              href={item.href}
-              aria-label={labelHidden ? navEntryLabel(item, tNav) : undefined}
-              title={iconsOnly ? navEntryLabel(item, tNav) : undefined}
-              aria-current={isActive ? "page" : undefined}
-              // 44px minimum, 48px on kiosk-width displays. These were 36px tall
-              // with 14px labels — the single largest cluster of undersized
-              // targets in the audit (3,840 hits), on the product's primary
-              // device, while MobileNav already enforced 44px (KB-22).
-              className={`group relative min-h-[44px] lg:min-h-[48px] py-2 rounded-full transition-colors duration-200 flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
-                iconsOnly ? "min-w-[44px] flex-1 justify-center px-1" : "flex-shrink-0 px-4 lg:px-5"
-              } ${
-                isActive
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground"
-              }`}
-            >
-              <span className="relative">
-                <Icon className={iconsOnly ? "size-6 lg:size-7" : "size-4 lg:size-5"} strokeWidth={1.75} />
-                {badges[item.href] && !isActive && (
-                  <span
-                    className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 flex items-center justify-center rounded-full bg-primary text-3xs font-bold text-primary-foreground px-1"
-                    aria-label={tCommon("newEntriesAria", { count: badges[item.href] })}
-                  >
-                    {badges[item.href]}
-                  </span>
-                )}
-              </span>
-              {!labelHidden && <span className="whitespace-nowrap text-sm font-medium lg:text-base">{navEntryLabel(item, tNav)}</span>}
-              {isActive && (
-                <div className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-8 h-[3px] bg-primary rounded-full" />
-              )}
-            </Link>
-          );
-        })}
-        <div className="flex-shrink-0 ml-2 flex items-center gap-1">
+        <div ref={rowRef} className={cn("flex items-center overflow-hidden px-2", iconsOnly ? "gap-0" : "gap-1")} data-nav-row data-icons-only={iconsOnly ? "" : undefined}>
+          {home && <Entry item={home} label={label(home)} active={pathname === "/"} onNavigate={close} />}
+          {pages.map((item) => (
+            <Entry key={item.href} item={item} label={label(item)} active={item === current} iconOnly={iconsOnly} onNavigate={close} />
+          ))}
+          <span className="mx-1.5 h-6 w-px shrink-0 bg-border" aria-hidden="true" />
+          {guest && <Entry item={guest} label={label(guest)} active iconOnly={iconsOnly} onNavigate={close} />}
           {/* This device's notifications (RFC-026 §4); renders nothing on a wall screen. */}
           <NotificationBell variant="icon" />
-          <ThemeToggle />
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={() => setOpen((was) => !was)}
+            data-testid="all-pages"
+            className={cn(ENTRY, "px-4 lg:px-5", open ? "bg-primary/10 text-primary" : "text-foreground hover:bg-accent")}
+          >
+            <span className="relative">
+              <AllPagesIcon className="size-4 lg:size-5" strokeWidth={1.75} aria-hidden="true" />
+              {waiting && <WaitingDot />}
+            </span>
+            <span className="whitespace-nowrap text-sm font-medium lg:text-base">{tNav("allPages")}</span>
+          </button>
         </div>
-      </div>
-      {canScrollRight && (
-        <button
-          type="button"
-          className={`${arrowClass} right-0 border-l border-border`}
-          aria-label={tNav("scrollRight")}
-          aria-controls="desktop-menu"
-          onClick={() => pageMenu(1)}
-        >
-          <ChevronRight className="size-6" aria-hidden="true" />
-        </button>
+      </nav>
+      <PageOverview open={open} onOpenChange={setOpen} items={navItems} favourites={favourites} />
+    </>
+  );
+}
+
+// 44px minimum, 48px on kiosk-width displays (KB-22).
+const ENTRY =
+  "relative flex min-h-[44px] shrink-0 items-center gap-2 rounded-full py-2 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:min-h-[48px]";
+
+export function WaitingDot() {
+  const tNav = useTranslations("nav");
+  return (
+    <span className="absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-card bg-primary" data-testid="waiting-elsewhere">
+      <span className="sr-only">{tNav("waitingElsewhere")}</span>
+    </span>
+  );
+}
+
+function Entry({ item, label, active, iconOnly = false, onNavigate }: { item: NavEntry; label: string; active: boolean; iconOnly?: boolean; onNavigate(): void }) {
+  const tCommon = useTranslations("common");
+  const badge = useNavBadges()[item.href];
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-label={iconOnly ? label : undefined}
+      title={iconOnly ? label : undefined}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        ENTRY,
+        iconOnly ? "min-w-[44px] justify-center px-2" : "px-4 lg:px-5",
+        active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
       )}
-    </nav>
+    >
+      <span className="relative">
+        <Icon className={iconOnly ? "size-6 lg:size-7" : "size-4 lg:size-5"} strokeWidth={1.75} />
+        {badge && !active ? (
+          <span
+            className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-3xs font-bold text-primary-foreground"
+            aria-label={tCommon("newEntriesAria", { count: badge })}
+          >
+            {badge}
+          </span>
+        ) : null}
+      </span>
+      {!iconOnly && <span className="whitespace-nowrap text-sm font-medium lg:text-base">{label}</span>}
+    </Link>
   );
 }

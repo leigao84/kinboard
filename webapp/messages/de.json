@@ -545,8 +545,6 @@
   },
   "nav": {
     "main": "Hauptnavigation",
-    "scrollLeft": "Vorherige Menüpunkte",
-    "scrollRight": "Weitere Menüpunkte",
     "mobile": "Mobile Navigation",
     "home": "Home",
     "calendar": "Kalender",
@@ -566,12 +564,35 @@
     "news": "Nachrichten",
     "stonks": "Stonks",
     "pocketMoney": "Taschengeld",
-    "more": "Mehr",
     "photos": "Fotos",
     "media": "Medien",
     "games": "Spiele",
     "videos": "Videos",
-    "rewards": "Belohnungen"
+    "rewards": "Belohnungen",
+    "allPages": "Alle Seiten",
+    "allPagesHint": "Alle Seiten dieses Geräts, nach Themen sortiert.",
+    "favourites": "Favoriten",
+    "chooseFavourites": "Favoriten wählen",
+    "favouritesDone": "Fertig",
+    "favouritesHint": "Bis zu {max} Seiten für die Leiste dieses Geräts. Gewählt: {count}.",
+    "favouritesHintAll": "Die Seiten für die Leiste dieses Geräts.",
+    "waitingElsewhere": "Auf einer anderen Seite wartet etwas",
+    "groups": {
+      "family": "Familie",
+      "kitchen": "Küche",
+      "house": "Haus",
+      "leisure": "Freizeit"
+    },
+    "live": {
+      "events": "{count, plural, =0 {Heute nichts mehr} one {Noch # Termin heute} other {Noch # Termine heute}}",
+      "todos": "{count} offen",
+      "birthday": "{days, plural, =0 {{name} heute} =1 {{name} morgen} other {{name} in # Tagen}}",
+      "shopping": "{count, plural, one {# Artikel} other {# Artikel}}",
+      "meals": "Heute: {title}",
+      "lights": "{count, plural, one {# Licht an} other {# Lichter an}}",
+      "charging": "{percent}, lädt",
+      "playing": "{name} spielt"
+    }
   },
   "cameras": {
     "title": "Kameras",
@@ -1612,18 +1633,17 @@
       "showItem": "{label} in der Navigation anzeigen",
       "fixedItemsHint": "Start, Kalender, Einkaufen und Einstellungen bleiben als wichtige Einstiege sichtbar.",
       "fixedItemsHintKiosk": "Dieses Gerät ist ein Wandbildschirm, daher lassen sich auch Kalender und Einkaufen ausblenden. Start und Einstellungen bleiben immer sichtbar.",
-      "settingsIconOnly": "Einstellungen nur als Zahnrad",
-      "settingsIconOnlyHint": "Spart Platz in der unteren Leiste auf diesem Gerät.",
       "iconsOnly": "Nur Symbole",
-      "iconsOnlyHint": "In der Leiste unten auf einem Wandbildschirm erscheint jeder Eintrag rechts von Home als größeres Symbol ohne Namen, so passen alle in eine Zeile. Auf dem Handy bleibt die Leiste, wie sie ist.",
-      "intro": "Untere Navigation sortieren und nicht benötigte Einträge ausblenden. Die Einstellungen gelten nur auf diesem Gerät. Zum Sortieren ziehen oder die Pfeiltasten ↑ und ↓ verwenden.",
-      "reset": "Standard-Reihenfolge wiederherstellen",
+      "iconsOnlyHint": "Auf einem großen Bildschirm zeigt die Leiste größere Symbole ohne Namen. So passen mehr Seiten hinein, ohne eigene Favoriten sind es alle, die Platz haben. Auf dem Handy bleibt die Leiste, wie sie ist.",
+      "intro": "Hier legst du fest, welche Seiten dieses Gerät zeigt und in welcher Reihenfolge. Seiten mit Stern stehen in der Leiste unten, alle anderen unter „Alle Seiten“. Zum Sortieren ziehen oder die Pfeiltasten ↑ und ↓ verwenden.",
       "perDeviceHint": "Auf diesem Gerät gespeichert. Neue Bereiche (z. B. ein frisch aktiviertes Plugin) erscheinen am Ende, bis du sie verschiebst.",
       "dragToReorder": "Zum Sortieren ziehen",
       "homeAlwaysFirst": "Immer zuerst",
       "notificationBell": "Glocke in der Navigation",
       "notificationBellHint": "Zeigt in der Leiste, wie viele Benachrichtigungen ungelesen sind. Ohne Glocke kommen Hinweise und Alarme von Rauch- und Wassermeldern trotzdem an, nur Glocke und Zahl fehlen.",
-      "notificationBellLink": "Benachrichtigungen nachlesen"
+      "notificationBellLink": "Benachrichtigungen nachlesen",
+      "favourite": "{label} in der Leiste",
+      "reset": "Reihenfolge und Favoriten zurücksetzen"
     },
     "theme": {
       "title": "Design",
@@ -4552,7 +4572,6 @@
       "recycle-bin_retention": "Aufbewahrung, aufbewahren, wie lange, Tage, leeren, endgültig löschen",
       "task-log_retention": "Aufbewahrung, aufbewahren, wie lange, Tage, Verlauf",
       "widgets_compact-home": "kompakt, Layout, Anordnung, kleiner Bildschirm, Startseite",
-      "navigation_settings-icon": "Einstellungen-Symbol, Zahnrad, nur Symbol, Menü",
       "navigation_nav-icons-only": "nur Symbole, Icons, Symbolleiste, Beschriftung, Namen, untere Leiste, Navigationsleiste, kompakt, eine Zeile, scrollen",
       "theme_monthly-theme": "Monatsthema, Jahreszeiten, Saison, Weihnachten, Halloween, Ostern, Deko",
       "theme_palette": "Grundton, Farbton, Palette, Farben, warm, kühl, grau",

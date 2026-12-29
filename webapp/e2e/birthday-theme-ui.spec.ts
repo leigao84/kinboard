@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "child_process";
 import { createThrowawayFamily, deleteThrowawayFamily, gotoAfterJoin } from "./throwaway-family";
 import { dbContainer } from "./whole-database";
+import { inAllPages } from "./helpers/all-pages";
 
 /**
  * Two things from discussion #445, each only visible on a rendered page:
@@ -65,19 +66,18 @@ test("today's birthday at the top of the page can be edited and deleted", async 
 
 test("the theme button shows its icon in dark mode", async ({ page }) => {
   test.setTimeout(90_000);
-  // The phone's toggle is in the More sheet, not in a scrolling bar.
-  test.skip(test.info().project.name === "mobile", "desktop navigation only");
   await withFamily(page, "theme", async () => {
     await gotoAfterJoin(page, "/todos");
     await page.evaluate(() => {
       document.documentElement.classList.remove("light");
       document.documentElement.classList.add("dark");
     });
-    const button = page.locator('button[aria-label="Toggle theme"]:visible').first();
+    // Light and dark are in "All pages", which scrolls on a small screen.
+    await inAllPages(page, "/todos");
+    const button = page.getByTestId("page-overview").locator('button[aria-label="Toggle theme"]');
     await expect(button).toBeVisible({ timeout: 20_000 });
-    // The toggle is the last thing in a bar that scrolls sideways; at this
-    // width it is past the edge. Scrolling the bar to it is what left the
-    // moon behind, so this has to happen before the measurement.
+    // Scrolling the button's container is what once left the moon behind, so
+    // this has to happen before the measurement.
     await button.scrollIntoViewIfNeeded();
     // Past the 300ms scale transition.
     await page.waitForTimeout(500);

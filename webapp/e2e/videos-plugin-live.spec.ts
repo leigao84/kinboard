@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "child_process";
 import { createThrowawayFamily, deleteThrowawayFamily } from "./throwaway-family";
 import { dbContainer } from "./whole-database";
+import { inAllPages } from "./helpers/all-pages";
 
 /**
  * The Videos plugin's opt-in, over HTTP against a stack: a family that
@@ -39,11 +40,9 @@ async function withFamily(page: Page, label: string, body: (familyId: string) =>
 test("videos ship off, and the saved switch turns them on", async ({ page }) => {
   test.setTimeout(120_000);
   await withFamily(page, "videosoptin", async (familyId) => {
-    const videosLink = page.locator('nav a[href="/videos"]');
-
     // A fresh family: the board's own navigation is there, Videos is not.
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page.locator('nav a[href="/todos"]')).toBeVisible({ timeout: 30_000 });
+    const videosLink = await inAllPages(page, "/videos");
     await page.waitForTimeout(2_000); // long enough for the plugin flags to settle
     await expect(videosLink).toHaveCount(0);
 
@@ -52,6 +51,7 @@ test("videos ship off, and the saved switch turns them on", async ({ page }) => 
       `INSERT INTO settings (family_id, key, value) VALUES (${sqlLit(familyId)}, 'enabled_plugins', '{"videos": true}')`,
     );
     await page.reload({ waitUntil: "domcontentloaded" });
+    await inAllPages(page, "/videos");
     await expect(videosLink).toHaveCount(1, { timeout: 30_000 });
 
     // The page holds the five built-in services.

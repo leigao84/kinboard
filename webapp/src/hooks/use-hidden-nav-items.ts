@@ -6,7 +6,6 @@ import {
   getHiddenNavItems,
   getNavIconsOnly,
   getNotificationBellHidden,
-  getSettingsIconOnly,
   NAV_VISIBILITY_EVENT,
 } from "@/lib/nav-visibility";
 import { useFamilyStore } from "@/stores/family-store";
@@ -47,10 +46,6 @@ function useNavFlag(read: () => boolean): boolean {
     };
   }, [read]);
   return value;
-}
-
-export function useSettingsIconOnly(): boolean {
-  return useNavFlag(getSettingsIconOnly);
 }
 
 export function useNavIconsOnly(): boolean {

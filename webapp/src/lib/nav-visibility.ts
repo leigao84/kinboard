@@ -1,5 +1,4 @@
 const KEY = "tiedenwerk.hidden-nav-items";
-const SETTINGS_ICON_KEY = "tiedenwerk.settings-icon-only";
 const ICONS_ONLY_KEY = "tiedenwerk.nav-icons-only";
 const BELL_HIDDEN_KEY = "tiedenwerk.notification-bell-hidden";
 export const NAV_VISIBILITY_EVENT = "tiedenwerk:nav-visibility-change";
@@ -56,19 +55,10 @@ export function setHiddenNavItems(items: readonly string[]) {
   window.dispatchEvent(new Event(NAV_VISIBILITY_EVENT));
 }
 
-export function getSettingsIconOnly(): boolean {
-  return typeof window !== "undefined" && window.localStorage.getItem(SETTINGS_ICON_KEY) === "true";
-}
-
-export function setSettingsIconOnly(value: boolean) {
-  window.localStorage.setItem(SETTINGS_ICON_KEY, String(value));
-  window.dispatchEvent(new Event(NAV_VISIBILITY_EVENT));
-}
-
 /**
- * Every entry of the wall bar right of Home as a larger icon without its
- * label, so the whole bar fits in one row without scrolling (#282). Home keeps
- * its label: it is the one entry a kiosk must always find.
+ * The pages in the bar of a large screen as larger icons without their names,
+ * so more of them fit (#282). Home keeps its name: it is the one entry a
+ * kiosk must always find, and so does "All pages".
  */
 export function getNavIconsOnly(): boolean {
   return typeof window !== "undefined" && window.localStorage.getItem(ICONS_ONLY_KEY) === "true";

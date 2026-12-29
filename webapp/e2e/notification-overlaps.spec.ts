@@ -242,7 +242,7 @@ for (const size of SIZES) {
   });
 }
 
-test("phone: the More sheet clears the safety banner too", async ({ page }) => {
+test("phone: the overview of pages clears the safety banner too", async ({ page }) => {
   test.setTimeout(180_000);
   // A phone turned sideways (iPhone SE, 667×375): the list is taller than the
   // room under the banner, so an 80vh cap of its own would reach up beneath it.
@@ -254,11 +254,11 @@ test("phone: the More sheet clears the safety banner too", async ({ page }) => {
   await expect(banner, "two detectors put up the banner").toBeVisible({ timeout: 30_000 });
   expect(hits.states, "the Home Assistant poll was the stub").toBeGreaterThan(0);
 
-  await page.getByRole("navigation").getByRole("button", { name: /^(Mehr|More)$/ }).click();
+  await page.getByRole("navigation").getByRole("button", { name: /^(Alle Seiten|All pages)/ }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet).toBeVisible();
   await page.waitForTimeout(700); // the slide-in
   const bannerBox = (await banner.boundingBox())!;
   const sheetBox = (await sheet.boundingBox())!;
-  expect(sheetBox.y, "the More sheet starts below the safety banner").toBeGreaterThanOrEqual(bannerBox.y + bannerBox.height - 0.5);
+  expect(sheetBox.y, "the overview starts below the safety banner").toBeGreaterThanOrEqual(bannerBox.y + bannerBox.height - 0.5);
 });

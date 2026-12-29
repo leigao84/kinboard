@@ -2,6 +2,7 @@ import { test, expect, type Browser, type BrowserContext, type Locator, type Pag
 import { execFileSync } from "node:child_process";
 import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
+import { inAllPages } from "./helpers/all-pages";
 
 /**
  * Where the creatures live (RFC-017 §4, step 2), in a browser against the
@@ -135,7 +136,7 @@ async function checkTidy(page: Page, card: Locator, cells: Locator) {
   }
 }
 
-const rewardsLink = (page: Page) => page.locator('nav a[href="/rewards"]');
+const rewardsLink = (page: Page) => page.getByTestId("page-overview").locator('a[href="/rewards"]');
 
 test.describe("the Creatures widget", () => {
   for (const [label, viewport] of [["phone", PHONE], ["wall", WALL]] as const) {
@@ -198,13 +199,14 @@ test("the Rewards nav item: only once a child has a creature", async ({ browser 
   try {
     creatures(0);
     await page.goto("/todos", { waitUntil: "domcontentloaded" });
-    await expect(page.locator('nav a[href="/todos"]')).toBeVisible({ timeout: 30_000 });
+    await inAllPages(page, "/rewards");
     // Long enough for the creatures to have loaded and said no.
     await page.waitForTimeout(3_000);
     await expect(rewardsLink(page)).toHaveCount(0);
 
     creatures(1);
     await page.reload({ waitUntil: "domcontentloaded" });
+    await inAllPages(page, "/rewards");
     await expect(rewardsLink(page)).toHaveCount(1, { timeout: 30_000 });
     await expect(rewardsLink(page)).toContainText(/Rewards|Belohnungen/);
 

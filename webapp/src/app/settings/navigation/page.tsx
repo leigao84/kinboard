@@ -5,15 +5,17 @@ import { reorderWithKeys } from "@/components/settings/reorder-keys";
 import { useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import { useTranslations } from "next-intl";
-import { GripVertical, ListOrdered, Pin, RotateCcw } from "lucide-react";
+import { GripVertical, ListOrdered, Pin, RotateCcw, Star } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { useVisibleNavItems } from "@/hooks/use-visible-nav-items";
+import { useNavFavourites } from "@/hooks/use-nav-favourites";
+import { canBeFavourite, setNavFavourites } from "@/lib/nav-favourites";
 import { setNavOrder, clearNavOrder } from "@/lib/nav-order";
 import Link from "next/link";
-import { canHideNavItem, getHiddenNavItems, setHiddenNavItems, setNavIconsOnly, setNotificationBellHidden, setSettingsIconOnly } from "@/lib/nav-visibility";
-import { useHiddenNavItems, useNavIconsOnly, useNotificationBellHidden, useSettingsIconOnly } from "@/hooks/use-hidden-nav-items";
+import { canHideNavItem, getHiddenNavItems, setHiddenNavItems, setNavIconsOnly, setNotificationBellHidden } from "@/lib/nav-visibility";
+import { useHiddenNavItems, useNavIconsOnly, useNotificationBellHidden } from "@/hooks/use-hidden-nav-items";
 import { useIsWallScreen } from "@/components/notifications/notification-bell";
 import { Switch } from "@/components/ui/switch";
 import { useFamilyStore } from "@/stores/family-store";
@@ -23,8 +25,9 @@ export default function NavigationSettingsPage() {
   const t = useTranslations("settings.navigation");
   const tNav = useTranslations("nav");
   const visibleItems = useVisibleNavItems(true);
+  // The bar holds what the device shows, so a page switched off takes no favourite's place.
+  const favourites = useNavFavourites(useVisibleNavItems());
   const hiddenItems = useHiddenNavItems();
-  const settingsIconOnly = useSettingsIconOnly();
   const iconsOnly = useNavIconsOnly();
   const bellHidden = useNotificationBellHidden();
   const wall = useIsWallScreen();
@@ -66,6 +69,7 @@ export default function NavigationSettingsPage() {
 
   const handleReset = () => {
     clearNavOrder();
+    setNavFavourites(null);
     setOrder(draggableItems.map((i) => i.href));
   };
 
@@ -114,6 +118,9 @@ export default function NavigationSettingsPage() {
                   Icon={item.icon}
                   label={navEntryLabel(item, tNav)}
                   enabled={!hiddenItems.includes(href)}
+                  favourite={canBeFavourite(href) ? favourites.starred.includes(href) : null}
+                  favouriteLocked={hiddenItems.includes(href) || (favourites.full && !favourites.starred.includes(href))}
+                  onFavouriteToggle={() => favourites.toggle(href)}
                   onMove={(event) => reorderWithKeys(event, order, href, handleReorder)}
                   onEnabledChange={(enabled) => {
                     const next = new Set(getHiddenNavItems());
@@ -136,14 +143,6 @@ export default function NavigationSettingsPage() {
             <p className="text-sm text-muted-foreground">{t("iconsOnlyHint")}</p>
           </div>
           <Switch checked={iconsOnly} onCheckedChange={setNavIconsOnly} aria-label={t("iconsOnly")} />
-        </Card>
-
-        <Card id="settings-icon" data-setting="settings-icon" className="flex items-center justify-between gap-4 p-4">
-          <div>
-            <p className="font-medium">{t("settingsIconOnly")}</p>
-            <p className="text-sm text-muted-foreground">{t("settingsIconOnlyHint")}</p>
-          </div>
-          <Switch checked={settingsIconOnly || iconsOnly} disabled={iconsOnly} onCheckedChange={setSettingsIconOnly} aria-label={t("settingsIconOnly")} />
         </Card>
 
         {/* A wall screen has no bell at all (RFC-026 §5), so there is nothing to switch. */}
@@ -218,6 +217,9 @@ function NavItemRow({
   label,
   enabled,
   isKiosk,
+  favourite,
+  favouriteLocked,
+  onFavouriteToggle,
   onMove,
   onEnabledChange,
 }: {
@@ -226,6 +228,10 @@ function NavItemRow({
   label: string;
   enabled: boolean;
   isKiosk: boolean;
+  /** null: this page has no star (Settings). */
+  favourite: boolean | null;
+  favouriteLocked: boolean;
+  onFavouriteToggle(): void;
   onMove: React.KeyboardEventHandler<HTMLButtonElement>;
   onEnabledChange: (enabled: boolean) => void;
 }) {
@@ -254,7 +260,19 @@ function NavItemRow({
       </button>
       <Icon className="size-5 shrink-0 text-primary" />
       <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{label}</span>
-      <Switch className="ml-auto" checked={enabled} onCheckedChange={onEnabledChange} disabled={!canHideNavItem(href, isKiosk)} aria-label={t("showItem", { label })} />
+      {favourite !== null && (
+        <button
+          type="button"
+          aria-pressed={favourite && enabled}
+          disabled={favouriteLocked}
+          onClick={onFavouriteToggle}
+          aria-label={t("favourite", { label })}
+          className="ml-auto grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+        >
+          <Star className={favourite && enabled ? "size-5 fill-current text-primary" : "size-5"} strokeWidth={1.75} />
+        </button>
+      )}
+      <Switch className={favourite === null ? "ml-auto" : undefined} checked={enabled} onCheckedChange={onEnabledChange} disabled={!canHideNavItem(href, isKiosk)} aria-label={t("showItem", { label })} />
     </Reorder.Item>
   );
 }

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "child_process";
 import { createThrowawayFamily, deleteThrowawayFamily, gotoAfterJoin } from "./throwaway-family";
 import { dbContainer } from "./whole-database";
+import { inAllPages } from "./helpers/all-pages";
 
 /**
  * The Games plugin's opt-in, over HTTP against a stack: a family that has
@@ -38,11 +39,9 @@ async function withFamily(page: Page, label: string, body: (familyId: string) =>
 test("games ship off, and the saved switch turns them on", async ({ page }) => {
   test.setTimeout(120_000);
   await withFamily(page, "gamesoptin", async (familyId) => {
-    const gamesLink = page.locator('nav a[href="/games"]');
-
     // A fresh family: the board's own navigation is there, Games is not.
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page.locator('nav a[href="/todos"]')).toBeVisible({ timeout: 30_000 });
+    const gamesLink = await inAllPages(page, "/games");
     await page.waitForTimeout(2_000); // long enough for the plugin flags to settle
     await expect(gamesLink).toHaveCount(0);
 
@@ -51,6 +50,7 @@ test("games ship off, and the saved switch turns them on", async ({ page }) => {
       `INSERT INTO settings (family_id, key, value) VALUES (${sqlLit(familyId)}, 'enabled_plugins', '{"games": true}')`,
     );
     await page.reload({ waitUntil: "domcontentloaded" });
+    await inAllPages(page, "/games");
     await expect(gamesLink).toHaveCount(1, { timeout: 30_000 });
 
     // The shelf holds all six games.

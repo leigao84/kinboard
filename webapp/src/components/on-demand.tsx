@@ -28,6 +28,9 @@ const entityDetailSheet = new OnDemandModule(
   { reloadWhenGone: false },
 );
 
+// The overview of pages is there without its live lines, so a miss is no reason to reload.
+const navNote = new OnDemandModule(() => import("@/components/nav-notes").then((m) => m.NavNote), { reloadWhenGone: false });
+
 const nothing = () => null;
 
 /** The component once it is loaded; while `wanted`, it is being fetched. */
@@ -48,6 +51,7 @@ function onDemand<P extends object>(module: OnDemandModule<ComponentType<P>>) {
 export const Screensaver = onDemand(screensaver);
 export const CameraTakeover = onDemand(cameraTakeover);
 export const EntityDetailSheet = onDemand(entityDetailSheet);
+export const NavNote = onDemand(navNote);
 const AssistantPrompt = onDemand(assistantPrompt);
 
 /**
@@ -102,6 +106,7 @@ export function OnDemandPreload() {
   const joined = !!device;
   usePreload(assistantPrompt, joined);
   usePreload(cameraTakeover, joined);
+  usePreload(navNote, joined);
   usePreload(screensaver, joined && (!handheld || !!device?.is_kiosk));
   usePreload(entityDetailSheet, joined && !!homeAssistant?.url);
   return null;

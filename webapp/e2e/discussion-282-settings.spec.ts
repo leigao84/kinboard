@@ -22,7 +22,7 @@ test("optional dashboard, navigation and screensaver controls render", async ({ 
   await expect(page.locator(".hero-block")).toHaveClass(/portrait:md:grid-cols-2/);
 
   await page.goto("/settings/navigation");
-  await expect(page.getByRole("switch", { name: /Einstellungen nur als Zahnrad|Settings icon only/i })).toBeVisible();
+  await expect(page.getByRole("switch", { name: /Nur Symbole|Icons only/i })).toBeVisible();
 
   await page.goto("/settings/screensaver");
   await expect(page.getByRole("switch", { name: /Nachrichten anzeigen|Show news/i })).toBeVisible();

@@ -125,7 +125,6 @@ body[data-font-style-cjk="zcool-kuaile"] {
        between the two. Both sides must read the same value — when they were
        independent (auto-width block vs. a hardcoded 10.5rem pad) a 27px slot
        opened up and "Stundenplan" showed through it as a bare "an". */
-    --nav-home-pin: 8.5rem;
 
     /* Default neutral palette = Sand / Papier. Salbei is opt-in (.palette-salbei). */
     --background: 38 37% 88%;
@@ -264,7 +263,7 @@ body[data-font-style-cjk="zcool-kuaile"] {
 
   /* Nav items step up to 48px at lg, so the bar grows with them. */
   @media (min-width: 1024px) {
-    :root { --desktop-nav-height: calc(4.5rem + 1px); --nav-home-pin: 10.5rem; }
+    :root { --desktop-nav-height: calc(4.5rem + 1px); }
   }
 
   .dark {
@@ -1627,11 +1626,6 @@ body:has([data-toasts-reachable][data-state="open"]) [data-sonner-toast] {
   box-shadow: 0 -3px 18px rgb(var(--shadow-rgb) / .06);
 }
 @media (min-width: 768px) {
-  /* The pinned link and the scroll area share this inset. Keep 18 touch
-     targets and the device controls in one row on a 1080px wall display. */
-  .signature-dock[data-compact] {
-    --nav-home-pin: 8.5rem;
-  }
   .signature-dock {
     margin: 0 auto;
     /* The lower border takes the last pixel of the half-rem inset. */

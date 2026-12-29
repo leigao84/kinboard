@@ -137,8 +137,8 @@ including the ones it missed (a phone that was off, a push service that was
 down). Each device sees only its own: not another device's of the family,
 and nothing a notification wasn't sent to it for.
 
-**On a phone or a computer** there's a **bell** in the navigation bar: on a
-phone between Shopping and More, on a wider screen at the end of the bar.
+**On a phone or a computer** there's a **bell** in the navigation bar: it
+stands before *All pages*.
 Its number is how many are unread. Tap it for the list; tap one to open the
 page it's about (that marks it read), or **Mark all read**.
 

@@ -545,8 +545,6 @@
   },
   "nav": {
     "main": "Navigation principale",
-    "scrollLeft": "Éléments précédents du menu",
-    "scrollRight": "Autres éléments du menu",
     "mobile": "Navigation mobile",
     "home": "Accueil",
     "calendar": "Calendrier",
@@ -566,12 +564,35 @@
     "news": "Actualités",
     "stonks": "Actions",
     "pocketMoney": "Argent de poche",
-    "more": "Plus",
     "photos": "Photos",
     "media": "Média",
     "games": "Jeux",
     "videos": "Vidéos",
-    "rewards": "Récompenses"
+    "rewards": "Récompenses",
+    "allPages": "Toutes les pages",
+    "allPagesHint": "Toutes les pages de cet appareil, par thème.",
+    "favourites": "Favoris",
+    "chooseFavourites": "Choisir les favoris",
+    "favouritesDone": "Terminé",
+    "favouritesHint": "Jusqu’à {max} pages pour la barre de cet appareil. Choisies : {count}.",
+    "favouritesHintAll": "Les pages pour la barre de cet appareil.",
+    "waitingElsewhere": "Quelque chose attend sur une autre page",
+    "groups": {
+      "family": "Famille",
+      "kitchen": "Cuisine",
+      "house": "Maison",
+      "leisure": "Loisirs"
+    },
+    "live": {
+      "events": "{count, plural, =0 {Plus rien aujourd’hui} one {Encore # événement aujourd’hui} other {Encore # événements aujourd’hui}}",
+      "todos": "{count} à faire",
+      "birthday": "{days, plural, =0 {{name} aujourd’hui} =1 {{name} demain} other {{name} dans # jours}}",
+      "shopping": "{count, plural, one {# article} other {# articles}}",
+      "meals": "Aujourd’hui : {title}",
+      "lights": "{count, plural, one {# lumière allumée} other {# lumières allumées}}",
+      "charging": "{percent}, en charge",
+      "playing": "{name} joue"
+    }
   },
   "cameras": {
     "title": "Caméras",
@@ -1612,18 +1633,17 @@
       "showItem": "Afficher {label} dans la navigation",
       "fixedItemsHint": "Accueil, Calendrier, Courses et Paramètres restent visibles comme accès essentiels.",
       "fixedItemsHintKiosk": "Cet appareil est un écran mural : Calendrier et Courses peuvent donc aussi être masqués. Accueil et Paramètres restent toujours visibles.",
-      "settingsIconOnly": "Paramètres : icône seule",
-      "settingsIconOnlyHint": "Libère de la place dans la barre inférieure sur cet appareil.",
       "iconsOnly": "Icônes seules",
-      "iconsOnlyHint": "Dans la barre en bas d'un écran mural, chaque entrée à droite d'Accueil s'affiche en icône plus grande, sans son nom, pour que toutes tiennent sur une ligne. Sur un téléphone, la barre ne change pas.",
-      "intro": "Réorganisez la navigation inférieure et masquez les éléments inutiles. Ces réglages s’appliquent uniquement à cet appareil. Faites glisser ou utilisez les flèches ↑ et ↓ pour réorganiser.",
-      "reset": "Réinitialiser l'ordre par défaut",
+      "iconsOnlyHint": "Sur un grand écran, la barre affiche des icônes plus grandes, sans nom : elle contient plus de pages et, sans favoris choisis, toutes celles qui tiennent. Sur un téléphone, la barre ne change pas.",
+      "intro": "Choisissez les pages affichées sur cet appareil et leur ordre. Les pages avec une étoile sont dans la barre du bas, les autres sous « Toutes les pages ». Faites glisser ou utilisez les flèches ↑ et ↓ pour réorganiser.",
       "perDeviceHint": "Enregistré sur cet appareil. Les nouvelles surfaces (ex. un plugin récemment activé) apparaissent à la fin jusqu'à ce que vous les réorganisiez.",
       "dragToReorder": "Glisser pour réorganiser",
       "homeAlwaysFirst": "Toujours en premier",
       "notificationBell": "Cloche dans la navigation",
       "notificationBellHint": "Indique dans la barre combien de notifications ne sont pas lues. Sans la cloche, les rappels et les alarmes de fumée ou de fuite arrivent toujours ; seuls la cloche et son compteur disparaissent.",
-      "notificationBellLink": "Lire les notifications"
+      "notificationBellLink": "Lire les notifications",
+      "favourite": "{label} dans la barre",
+      "reset": "Réinitialiser l’ordre et les favoris"
     },
     "theme": {
       "title": "Design",
@@ -4552,7 +4572,6 @@
       "recycle-bin_retention": "conservation, garder, combien de temps, jours, vider",
       "task-log_retention": "conservation, garder, combien de temps, jours, historique",
       "widgets_compact-home": "compact, disposition, petit écran, accueil",
-      "navigation_settings-icon": "icône paramètres, engrenage, icône seule, menu",
       "navigation_nav-icons-only": "icônes seules, symboles, libellés, noms, barre du bas, barre de navigation, compact, une ligne, défilement",
       "theme_monthly-theme": "thème mensuel, saisons, Noël, Halloween, Pâques, décoration",
       "theme_palette": "ton neutre, palette, couleurs, chaud, froid, gris",

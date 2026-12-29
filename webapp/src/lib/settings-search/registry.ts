@@ -286,7 +286,6 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   ]),
   ...sectionsOf(navigation, [
     { anchor: "nav-icons-only", labelKey: "settings.navigation.iconsOnly", descriptionKey: "settings.navigation.iconsOnlyHint" },
-    { anchor: "settings-icon", labelKey: "settings.navigation.settingsIconOnly", descriptionKey: "settings.navigation.settingsIconOnlyHint" },
     { anchor: "notification-bell", labelKey: "settings.navigation.notificationBell", descriptionKey: "settings.navigation.notificationBellHint" },
   ]),
   ...sectionsOf(theme, [
