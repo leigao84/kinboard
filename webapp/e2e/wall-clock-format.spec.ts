@@ -96,8 +96,8 @@ test.describe("the Home Assistant charts follow the setting", () => {
   const files = [
     "src/components/home-assistant/battery-chart.tsx",
     "src/components/home-assistant/mini-chart.tsx",
-    "src/components/home-assistant/energy-chart.tsx",
-    "src/components/home-assistant/power-chart.tsx",
+    // The drawing the power and energy charts share.
+    "src/components/home-assistant/history-chart.tsx",
   ];
 
   for (const file of files) {

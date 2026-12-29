@@ -44,7 +44,7 @@ function fakeClient(opts: {
           resolve({ data: opts.tables?.[table] ?? [], error: null, count: opts.counts ? opts.counts(filters) : 0 });
         },
       };
-      return chain;
+      return chain as never;
     },
     async rpc(fn: string, args: Record<string, unknown>) {
       rpcs.push({ fn, args });

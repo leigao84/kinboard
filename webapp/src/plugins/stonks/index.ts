@@ -9,17 +9,10 @@ export const stonksPlugin: SurfacePlugin = {
     icon: LineChart,
     labelKey: "stonks",
   },
-  settingsItem: {
-    href: "/settings/stonks",
-    icon: LineChart,
-    titleKey: "title",
-    descriptionKey: "description",
-  },
   hasDashboardWidget: true,
   isNavVisible: (ctx) => {
     if (ctx.ownDataLoading) return "loading";
     return (ctx.ownDataCount ?? 0) > 0;
   },
   useOwnDataCount: useTickersCount,
-  i18nNamespace: "stonks",
 };

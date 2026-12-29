@@ -85,6 +85,9 @@ type NullableArgs = {
   book_pocket_money_dated: "p_note" | "p_created_at";
   /** NULL: the server's TZ is not a valid zone; the SQL default is NULL too (migrations/066_todo_turns.sql). */
   close_todo_days: "p_fallback_tz";
+  /** NULL: this account was never paid before (migrations/134_allowance_pay_days.sql). */
+  pay_pocket_money_allowance_for: "p_expected_last";
+  pay_pocket_money_allowance: "p_expected_last";
 };
 
 /** Every function and argument `NullableArgs` names exists, or this is not `true`. */

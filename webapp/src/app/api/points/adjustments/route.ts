@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
-import type { RpcClient } from "@/lib/pocket-money/booking";
 import { addAdjustment } from "@/lib/creatures/adjustments";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +28,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "invalid json" }, { status: 400 });
   }
 
-  const result = await addAdjustment(createAdminClient() as unknown as RpcClient, {
+  const result = await addAdjustment(createAdminClient(), {
     familyId: auth.session.familyId,
     personId: body?.person_id,
     points: body?.points,

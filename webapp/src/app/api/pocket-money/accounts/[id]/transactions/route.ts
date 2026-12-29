@@ -5,7 +5,7 @@ import type { PocketMoneyTransactionInsert } from "@/types/database";
 import { familyIdFrom, accountInFamily } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
-import { bookPocketMoney, type RpcClient, type TransactionType } from "@/lib/pocket-money/booking";
+import { bookPocketMoney, type TransactionType } from "@/lib/pocket-money/booking";
 import { validCents } from "@/lib/pocket-money/amount-input";
 
 /** "Wofür?" on a parent's booking: a line in the history, not an essay. */
@@ -136,7 +136,7 @@ export async function POST(
   // One call books it: the balance moves with a single conditional UPDATE
   // (balance_cents + amount >= 0) and the transaction row is written in the
   // same database transaction — lib/pocket-money/booking.ts.
-  const booked = await bookPocketMoney(db as unknown as RpcClient, {
+  const booked = await bookPocketMoney(db, {
     familyId,
     accountId,
     amountCents: body.amount_cents,

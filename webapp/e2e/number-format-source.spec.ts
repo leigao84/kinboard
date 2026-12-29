@@ -23,7 +23,7 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
   "components/creatures-on-home.tsx": { count: 13, why: "CSS transforms and opacities of the creatures" },
   "components/settings/city-location-picker.tsx": { count: 2, why: "coordinates for an input field, read back with parseFloat" },
   "components/home-assistant/entity-actions.tsx": { count: 2, why: "rounding a value sent to Home Assistant, not shown" },
-  "components/home-assistant/energy-chart.tsx": { count: 2, why: "measures the widest tick's length to size the axis (line and bar charts)" },
+  "components/home-assistant/energy-chart.tsx": { count: 1, why: "measures the widest tick's length to size the axis (line and bar charts)" },
   "lib/schedule/runner.ts": { count: 1, why: "a duration in the server log" },
   "i18n/format-number.ts": { count: 1, why: "the fallback when Intl refuses the locale" },
 };

@@ -17,16 +17,9 @@ export const camerasPlugin: SurfacePlugin = {
     icon: Video,
     labelKey: "cameras",
   },
-  settingsItem: {
-    href: "/settings/cameras",
-    icon: Video,
-    titleKey: "title",
-    descriptionKey: "description",
-  },
   isNavVisible: (ctx) => {
     if (ctx.ownDataLoading) return "loading";
     return (ctx.ownDataCount ?? 0) > 0;
   },
   useOwnDataCount: useCameraCount,
-  i18nNamespace: "cameras",
 };

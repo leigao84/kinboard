@@ -45,16 +45,6 @@ export interface SurfacePlugin {
     labelKey: string;
   };
 
-  /** Settings-landing entry. */
-  settingsItem: {
-    href: `/settings/${string}`;
-    icon: LucideIcon;
-    /** i18n key under `settings.<plugin id>.title`. */
-    titleKey: string;
-    /** i18n key under `settings.<plugin id>.description`. */
-    descriptionKey: string;
-  };
-
   /** Whether the plugin is on for a family that has never toggled it.
    *  Defaults to true — the "missing key means enabled" rule in
    *  hooks/use-enabled-plugins.ts. A plugin that ships as an optional
@@ -89,7 +79,4 @@ export interface SurfacePlugin {
    *  time (e.g. process.env at build) are fine.
    */
   useOwnDataCount: () => { count: number | undefined; loading: boolean };
-
-  /** i18n namespace at the top of `messages/{en,de}.json`. */
-  i18nNamespace: string;
 }

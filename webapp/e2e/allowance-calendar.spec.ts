@@ -60,7 +60,7 @@ function bank(account: Account, zone = "UTC") {
           resolve({ data: table === "pocket_money_accounts" ? [{ ...account }] : [], error: null });
         },
       };
-      return chain;
+      return chain as never;
     },
     async rpc(_fn: string, args: Record<string, unknown>) {
       const due = args.p_due as string;

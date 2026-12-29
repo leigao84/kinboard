@@ -24,13 +24,6 @@ export const notesPlugin: SurfacePlugin = {
     icon: StickyNote,
     labelKey: "notes",
   },
-  settingsItem: {
-    href: "/settings/notes",
-    icon: StickyNote,
-    titleKey: "title",
-    descriptionKey: "description",
-  },
   isNavVisible: () => true,
   useOwnDataCount: () => ({ count: undefined, loading: false }),
-  i18nNamespace: "notes",
 };

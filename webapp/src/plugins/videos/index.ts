@@ -24,13 +24,6 @@ export const videosPlugin: SurfacePlugin = {
     icon: Clapperboard,
     labelKey: "videos",
   },
-  settingsItem: {
-    href: "/settings/videos",
-    icon: Clapperboard,
-    titleKey: "title",
-    descriptionKey: "description",
-  },
   isNavVisible: () => true,
   useOwnDataCount: () => ({ count: undefined, loading: false }),
-  i18nNamespace: "videos",
 };

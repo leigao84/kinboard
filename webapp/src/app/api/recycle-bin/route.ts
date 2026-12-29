@@ -7,6 +7,7 @@ import {
   describeDeletedRow,
   isRecyclable,
   type DeletedRow,
+  type RecyclableParent,
   type RecyclableTable,
 } from "@/lib/recycle-bin";
 
@@ -20,24 +21,19 @@ import {
  * also means this route *is* the family boundary — nothing below it re-checks.
  */
 
+/** The column naming a row's family, or the parent it reaches it through. RECYCLABLE's type holds it to the table's own columns. */
+const scopeColumn = (table: RecyclableTable): string => RECYCLABLE[table].scope.split(":")[0];
+
 /** Resolve the ids of the rows in this family, for tables scoped one hop away. */
 async function idsInFamily(
   db: ReturnType<typeof createAdminClient>,
   scope: string,
   familyId: string,
 ): Promise<string[] | null> {
-  const [fk, parent] = scope.split(":");
+  const parent = scope.split(":")[1] as RecyclableParent | undefined;
   if (!parent) return null; // direct family_id, no lookup needed
-  const { data, error } = await (db as never as {
-    from: (t: string) => {
-      select: (c: string) => { eq: (a: string, b: string) => Promise<{ data: { id: string }[] | null; error: unknown }> };
-    };
-  })
-    .from(parent)
-    .select("id")
-    .eq("family_id", familyId);
+  const { data, error } = await db.from(parent).select("id").eq("family_id", familyId);
   if (error || !data) return [];
-  void fk;
   return data.map((r) => r.id);
 }
 
@@ -56,18 +52,17 @@ export async function GET(request: NextRequest) {
   const db = createAdminClient();
   const items: DeletedRow[] = [];
 
-  for (const [table, cfg] of Object.entries(RECYCLABLE)) {
+  for (const table of Object.keys(RECYCLABLE) as RecyclableTable[]) {
+    const cfg = RECYCLABLE[table];
     const cols = ["id", "deleted_at", cfg.title, cfg.subtitle].filter(Boolean).join(",");
-     
-    let q = (db as any).from(table).select(cols).not("deleted_at", "is", null);
+    let q = db.from(table).select(cols).not("deleted_at", "is", null);
 
     if (cfg.scope === "family_id") {
-      q = q.eq("family_id", familyId);
+      q = q.eq(scopeColumn(table), familyId);
     } else {
       const parentIds = await idsInFamily(db, cfg.scope, familyId);
-      const fk = cfg.scope.split(":")[0];
       if (!parentIds || parentIds.length === 0) continue;
-      q = q.in(fk, parentIds);
+      q = q.in(scopeColumn(table), parentIds);
     }
 
     const { data, error } = await q.order("deleted_at", { ascending: false }).limit(200);
@@ -78,8 +73,8 @@ export async function GET(request: NextRequest) {
       continue;
     }
 
-    for (const row of data as Record<string, unknown>[]) {
-      items.push(describeDeletedRow(table as RecyclableTable, row));
+    for (const row of data as unknown as Record<string, unknown>[]) {
+      items.push(describeDeletedRow(table, row));
     }
   }
 
@@ -119,17 +114,15 @@ export async function POST(request: NextRequest) {
   const cfg = RECYCLABLE[table];
 
   // The service role bypasses RLS, so ownership is checked here or nowhere.
-   
-  const owner = (db as any).from(table).select("id").eq("id", id);
+  const owner = db.from(table).select("id").eq("id", id);
   if (cfg.scope === "family_id") {
-    owner.eq("family_id", familyId);
+    owner.eq(scopeColumn(table), familyId);
   } else {
     const parentIds = await idsInFamily(db, cfg.scope, familyId);
-    const fk = cfg.scope.split(":")[0];
     if (!parentIds || parentIds.length === 0) {
       return NextResponse.json({ error: "not found" }, { status: 404 });
     }
-    owner.in(fk, parentIds);
+    owner.in(scopeColumn(table), parentIds);
   }
   const { data: found } = await owner.maybeSingle();
   if (!found) {
@@ -137,8 +130,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (action === "restore") {
-     
-    const { error } = await (db as any).from(table).update({ deleted_at: null }).eq("id", id);
+    const { error } = await db.from(table).update({ deleted_at: null }).eq("id", id);
     if (error) {
       return NextResponse.json({ error: "restore failed" }, { status: 500 });
     }
@@ -155,7 +147,7 @@ export async function POST(request: NextRequest) {
   // nothing complains. purge_deleted() sets kinboard.hard_delete for the whole
   // transaction, which is the only way every trigger stands down at once.
 
-  const { error } = await (db as any).rpc("purge_deleted", { p_table: table, p_id: id });
+  const { error } = await db.rpc("purge_deleted", { p_table: table, p_id: id });
   if (error) {
     return NextResponse.json({ error: "purge failed" }, { status: 500 });
   }

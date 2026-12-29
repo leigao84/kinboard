@@ -22,13 +22,14 @@
  *   checks it is still pending, books, and records the decision together.
  */
 
+import type { DbClient } from "@/lib/db/postgrest";
 import { applyDailyAccrual } from "@/lib/pocket-money/interest";
 import { allowanceDue, allowanceSchedule } from "@/lib/pocket-money/allowance";
 import { familyDateKey, familyTimeZone } from "@/lib/family-time";
 import { accruePendingInterest, commitPendingInterest, type RpcClient } from "@/lib/pocket-money/booking";
 
 /** The admin client, as far as these runs use it: table reads and RPCs. */
-export type PocketMoneyClient = RpcClient & { from: (table: string) => any };
+export type PocketMoneyClient = RpcClient & Pick<DbClient, "from">;
 
 /**
  * Pay every account whose allowance has fallen due, by its family's calendar:
@@ -55,7 +56,7 @@ export async function processAllowance(client: PocketMoneyClient, now: Date): Pr
     try {
       let today = todayOf.get(acct.family_id);
       if (!today) {
-        today = familyDateKey(now, await familyTimeZone(acct.family_id, client as unknown as Parameters<typeof familyTimeZone>[1]));
+        today = familyDateKey(now, await familyTimeZone(acct.family_id, client as DbClient));
         todayOf.set(acct.family_id, today);
       }
       // Whether a pay day is open is allowanceDue's answer
@@ -277,31 +278,31 @@ export async function decideWithdrawalOnce(
   const { data: accounts, error: accountsError } = await client
     .from("pocket_money_accounts").select("id").eq("family_id", input.familyId);
   if (accountsError) return { status: 500, body: { error: accountsError.message } };
-  const accountIds = ((accounts ?? []) as { id: string }[]).map((a) => a.id);
+  const accountIds = (accounts ?? []).map((a) => a.id);
   if (accountIds.length === 0) return decideWithdrawal(client, input);
 
   const { data: req } = await client
     .from("pocket_money_withdrawal_requests").select("related_goal_id, account_id, status")
     .eq("id", input.requestId).in("account_id", accountIds).maybeSingle();
-  const goalId = (req as { related_goal_id?: string | null } | null)?.related_goal_id;
+  const goalId = req?.related_goal_id;
   // No goal, or not this family's: the function answers as it always has.
-  if (!req || !goalId || (req as { status?: string }).status !== "pending") return decideWithdrawal(client, input);
+  if (!req || !goalId || req.status !== "pending") return decideWithdrawal(client, input);
 
   const { data: goal } = await client
     .from("pocket_money_goals").select("status")
-    .eq("id", goalId).eq("account_id", (req as { account_id: string }).account_id)
+    .eq("id", goalId).eq("account_id", req.account_id)
     .is("deleted_at", null).maybeSingle();
   // No live goal of this account (in the recycle bin, or never the account's):
   // there is nothing left to buy, and the function would not notice.
   if (!goal) return { status: 409, body: { error: "goal_closed" } };
-  const was = (goal as { status: string }).status;
+  const was = goal.status;
   if (!(OPEN_GOAL as readonly string[]).includes(was)) return { status: 409, body: { error: "goal_closed" } };
 
   const { data: claimed, error: claimError } = await client
     .from("pocket_money_goals").update({ status: "bought" })
     .eq("id", goalId).eq("status", was).is("deleted_at", null).select("id");
   if (claimError) return { status: 500, body: { error: claimError.message } };
-  if (!claimed || (claimed as unknown[]).length === 0) return { status: 409, body: { error: "goal_closed" } };
+  if (!claimed || claimed.length === 0) return { status: 409, body: { error: "goal_closed" } };
 
   const result = await decideWithdrawal(client, input);
   if (result.status !== 200) {

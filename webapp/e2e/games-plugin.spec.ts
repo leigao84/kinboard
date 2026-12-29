@@ -74,7 +74,6 @@ test.describe("games plugin", () => {
     const manifest = read(join(SRC, "plugins", "games", "index.ts"));
     expect(manifest).toContain('id: "games"');
     expect(manifest).toContain('href: "/games"');
-    expect(manifest).toContain('i18nNamespace: "games"');
     const registry = read(join(SRC, "plugins", "registry.ts"));
     expect(registry).toContain("gamesPlugin");
     const constants = read(join(SRC, "lib", "constants.ts"));

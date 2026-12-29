@@ -15,7 +15,6 @@ import { catalogueEntity } from "@/lib/home/catalogue";
 import { childPocketMoneyAccount, liveBookPocketMoney } from "@/lib/pocket-money/children";
 import { decideRedemption } from "@/lib/pocket-money/rewards";
 import { liveRewardNotifier } from "@/lib/notifications/rewards";
-import type { RpcClient } from "@/lib/pocket-money/booking";
 import { sendPushToMultiple, isVapidConfigured, deactivateGoneSubscriptions, type DatabaseSubscription } from "@/lib/push-sender";
 import { getPushTranslator, getTranslator } from "@/lib/notifications/messages";
 import { getFamilyLocale } from "@/lib/family-locale";
@@ -145,7 +144,7 @@ export const liveDecideDeps: DecideDeps = {
   // won its compare-and-swap.
   decideRedemption: (input) => {
     const client = createAdminClient();
-    return decideRedemption(client as unknown as RpcClient, input, liveRewardNotifier(client));
+    return decideRedemption(client, input, liveRewardNotifier(client));
   },
 };
 

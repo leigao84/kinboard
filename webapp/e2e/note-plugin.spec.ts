@@ -306,8 +306,6 @@ test.describe("the notes plugin's wiring", () => {
     // Notes are the board's own page, not an extra: no opt-in default.
     expect(manifest).not.toContain("defaultEnabled: false");
     expect(manifest).toContain('href: "/notes"');
-    expect(manifest).toContain('href: "/settings/notes"');
-    expect(manifest).toContain('i18nNamespace: "notes"');
     const registry = read(join(SRC, "plugins", "registry.ts"));
     expect(registry).toContain("notesPlugin");
     expect(registry).not.toContain("notePlugin");

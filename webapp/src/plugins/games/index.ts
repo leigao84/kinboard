@@ -31,16 +31,9 @@ export const gamesPlugin: SurfacePlugin = {
     icon: Gamepad2,
     labelKey: "games",
   },
-  settingsItem: {
-    href: "/settings/games",
-    icon: Gamepad2,
-    titleKey: "title",
-    descriptionKey: "description",
-  },
   // Shown while the choice loads (no flicker); hidden only once it says none.
   isNavVisible: (ctx) => ctx.ownDataCount !== 0,
   useOwnDataCount: useShownGameCount,
-  i18nNamespace: "games",
 };
 
 /** How many games are on the shelf; fetched only while Games is switched on. */

@@ -32,7 +32,6 @@ import { UUID } from "@/lib/home/action-requests";
 import { creatureStage } from "@/lib/creatures/stage";
 import { growthPointsFor } from "@/lib/creatures/growth";
 import { requestRedemption, type RewardNotifier } from "@/lib/pocket-money/rewards";
-import type { RpcClient } from "@/lib/pocket-money/booking";
 
 // The admin client is untyped for these tables, as in the other routes.
 type Db = any;
@@ -317,7 +316,7 @@ export async function requestReward(
   }
 
   // The device is nobody: an integration is not one of the family's screens.
-  const answer = await requestRedemption(deps.db as RpcClient, {
+  const answer = await requestRedemption(deps.db, {
     familyId: input.familyId, personId: child.row.id, rewardId: reward.row.id, deviceId: null,
   }, deps.notifier);
 

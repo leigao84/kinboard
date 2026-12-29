@@ -9,17 +9,10 @@ export const pocketMoneyPlugin: SurfacePlugin = {
     icon: PiggyBank,
     labelKey: "pocketMoney",
   },
-  settingsItem: {
-    href: "/settings/pocket-money",
-    icon: PiggyBank,
-    titleKey: "title",
-    descriptionKey: "description",
-  },
   hasDashboardWidget: true,
   isNavVisible: (ctx) => {
     if (ctx.ownDataLoading) return "loading";
     return (ctx.ownDataCount ?? 0) > 0;
   },
   useOwnDataCount: usePocketMoneyAccountsCount,
-  i18nNamespace: "pocketMoney",
 };

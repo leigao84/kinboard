@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
-import type { RpcClient } from "@/lib/pocket-money/booking";
 import { refundPurchase } from "@/lib/creatures/purchases";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +24,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const locked = await requireSettingsUnlock(auth.session);
   if (locked) return locked;
 
-  const result = await refundPurchase(createAdminClient() as unknown as RpcClient, {
+  const result = await refundPurchase(createAdminClient(), {
     familyId: auth.session.familyId,
     purchaseId: id,
   });

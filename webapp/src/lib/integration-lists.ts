@@ -19,6 +19,7 @@
  *   - Only todos carry a due date.
  */
 
+import type { TableRow } from "@/types/database";
 import { dayKeyIn, isRecurring, isTodoOpen } from "@/lib/todo-recurrence";
 import { formatQuantity } from "@/lib/shopping-merge";
 import { todayPerson } from "@/lib/todo-turns";
@@ -27,13 +28,13 @@ import { takePage } from "@/lib/integration-page";
 export type ListId = "shopping" | "tasks";
 
 export interface ListDef {
-  table: string;
+  table: "shopping_items" | "todos";
   /** Column holding the item's text. */
-  titleColumn: string;
+  titleColumn: "name" | "title";
   /** Boolean column meaning "done". */
-  doneColumn: string;
+  doneColumn: "checked" | "completed";
   /** Column holding the due date, if the list has one. */
-  dueColumn: string | null;
+  dueColumn: "due_date" | null;
   /** Whether rows are soft-deleted, which decides how a list is read. */
   softDeletes: boolean;
   /** Scope required to change this list. */
@@ -91,7 +92,7 @@ export const RECURRENCE_COLUMNS = [
   // Taking turns and tracking (#341): a scheduled task is done while its open day is.
   "last_completed_day", "rotation_person_ids", "track_completion", "schedule_start_day", "carry_day",
   "schedule_anchor_day", "rotation_offset", "person_id",
-] as const;
+] as const satisfies readonly (keyof TableRow<"todos">)[];
 
 /**
  * Map a database row to the wire shape.

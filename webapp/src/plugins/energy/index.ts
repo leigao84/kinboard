@@ -20,12 +20,6 @@ export const energyPlugin: SurfacePlugin = {
     icon: Zap,
     labelKey: "energy",
   },
-  settingsItem: {
-    href: "/settings/energy",
-    icon: Zap,
-    titleKey: "title",
-    descriptionKey: "description",
-  },
   isNavVisible: (ctx) => {
     if (ctx.haLoading) return "loading";
     if (!ctx.haConnected) return false;
@@ -33,5 +27,4 @@ export const energyPlugin: SurfacePlugin = {
     return (ctx.ownDataCount ?? 0) > 0;
   },
   useOwnDataCount: useEnergyOwnDataCount,
-  i18nNamespace: "energy",
 };

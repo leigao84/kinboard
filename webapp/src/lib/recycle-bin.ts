@@ -1,4 +1,5 @@
 import { UNKNOWN_BIRTH_YEAR } from "@/lib/birthday";
+import type { Database, TableRow } from "@/types/database";
 
 /**
  * Shared definitions for the recycle bin.
@@ -24,6 +25,22 @@ import { UNKNOWN_BIRTH_YEAR } from "@/lib/birthday";
  * one to that.
  */
 
+type Tables = Database["public"]["Tables"];
+type Column<T extends keyof Tables> = keyof TableRow<T> & string;
+
+/** The tables a recyclable row reaches its family through when it has no family_id. */
+export type RecyclableParent = "meal_plans" | "pocket_money_accounts";
+
+/** What is said about each table below. The columns are the table's own: one that is renamed fails to compile here. */
+type Recyclable = {
+  [T in keyof Tables]?: {
+    labelKey: string;
+    title: Column<T>;
+    subtitle: Column<T> | null;
+    scope: ("family_id" & Column<T>) | `${Column<T>}:${RecyclableParent}`;
+  };
+};
+
 /** Tables that soft-delete, and how to describe a row of each to a human. */
 export const RECYCLABLE = {
   // `scope` is how a row reaches its family. Most carry family_id; meal plan
@@ -45,7 +62,7 @@ export const RECYCLABLE = {
   },
   recipes: { labelKey: "recipes", title: "title", subtitle: "description", scope: "family_id" },
   people: { labelKey: "people", title: "name", subtitle: null, scope: "family_id" },
-} as const;
+} as const satisfies Recyclable;
 
 export type RecyclableTable = keyof typeof RECYCLABLE;
 

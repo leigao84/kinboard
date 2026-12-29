@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
 import { requireUnlockOrPin } from "@/lib/settings-pin";
-import type { RpcClient } from "@/lib/pocket-money/booking";
 import { decideRedemption } from "@/lib/pocket-money/rewards";
 import { liveRewardNotifier } from "@/lib/notifications/rewards";
 
@@ -37,7 +36,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   }
 
   const db = createAdminClient();
-  const result = await decideRedemption(db as unknown as RpcClient, {
+  const result = await decideRedemption(db, {
     familyId: auth.session.familyId,
     redemptionId: id,
     decision: body.status,

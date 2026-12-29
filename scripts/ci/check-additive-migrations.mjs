@@ -74,6 +74,24 @@
 // the publication goes away one day. The older files keep their ADD TABLE
 // lines; editing them would re-apply them on every install.
 //
+// The one-piece guard, in the same pass too. migrate.sh wraps a file and its
+// record in one transaction, so a file that fails halfway leaves nothing
+// behind. A migration numbered after OWN_TRANSACTION_THROUGH may not break
+// that by itself:
+//
+//   transaction   BEGIN, START TRANSACTION, COMMIT, END or ROLLBACK as a
+//                 statement (a savepoint is fine), or a statement PostgreSQL
+//                 refuses inside a transaction (… CONCURRENTLY, VACUUM, ALTER
+//                 SYSTEM, CREATE/DROP DATABASE)
+//
+// A file that needs one says so on a line of its own, and is then applied as
+// it is, statement by statement:
+//
+//   -- no-transaction: <why, and what a run cut off halfway leaves>
+//
+// The older files that open a transaction themselves keep doing so; migrate.sh
+// sees that and leaves them alone.
+//
 // Run: node scripts/ci/check-additive-migrations.mjs   (from repo root)
 //      [--dir <migrations dir>] [--allowlist <json file>]
 
@@ -86,6 +104,8 @@ const DOCKER = resolve(here, "../../webapp/docker");
 const GRANDFATHERED_THROUGH = 93;
 // The last migration that may still add tables to a publication.
 export const PUBLICATION_FROZEN_THROUGH = 95;
+// The last migration that may open a transaction of its own.
+export const OWN_TRANSACTION_THROUGH = 143;
 
 const RULES = [
   "drop-table",
@@ -385,6 +405,26 @@ export function findPublicationChanges(sql) {
   return found.map((f) => ({ ...f, line: lineOf(f.offset) }));
 }
 
+/**
+ * What keeps a file from applying in one piece: [{line, excerpt}]. A plpgsql
+ * BEGIN is never a statement of its own (no semicolon follows it), and its
+ * END closes a block other statements stand in, so neither is matched.
+ */
+export function findTransactionBreaks(sql) {
+  const { code, statements } = scan(sql);
+  const breaks =
+    /^\s*(?:BEGIN|START|COMMIT|ROLLBACK|ABORT)(?:\s+(?:WORK|TRANSACTION)\b[^']*)?\s*$|^\s*END\s+(?:WORK|TRANSACTION)\s*$|^\s*(?:VACUUM\b|ALTER\s+SYSTEM\b|(?:CREATE|DROP)\s+DATABASE\b|(?:CREATE\s+(?:UNIQUE\s+)?|DROP\s+|RE)INDEX\b[^']*\bCONCURRENTLY\b)/i;
+  return statements
+    .filter((st) => breaks.test(st.text))
+    .map((st) => {
+      const at = st.start + st.text.match(/^\s*/)[0].length;
+      return { line: code.slice(0, at).split("\n").length, excerpt: st.text.replace(/\s+/g, " ").trim().slice(0, 120) };
+    });
+}
+
+/** The reasons after `-- no-transaction:`, as migrate.sh looks for it: at the start of a line. */
+const noTransactionReasons = (sql) => [...sql.matchAll(/^-- no-transaction:(.*)$/gm)].map((m) => m[1].trim());
+
 export function markersIn(sql) {
   return [...sql.matchAll(MARKER_RE)].map((m) => m[1].trim());
 }
@@ -394,6 +434,7 @@ export function markersIn(sql) {
 export function check({ dir, allowlistPath }) {
   const problems = [];
   const publication = [];
+  const transaction = [];
   const files = readdirSync(dir).filter((f) => /^\d+_.*\.sql$/.test(f)).sort();
   let list = { entries: [] };
   if (existsSync(allowlistPath)) {
@@ -401,7 +442,7 @@ export function check({ dir, allowlistPath }) {
       list = JSON.parse(readFileSync(allowlistPath, "utf8"));
     } catch (e) {
       problems.push(`${allowlistPath} is not valid JSON: ${e.message}`);
-      return { problems, publication, files: files.length, allowed: 0 };
+      return { problems, publication, transaction, files: files.length, allowed: 0 };
     }
   }
   const entries = new Map();
@@ -429,6 +470,14 @@ export function check({ dir, allowlistPath }) {
 
     if (num > PUBLICATION_FROZEN_THROUGH) {
       for (const v of findPublicationChanges(sql)) publication.push(`${f}:${v.line} [${v.rule}] ${v.excerpt}`);
+    }
+
+    const reasons = noTransactionReasons(sql);
+    if (reasons.some((r) => r.length < 10)) {
+      problems.push(`${f}: "-- no-transaction:" needs a reason after the colon (what a run cut off halfway leaves).`);
+    }
+    if (num > OWN_TRANSACTION_THROUGH && !reasons.length) {
+      for (const v of findTransactionBreaks(sql)) transaction.push(`${f}:${v.line} [transaction] ${v.excerpt}`);
     }
 
     if (markers.some((r) => r.length < 10)) {
@@ -468,7 +517,7 @@ export function check({ dir, allowlistPath }) {
     }
   }
   for (const f of entries.keys()) problems.push(`allow-list names ${f}, which is not a migration file. Remove the entry.`);
-  return { problems, publication, files: files.length, allowed };
+  return { problems, publication, transaction, files: files.length, allowed };
 }
 
 // ----------------------------------------------------------------------- main
@@ -481,7 +530,7 @@ if (isMain) {
   };
   const dir = arg("--dir", join(DOCKER, "migrations"));
   const allowlistPath = arg("--allowlist", join(here, "migrations-not-additive.json"));
-  const { problems, publication, files, allowed } = check({ dir, allowlistPath });
+  const { problems, publication, transaction, files, allowed } = check({ dir, allowlistPath });
   if (publication.length) {
     console.error("New migrations don't add tables to a publication. Since 1.15 nothing reads");
     console.error("supabase_realtime; live updates come from the tiedenwerk_change_feed trigger.");
@@ -494,6 +543,16 @@ if (isMain) {
     console.error("  CREATE TRIGGER tiedenwerk_change_feed AFTER INSERT OR UPDATE OR DELETE ON public.<table>");
     console.error("    FOR EACH ROW EXECUTE FUNCTION public.tiedenwerk_notify_change();");
     console.error("and add the table to ALL_TABLES in src/hooks/use-realtime.ts.");
+    if (problems.length || transaction.length) console.error("");
+  }
+  if (transaction.length) {
+    console.error("A new migration applies in one piece: migrate.sh runs the file and its record in one");
+    console.error("transaction, so it neither opens or ends one itself nor holds a statement that can't run in one.");
+    console.error("");
+    for (const p of transaction) console.error("  - " + p);
+    console.error("");
+    console.error("Leave BEGIN and COMMIT out. If the file really can't run in a transaction, give it a line");
+    console.error("  -- no-transaction: <why, and what a run cut off halfway leaves>");
     if (problems.length) console.error("");
   }
   if (problems.length) {
@@ -507,7 +566,7 @@ if (isMain) {
     console.error("  -- not-additive: <why, and what an older image does on this schema>");
     console.error("to the migration and an entry for it in scripts/ci/migrations-not-additive.json.");
   }
-  if (problems.length || publication.length) process.exit(1);
+  if (problems.length || publication.length || transaction.length) process.exit(1);
   console.log(
     `Migrations additive OK — ${files} files, ${allowed} accepted exception(s) from the allow-list; ` +
       `no publication changes after ${String(PUBLICATION_FROZEN_THROUGH).padStart(3, "0")}.`,

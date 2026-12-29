@@ -24,8 +24,9 @@
  * an assistant's token books nothing here.
  */
 
+import type { DbClient } from "@/lib/db/postgrest";
 import { createAdminClient } from "@/lib/db/server";
-import { amountToCents, bookPocketMoney, type RpcClient } from "@/lib/pocket-money/booking";
+import { amountToCents, bookPocketMoney } from "@/lib/pocket-money/booking";
 import { lookupChild } from "@/lib/pocket-money/children";
 
 /**
@@ -64,7 +65,7 @@ export async function addPocketMoneyService(
     };
   }
   // Only now, after the refusal: an assistant's call never touches the database.
-  const db = (client ?? createAdminClient()) as any;
+  const db = (client ?? createAdminClient()) as DbClient;
   // RFC-001 §5.2 names the arguments `person_id, amount, reason`, and that
   // is what the Home Assistant component sends. This service first shipped
   // reading `person` (a name) and `note`, so every call from Home Assistant
@@ -143,7 +144,7 @@ export async function addPocketMoneyService(
   // with one conditional UPDATE, so a concurrent withdrawal cannot take
   // it below zero, and the transaction row is written with it or not at all.
   markExecuting();
-  const booked = await bookPocketMoney(db as RpcClient, {
+  const booked = await bookPocketMoney(db, {
     familyId,
     accountId: child.account.id,
     amountCents: signed,

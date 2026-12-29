@@ -6,9 +6,10 @@
  * before it runs.
  */
 
+import type { DbClient } from "@/lib/db/postgrest";
 import { createAdminClient } from "@/lib/db/server";
 import { UUID } from "@/lib/home/action-requests";
-import { bookPocketMoney, type BookingInput, type BookingResult, type RpcClient } from "@/lib/pocket-money/booking";
+import { bookPocketMoney, type BookingInput, type BookingResult } from "@/lib/pocket-money/booking";
 
 export type ChildLookup =
   /** No such person in this family, or in the recycle bin. */
@@ -23,7 +24,7 @@ export type ChildLookup =
  */
 export async function lookupChild(familyId: string, personId: string, client?: unknown): Promise<ChildLookup> {
   if (!UUID.test(personId)) return { status: "no_person" };
-  const db = (client ?? createAdminClient()) as any;
+  const db = (client ?? createAdminClient()) as DbClient;
   const { data: person, error } = await db
     .from("people")
     .select("id, name, is_child")
@@ -59,5 +60,5 @@ export async function childPocketMoneyAccount(
 
 /** `DecideDeps.bookPocketMoney`, on the admin client. */
 export function liveBookPocketMoney(input: BookingInput): Promise<BookingResult> {
-  return bookPocketMoney(createAdminClient() as unknown as RpcClient, input);
+  return bookPocketMoney(createAdminClient(), input);
 }

@@ -318,3 +318,40 @@ CREATE TRIGGER kinboard_change_feed AFTER INSERT OR UPDATE OR DELETE ON public.x
     }
   });
 });
+
+/** The one-piece guard: migrate.sh gives a file its transaction, so a new one brings none. */
+test.describe("a new migration applies in one piece", () => {
+  for (const [sql, what] of [
+    ["BEGIN;\nSELECT 1;\nCOMMIT;\n", "a transaction of its own"],
+    ["start transaction isolation level serializable;\nSELECT 1;\ncommit work;\n", "the long forms, lowercase"],
+    ["SELECT 1;\n-- halfway\nROLLBACK;\n", "ends the runner's transaction"],
+    ["CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS i ON public.x (y);\n", "CREATE INDEX CONCURRENTLY"],
+    ["DROP INDEX CONCURRENTLY i;\n", "DROP INDEX CONCURRENTLY"],
+    ["REINDEX TABLE CONCURRENTLY public.x;\n", "REINDEX … CONCURRENTLY"],
+    ["VACUUM public.x;\n", "VACUUM"],
+  ]) {
+    test(`refused: ${what}`, () => {
+      const r = lint({ "144_new.sql": sql });
+      expect(r.code).toBe(1);
+      expect(r.out).toMatch(/144_new\.sql:\d+ \[transaction\]/);
+    });
+  }
+
+  test("fine: plpgsql blocks, savepoints, and the word in a comment or a string", () => {
+    const r = lint({
+      "144_new.sql": "-- BEGIN; COMMIT;\nDO $$\nBEGIN\n  PERFORM 1;\n  BEGIN\n    PERFORM 2;\n  EXCEPTION WHEN others THEN NULL;\n  END;\nEND;\n$$;\n" +
+        "SAVEPOINT a;\nSELECT 'COMMIT';\nCREATE INDEX IF NOT EXISTS concurrently_i ON public.x (y);\n",
+    });
+    expect(r.out).toContain("Migrations additive OK");
+    expect(r.code).toBe(0);
+  });
+
+  test("a file that says why may, and the reason is not optional; older files stay as they are", () => {
+    const sql = "CREATE INDEX CONCURRENTLY IF NOT EXISTS i ON public.x (y);\n";
+    expect(lint({ "144_new.sql": `-- no-transaction: built beside running writes; cut off, it leaves an invalid index\n${sql}` }).code).toBe(0);
+    const bare = lint({ "144_new.sql": `-- no-transaction:\n${sql}` });
+    expect(bare.code).toBe(1);
+    expect(bare.out).toContain("needs a reason after the colon");
+    expect(lint({ "143_old.sql": "BEGIN;\nSELECT 1;\nCOMMIT;\n" }).code).toBe(0);
+  });
+});

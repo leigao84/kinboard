@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
-import type { RpcClient } from "@/lib/pocket-money/booking";
 import { requestRedemption } from "@/lib/pocket-money/rewards";
 import { liveRewardNotifier } from "@/lib/notifications/rewards";
 
@@ -33,7 +32,7 @@ export async function POST(request: NextRequest) {
   }
 
   const db = createAdminClient();
-  const result = await requestRedemption(db as unknown as RpcClient, {
+  const result = await requestRedemption(db, {
     familyId: auth.session.familyId,
     personId: body.person_id,
     rewardId: body.reward_id,

@@ -1,3 +1,4 @@
+import type { TableUpdate } from "@/types/database";
 import { familyDateKey } from "@/lib/family-time";
 import { keepsSchedule, type TurnFields } from "@/lib/todo-turns";
 
@@ -31,7 +32,7 @@ export function completionUpdate(
   status: "completed" | "needs_action",
   now: Date,
   timeZone: string,
-): { ok: true; update: Record<string, unknown> } | { ok: false; conflict: true } {
+): { ok: true; update: TableUpdate<"todos"> } | { ok: false; conflict: true } {
   const recurring = (task.recurrence ?? "once") !== "once";
 
   if (status === "completed") {

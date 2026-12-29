@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireSession } from "@/lib/require-session";
-import type { RpcClient } from "@/lib/pocket-money/booking";
 import { buyItem } from "@/lib/creatures/purchases";
 import { readShopPrices } from "@/lib/pocket-money/creatures/shop";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
@@ -49,7 +48,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return apiError("could not read the shop prices", "internal_error");
   }
 
-  const result = await buyItem(db as unknown as RpcClient, {
+  const result = await buyItem(db, {
     familyId: auth.session.familyId,
     personId,
     itemId: body.item_id,

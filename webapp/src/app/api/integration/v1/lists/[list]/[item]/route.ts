@@ -6,6 +6,7 @@ import { logApiError } from "@/lib/api-error";
 import { LISTS, RECURRENCE_COLUMNS, isListId, itemDue, itemSummary, toListItem } from "@/lib/integration-lists";
 import { completionUpdate } from "@/lib/task-completion";
 import { familyTimeZone } from "@/lib/family-time";
+import type { TableRow, TableUpdate } from "@/types/database";
 import { TASK_ONLY_FIELDS, familyPersonId, isUuid, parseTaskExtras, taskTurnsPatch } from "@/lib/integration-tasks";
 
 export const dynamic = "force-dynamic";
@@ -72,7 +73,8 @@ export async function PATCH(
       body = {};
     }
 
-    const patch: Record<string, unknown> = {};
+    // Columns of either list: which one is written is decided below.
+    const patch: TableUpdate<"todos"> & TableUpdate<"shopping_items"> = {};
 
     // Assignee, repetition, priority, icon, points and turns are task
     // columns; the shopping list has none of them.
@@ -125,13 +127,14 @@ export async function PATCH(
         // the same deleted_at filter everything else here uses, so a binned
         // task answers 404 rather than letting a status patch resurrect it.
         try {
-          const { data: taskRow, error: taskErr } = await (db as any)
+          const { data: taskRow, error: taskErr } = await db
             .from("todos")
             .select(`id, title, completed, due_date, ${RECURRENCE_COLUMNS.join(", ")}`)
             .eq("id", item)
             .eq("family_id", context.familyId)
             .is("deleted_at", null)
-            .maybeSingle();
+            .maybeSingle()
+            .overrideTypes<Pick<TableRow<"todos">, "id" | "title" | "completed" | "due_date" | (typeof RECURRENCE_COLUMNS)[number]>, { merge: false }>();
           if (taskErr) throw taskErr;
           if (!taskRow) {
             return NextResponse.json({ error: "no such item", code: "not_found" }, { status: 404 });
@@ -143,8 +146,8 @@ export async function PATCH(
           const task = {
             ...taskRow,
             recurrence: extras.value.recurrence ?? taskRow.recurrence,
-            ...("rotation_person_ids" in patch ? { rotation_person_ids: patch.rotation_person_ids as string[] | null } : {}),
-            ...("track_completion" in patch ? { track_completion: patch.track_completion as boolean } : {}),
+            ...("rotation_person_ids" in patch ? { rotation_person_ids: patch.rotation_person_ids } : {}),
+            ...("track_completion" in patch ? { track_completion: patch.track_completion } : {}),
           };
           const now = new Date();
           const timeZone = await familyTimeZone(context.familyId);
@@ -232,14 +235,11 @@ export async function PATCH(
     }
 
     try {
-      let query = (db as any)
-        .from(def.table)
-        .update(patch)
-        .eq("id", item)
-        .eq("family_id", context.familyId);
-      if (def.softDeletes) query = query.is("deleted_at", null);
-
-      const { data, error } = await query.select("id").maybeSingle();
+      const task: TableUpdate<"todos"> = patch;
+      const shoppingItem: TableUpdate<"shopping_items"> = patch;
+      const { data, error } = await (def.table === "todos"
+        ? db.from("todos").update(task).eq("id", item).eq("family_id", context.familyId).is("deleted_at", null).select("id").maybeSingle()
+        : db.from("shopping_items").update(shoppingItem).eq("id", item).eq("family_id", context.familyId).select("id").maybeSingle());
 
       // A task that takes turns can only be ticked for its open day; before
       // its schedule starts there is none (migrations/066_todo_turns.sql).
@@ -296,7 +296,7 @@ export async function DELETE(
       // in Tiedenwerk does — so removing one from Home Assistant is recoverable,
       // and removing a shopping item is not, matching each list's own
       // behaviour rather than inventing a third.
-      if (def.softDeletes) {
+      if (def.table === "todos") {
         // A DELETE's own RETURNING clause cannot be used to judge success
         // here. The soft-delete trigger (migrations/056_soft_delete.sql) is a
         // BEFORE DELETE trigger that stamps deleted_at and returns NULL —
@@ -318,8 +318,8 @@ export async function DELETE(
         // "missing" and "already binned" into 404 — and the DELETE's own
         // success is judged only by the absence of an error, matching
         // notes/[id]/route.ts's DELETE.
-        const { data: existing, error: selectErr } = await (db as any)
-          .from(def.table)
+        const { data: existing, error: selectErr } = await db
+          .from("todos")
           .select("id")
           .eq("id", item)
           .eq("family_id", context.familyId)
@@ -335,8 +335,8 @@ export async function DELETE(
         // a stale re-check) could reach an already-binned row and purge it
         // for real, which the same trigger allows once deleted_at is already
         // set.
-        const { error: deleteErr } = await (db as any)
-          .from(def.table)
+        const { error: deleteErr } = await db
+          .from("todos")
           .delete()
           .eq("id", item)
           .eq("family_id", context.familyId)
@@ -350,8 +350,8 @@ export async function DELETE(
       // here the DELETE's own RETURNING does say whether a row went: an id
       // that matches nothing answers 404, as it does on every other item
       // route, rather than an `ok` for a delete that did nothing.
-      const { data, error } = await (db as any)
-        .from(def.table)
+      const { data, error } = await db
+        .from("shopping_items")
         .delete()
         .eq("id", item)
         .eq("family_id", context.familyId)

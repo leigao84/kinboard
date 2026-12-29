@@ -25,6 +25,24 @@
 # first run applies every file — exactly what every boot did before — and
 # records them. No mapping from the old migration_zzz_*.sql names is needed.
 #
+# One file, one transaction: a file and its record are committed together, or
+# not at all, so a file that fails halfway leaves the schema as it was. Two
+# kinds of file run as they are, and are recorded afterwards: the older ones
+# that open a transaction themselves, and one that carries
+# `-- no-transaction: <reason>` because it holds a statement PostgreSQL
+# refuses inside one (CREATE INDEX CONCURRENTLY).
+# scripts/ci/check-additive-migrations.mjs keeps new files to that.
+#
+# Two runs at once (the container starting while somebody types
+# `./start.sh migrate`) take turns, file by file, on a database lock that goes
+# away with its connection. The one that waited then sees the file recorded
+# and leaves it alone.
+#
+# A statement waits at most 30 seconds (MIGRATE_LOCK_TIMEOUT) for a table somebody else is using
+# (a dump, a query that never ended). Then the file fails and is rolled back,
+# and the next try, which the container makes by itself, starts it again.
+# While an ALTER TABLE waits, every read of that table queues up behind it.
+#
 # The numbered names replace the alphabetical `migration_zzzz_` convention. The
 # container's glob sorted bytewise and a host shell under en_US did not, so the
 # two applied the same files in different orders and the host run failed a
@@ -38,6 +56,9 @@
 #
 #   MIGRATE_FAILED_FILE  when set, the name of a file that failed is written
 #                   there (the all-in-one image's start record, RFC-024 §4.7)
+#
+#   MIGRATE_LOCK_TIMEOUT  how long a statement waits for a table in use, as
+#                   PostgreSQL writes it (default 30s)
 #
 #   --pending       apply nothing: print the name of every file this run would
 #                   apply, one per line, and exit 0. The all-in-one image asks
@@ -72,6 +93,11 @@ log() { [ "$PENDING_ONLY" = 1 ] || echo "[migrate] $*"; }
 # instead (034's rooms_reconciled_at, 094's instance_settings row).
 ONCE="010_catalogue_items.sql 046_vehicles.sql 096_tiedenwerk_palette.sql 108_notes_drawn.sql"
 once() { case " $ONCE " in *" $1 "*) return 0 ;; esac; return 1; }
+
+# How long a statement waits for a table in use, and how long a run waits for
+# another run's file (one migration may take minutes on a slow disk).
+LOCK_TIMEOUT="${MIGRATE_LOCK_TIMEOUT:-30s}"
+RUNNER_TIMEOUT=10min
 
 # shellcheck disable=SC2086
 sql() { $PSQL -X -q -v ON_ERROR_STOP=1 "$@"; }
@@ -130,11 +156,51 @@ BEGIN
 END $$;
 SQL
 
-# Everything recorded, in one round trip: "name checksum" per line.
-recorded="$(sql -tA -F ' ' <<'SQL'
-SELECT name, checksum FROM tiedenwerk.schema_migrations;
+# When a file was recorded, to the microsecond and without a space in it.
+APPLIED_AT="to_char(applied_at AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS')"
+
+# Everything recorded, in one round trip: "name checksum applied_at" per line.
+recorded="$(sql -tA -F ' ' <<SQL
+SELECT name, checksum, $APPLIED_AT FROM tiedenwerk.schema_migrations;
 SQL
 )"
+
+# is_recorded <name> <checksum>: this very file is recorded.
+is_recorded() { printf '%s\n' "$recorded" | grep -q "^$1 $2\( \|\$\)"; }
+
+# apply <file> <name> <checksum>: run one file and record it, on one
+# connection. The name and checksum are ours (digits, lowercase, underscores;
+# hex), never user input, so plain interpolation is safe here.
+#
+# COMMIT is the last thing sent: if this script is stopped while it is still
+# sending, the connection ends before it and nothing is kept.
+apply() {
+  body="$(cat "$1")" || return 1
+  was="$(printf '%s\n' "$recorded" | sed -n "s/^$2 $3 //p")"
+  begin="BEGIN;" commit="COMMIT;"
+  if grep -qiE '^[[:space:]]*BEGIN[[:space:]]*;|^-- no-transaction:' "$1"; then begin="" commit=""; fi
+  {
+    cat <<SQL
+SET lock_timeout = '$RUNNER_TIMEOUT';
+DO \$\$ BEGIN PERFORM pg_advisory_lock(hashtext('tiedenwerk.migrate')); END \$\$;
+SELECT EXISTS (SELECT 1 FROM tiedenwerk.schema_migrations
+  WHERE name = '$2' AND checksum = '$3' AND $APPLIED_AT <> '$was') AS tw_applied_meanwhile \\gset
+\\if :tw_applied_meanwhile
+  \\echo [migrate] $2 was applied by another run just now
+  \\quit
+\\endif
+SET lock_timeout = '$LOCK_TIMEOUT';
+$begin
+SQL
+    # The lone semicolon ends a last statement that has none of its own.
+    printf '%s\n;\n' "$body"
+    cat <<SQL
+INSERT INTO tiedenwerk.schema_migrations (name, checksum) VALUES ('$2', '$3')
+ON CONFLICT (name) DO UPDATE SET checksum = EXCLUDED.checksum, applied_at = now();
+$commit
+SQL
+  } | sql
+}
 
 applied=0
 skipped=0
@@ -147,12 +213,12 @@ for file in "$MIGRATIONS_DIR"/[0-9]*.sql; do
   esac
   sum="$(sha256sum "$file" | cut -c1-64)"
 
-  if [ -z "$cascade" ] && printf '%s\n' "$recorded" | grep -qxF "$name $sum"; then
+  if [ -z "$cascade" ] && is_recorded "$name" "$sum"; then
     skipped=$((skipped + 1))
     continue
   fi
 
-  if [ -n "$cascade" ] && printf '%s\n' "$recorded" | grep -qxF "$name $sum"; then
+  if [ -n "$cascade" ] && is_recorded "$name" "$sum"; then
     if once "$name"; then
       log "not re-applying $name (it moved data once)"
       skipped=$((skipped + 1))
@@ -172,19 +238,12 @@ for file in "$MIGRATIONS_DIR"/[0-9]*.sql; do
     continue
   fi
 
-  if ! sql < "$file"; then
+  if ! apply "$file" "$name" "$sum"; then
     log "FAILED: $name" >&2
     if [ -n "${MIGRATE_FAILED_FILE:-}" ]; then printf '%s\n' "$name" >"$MIGRATE_FAILED_FILE" 2>/dev/null || true; fi
     exit 1
   fi
 
-  # Recorded only after it applied. The name and checksum are ours (digits,
-  # lowercase, underscores; hex), never user input, so plain interpolation is
-  # safe here.
-  sql <<SQL
-INSERT INTO tiedenwerk.schema_migrations (name, checksum) VALUES ('$name', '$sum')
-ON CONFLICT (name) DO UPDATE SET checksum = EXCLUDED.checksum, applied_at = now();
-SQL
   applied=$((applied + 1))
 done
 

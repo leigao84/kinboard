@@ -39,27 +39,12 @@ reads the same registry the app does, so your plugin is covered without
 touching the test. Every one of those rows was a real defect in the Photos
 plugin before that test existed.
 
-### Manifest fields that nothing reads yet
+### The one manifest field the app does not read
 
-Three fields on `SurfacePlugin` are declared but consumed by nothing today:
-
-- **`settingsItem`** — *required* by the interface, so you must write it and it
-  must type-check, but no component reads it. The settings menu and search are
-  drawn from `webapp/src/lib/settings-search/registry.ts` (row four of the
-  table above).
-- **`i18nNamespace`** — also required, also unread. Your namespace works
-  because your own components call `useTranslations("<namespace>")`, not
-  because the manifest declares it.
-- **`hasDashboardWidget`** — optional, `true` when the plugin has a widget. The
-  dashboard renders widgets by hand in `webapp/src/app/page.tsx`; only the test
-  above reads the marker. Don't import the widget into the manifest: the
-  navigation loads every manifest, so its code would be on every page.
-
-Write them to match the shipped plugins — the type demands two of them and
-consistency is worth something if they are ever wired up — but do not expect
-them to connect anything. The rows in the table above are what actually work.
-This is worth knowing before you spend an afternoon wondering why a
-correct-looking manifest produced no settings link.
+`hasDashboardWidget` is optional, `true` when the plugin has a widget. The
+dashboard renders widgets by hand in `webapp/src/app/page.tsx`; only the test
+above reads the marker. Don't import the widget into the manifest: the
+navigation loads every manifest, so its code would be on every page.
 
 ---
 
@@ -95,15 +80,6 @@ import { usePhotoLibraryCount } from "@/hooks/use-photo-library-count";
 export const photosPlugin: SurfacePlugin = {
   id: "photos",
   navItem: { href: "/photos", icon: Images, labelKey: "photos" },
-
-  // Required by the interface — see "Manifest fields that nothing reads yet".
-  settingsItem: {
-    href: "/settings/photos",
-    icon: Images,
-    titleKey: "title",
-    descriptionKey: "description",
-  },
-  i18nNamespace: "photosViewer",
 
   hasDashboardWidget: true,   // optional
 

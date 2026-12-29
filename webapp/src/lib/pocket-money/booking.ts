@@ -18,6 +18,8 @@
  * positive amount that is not an `adjustment`.
  */
 
+import type { Database } from "@/types/database";
+
 export type TransactionType = "allowance" | "manual_deposit" | "interest" | "withdrawal" | "adjustment";
 
 export interface BookingInput {
@@ -39,9 +41,21 @@ export type BookingResult =
   /** The database refused or could not be reached; nothing was written as far as is known. */
   | { ok: false; error: "failed"; message: string };
 
-/** The one call the booking needs: an RPC on the admin client. */
+type Functions = Database["public"]["Functions"];
+
+/** A function's arguments by name. One with a DEFAULT may also be sent as null, which these functions read as "none". */
+type RpcArgs<F extends keyof Functions> = {
+  [A in keyof Functions[F]["Args"]]: undefined extends Functions[F]["Args"][A] ? Functions[F]["Args"][A] | null : Functions[F]["Args"][A];
+};
+
+/**
+ * The one call the booking needs: an RPC on the admin client. The function's
+ * name and its arguments are the database's own, so one renamed in a migration
+ * fails to compile here instead of failing to book. (A method, so the client,
+ * whose optional arguments take no null, still fits.)
+ */
 export interface RpcClient {
-  rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  rpc<F extends keyof Functions & string>(fn: F, args: RpcArgs<F>): PromiseLike<{ data: unknown; error: { message: string } | null }>;
 }
 
 export async function bookPocketMoney(db: RpcClient, input: BookingInput): Promise<BookingResult> {

@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { familyIdFrom } from "@/lib/family-scope";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { requireUnlockOrPin } from "@/lib/settings-pin";
-import { decideWithdrawalOnce, type PocketMoneyClient } from "@/lib/pocket-money/runs";
+import { decideWithdrawalOnce } from "@/lib/pocket-money/runs";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +62,7 @@ export async function PATCH(
   // A request for a goal that is already bought (a second request for the
   // same goal) is refused with 409 goal_closed instead of paying it again
   // (decideWithdrawalOnce).
-  const result = await decideWithdrawalOnce(createAdminClient() as unknown as PocketMoneyClient, {
+  const result = await decideWithdrawalOnce(createAdminClient(), {
     familyId,
     requestId: id,
     decision: body.status,

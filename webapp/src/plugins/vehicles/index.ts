@@ -9,17 +9,10 @@ export const vehiclesPlugin: SurfacePlugin = {
     icon: Car,
     labelKey: "vehicles",
   },
-  settingsItem: {
-    href: "/settings/vehicles",
-    icon: Car,
-    titleKey: "title",
-    descriptionKey: "description",
-  },
   hasDashboardWidget: true,
   isNavVisible: (ctx) => {
     if (ctx.ownDataLoading) return "loading";
     return (ctx.ownDataCount ?? 0) > 0;
   },
   useOwnDataCount: useVehiclesCount,
-  i18nNamespace: "vehicles",
 };

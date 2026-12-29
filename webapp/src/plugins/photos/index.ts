@@ -20,12 +20,6 @@ export const photosPlugin: SurfacePlugin = {
     icon: Images,
     labelKey: "photos",
   },
-  settingsItem: {
-    href: "/settings/photos",
-    icon: Images,
-    titleKey: "title",
-    descriptionKey: "description",
-  },
   // Hidden until there is a library behind it: a nav entry that opens an
   // empty screen is worse than no nav entry, and this one is only useful
   // once a source is connected.
@@ -35,5 +29,4 @@ export const photosPlugin: SurfacePlugin = {
   },
   hasDashboardWidget: true,
   useOwnDataCount: usePhotoLibraryCount,
-  i18nNamespace: "photosViewer",
 };
