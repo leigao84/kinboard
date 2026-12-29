@@ -11,6 +11,10 @@ export interface SetupState {
   has_calendar: boolean;
   has_home_assistant: boolean;
   has_weather_location: boolean;
+  /** Notifications are on for some device of the family. Absent when that could not be read. */
+  has_push?: boolean;
+  /** …and for this one. */
+  push_here?: boolean;
   /** Absent from a server older than RFC-024 §8's PIN step. */
   has_pin?: boolean;
   /** Whether the list of skipped steps stays on Home after the wizard. */

@@ -39,14 +39,13 @@ export async function GET(request: NextRequest) {
   // Back to where Connect was pressed: Settings, or the first-run wizard.
   const stateData = decodeGoogleState(state);
   const from = stateData?.from ?? null;
-  const returnPath = googleReturnPath(from);
 
   // Connecting an account needs the settings PIN, as disconnecting it does
   // (DELETE /api/settings).
   const locked = await requireSettingsUnlock(auth.session);
   if (locked) {
     return NextResponse.redirect(
-      new URL(`${returnPath}?error=pin_required`, publicOrigin(request.headers, request.nextUrl.origin))
+      new URL(googleReturnPath(from, "error", "pin_required"), publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 
@@ -54,19 +53,19 @@ export async function GET(request: NextRequest) {
   if (error) {
     console.error("Google OAuth error:", error);
     return NextResponse.redirect(
-      new URL(`${returnPath}?error=${encodeURIComponent(error)}`, publicOrigin(request.headers, request.nextUrl.origin))
+      new URL(googleReturnPath(from, "error", error), publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 
   if (!code || !state) {
     return NextResponse.redirect(
-      new URL(`${returnPath}?error=missing_params`, publicOrigin(request.headers, request.nextUrl.origin))
+      new URL(googleReturnPath(from, "error", "missing_params"), publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 
   if (!stateData || stateData.nonce !== request.cookies.get(GOOGLE_STATE_COOKIE)?.value) {
     return NextResponse.redirect(
-      new URL(`${returnPath}?error=invalid_state`, publicOrigin(request.headers, request.nextUrl.origin))
+      new URL(googleReturnPath(from, "error", "invalid_state"), publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
   const familyId = auth.session.familyId;
@@ -76,7 +75,7 @@ export async function GET(request: NextRequest) {
   const client = await resolveGoogleClient(familyId);
   if (!client) {
     return NextResponse.redirect(
-      new URL(`${returnPath}?error=not_configured`, publicOrigin(request.headers, request.nextUrl.origin))
+      new URL(googleReturnPath(from, "error", "not_configured"), publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 
@@ -175,20 +174,20 @@ export async function GET(request: NextRequest) {
 
     if (!saved) {
       return NextResponse.redirect(
-        new URL(`${returnPath}?error=save_failed`, publicOrigin(request.headers, request.nextUrl.origin))
+        new URL(googleReturnPath(from, "error", "save_failed"), publicOrigin(request.headers, request.nextUrl.origin))
       );
     }
 
     // Success - back to where it started
     const done = NextResponse.redirect(
-      new URL(`${returnPath}?success=true`, publicOrigin(request.headers, request.nextUrl.origin))
+      new URL(googleReturnPath(from, "success", "true"), publicOrigin(request.headers, request.nextUrl.origin))
     );
     done.cookies.set(GOOGLE_STATE_COOKIE, "", { path: GOOGLE_CALLBACK_PATH, maxAge: 0 });
     return done;
   } catch (err) {
     console.error("Google OAuth callback error:", err);
     return NextResponse.redirect(
-      new URL(`${returnPath}?error=token_exchange_failed`, publicOrigin(request.headers, request.nextUrl.origin))
+      new URL(googleReturnPath(from, "error", "token_exchange_failed"), publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 }

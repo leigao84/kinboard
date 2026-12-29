@@ -6,13 +6,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
+import { WizardHeading } from "@/components/setup/wizard-heading";
 import { WizardProgress } from "@/components/setup/wizard-progress";
 import { WizardStepFooter } from "@/components/setup/wizard-step-footer";
 import { PinDigits, saveSettingsPin, type PinDigitsHandle } from "@/components/settings/pin-digits";
 import { useSetupState } from "@/hooks";
 import { relockSettings } from "@/lib/pin-session";
 import { useFamilyStore } from "@/stores/family-store";
-import { usePageTitle } from "@/hooks/use-page-title";
 
 /**
  * The settings PIN (RFC-024 §8, last step): the same PIN as Settings →
@@ -22,7 +22,6 @@ import { usePageTitle } from "@/hooks/use-page-title";
  */
 export default function SetupPinPage() {
   const t = useTranslations("setup.pin");
-  usePageTitle(t("title"));
   const { family } = useFamilyStore();
   const qc = useQueryClient();
   const { data: state } = useSetupState();
@@ -61,7 +60,6 @@ export default function SetupPinPage() {
         toast.error(t("saveError"));
       } else {
         setSaved(true);
-        toast.success(t("saved"));
       }
       void qc.invalidateQueries({ queryKey: ["setup-state"] });
       void qc.invalidateQueries({ queryKey: ["pin-status", family.id] });
@@ -90,29 +88,32 @@ export default function SetupPinPage() {
     <>
       <WizardProgress current="pin" />
       <Card>
-        <CardContent className="p-6 md:p-8">
-          <div className="flex items-start gap-3 mb-6">
-            <div className="p-2 rounded-lg bg-primary/10 shrink-0">
-              <Lock className="size-5 text-primary" strokeWidth={1.75} />
-            </div>
-            <div>
-              <h1 className="text-2xl font-display tracking-tight mb-2">{t("title")}</h1>
-              <p className="text-muted-foreground text-sm">{t("description")}</p>
-            </div>
-          </div>
+        <CardContent className="p-4 sm:p-6 md:p-8">
+          <WizardHeading icon={Lock} title={t("title")} description={t("description")} />
 
           {saved ? (
-            <p className="text-sm flex items-center justify-center gap-2 py-4" data-testid="setup-pin-saved">
-              <CheckCircle2 className="size-5 text-success" />
-              {t("saved")}
-            </p>
+            <div className="flex flex-col items-center gap-4 pb-2" data-testid="setup-pin-saved">
+              <p className="flex items-center gap-2 font-medium" role="status">
+                <CheckCircle2 className="size-5 text-success" strokeWidth={1.75} aria-hidden="true" />
+                {t("saved")}
+              </p>
+              {/* The four fields, filled: what they held is gone. */}
+              <div className="flex gap-3" aria-hidden="true">
+                {[0, 1, 2, 3].map((i) => (
+                  <span key={i} className="grid h-[3.25rem] w-[3.25rem] place-items-center rounded-xl border-2 border-success bg-success/[0.08] sm:h-16 sm:w-14">
+                    <span className="size-[0.7rem] rounded-full bg-foreground" />
+                  </span>
+                ))}
+              </div>
+              <p className="max-w-prose text-center text-sm text-muted-foreground">{t("hint")}</p>
+            </div>
           ) : alreadySet ? (
-            <p className="text-sm text-muted-foreground py-4" data-testid="setup-pin-already">
+            <p className="py-4 text-sm text-muted-foreground" data-testid="setup-pin-already">
               {t("already")}
             </p>
           ) : (
-            <div className="flex flex-col items-center gap-4 py-2">
-              <p className="text-sm text-center" aria-live="polite" data-testid="setup-pin-prompt">
+            <div className="flex flex-col items-center gap-3 sm:gap-4">
+              <p className="text-center font-medium" aria-live="polite" data-testid="setup-pin-prompt" id="setup-pin-prompt">
                 {problem ? (
                   <span className="text-destructive">{t(problem)}</span>
                 ) : first === null ? (
@@ -123,19 +124,13 @@ export default function SetupPinPage() {
                   t("confirm")
                 )}
               </p>
-              <PinDigits
-                ref={digits}
-                idPrefix="setup-pin"
-                onComplete={onComplete}
-                disabled={saving}
-                digitLabel={(position) => t("digitLabel", { position })}
-              />
-              <p className="text-xs text-muted-foreground text-center">{t("hint")}</p>
+              <PinDigits ref={digits} idPrefix="setup-pin" labelledBy="setup-pin-prompt" onComplete={onComplete} disabled={saving} />
+              <p className="max-w-prose text-center text-sm text-muted-foreground max-sm:hidden">{t("hint")}</p>
             </div>
           )}
         </CardContent>
       </Card>
-      <WizardStepFooter step="pin" onNextClick={onContinue} disabled={saving} />
+      <WizardStepFooter step="pin" onNextClick={onContinue} showSkip={!saved && !alreadySet} disabled={saving} />
     </>
   );
 }

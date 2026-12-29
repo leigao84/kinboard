@@ -91,7 +91,10 @@
       "statusUnavailableTitle": "设置不可用",
       "statusUnavailableBody": "Tiedenwerk 无法检查是否设置了 PIN，因此设置保持锁定。请检查连接后重试。",
       "pinRequiredAgain": "请再次输入设置 PIN 以进行此更改。",
-      "retryDescription": "此更改需要设置 PIN。输入后即可完成更改。"
+      "retryDescription": "此更改需要设置 PIN。输入后即可完成更改。",
+      "entered": "已输入 {count}/4 位数字",
+      "padAria": "数字键盘",
+      "erase": "删除最后一位"
     },
     "shortcuts": {
       "title": "键盘快捷键",
@@ -6299,7 +6302,8 @@
       "finish": "完成",
       "item_pin": "用 PIN 码保护设置",
       "hide": "隐藏此列表",
-      "hideFailed": "无法隐藏此列表。请重试。"
+      "hideFailed": "无法隐藏此列表。请重试。",
+      "item_push": "开启通知"
     },
     "region": {
       "title": "你住在哪里？",
@@ -6386,12 +6390,30 @@
       "connectHint": "在手机或平板电脑上打开同一个 Tiedenwerk 地址，选择使用代码加入。家庭代码可在设置中找到。",
       "connectHintCode": "用手机或平板电脑扫描二维码。也可以在那里打开同一个 Tiedenwerk 地址，选择使用代码加入，然后输入下方代码。两者也可在设置中找到。",
       "connectAction": "查看家庭代码",
-      "skippedTitle": "尚未完成",
-      "skippedHint": "此列表会留在主页上，直到全部完成或你将其隐藏。"
+      "summaryTitle": "你们的设置",
+      "step_region": "居住地",
+      "step_people": "家庭",
+      "step_calendar": "日历",
+      "step_homeassistant": "Home Assistant",
+      "step_weather": "天气",
+      "step_push": "通知",
+      "step_pin": "PIN",
+      "isDone": "已完成",
+      "catchUp": "去设置",
+      "calendars": "{count, plural, other {已连接 # 个}}",
+      "connected": "已连接",
+      "coordinates": "已设置坐标",
+      "on": "已开启",
+      "onElsewhere": "已在其他设备上开启",
+      "pinSet": "已设置",
+      "openHint": "未完成的步骤会留在主页上，直到完成或被你隐藏。",
+      "thisDevice": "{name}（此设备）",
+      "justJoined": "{name}，刚刚加入",
+      "moreDevices": "{count, plural, other {还有 # 台}}"
     },
     "install": {
       "title": "设置这个安装",
-      "description": "有两项属于这台 Tiedenwerk 服务器，而不属于你的家庭。你看到它们，是因为你创建了它的第一个家庭。每一项都可以跳过，之后都能在设置中找到。",
+      "description": "有三项属于这台 Tiedenwerk 服务器，而不属于你的家庭。你看到它们，是因为你创建了它的第一个家庭。每一项都可以跳过，之后都能在设置中找到。",
       "addressLabel": "地址",
       "addressBody": "Tiedenwerk 会把这个地址放进它给出的链接里，例如日历订阅链接。它就是打开本页时使用的地址。如果其他设备用别的名字访问 Tiedenwerk，请修改它。",
       "addressPlaceholder": "http://192.168.1.20:3000",
@@ -6400,34 +6422,50 @@
       "dataTitle": "你的数据存放在哪里",
       "dataBody": "所有内容都留在这台服务器上。日历、清单、成员和设置在它的数据库中；照片和其他上传的文件就在旁边。具体位置取决于 Tiedenwerk 的安装方式：使用 <code>compose.yml</code> 时，在它的三个 Docker 卷中，或你为它们指定的文件夹中（<code>TIEDENWERK_DB_DIR</code> 等）；使用 git 和 <code>setup.sh</code> 时，在数据文件夹中（<code>DATA_DIR</code>，除非你另选，否则是 <code>./data</code>）；作为单个容器运行时，在它的 <code>/data</code> 文件夹中。请备份这些数据，或随时在“设置 → 数据与安全”中下载一份副本。",
       "dataBodyAio": "所有内容都留在这台服务器上。日历、清单、成员和设置在它的数据库中；照片和其他上传的文件就在旁边。两者都位于你映射到 <code>/data</code> 的文件夹中（例如 Unraid 上的 <code>/mnt/user/appdata/tiedenwerk-aio</code>）。请备份该文件夹，或随时在“设置 → 数据与安全”中下载一份副本。",
-      "saveError": "无法保存地址。请重试。"
+      "saveError": "无法保存，请重试。"
     },
     "push": {
       "title": "通知",
-      "ready": "发送到手机和浏览器的推送通知已经可以使用：这个安装已生成了自己的密钥。",
-      "needsHttps": "推送通知需要 https 地址。在这个普通 http 地址上，浏览器不会订阅推送；其他功能在这里都可以使用。",
-      "notReady": "推送暂不可用：此服务器没有推送密钥。其他功能不受影响。",
+      "needsHttps": "在这个普通的 http 地址下，浏览器无法注册通知。其他功能都能正常使用。",
+      "notReady": "此服务器没有推送密钥。其他功能不受影响。",
       "contactLabel": "推送服务联系方式（可选）",
       "contactBody": "如果来自此服务器的通知出现问题，Google、Apple 和 Mozilla 等推送服务可能会写信到这个地址。不填写时，它们收到的是 admin@example.com。",
       "contactPlaceholder": "you@example.com",
       "contactFromEnvironment": "已在服务器上设置（VAPID_SUBJECT）：{value}。以该设置为准；请在那里修改。",
       "contactInvalid": "请输入电子邮件地址或 https:// 地址。",
-      "deviceHint": "每部手机或平板需各自在“设置 → 通知”中开启通知。",
-      "saveError": "无法保存联系方式。请重试。"
+      "deviceHint": "可在“设置 → 通知”中选择内容和免打扰时间。每部手机需各自开启。",
+      "description": "即使 Tiedenwerk 没有打开，此设备也能提醒你。",
+      "thisDevice": "在此设备上",
+      "on": "已开启",
+      "off": "尚未开启",
+      "needsHttpsTitle": "还需要 https 地址",
+      "notReadyTitle": "暂不可用",
+      "blocked": "你已拒绝此网站的通知。请在浏览器设置中允许并重新加载页面，然后就可以在这里开启。",
+      "wallScreen": "此设备是墙面屏幕，本来就会显示所有内容。通常只需在手机上开启通知。",
+      "testFailed": "测试通知未能送达。请关闭通知再重新开启，然后重试。",
+      "whatTitle": "Tiedenwerk 会提醒",
+      "what_events": "日程",
+      "when_events": "开始之前",
+      "what_tasks": "任务",
+      "when_tasks": "早上提醒当天事项",
+      "what_shopping": "购物",
+      "when_shopping": "有新增物品时",
+      "what_birthdays": "生日",
+      "when_birthdays": "提前提醒"
     },
     "pin": {
       "title": "用 PIN 码保护设置",
       "description": "房间里的任何人都能触碰墙上的屏幕。设置四位数 PIN 码后，设置、密钥和集成会保持锁定，直到大人输入它。其他内容仍然开放。",
       "enter": "选择四位数字",
       "confirm": "再输入一次",
-      "unconfirmed": "请再输入一次 PIN 码以完成设置。如不需要 PIN 码，请选择“暂时跳过”。",
+      "unconfirmed": "请再输入一次 PIN 以完成设置。也可以跳过此步骤，不设置 PIN。",
       "mismatch": "两次输入不一致。请重新选择四位数字。",
       "hint": "每台设备在打开设置前都会要求输入。可在“设置 → 数据与安全”中修改或移除。",
-      "digitLabel": "PIN 第 {position} 位",
       "saved": "PIN 已设置",
       "already": "这个家庭已经有 PIN 码。你可以在“设置 → 数据与安全”中修改。",
       "saveError": "无法设置 PIN 码。请重试。"
-    }
+    },
+    "skipStepShort": "跳过"
   },
   "einkaufen": {
     "title": "购物清单",

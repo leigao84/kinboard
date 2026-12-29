@@ -124,7 +124,7 @@ test("a child redeems with points, the decision needs the PIN, and what is left 
   // A parent: Settings asks for the PIN, then the request waits in the inbox.
   // Settings -> Creatures & rewards since RFC-017.
   await goto(page, "/settings/creatures");
-  const digits = page.locator('input[inputmode="numeric"]');
+  const digits = page.locator('input[data-pin-digit]');
   await expect(digits.first()).toBeVisible({ timeout: 30_000 });
   for (let i = 0; i < PIN.length; i++) await digits.nth(i).fill(PIN[i]);
   const inbox = page.getByTestId("redemption-inbox");

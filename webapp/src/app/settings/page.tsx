@@ -45,7 +45,8 @@ import { useScheduledBackup } from "@/hooks/use-scheduled-backup";
 import { ComposeHoldNotice, ComposeRevisionNotice } from "@/components/settings/compose-revision-notice";
 import { InstanceCard } from "@/components/settings/instance-card";
 import { InsecureTransportNotice } from "@/components/settings/insecure-transport-notice";
-import { PinDigits, saveSettingsPin, type PinDigitsHandle } from "@/components/settings/pin-digits";
+import { cn } from "@/lib/utils";
+import { PinDigits, pinDialog, pinDialogBody, saveSettingsPin, type PinDigitsHandle } from "@/components/settings/pin-digits";
 import { calendarSourceStatus } from "@/lib/calendar-source-status";
 import { showsRollbackNotice, showsUpdatedLine } from "@/lib/update-status";
 import { usePWA } from "@/hooks/use-pwa";
@@ -800,11 +801,11 @@ export default function SettingsPage() {
                 {pinIsSet ? t("pinChangeButton") : t("pinSetButton")}
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-sm">
+            <DialogContent className={cn(pinDialog, "sm:max-w-sm")}>
               <DialogHeader>
                 <DialogTitle>{pinIsSet ? t("pinDialogTitleChange") : t("pinDialogTitleSet")}</DialogTitle>
               </DialogHeader>
-              <div className="flex flex-col items-center gap-4 py-4">
+              <div className={cn(pinDialogBody, "items-center")}>
                 <p className="text-sm text-muted-foreground text-center">{t("pinDialogDescription")}</p>
                 <PinDigits ref={pinDigitsRef} onComplete={handlePinComplete} disabled={pinSaving} />
               </div>

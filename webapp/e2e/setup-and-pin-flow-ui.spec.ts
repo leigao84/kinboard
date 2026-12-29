@@ -13,9 +13,6 @@ import { createThrowawayFamily, deleteThrowawayFamily, gotoAfterJoin } from "./t
  * - Google in the wizard comes back to the wizard;
  * - the wall screen is chosen when a device gets its name.
  *
- * The last setup page needs a built app: under `next dev`, React's strict mode
- * leaves it on "Finishing setup…".
- *
  * In a family of its own (`claude-flow-*`). SHOT_DIR keeps screenshots.
  */
 test.skip(!process.env.FAMILY_CODE, "needs FAMILY_CODE: a running stack");
@@ -47,7 +44,7 @@ test.afterEach(async ({ page }) => {
   family = null;
 });
 
-const pinBoxes = (page: Page) => page.locator('input[inputmode="numeric"]');
+const pinBoxes = (page: Page) => page.locator('input[data-pin-digit]');
 
 /** A family with a PIN as the page sees it; counts what it asks the server. */
 async function stubPin(page: Page) {

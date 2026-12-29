@@ -6,9 +6,9 @@ import { establishSession } from "./session";
 
 /**
  * RFC-024 §8 as a household meets it: an empty database, /join, a new
- * family, the install's two steps, the family's steps, the PIN, Home; then a
+ * family, the install's step, the family's steps, the PIN, Home; then a
  * second device joins. And an install that already had a family before
- * migration 094: that family never sees the install's steps.
+ * migration 094: that family never sees the install's step.
  *
  * DESTRUCTIVE: it empties `families` and the first-run keys of
  * instance_settings before each run. It therefore runs only when
@@ -111,41 +111,46 @@ for (const vp of VIEWPORTS) {
     await expect(page.getByTestId("instance-address").getByRole("alert")).toBeVisible();
     await expect(page).toHaveURL(/\/setup\/install$/);
     await page.locator("#instance-site-url").fill("http://kinboard.test:3000");
+    // The contact push services are given belongs to the server as well.
+    await page.locator("#instance-push-contact").fill("claude@");
     await page.getByTestId("wizard-continue").click();
-
-    // 2. Push: ready, and a contact.
-    await step(page, "push", `${label}-2`);
-    await expect(page.getByTestId("push-ready").or(page.getByTestId("push-not-ready"))).toBeVisible();
+    await expect(page.getByTestId("instance-push-contact").getByRole("alert")).toBeVisible();
     await page.locator("#instance-push-contact").fill("claude@example.org");
     await page.getByTestId("wizard-continue").click();
 
-    // 3. Language, time zone, region; Back would lead to push.
-    await step(page, "region", `${label}-3`);
-    await expect(page.getByTestId("wizard-progress")).toContainText("Step 3 of 9");
+    // 2. Language, time zone, region; Back would lead to the install.
+    await step(page, "region", `${label}-2`);
+    await expect(page.getByTestId("wizard-progress")).toContainText("Step 2 of 9");
     await expect(page.getByTestId("setup-language")).toBeVisible();
     await expect(page.getByTestId("setup-time-zone")).toBeVisible();
     await expect(page.getByTestId("wizard-back")).toBeVisible();
     await expect(page.getByTestId("wizard-continue")).toBeEnabled({ timeout: 20_000 });
     await page.getByTestId("wizard-continue").click();
 
-    await step(page, "people", `${label}-4`);
+    await step(page, "people", `${label}-3`);
     await page.locator('input[placeholder="Name"]').first().fill("Alex");
     await page.getByTestId("wizard-continue").click();
 
     // 4. Calendars, with the Google client's fields since the server has none.
-    await step(page, "calendar", `${label}-5`);
+    await step(page, "calendar", `${label}-4`);
     await expect(page.getByTestId("api-key-google_oauth_client")).toBeVisible();
     await page.getByTestId("wizard-skip").click();
 
-    await step(page, "homeassistant", `${label}-6`);
+    await step(page, "homeassistant", `${label}-5`);
     await page.getByTestId("wizard-skip").click();
 
     // The weather key, as in Settings → Weather.
-    await step(page, "weather", `${label}-7`);
+    await step(page, "weather", `${label}-6`);
     await expect(page.getByTestId("api-key-openweathermap")).toBeVisible({ timeout: 20_000 });
     await page.getByTestId("wizard-skip").click();
 
-    // 5. The PIN, typed twice.
+    // Notifications, for this device; skipped, nothing is turned on.
+    await step(page, "push", `${label}-7`);
+    await page.getByTestId("wizard-skip").click();
+    await expect(page).toHaveURL(/\/setup\/pin$/, { timeout: 60_000 });
+    expect(psql("SELECT count(*) FROM push_subscriptions")).toBe("0");
+
+    // The PIN, typed twice.
     await step(page, "pin", `${label}-8`);
     await page.locator("#setup-pin-0").click();
     await page.keyboard.type("1234");
@@ -159,10 +164,10 @@ for (const vp of VIEWPORTS) {
     await expect(page).toHaveURL(/\/setup\/done$/, { timeout: 120_000 });
     // The steps skipped on the way are named, each with its link.
     // The region is among them: UTC, set above, names no country, so Continue had nothing to save.
-    const skipped = page.getByTestId("setup-skipped").getByRole("link");
-    await expect(skipped).toHaveCount(4, { timeout: 30_000 });
-    expect(await skipped.evaluateAll((links) => links.map((a) => a.getAttribute("href")))).toEqual([
-      "/setup/region", "/setup/calendar", "/setup/weather", "/setup/homeassistant",
+    const skipped = page.getByTestId("setup-summary").getByRole("link");
+    await expect(skipped).toHaveCount(5, { timeout: 30_000 });
+    expect(await skipped.evaluateAll((links) => links.map((a) => a.getAttribute("href")!.match(/^\/setup\/(\w+)\?from=done$/)?.[1]))).toEqual([
+      "region", "calendar", "homeassistant", "weather", "push",
     ]);
     await noSidewaysScroll(page, "done");
     await shoot(page, `${label}-9-done`);
@@ -190,7 +195,7 @@ for (const vp of VIEWPORTS) {
 
     // /setup again: the install's steps are not due any more.
     await page.goto("/setup", { waitUntil: "domcontentloaded" });
-    await expect(page).toHaveURL(/\/setup\/(?!install|push)\w+$/, { timeout: 120_000 });
+    await expect(page).toHaveURL(/\/setup\/(?!install)\w+$/, { timeout: 120_000 });
 
     // A second device joins with the code, and lands on Home, not in the wizard.
     const second = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, serviceWorkers: "block" });
@@ -199,7 +204,7 @@ for (const vp of VIEWPORTS) {
       await joinFamilyViaUI(p2, joinCode, `claude-firstrun-${vp.name}-2`);
       await expect(p2).toHaveURL(new RegExp(`^${origin}/?$`), { timeout: 120_000 });
       await p2.goto("/setup", { waitUntil: "domcontentloaded" });
-      await expect(p2).toHaveURL(/\/setup\/(?!install|push)\w+$/, { timeout: 120_000 });
+      await expect(p2).toHaveURL(/\/setup\/(?!install)\w+$/, { timeout: 120_000 });
       expect(psql(`SELECT count(*) FROM devices WHERE family_id = '${familyId}'`)).toBe("2");
     } finally {
       await second.close();
@@ -237,10 +242,10 @@ test("an install that had a family before migration 094 never shows the install'
 
   // Even sent to /setup by hand, it goes to its own steps.
   await page.goto("/setup", { waitUntil: "domcontentloaded" });
-  await expect(page).toHaveURL(/\/setup\/(?!install|push)\w+$/, { timeout: 120_000 });
-  await expect(page.getByTestId("wizard-progress")).toContainText(/of 7$/);
+  await expect(page).toHaveURL(/\/setup\/(?!install)\w+$/, { timeout: 120_000 });
+  await expect(page.getByTestId("wizard-progress")).toContainText(/of 8$/);
   await page.waitForTimeout(1000);
-  expect(new URL(page.url()).pathname).not.toMatch(/^\/setup\/(install|push)$/);
+  expect(new URL(page.url()).pathname).not.toMatch(/^\/setup\/install$/);
   await shoot(page, `${browserName}-existing-setup`);
   expect(id).toMatch(/^[0-9a-f-]{36}$/);
 });

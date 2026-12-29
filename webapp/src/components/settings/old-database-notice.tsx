@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Database } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -16,6 +15,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { PinDigits, pinDialog, pinDialogBody, type PinDigitsHandle } from "@/components/settings/pin-digits";
+import { cn } from "@/lib/utils";
 import type { OldDatabaseStatus } from "@/lib/aio-old-database";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { useTimeFormat } from "@/hooks/use-time-format";
@@ -54,6 +55,7 @@ export function OldDatabaseNotice({ status }: { status: OldDatabaseStatus | null
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [pin, setPin] = useState("");
+  const pinDigits = useRef<PinDigitsHandle>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -79,7 +81,7 @@ export function OldDatabaseNotice({ status }: { status: OldDatabaseStatus | null
       const body = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         setError(t(DELETE_ERRORS[body.error ?? ""] ?? "deleteFailed", { minutes: pinWaitMinutes(res) }));
-        setPin("");
+        pinDigits.current?.reset();
         return;
       }
       toast.success(t("deleted", { size }));
@@ -133,7 +135,8 @@ export function OldDatabaseNotice({ status }: { status: OldDatabaseStatus | null
       </div>
 
       <Dialog open={open} onOpenChange={(o) => { if (!busy) setOpen(o); }}>
-        <DialogContent data-old-database-dialog className="sm:max-w-md">
+        <DialogContent data-old-database-dialog className={cn(pinDialog, "sm:max-w-md")}>
+          <div className={pinDialogBody}>
           <DialogHeader>
             <DialogTitle>{t("dialogTitle")}</DialogTitle>
             <DialogDescription>{t("dialogBody", { size, from: status.fromMajor })}</DialogDescription>
@@ -145,18 +148,13 @@ export function OldDatabaseNotice({ status }: { status: OldDatabaseStatus | null
               void remove();
             }}
           >
-            <Label htmlFor="old-database-pin">{t("pinLabel")}</Label>
-            <Input
-              id="old-database-pin"
-              type="password"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={4}
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-            />
+            <Label id="old-database-pin-label" htmlFor="old-database-pin-0">{t("pinLabel")}</Label>
+            <div className="mt-3">
+              <PinDigits ref={pinDigits} idPrefix="old-database-pin" labelledBy="old-database-pin-label" onChange={setPin} disabled={busy} />
+            </div>
             {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
           </form>
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} disabled={busy}>
               {t("cancel")}

@@ -48,7 +48,7 @@ Each row shows an auto-detected icon, an editable name, an online indicator (gre
 
 ### Connecting another device
 
-**Settings → Family code → Show QR code**, or the last page of the first setup: scan it with the new device's camera. Tiedenwerk opens there with the family code filled in; name the device and tap *Join*. Or open the same address by hand and type the code. The QR code holds the family code, so show it only to people who may join. It works for devices that reach the address your board is open at; opened as `localhost` there is no QR code.
+**Settings → Family code → Show QR code**, or the last page of the first setup, which also shows each device as soon as it has joined: scan it with the new device's camera. Tiedenwerk opens there with the family code filled in; name the device and tap *Join*. Or open the same address by hand and type the code. The QR code holds the family code, so show it only to people who may join. It works for devices that reach the address your board is open at; opened as `localhost` there is no QR code.
 
 ### Wall screen toggle
 

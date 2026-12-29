@@ -379,8 +379,8 @@ export function useUpdateAutoSync() {
   });
 }
 
-// Get OAuth URL for connecting. "setup" leads back to the first-run wizard
-// instead of Settings (lib/google-return.ts).
+// Get OAuth URL for connecting. "setup" and "setup-done" lead back to the
+// first-run wizard instead of Settings (lib/google-return.ts).
 export function getGoogleAuthUrl(familyId: string, from?: GoogleReturn): string {
   return `/api/google/auth?family_id=${encodeURIComponent(familyId)}${from ? `&from=${from}` : ""}`;
 }

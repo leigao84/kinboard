@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
@@ -18,6 +18,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { PinDigits, pinDialog, pinDialogBody, type PinDigitsHandle } from "@/components/settings/pin-digits";
+import { cn } from "@/lib/utils";
 import { formatSize } from "@/components/settings/old-database-notice";
 import type { ScheduledBackupStatus } from "@/lib/scheduled-backup/runner";
 import type { Frequency } from "@/lib/scheduled-backup/schedule";
@@ -79,6 +81,7 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
   const cfg = status?.config;
   const [pending, setPending] = useState<Action | null>(null);
   const [pin, setPin] = useState("");
+  const pinDigits = useRef<PinDigitsHandle>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -125,7 +128,7 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
       const out = (await res.json().catch(() => ({}))) as { error?: string; url?: string };
       if (!res.ok) {
         setError(t(ERRORS[out.error ?? ""] ?? "failed", { minutes: pinWaitMinutes(res) }));
-        setPin("");
+        pinDigits.current?.reset();
         return;
       }
       if (pending === "download" && out.url) {
@@ -273,7 +276,8 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
       <p className="mt-2 text-xs text-muted-foreground">{t("private")}</p>
 
       <Dialog open={pending !== null} onOpenChange={(o) => { if (!busy && !o) setPending(null); }}>
-        <DialogContent data-scheduled-backup-dialog className="sm:max-w-md">
+        <DialogContent data-scheduled-backup-dialog className={cn(pinDialog, "sm:max-w-md")}>
+          <div className={pinDialogBody}>
           <DialogHeader>
             <DialogTitle>{pending ? t(`${pending}Title`) : ""}</DialogTitle>
             <DialogDescription>{pending ? t(`${pending}Body`) : ""}</DialogDescription>
@@ -285,18 +289,13 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
               void submit();
             }}
           >
-            <Label htmlFor="scheduled-backup-pin">{t("pinLabel")}</Label>
-            <Input
-              id="scheduled-backup-pin"
-              type="password"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={4}
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-            />
+            <Label id="scheduled-backup-pin-label" htmlFor="scheduled-backup-pin-0">{t("pinLabel")}</Label>
+            <div className="mt-3">
+              <PinDigits ref={pinDigits} idPrefix="scheduled-backup-pin" labelledBy="scheduled-backup-pin-label" onChange={setPin} disabled={busy} />
+            </div>
             {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
           </form>
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPending(null)} disabled={busy}>
               {t("cancel")}

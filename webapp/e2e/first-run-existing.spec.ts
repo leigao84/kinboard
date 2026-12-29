@@ -72,6 +72,6 @@ test("an existing family never sees the first-run sequence", async ({ page, brow
     if (!/interrupted by another navigation|ERR_ABORTED/.test(err.message)) throw err;
   });
   await page.waitForURL((u) => !u.pathname.match(/^\/setup\/?(install)?$/), { timeout: 120_000 });
-  expect(new URL(page.url()).pathname).not.toMatch(/^\/setup\/(install|push)$/);
-  await expect(page.getByTestId("wizard-progress")).toContainText(/of 7$/, { timeout: 60_000 });
+  expect(new URL(page.url()).pathname).not.toBe("/setup/install");
+  await expect(page.getByTestId("wizard-progress")).toContainText(/of 8$/, { timeout: 60_000 });
 });

@@ -1,7 +1,7 @@
 /**
  * The first-run sequence (RFC-024 §8): the setup wizard a new family walks
- * through, and in front of it, once per install, two steps that belong to
- * the install rather than to a family: its address and the push contact.
+ * through, and in front of it, once per install, a step that belongs to the
+ * install rather than to a family: its address and the push contact.
  *
  * Pure: shared by the wizard, the setup routes and their specs.
  */
@@ -19,8 +19,9 @@ export const INSTANCE_FIRST_RUN_KEY = "first_run_done";
 /** What web-push has said since 2023 when nobody named a contact. */
 export const DEFAULT_VAPID_SUBJECT = "mailto:admin@example.com";
 
-export const INSTALL_STEPS = ["install", "push"] as const;
-export const FAMILY_STEPS = ["region", "people", "calendar", "homeassistant", "weather", "pin", "done"] as const;
+export const INSTALL_STEPS = ["install"] as const;
+/** The PIN last before the end: once it is set, every other step's save would ask for it. */
+export const FAMILY_STEPS = ["region", "people", "calendar", "homeassistant", "weather", "push", "pin", "done"] as const;
 export type WizardStep = (typeof INSTALL_STEPS)[number] | (typeof FAMILY_STEPS)[number];
 
 export interface InstanceSetupView {
@@ -42,7 +43,7 @@ export function installStepsDue(i: InstanceSetupView | null | undefined): boolea
 /**
  * Whether the wizard's progress and Back include the install's steps: while
  * they are due, and for the rest of the wizard of the family that went
- * through them, so the count does not jump from "2 of 9" to "1 of 7". Never
+ * through them, so the count does not jump from "1 of 9" to "1 of 8". Never
  * for an install that had its first run before them (migration 094).
  */
 export function installStepsListed(i: InstanceSetupView | null | undefined): boolean {
@@ -92,6 +93,8 @@ export interface SetupProgress {
   has_calendar: boolean;
   has_home_assistant: boolean;
   has_weather_location: boolean;
+  /** Notifications are on for some device of the family. */
+  has_push?: boolean;
   has_pin?: boolean;
 }
 
@@ -103,9 +106,24 @@ export function firstIncompleteStep(state: SetupProgress, installSteps: boolean)
   if (!state.has_calendar) return "calendar";
   if (!state.has_home_assistant) return "homeassistant";
   if (!state.has_weather_location) return "weather";
+  if (state.has_push === false) return "push";
   if (state.has_pin === false) return "pin";
   return "done";
 }
+
+/**
+ * Until 1.52 the notifications step was the install's second one, before the
+ * family's own. An operator who has it open during an update is at the start
+ * of the setup, not at its seventh step: back to /setup, whose first step has
+ * the contact that was asked for here.
+ */
+export function pushStepTooEarly(state: SetupProgress | undefined, instance: InstanceSetupView | null | undefined): boolean {
+  return installStepsDue(instance) && !!state && !state.has_holiday_region && !state.has_people;
+}
+
+/** `?from=done` on a step: opened from the last page, which its buttons go back to. */
+export const FROM_DONE = "from=done";
+export const cameFromDone = () => window.location.search.slice(1).split("&").includes(FROM_DONE);
 
 /**
  * The address calendar links are built from: an http(s) origin, nothing

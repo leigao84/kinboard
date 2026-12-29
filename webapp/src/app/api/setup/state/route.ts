@@ -29,11 +29,12 @@ export async function GET(request: NextRequest) {
    
   const sb = db as any;
 
-  const [familyR, peopleR, calendarsR, settingsR] = await Promise.all([
+  const [familyR, peopleR, calendarsR, settingsR, pushR] = await Promise.all([
     sb.from("families").select("setup_completed").eq("id", familyId).maybeSingle(),
     sb.from("people").select("id", { count: "exact", head: true }).eq("family_id", familyId),
     sb.from("calendars").select("id", { count: "exact", head: true }).eq("family_id", familyId),
     sb.from("settings").select("key, value").eq("family_id", familyId).in("key", ["weather_location", "holiday_region", SETTINGS_KEYS.setupChecklist]),
+    db.from("push_subscriptions").select("device_id").eq("family_id", familyId).eq("is_active", true),
   ]);
 
   if (familyR.error) {
@@ -60,6 +61,8 @@ export async function GET(request: NextRequest) {
     console.error("setup/state: settings query failed:", settingsR.error);
   }
 
+  if (pushR.error) console.error("setup/state: notifications query failed:", pushR.error);
+
   const settingsRows = (settingsR.data ?? []) as Array<{ key: string; value: unknown }>;
   const wx = settingsRows.find((s) => s.key === "weather_location")?.value as { city?: string; lat?: number; lon?: number } | undefined;
   const region = parseRegionSetting(settingsRows.find((s) => s.key === "holiday_region")?.value);
@@ -81,6 +84,9 @@ export async function GET(request: NextRequest) {
     // != null (not truthiness): lat/lon 0 are valid coordinates
     // (equator / prime meridian) now that the wizard can save them.
     has_weather_location: !!(wx?.city || (wx?.lat != null && wx?.lon != null)),
+    // On for any device: a wall screen whose phones have them needs none itself.
+    has_push: pushR.error ? undefined : (pushR.data ?? []).length > 0,
+    push_here: pushR.error ? undefined : (pushR.data ?? []).some((s) => s.device_id === auth.session.deviceId),
     has_pin: hasPin,
     checklist_open:
       (settingsRows.find((s) => s.key === SETTINGS_KEYS.setupChecklist)?.value as { open?: unknown } | null | undefined)?.open === true,

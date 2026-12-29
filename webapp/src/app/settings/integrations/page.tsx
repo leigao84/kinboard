@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useBrowserValue } from "@/hooks/use-browser-value";
 import { KeyRound, Copy, Check, Ban, Bot, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -19,6 +19,8 @@ import { ConfirmDestructive } from "@/components/confirm-destructive";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+import { PinDigits, pinDialog, pinDialogBody, type PinDigitsHandle } from "@/components/settings/pin-digits";
+import { cn } from "@/lib/utils";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { copyText } from "@/lib/clipboard";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
@@ -131,6 +133,7 @@ export default function IntegrationsPage() {
   // checks the PIN (lib/assistant-trust.ts). Off needs nothing.
   const [trusting, setTrusting] = useState<TokenRow | null>(null);
   const [trustPin, setTrustPin] = useState("");
+  const pinDigits = useRef<PinDigitsHandle>(null);
   const [trustError, setTrustError] = useState<string | null>(null);
 
   const setTrust = useMutation({
@@ -153,7 +156,7 @@ export default function IntegrationsPage() {
       void qc.invalidateQueries({ queryKey: ["integration-tokens"] });
     },
     onError: (e: Error, input) => {
-      setTrustPin("");
+      pinDigits.current?.reset();
       if (input.trusted) setTrustError(e instanceof PinLimitedError ? t("trustRateLimited", { minutes: e.minutes }) : t(e.message));
       else toast.error(t(e.message));
     },
@@ -437,7 +440,8 @@ export default function IntegrationsPage() {
       </div>
 
       <Dialog open={trusting !== null} onOpenChange={(open) => { if (!open && !setTrust.isPending) setTrusting(null); }}>
-        <DialogContent data-trust-dialog className="sm:max-w-md">
+        <DialogContent data-trust-dialog className={cn(pinDialog, "sm:max-w-md")}>
+          <div className={pinDialogBody}>
           <DialogHeader>
             <DialogTitle>{t("trustDialogTitle", { name: trusting?.name ?? "" })}</DialogTitle>
             <DialogDescription data-trust-warning>{t("trustWarning")}</DialogDescription>
@@ -450,18 +454,13 @@ export default function IntegrationsPage() {
               if (trusting && trustPin.length === 4) setTrust.mutate({ token: trusting, trusted: true, pin: trustPin });
             }}
           >
-            <Label htmlFor="trust-pin">{t("trustPinLabel")}</Label>
-            <Input
-              id="trust-pin"
-              type="password"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={4}
-              value={trustPin}
-              onChange={(e) => setTrustPin(e.target.value.replace(/\D/g, ""))}
-            />
+            <Label id="trust-pin-label" htmlFor="trust-pin-0">{t("trustPinLabel")}</Label>
+            <div className="mt-3">
+              <PinDigits ref={pinDigits} idPrefix="trust-pin" labelledBy="trust-pin-label" onChange={setTrustPin} disabled={setTrust.isPending} />
+            </div>
             {trustError && <p role="alert" className="mt-2 text-sm text-destructive">{trustError}</p>}
           </form>
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setTrusting(null)} disabled={setTrust.isPending}>
               {t("trustCancel")}

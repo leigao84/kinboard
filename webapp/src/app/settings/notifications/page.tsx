@@ -19,7 +19,6 @@ import { PageHeader } from "@/components/page-header";
 import { IntegrationConfigHint } from "@/components/integration-config-hint";
 import { useState } from "react";
 import {
-  usePushNotifications,
   usePushServerConfigured,
   sendTestNotification,
 } from "@/hooks/use-push-notifications";
@@ -30,7 +29,7 @@ import {
 } from "@/hooks/use-notification-preferences";
 import { useFamilyStore } from "@/stores/family-store";
 import { HTTPS_GUIDE_URL } from "@/lib/https-guide";
-import { useDesktopNotifications } from "@/hooks/use-desktop-notifications";
+import { useDevicePush } from "@/hooks/use-device-push";
 import { useDeviceNotifications, useMarkNotificationsRead } from "@/hooks/use-device-notifications";
 import { NotificationOverviewList } from "@/components/notifications/notification-list";
 import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
@@ -38,10 +37,6 @@ import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-
 export default function NotificationSettingsPage() {
   const t = useTranslations("settings.notifications");
   const { family, device } = useFamilyStore();
-  const webPush = usePushNotifications();
-  // Inside the desktop app (RFC-025 §14) the app shows the notifications
-  // itself: the same switch and event choices, none of web push's needs.
-  const desktop = useDesktopNotifications(t("desktopFailed"));
   const {
     isSupported,
     unsupportedReason,
@@ -51,18 +46,8 @@ export default function NotificationSettingsPage() {
     error: pushError,
     subscribe,
     unsubscribe,
-  } = desktop.available
-    ? {
-        isSupported: true,
-        unsupportedReason: null,
-        permission: "granted" as const,
-        isSubscribed: desktop.isSubscribed,
-        isLoading: desktop.isLoading,
-        error: desktop.error,
-        subscribe: desktop.subscribe,
-        unsubscribe: desktop.unsubscribe,
-      }
-    : webPush;
+    desktop,
+  } = useDevicePush(t("desktopFailed"));
 
   const serverConfigured = usePushServerConfigured();
 

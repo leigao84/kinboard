@@ -14,7 +14,7 @@ export function WizardProgress({ current }: { current: WizardStep }) {
   const total = steps.length;
 
   return (
-    <div className="w-full max-w-2xl mx-auto mb-5 sm:mb-8" data-testid="wizard-progress" data-step={current}>
+    <div className="mb-5 w-full sm:mb-8" data-testid="wizard-progress" data-step={current}>
       <p className="mb-2 text-sm font-medium text-primary tabular-nums">
         {t("stepLabel", { current: idx + 1, total })}
       </p>

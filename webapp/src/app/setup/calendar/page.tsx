@@ -22,6 +22,8 @@ import { GoogleRedirectHint } from "@/components/settings/google-redirect-hint";
 import { GoogleClientCard } from "@/components/settings/install-key-cards";
 import { PinNotEnteredError, useSettingsPinRetry } from "@/components/settings/settings-pin-retry";
 import { icsTestReasonKey } from "@/lib/ics-failure";
+import { FROM_DONE, cameFromDone } from "@/lib/first-run";
+import { useFirstRunVisit } from "../setup-shell";
 
 interface TestResult {
   ok: boolean;
@@ -84,11 +86,13 @@ export default function SetupCalendarPage() {
     }
   }, []);
 
+  const { keepFirstRun } = useFirstRunVisit();
   const connectGoogle = useCallback(() => {
     if (!family?.id) return;
     keepFeedDraft(name, url);
-    window.location.href = getGoogleAuthUrl(family.id, "setup");
-  }, [family, name, url]);
+    keepFirstRun();
+    window.location.href = getGoogleAuthUrl(family.id, cameFromDone() ? "setup-done" : "setup");
+  }, [family, name, url, keepFirstRun]);
 
   // The wizard has no PIN screen of its own. In a family that has a PIN
   // already, it is asked for over the step and the connection starts again.
@@ -108,7 +112,9 @@ export default function SetupCalendarPage() {
     } else if (error) {
       toast.error(tGoogle("errorToastTitle"), { description: tGoogle("errorToastDescriptionPrefix", { error }) });
     }
-    if (error || searchParams.get("success")) window.history.replaceState({}, "", "/setup/calendar");
+    if (error || searchParams.get("success")) {
+      window.history.replaceState({}, "", `/setup/calendar${cameFromDone() ? `?${FROM_DONE}` : ""}`);
+    }
   }, [searchParams, tGoogle, withSettingsPin, connectGoogle]);
 
   const toggleGoogle = async (id: string) => {

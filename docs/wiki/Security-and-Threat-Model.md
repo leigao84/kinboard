@@ -177,6 +177,8 @@ restart, restore, then remove it again and restart.
 
 Settings → **Settings PIN** sets a 4-digit code that's required to enter `/settings/*`. It's a "keep curious kids out" feature, not a real auth boundary — there's no per-user identity behind it, just a shared 4-digit code for the whole family.
 
+Wherever the PIN is asked for or set there is a number pad under the four fields, because a wall screen has no keyboard. A keyboard and paste work as well. A pressed key is marked only while the finger is on it.
+
 As of v1.4.0, the PIN is checked and stored **server-side**: the value lives in `integration_secrets` (not the `settings` table every screen of the family can read) and verification happens in `/api/pin`, limited to 5 failed attempts per minute and 20 per hour for the whole family, whichever device they come from. The screen says how many minutes are left. The PIN is stored unencrypted, like the credentials beside it. Before v1.4.0 the PIN was compared client-side against a plaintext value any device on the network could read via PostgREST — that's fixed now; existing PINs migrated automatically on upgrade.
 
 Connecting, changing or removing the accounts behind Settings (Google, CalDAV, Bring!, Home Assistant and the rest) and creating or showing the calendar feed link are refused by the server until the PIN has been entered on that device. Without a PIN set, nothing is asked.

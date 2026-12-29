@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
     return moved ? NextResponse.redirect(new URL("/settings/google?error=not_authenticated", origin)) : auth.response;
   }
 
-  // ?from=setup: started in the first-run wizard, and back there afterwards.
+  // ?from=setup or setup-done: started in the first-run wizard, and back there afterwards.
   const from = parseGoogleReturn(request.nextUrl.searchParams.get("from"));
 
   // The callback stores the account and needs the settings PIN; asked for here
@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
   const locked = await requireSettingsUnlock(auth.session);
   if (locked) {
     return NextResponse.redirect(
-      new URL(`${googleReturnPath(from)}?error=pin_required`, publicOrigin(request.headers, request.nextUrl.origin))
+      new URL(googleReturnPath(from, "error", "pin_required"), publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 
@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
     // The settings page renders ?error= codes as a toast; a JSON 500 on a
     // full-page navigation would strand the user on a raw error body.
     return NextResponse.redirect(
-      new URL(`${googleReturnPath(from)}?error=not_configured`, publicOrigin(request.headers, request.nextUrl.origin))
+      new URL(googleReturnPath(from, "error", "not_configured"), publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
 

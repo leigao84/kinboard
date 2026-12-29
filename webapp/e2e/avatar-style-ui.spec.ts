@@ -158,7 +158,7 @@ test("a child changes their own look with no PIN, a parent sees it behind the PI
 
   // A parent: Settings asks for the PIN, and shows the same choice.
   await goto(page, "/settings/creatures");
-  const digits = page.locator('input[inputmode="numeric"]');
+  const digits = page.locator('input[data-pin-digit]');
   await expect(digits.first()).toBeVisible({ timeout: 30_000 });
   for (let i = 0; i < PIN.length; i++) await digits.nth(i).fill(PIN[i]);
   const card = page.getByTestId(`avatar-style-${childId}`);
@@ -215,7 +215,7 @@ test("a species without drawings offers only Classic, and the child's page offer
   await expect(page.getByTestId("change-look")).toHaveCount(0);
 
   await goto(page, "/settings/creatures");
-  const digits = page.locator('input[inputmode="numeric"]');
+  const digits = page.locator('input[data-pin-digit]');
   await expect(digits.first()).toBeVisible({ timeout: 30_000 });
   for (let i = 0; i < PIN.length; i++) await digits.nth(i).fill(PIN[i]);
   const card = page.getByTestId(`avatar-style-${childId}`);
@@ -263,7 +263,7 @@ test("the species picker offers all fourteen drawn and the classic three, and a 
   try {
     await establishSession(page, joinCode, DEVICE);
     await goto(page, "/settings/creatures");
-    const digits = page.locator('input[inputmode="numeric"]');
+    const digits = page.locator('input[data-pin-digit]');
     await expect(digits.first()).toBeVisible({ timeout: 30_000 });
     for (let i = 0; i < PIN.length; i++) await digits.nth(i).fill(PIN[i]);
     // Settings -> Creatures & rewards (RFC-017): switching a creature on for a

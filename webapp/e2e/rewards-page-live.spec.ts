@@ -97,7 +97,7 @@ test("ask, withdraw with no PIN, then Yes: a wrong PIN is refused, the right one
   await ask(page);
   await page.getByTestId("request-approve").click();
   const dialog = page.getByRole("dialog");
-  const digits = dialog.locator('input[inputmode="numeric"]');
+  const digits = dialog.locator('input[data-pin-digit]');
   await expect(digits.first()).toBeVisible({ timeout: 15_000 });
   for (let i = 0; i < 4; i++) await digits.nth(i).fill("9");
   await expect(dialog.getByText(/Wrong PIN|Falscher PIN/)).toBeVisible({ timeout: 30_000 });
@@ -114,6 +114,6 @@ test("ask, withdraw with no PIN, then Yes: a wrong PIN is refused, the right one
   // ...and "Manage" on the same screen asks for the PIN again.
   await page.getByTestId("rewards-manage").click();
   await expect(page).toHaveURL(/\/settings\/creatures/, { timeout: 60_000 });
-  await expect(page.locator('input[inputmode="numeric"]').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('input[data-pin-digit]').first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("redemption-inbox")).toHaveCount(0);
 });

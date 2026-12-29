@@ -25,6 +25,8 @@ The Notifications settings page in the app **detects the first three at runtime*
 
 If step 4 doesn't show the prompt, see [Troubleshooting](#troubleshooting) below.
 
+> **While setting up a new family**, the setup has the same switch and test for the device in your hand, as its step before the PIN.
+
 > **Two PWAs available.** Tiedenwerk ships *two* installable PWAs that share the same backend: the **main Tiedenwerk PWA** (full app) and a **shopping-only PWA** scoped to the shopping list. Push subscriptions are per-origin, so both PWAs share the same notification permission and can receive any notification type. Pick whichever install fits your phone usage. See [Shopping-only PWA](#shopping-only-pwa-separate-install) below.
 
 <img src="images/settings-notifications.png" alt="Settings — notifications: subscription toggle, per-event preferences and quiet hours" width="420"/>

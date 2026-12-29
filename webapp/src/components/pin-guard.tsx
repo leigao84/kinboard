@@ -9,14 +9,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { PinDigits, type PinDigitsHandle } from "@/components/settings/pin-digits";
 import { useFamilyStore } from "@/stores/family-store";
 import { useRouter } from "next/navigation";
 import { isPinRequired, isUnlocked, grantUnlock, relockSettings, renewUnlock, RELOCK_EVENT, UNLOCK_EVENT } from "@/lib/pin-session";
 import { useReturnFocus } from "@/lib/return-focus";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { pinWaitMinutes, readPinCheck } from "@/lib/sign-in-failures";
-
-const PIN_LENGTH = 4;
 
 /** How often use of Settings renews the server's unlock (15 minutes, lib/settings-pin.ts). */
 const SERVER_RENEW_MS = 60_000;
@@ -95,9 +94,8 @@ export function PinGuard({ children, cancelHref = "/" }: PinGuardProps) {
   // Optimistic initial state from the stored unlock; reconciled against actual
   // PIN status once it loads (a PIN that was removed elsewhere clears it).
   const [unlocked, setUnlocked] = useState<boolean>(() => isUnlocked(family?.id));
-  const [digits, setDigits] = useState<string[]>(Array(PIN_LENGTH).fill(""));
   const [error, setError] = useState<PinEntryError>(null);
-  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const digits = useRef<PinDigitsHandle>(null);
   const router = useRouter();
 
   // Reconciled during render, once per answer and family: a lapsed unlock
@@ -176,7 +174,7 @@ export function PinGuard({ children, cancelHref = "/" }: PinGuardProps) {
   useEffect(() => {
     const relock = () => {
       setUnlocked(false);
-      setDigits(Array(PIN_LENGTH).fill(""));
+      digits.current?.clear();
       void queryClient.invalidateQueries({ queryKey: ["pin-status", family?.id] });
       toast.info(t("pinRequiredAgain"));
     };
@@ -191,7 +189,6 @@ export function PinGuard({ children, cancelHref = "/" }: PinGuardProps) {
   */
   const letIn = useCallback(() => {
     setError(null);
-    setDigits(Array(PIN_LENGTH).fill(""));
     setUnlocked(true);
     // What the page behind failed to load for want of the PIN.
     void queryClient.refetchQueries({ type: "active", predicate: (q) => q.state.status === "error" });
@@ -235,10 +232,8 @@ export function PinGuard({ children, cancelHref = "/" }: PinGuardProps) {
 
   const entry = {
     digits,
-    setDigits,
     error,
     setError,
-    inputRefs,
     familyId: familyId ?? "",
     onSuccess: () => {
       // Heard above, except where the browser has no storage to keep it in.
@@ -292,20 +287,16 @@ function PinCover({ children }: { children: React.ReactNode }) {
 
 function PinEntryScreen({
   digits,
-  setDigits,
   error,
   setError,
-  inputRefs,
   familyId,
   onSuccess,
   onCancel,
   cover = false,
 }: {
-  digits: string[];
-  setDigits: (d: string[]) => void;
+  digits: React.RefObject<PinDigitsHandle | null>;
   error: PinEntryError;
   setError: (e: PinEntryError) => void;
-  inputRefs: React.MutableRefObject<(HTMLInputElement | null)[]>;
   familyId: string;
   onSuccess: () => void;
   onCancel: () => void;
@@ -320,21 +311,20 @@ function PinEntryScreen({
   const [waitMinutes, setWaitMinutes] = useState(1);
   // Focus first input on mount
   useEffect(() => {
-    inputRefs.current[0]?.focus();
-  }, [inputRefs]);
+    digits.current?.focus();
+  }, [digits]);
 
   // Back to the first digit once the boxes are enabled again: they are
   // disabled while the PIN is checked, and a disabled box takes no focus.
   useEffect(() => {
-    if (!verifying && (error === "rateLimited" || error === "unavailable")) inputRefs.current[0]?.focus();
-  }, [verifying, error, inputRefs]);
+    if (!verifying && (error === "rateLimited" || error === "unavailable")) digits.current?.focus();
+  }, [verifying, error, digits]);
 
   // A plain function: it is only called from the input handlers, and the
   // memo it used to have was rebuilt on every render anyway, because
   // onSuccess is a new function from the parent each time.
-  const checkPin = async (newDigits: string[]) => {
-    const entered = newDigits.join("");
-    if (entered.length !== PIN_LENGTH || verifying) return;
+  const checkPin = async (entered: string) => {
+    if (verifying) return;
     setVerifying(true);
     setError(null);
     try {
@@ -354,57 +344,22 @@ function PinEntryScreen({
       if (outcome === "rateLimited" || outcome === "unavailable") {
         if (outcome === "rateLimited") setWaitMinutes(pinWaitMinutes(res));
         setError(outcome);
-        setDigits(Array(PIN_LENGTH).fill(""));
+        digits.current?.clear();
         return;
       }
       setError("wrong");
       setTimeout(() => {
-        setDigits(Array(PIN_LENGTH).fill(""));
         setError(null);
-        inputRefs.current[0]?.focus();
+        digits.current?.reset();
       }, 600);
     } catch (err) {
       // The request never got an answer: the network, not the PIN.
       console.error("pin-guard: verify failed:", err);
       setError("unavailable");
-      setDigits(Array(PIN_LENGTH).fill(""));
+      digits.current?.clear();
     } finally {
       setVerifying(false);
     }
-  };
-
-  const handleChange = (index: number, value: string) => {
-    // Only accept digits
-    const digit = value.replace(/\D/g, "").slice(-1);
-    const newDigits = [...digits];
-    newDigits[index] = digit;
-    setDigits(newDigits);
-
-    if (digit && index < PIN_LENGTH - 1) {
-      inputRefs.current[index + 1]?.focus();
-    }
-
-    checkPin(newDigits);
-  };
-
-  const handleKeyDown = (index: number, e: React.KeyboardEvent) => {
-    if (e.key === "Backspace" && !digits[index] && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handlePaste = (e: React.ClipboardEvent) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, PIN_LENGTH);
-    if (!pasted) return;
-    const newDigits = Array(PIN_LENGTH).fill("");
-    for (let i = 0; i < pasted.length; i++) {
-      newDigits[i] = pasted[i];
-    }
-    setDigits(newDigits);
-    const nextFocus = Math.min(pasted.length, PIN_LENGTH - 1);
-    inputRefs.current[nextFocus]?.focus();
-    checkPin(newDigits);
   };
 
   return (
@@ -415,9 +370,9 @@ function PinEntryScreen({
         animate={{ opacity: 1, scale: 1 }}
         className="relative z-10 w-full max-w-sm"
       >
-        <Card className="p-8">
-          <div className="flex flex-col items-center gap-6">
-            <div className="p-3 rounded-xl bg-month-primary/10">
+        <Card className="p-5 sm:p-8">
+          <div className="flex flex-col items-center gap-5 sm:gap-6 [@media(max-height:640px)]:gap-4">
+            <div className="p-3 rounded-xl bg-month-primary/10 [@media(max-height:640px)]:hidden">
               <Lock className="size-8 text-month-primary" strokeWidth={1.5} />
             </div>
             <div className="text-center">
@@ -427,33 +382,13 @@ function PinEntryScreen({
               </p>
             </div>
 
-            <div className="flex gap-3" onPaste={handlePaste}>
-              {digits.map((digit, i) => (
-                <input
-                  key={i}
-                  ref={(el) => { inputRefs.current[i] = el; }}
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={1}
-                  // CodeInput labels each of its cells; these had no accessible
-                  // name at all, so a screen-reader user met four unlabelled
-                  // password fields (audit KB-62).
-                  aria-label={t("digitAria", { position: i + 1 })}
-                  value={digit}
-                  onChange={(e) => handleChange(i, e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(i, e)}
-                  className={`w-14 h-16 text-center text-2xl font-mono rounded-xl border-2 bg-background/50 outline-none transition-all duration-200 ${
-                    error === "wrong"
-                      ? "border-destructive animate-shake"
-                      : digit
-                      ? "border-month-primary"
-                      : "border-border focus:border-month-primary/60"
-                  }`}
-                  autoComplete="off"
-                  disabled={verifying}
-                />
-              ))}
-            </div>
+            <PinDigits
+              ref={digits}
+              onComplete={checkPin}
+              disabled={verifying}
+              invalid={error === "wrong"}
+              idPrefix="settings-pin"
+            />
 
             {error && (
               <motion.p

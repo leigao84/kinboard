@@ -104,7 +104,7 @@ test("a refusal for want of the PIN brings the PIN screen back", async ({ page }
   const { card, calls } = await open(page, { token: 1, locked: true });
   await card.getByRole("button", { name: "Show link" }).click();
   await expect(card).toBeHidden();
-  await expect(page.locator('input[inputmode="numeric"]').first()).toBeVisible();
+  await expect(page.locator('input[data-pin-digit]').first()).toBeVisible();
   expect(calls).toEqual(["show"]);
 });
 
@@ -126,7 +126,7 @@ for (const stillUnlocked of [false, true]) {
       checks++;
       return r.fulfill({ json: { valid: true } });
     });
-    const cells = page.locator('input[type="password"][inputmode="numeric"]');
+    const cells = page.locator('input[data-pin-digit]');
     const enterPin = async () => {
       await expect(cells).toHaveCount(4, { timeout: 60_000 });
       for (const i of [0, 1, 2, 3]) await cells.nth(i).fill("1");

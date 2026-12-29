@@ -145,13 +145,15 @@ You'll land on `/join` with a "Welcome — let's set things up" card because the
 
 A short setup follows. Every step can be skipped, and everything in it is in Settings later:
 
-1. **Set up this install** (only for the first family on a new install): the address Tiedenwerk puts in links it hands out, such as the calendar feed, proposed from the address you opened it at, and where your data lives. `SITE_URL` in `.env` still wins when it is set.
-2. **Notifications** (the same): push works already; optionally an email address that push services may write to. `VAPID_SUBJECT` in `.env` still wins when it is set.
-3. **Language, time zone and where you live** (for holidays).
-4. **Your family members**, **a calendar** (with the Google Calendar client's fields when the server has none), **Home Assistant** and **the weather** (with the OpenWeatherMap key's field when the server has none).
-5. **A settings PIN**, so a wall screen's Settings stay shut until a grown-up enters it.
+1. **Set up this install** (only for the first family on a new install): the address Tiedenwerk puts in links it hands out, such as the calendar feed, proposed from the address you opened it at; optionally an email address that push services may write to; and where your data lives. `SITE_URL` and `VAPID_SUBJECT` in `.env` still win when they are set.
+2. **Language, time zone and where you live** (for holidays).
+3. **Your family members**, **a calendar** (with the Google Calendar client's fields when the server has none), **Home Assistant** and **the weather** (with the OpenWeatherMap key's field when the server has none).
+4. **Notifications** for the device you are holding: a switch, the browser's question, and a test. Nothing is on unless you tap the switch, and every phone turns them on for itself. On a plain `http://` address the step says what is missing.
+5. **A settings PIN**, so a wall screen's Settings stay shut until a grown-up enters it. Tap it on the number pad or type it.
 
-The first two are under **Settings → This install** afterwards, visible only to the family that runs the install (`INSTANCE_ADMIN_FAMILY_ID`, or the first and only family). An install that already had a family before this setup existed never shows them.
+The last page lists what is set and what is still open; *Set up now* beside an open step takes you there and back. Under it is a QR code for the next phone or tablet, and each device appears below the code as soon as it has joined. What you left open stays listed on Home until it is done or you hide the list.
+
+The first step's settings are under **Settings → This install** afterwards, visible only to the family that runs the install (`INSTANCE_ADMIN_FAMILY_ID`, or the first and only family). An install that already had a family before this setup existed never shows that step.
 
 Other devices in the house open `http://<this machine's address>:3001`. Plain HTTP is fine for nearly everything; push notifications, the barcode scanner's live camera and installing the app need an `https://` address, and [HTTPS](HTTPS) shows the ways to get one, shortest first.
 

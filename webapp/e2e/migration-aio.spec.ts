@@ -194,7 +194,8 @@ async function walkWizard(page: Page) {
       const name = page.locator('input[placeholder="Name"]').first();
       if (await name.isVisible().catch(() => false)) await name.fill("Alex");
     }
-    if (path === "/setup/push") {
+    // The contact push services are given: on the install's step, on "push" in the release it moves from.
+    if (path === "/setup/install" || path === "/setup/push") {
       const contact = page.locator("#instance-push-contact");
       if (await contact.isVisible().catch(() => false)) await contact.fill("claude-mig@example.org");
     }

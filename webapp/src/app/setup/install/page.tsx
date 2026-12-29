@@ -8,15 +8,16 @@ import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { WizardProgress } from "@/components/setup/wizard-progress";
 import { WizardStepFooter } from "@/components/setup/wizard-step-footer";
-import { DataLocationNote, SiteAddressField } from "@/components/setup/instance-fields";
-import { useInstanceSetup, useSaveInstanceSetup } from "@/hooks/use-instance-setup";
-import { normaliseSiteUrl } from "@/lib/first-run";
+import { DataLocationNote, PushContactField, SiteAddressField } from "@/components/setup/instance-fields";
+import { useFinishInstanceSteps, useInstanceSetup, useSaveInstanceSetup, type InstanceSetupValues } from "@/hooks/use-instance-setup";
+import { normaliseSiteUrl, normaliseVapidSubject, subjectForDisplay } from "@/lib/first-run";
 import { usePageTitle } from "@/hooks/use-page-title";
 
 /**
- * The install's address (RFC-024 §8, step 1), and where its data lives.
- * Only the install's operator gets here; anyone else is sent on to the
- * family's steps.
+ * What belongs to the install (RFC-024 §8, step 1): its address, the contact
+ * push services are given, and where its data lives. Leaving the step, by
+ * Continue or Skip, closes it for good. Only the install's operator gets
+ * here; anyone else is sent on to the family's steps.
  */
 export default function SetupInstallPage() {
   const t = useTranslations("setup.install");
@@ -25,7 +26,9 @@ export default function SetupInstallPage() {
   const { data: instance, isLoading } = useInstanceSetup();
   const save = useSaveInstanceSetup();
   const [address, setAddress] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
+  const finish = useFinishInstanceSteps();
+  const [contact, setContact] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState<{ address?: boolean; contact?: boolean }>({});
 
   useEffect(() => {
     if (!isLoading && instance && !instance.operator) router.replace("/setup");
@@ -37,16 +40,28 @@ export default function SetupInstallPage() {
   const value = address ?? suggested;
   const fromEnvironment = instance?.siteUrl?.source === "environment";
 
+  const storedContact = instance?.pushContact?.source === "install" ? instance.pushContact.value : null;
+  const contactValue = contact ?? storedContact ?? "";
+  const contactFromEnvironment = instance?.pushContact?.source === "environment";
+
   const handleNext = async () => {
-    if (fromEnvironment) return;
-    const normalised = normaliseSiteUrl(value);
-    if (!normalised) {
-      setInvalid(true);
-      throw new Error("invalid address");
+    const origin = fromEnvironment ? null : normaliseSiteUrl(value);
+    // Emptied: back to the default contact.
+    const subject = contactValue.trim() === "" ? null : normaliseVapidSubject(contactValue);
+    const wrong = {
+      address: !fromEnvironment && !origin,
+      contact: !contactFromEnvironment && contactValue.trim() !== "" && !subject,
+    };
+    if (wrong.address || wrong.contact) {
+      setInvalid(wrong);
+      throw new Error("invalid address or contact");
     }
-    if (normalised === stored) return;
+    const changes: InstanceSetupValues = {};
+    if (origin && origin !== stored) changes.site_url = origin;
+    if (!contactFromEnvironment && (subject ? subjectForDisplay(subject) : null) !== storedContact) changes.vapid_subject = subject;
+    if (Object.keys(changes).length === 0) return;
     try {
-      await save.mutateAsync({ site_url: normalised });
+      await save.mutateAsync(changes);
     } catch (err) {
       console.error("setup/install: save failed:", err);
       toast.error(t("saveError"));
@@ -66,7 +81,7 @@ export default function SetupInstallPage() {
     <>
       <WizardProgress current="install" />
       <Card>
-        <CardContent className="p-6 md:p-8 space-y-6">
+        <CardContent className="space-y-6 p-4 sm:p-6 md:p-8">
           <div>
             <h1 className="text-2xl font-display tracking-tight mb-2">{t("title")}</h1>
             <p className="text-muted-foreground text-sm">{t("description")}</p>
@@ -75,17 +90,33 @@ export default function SetupInstallPage() {
             value={value}
             onChange={(v) => {
               setAddress(v);
-              setInvalid(false);
+              setInvalid((was) => ({ ...was, address: false }));
             }}
             source={instance.siteUrl?.source}
             inForce={instance.siteUrl?.value}
-            invalid={invalid}
+            invalid={invalid.address}
+            disabled={save.isPending}
+          />
+          <PushContactField
+            value={contactValue}
+            onChange={(v) => {
+              setContact(v);
+              setInvalid((was) => ({ ...was, contact: false }));
+            }}
+            source={instance.pushContact?.source}
+            inForce={instance.pushContact?.value}
+            invalid={invalid.contact}
             disabled={save.isPending}
           />
           <DataLocationNote aio={instance.aio} />
         </CardContent>
       </Card>
-      <WizardStepFooter step="install" onNextClick={handleNext} disabled={save.isPending} />
+      <WizardStepFooter
+        step="install"
+        onNextClick={handleNext}
+        onLeave={() => finish.mutateAsync()}
+        disabled={save.isPending || finish.isPending}
+      />
     </>
   );
 }

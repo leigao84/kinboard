@@ -102,6 +102,15 @@ test("cancelled at Google: back in the wizard too", async () => {
   expect(await backTo({ error: "access_denied", state })).toBe("/setup/calendar?error=access_denied");
 });
 
+test("started on the step opened from the setup's last page: back on the step, which still knows the way there", async () => {
+  const state = await stateFor("&from=setup-done");
+  expect(await backTo({ code: "c", state })).toBe("/setup/calendar?from=done&success=true");
+  expect(await backTo({ error: "access_denied", state })).toBe("/setup/calendar?from=done&error=access_denied");
+  pinSet = true;
+  const start = await authRoute(get(`/api/google/auth?family_id=${STUB_FAMILY_ID}&from=setup-done`));
+  expect(start.headers.get("location")).toBe("http://localhost:3000/setup/calendar?from=done&error=pin_required");
+});
+
 test("a PIN not entered on this device: refused before and after Google, back where it started", async () => {
   const state = await stateFor("&from=setup");
   pinSet = true;

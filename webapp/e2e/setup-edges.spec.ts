@@ -218,9 +218,9 @@ test.describe("on screen", () => {
   test("the last page lists what was skipped, with the way there", async () => {
     state = { ...state, setup_completed: true, checklist_open: true };
     await show(page(require("../src/app/setup/done/page")));
-    const links = [...byId("setup-skipped")!.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(links).toEqual(["/setup/calendar", "/setup/weather", "/setup/homeassistant"]);
-    expect(text()).toContain(en.setup.done.skippedHint);
+    const links = [...byId("setup-summary")!.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(links).toEqual(["/setup/calendar?from=done", "/setup/homeassistant?from=done", "/setup/weather?from=done"]);
+    expect(text()).toContain(en.setup.done.openHint);
   });
 
   test("no location: the card asks for one, and nobody is shown Hamburg", async () => {

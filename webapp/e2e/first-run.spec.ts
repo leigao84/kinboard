@@ -12,6 +12,7 @@ import {
   installStepsListed,
   normaliseSiteUrl,
   normaliseVapidSubject,
+  pushStepTooEarly,
   resolveInstanceValue,
   stepNeighbours,
   subjectForDisplay,
@@ -36,6 +37,7 @@ const NOTHING = {
   has_calendar: false,
   has_home_assistant: false,
   has_weather_location: false,
+  has_push: false,
   has_pin: false,
 };
 const EVERYTHING = {
@@ -44,6 +46,7 @@ const EVERYTHING = {
   has_calendar: true,
   has_home_assistant: true,
   has_weather_location: true,
+  has_push: true,
   has_pin: true,
 };
 
@@ -78,8 +81,8 @@ test.describe("who sees the install's steps", () => {
 });
 
 test.describe("the order of the steps", () => {
-  test("the install's two steps, then the family's, the PIN last before done", () => {
-    expect(wizardSteps(true)).toEqual(["install", "push", "region", "people", "calendar", "homeassistant", "weather", "pin", "done"]);
+  test("the install's step, then the family's, notifications and the PIN last before done", () => {
+    expect(wizardSteps(true)).toEqual(["install", "region", "people", "calendar", "homeassistant", "weather", "push", "pin", "done"]);
     expect(wizardSteps(false)).toEqual([...FAMILY_STEPS]);
     expect(wizardSteps(false)).not.toContain(INSTALL_STEPS[0]);
     // Once the PIN is set, every save in an earlier step would ask for it.
@@ -89,16 +92,16 @@ test.describe("the order of the steps", () => {
 
   test("Back and Continue follow the list", () => {
     const op = wizardSteps(true);
-    expect(stepNeighbours(op, "install")).toEqual({ back: undefined, next: "/setup/push" });
-    expect(stepNeighbours(op, "push")).toEqual({ back: "/setup/install", next: "/setup/region" });
-    expect(stepNeighbours(op, "region")).toEqual({ back: "/setup/push", next: "/setup/people" });
+    expect(stepNeighbours(op, "install")).toEqual({ back: undefined, next: "/setup/region" });
+    expect(stepNeighbours(op, "region")).toEqual({ back: "/setup/install", next: "/setup/people" });
     const fam = wizardSteps(false);
     expect(stepNeighbours(fam, "region")).toEqual({ back: undefined, next: "/setup/people" });
-    expect(stepNeighbours(fam, "weather")).toEqual({ back: "/setup/homeassistant", next: "/setup/pin" });
-    expect(stepNeighbours(fam, "pin")).toEqual({ back: "/setup/weather", next: "/setup/done" });
+    expect(stepNeighbours(fam, "weather")).toEqual({ back: "/setup/homeassistant", next: "/setup/push" });
+    expect(stepNeighbours(fam, "push")).toEqual({ back: "/setup/weather", next: "/setup/pin" });
+    expect(stepNeighbours(fam, "pin")).toEqual({ back: "/setup/push", next: "/setup/done" });
     expect(stepNeighbours(fam, "done").next).toBe("/setup/done");
     // An install step opened by a family that does not list it goes on to the family's first step.
-    expect(stepNeighbours(fam, "push")).toEqual({ next: "/setup/region" });
+    expect(stepNeighbours(fam, "install")).toEqual({ next: "/setup/region" });
   });
 
   test("/setup sends the operator to the install's steps first, everyone else to the first family step not done", () => {
@@ -108,10 +111,19 @@ test.describe("the order of the steps", () => {
     expect(firstIncompleteStep({ ...EVERYTHING, has_people: false }, false)).toBe("people");
     expect(firstIncompleteStep({ ...EVERYTHING, has_pin: false }, false)).toBe("pin");
     expect(firstIncompleteStep(EVERYTHING, false)).toBe("done");
-    // An older server says nothing about the PIN: not sent to set one.
-    const { has_pin: _omitted, ...older } = EVERYTHING;
-    void _omitted;
-    expect(firstIncompleteStep(older, false)).toBe("done");
+    expect(firstIncompleteStep({ ...EVERYTHING, has_push: false, has_pin: false }, false)).toBe("push");
+    // Not known (the read failed): not sent to set what may be set.
+    expect(firstIncompleteStep({ ...EVERYTHING, has_push: undefined, has_pin: undefined }, false)).toBe("done");
+  });
+
+  test("notifications open as the old second step during an update: back to the start; reached in turn, or by anyone else: it stays", () => {
+    const due = { operator: true, firstRunDone: false };
+    expect(pushStepTooEarly(NOTHING, due)).toBe(true);
+    expect(pushStepTooEarly({ ...NOTHING, has_holiday_region: true }, due)).toBe(false);
+    expect(pushStepTooEarly({ ...NOTHING, has_people: true }, due)).toBe(false);
+    expect(pushStepTooEarly(NOTHING, { operator: true, firstRunDone: true })).toBe(false);
+    expect(pushStepTooEarly(NOTHING, { operator: false })).toBe(false);
+    expect(pushStepTooEarly(undefined, due), "still loading").toBe(false);
   });
 });
 
@@ -265,10 +277,8 @@ test.describe("existing installs", () => {
     expect(read("src/app/setup/page.tsx")).toContain("stepHref(firstIncompleteStep(state, installStepsDue(instance)))");
   });
 
-  test("the install's steps send anyone but the operator on", () => {
-    for (const step of ["install", "push"]) {
-      expect(read(`src/app/setup/${step}/page.tsx`)).toContain('if (!isLoading && instance && !instance.operator) router.replace("/setup");');
-    }
+  test("the install's step sends anyone but the operator on", () => {
+    expect(read("src/app/setup/install/page.tsx")).toContain('if (!isLoading && instance && !instance.operator) router.replace("/setup");');
   });
 });
 
@@ -308,19 +318,10 @@ test.describe("what an all-in-one install and a plain http address are told (the
     }
   });
 
-  test("push: 'works already' only in a secure context; on plain http it needs https and links the guide", () => {
-    const page = read("src/app/setup/push/page.tsx");
-    expect(page).toContain("useBrowserValue(() => !window.isSecureContext, false)");
-    expect(page).toMatch(/instance\.pushReady && insecure \? \(\s*<p[^>]*data-testid="push-needs-https"/);
-    expect(page).toContain('<HttpsGuideLink testId="push-https-guide" />');
-    // The scanner's hint uses the same link, so both say "How to get HTTPS" and point at the same page.
+  test("the scanner and the notifications step link the same HTTPS guide", () => {
+    expect(read("src/app/setup/push/page.tsx")).toContain('<HttpsGuideLink testId="push-https-guide" />');
     expect(read("src/components/shopping/barcode-scanner-dialog.tsx")).toContain('<HttpsGuideLink testId="barcode-https-guide" />');
     expect(read("src/components/https-guide-link.tsx")).toContain("href={HTTPS_GUIDE_URL}");
-    for (const l of ["en", "de", "fr", "zh"]) {
-      const m = JSON.parse(raw(`messages/${l}.json`));
-      expect(m.setup.push.needsHttps, l).toMatch(/https/);
-      expect(m.common.httpsGuide, l).toBeTruthy();
-    }
   });
 });
 

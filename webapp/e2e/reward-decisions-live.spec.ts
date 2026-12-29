@@ -337,7 +337,7 @@ test("the screen shows who asked, the child, the reward, the points and the deci
   expect(new URL(page.url()).pathname).toBe("/calendar");
   await page.screenshot({ path: test.info().outputPath("reward-decision-overlay.png") });
 
-  await card.locator(`#assistant-action-pin-${asked.request_id}`).fill(PIN);
+  await card.locator(`#assistant-action-pin-${asked.request_id}-0`).fill(PIN);
   const allow = [en, de, fr].map((m) => m.assistantActions.allow).join("|");
   await card.getByRole("button", { name: new RegExp(`^(${allow})$`) }).click();
   await expect.poll(() => redemption(id), { timeout: 60_000 }).toBe("approved");

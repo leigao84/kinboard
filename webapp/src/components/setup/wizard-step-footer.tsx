@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
-import type { WizardStep } from "@/lib/first-run";
+import { cameFromDone, stepHref, type WizardStep } from "@/lib/first-run";
 import { useWizardNav } from "@/components/setup/use-wizard-nav";
 
 interface Props {
@@ -40,7 +40,7 @@ export function WizardStepFooter({
       // Never a reason to keep someone on a skippable step.
       console.error(`setup/${step}: leaving failed:`, err);
     }
-    router.push(nextHref);
+    router.push(cameFromDone() ? stepHref("done") : nextHref);
   };
 
   const goNext = async () => {
@@ -54,18 +54,20 @@ export function WizardStepFooter({
     await leave();
   };
 
-  // The footer wraps rather than overflowing: all three buttons are
-  // whitespace-nowrap and cannot shrink, so on a 390px phone Back + Skip +
-  // Continue need more width than the step has, and `justify-between` pins the
-  // left group while pushing the right one off screen. Only the steps passing
-  // `backHref` carry all three, which is why exactly those scrolled sideways.
-  // German and French need noticeably more width than English, so this has to
-  // hold for the longest translation rather than the shortest.
+  // The three buttons share one row on a phone, with less room around them and
+  // a short word for Skip; where they still don't fit (320px, a long language)
+  // the row wraps instead of running off the screen.
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 mt-8">
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-y-2 sm:mt-8 sm:gap-2">
       <div className="flex max-w-full flex-wrap items-center gap-2">
         {backHref ? (
-          <Button className="min-h-11" variant="ghost" size="sm" onClick={() => router.push(backHref)} data-testid="wizard-back">
+          <Button
+            className="min-h-12 max-sm:px-2"
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push(cameFromDone() ? stepHref("done") : backHref)}
+            data-testid="wizard-back"
+          >
             <ArrowLeft className="size-4" />
             {t("back")}
           </Button>
@@ -73,21 +75,22 @@ export function WizardStepFooter({
           <span />
         )}
       </div>
-      <div className="flex max-w-full flex-wrap items-center gap-2">
+      <div className="ml-auto flex max-w-full items-center gap-2">
         {showSkip && (
           <Button
-            className="min-h-11"
+            className="min-h-12 max-sm:px-2"
             variant="ghost"
             size="sm"
             onClick={leave}
             disabled={disabled}
             data-testid="wizard-skip"
           >
-            <X className="size-4" />
-            {t("skipStep")}
+            <X className="size-4 max-sm:hidden" />
+            <span className="sm:hidden">{t("skipStepShort")}</span>
+            <span className="max-sm:hidden">{t("skipStep")}</span>
           </Button>
         )}
-        <Button className="h-auto min-h-11 max-w-full whitespace-normal" onClick={goNext} disabled={disabled} data-testid="wizard-continue">
+        <Button className="h-auto min-h-12 max-w-full whitespace-normal" onClick={goNext} disabled={disabled} data-testid="wizard-continue">
           {nextLabel ?? t("continue")}
           <ArrowRight className="size-4" />
         </Button>

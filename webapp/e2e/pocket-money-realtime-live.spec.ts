@@ -280,7 +280,7 @@ test("a withdrawal allowed on the wall shows on the phone within seconds, withou
     // A parent allows it on the wall with the PIN.
     const card = wall.getByTestId("assistant-action-overlay").locator(`[data-assistant-action="${requestId}"]`);
     await expect(card).toBeVisible({ timeout: 90_000 });
-    await card.locator(`#assistant-action-pin-${requestId}`).fill(PIN);
+    await card.locator(`#assistant-action-pin-${requestId}-0`).fill(PIN);
     const allow = [en, de, fr].map((m) => m.assistantActions.allow).join("|");
     await card.getByRole("button", { name: new RegExp(`^(${allow})$`) }).click();
     const outcome = () => `${balance()} ${psql(`SELECT concat_ws(' ', status, result::text) FROM assistant_action_requests WHERE id = '${requestId}'`)}`;

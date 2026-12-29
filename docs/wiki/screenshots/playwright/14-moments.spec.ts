@@ -321,13 +321,13 @@ async function connect(browser: Browser, clientName: string, scopes: string) {
   await page.route(`${new URL(REDIRECT).origin}/**`, (r) => { code = new URL(r.request().url()).searchParams.get("code") ?? ""; return r.fulfill({ body: "ok" }); });
   await gotoRetry(page, `/api/oauth/authorize?${q}`);
   await page.waitForURL(/\/oauth\/consent\//, { timeout: 60_000 });
-  const newPin = page.locator("#consent-new-pin");
-  await page.locator("#consent-new-pin, #consent-pin").first().waitFor({ timeout: 60_000 });
+  const newPin = page.locator("#consent-new-pin-0");
+  await page.locator("#consent-new-pin-0, #consent-pin-0").first().waitFor({ timeout: 60_000 });
   if (await newPin.isVisible()) {
     await newPin.fill(PIN);
-    await page.locator("#consent-confirm-pin").fill(PIN);
+    await page.locator("#consent-confirm-pin-0").fill(PIN);
   } else {
-    await page.locator("#consent-pin").fill(PIN);
+    await page.locator("#consent-pin-0").fill(PIN);
   }
   await page.getByRole("button", { name: /^(allow|approve|connect|erlauben|verbinden)/i }).last().click();
   await expect.poll(() => code, { timeout: 30_000 }).not.toBe("");

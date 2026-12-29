@@ -90,7 +90,7 @@ async function open(page: Page, path: string, device: string) {
 
 /** The PIN digits: in the decision's dialog, or on Settings' own PIN screen (`inDialog` false). */
 async function typePin(page: Page, pin: string, inDialog = true) {
-  const digits = (inDialog ? page.getByRole("dialog") : page).locator('input[inputmode="numeric"]');
+  const digits = (inDialog ? page.getByRole("dialog") : page).locator('input[data-pin-digit]');
   await expect(digits.first()).toBeVisible({ timeout: 15_000 });
   for (let i = 0; i < pin.length; i++) await digits.nth(i).fill(pin[i]);
 }

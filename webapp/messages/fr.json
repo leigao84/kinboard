@@ -91,7 +91,10 @@
       "statusUnavailableTitle": "Paramètres indisponibles",
       "statusUnavailableBody": "Tiedenwerk n’a pas pu vérifier si un code PIN est défini. Les paramètres restent donc verrouillés. Vérifiez la connexion et réessayez.",
       "pinRequiredAgain": "Saisissez à nouveau le code PIN des paramètres pour effectuer cette modification.",
-      "retryDescription": "Cette modification demande le code PIN des paramètres. Saisissez-le et la modification est effectuée."
+      "retryDescription": "Cette modification demande le code PIN des paramètres. Saisissez-le et la modification est effectuée.",
+      "entered": "Chiffres saisis : {count} sur 4",
+      "padAria": "Pavé numérique",
+      "erase": "Effacer le dernier chiffre"
     },
     "shortcuts": {
       "title": "Raccourcis clavier",
@@ -6299,7 +6302,8 @@
       "finish": "Terminer",
       "item_pin": "Protéger les paramètres par un code PIN",
       "hide": "Masquer cette liste",
-      "hideFailed": "La liste n’a pas pu être masquée. Réessayez."
+      "hideFailed": "La liste n’a pas pu être masquée. Réessayez.",
+      "item_push": "Activer les notifications"
     },
     "region": {
       "title": "Où habitez-vous ?",
@@ -6386,12 +6390,30 @@
       "connectHint": "Ouvrez la même adresse Tiedenwerk sur un téléphone ou une tablette et rejoignez la famille avec le code disponible dans les paramètres.",
       "connectHintCode": "Scannez ce QR code avec un téléphone ou une tablette. Ou ouvrez-y la même adresse Tiedenwerk, choisissez de rejoindre avec un code et saisissez le code ci-dessous. Vous retrouverez les deux dans les paramètres.",
       "connectAction": "Voir le code familial",
-      "skippedTitle": "Encore à faire",
-      "skippedHint": "Cette liste reste sur l’accueil jusqu’à ce que tout soit fait ou que vous la masquiez."
+      "summaryTitle": "Votre installation",
+      "step_region": "Lieu de vie",
+      "step_people": "Famille",
+      "step_calendar": "Agendas",
+      "step_homeassistant": "Home Assistant",
+      "step_weather": "Météo",
+      "step_push": "Notifications",
+      "step_pin": "Code PIN",
+      "isDone": "Fait",
+      "catchUp": "Compléter",
+      "calendars": "{count, plural, one {# connecté} other {# connectés}}",
+      "connected": "Connecté",
+      "coordinates": "Coordonnées définies",
+      "on": "Activées",
+      "onElsewhere": "Activées sur un autre appareil",
+      "pinSet": "Défini",
+      "openHint": "Ce qui reste ouvert s'affiche sur l'accueil jusqu'à ce que ce soit fait ou que vous le masquiez.",
+      "thisDevice": "{name} (cet appareil)",
+      "justJoined": "{name}, à l'instant",
+      "moreDevices": "{count, plural, one {et # autre} other {et # autres}}"
     },
     "install": {
       "title": "Configurer cette installation",
-      "description": "Deux choses qui appartiennent à ce serveur Tiedenwerk plutôt qu'à votre famille. Vous les voyez parce que vous avez créé sa première famille. Tout peut être passé ; tout se retrouve plus tard dans les paramètres.",
+      "description": "Trois choses qui appartiennent à ce serveur Tiedenwerk plutôt qu'à votre famille. Vous les voyez parce que vous avez créé sa première famille. Tout peut être passé ; tout se retrouve plus tard dans les paramètres.",
       "addressLabel": "Adresse",
       "addressBody": "Tiedenwerk met cette adresse dans les liens qu'il donne, comme le lien d'abonnement au calendrier. C'est l'adresse à laquelle cette page a été ouverte. Changez-la si les autres appareils joignent Tiedenwerk sous un autre nom.",
       "addressPlaceholder": "http://192.168.1.20:3000",
@@ -6400,34 +6422,50 @@
       "dataTitle": "Où sont vos données",
       "dataBody": "Tout reste sur ce serveur. Calendriers, listes, personnes et réglages sont dans sa base de données ; photos et autres fichiers envoyés sont à côté. Leur emplacement dépend de l'installation de Tiedenwerk : avec <code>compose.yml</code>, dans ses trois volumes Docker ou les dossiers que vous avez indiqués pour eux (<code>TIEDENWERK_DB_DIR</code> et les autres) ; avec git et <code>setup.sh</code>, dans le dossier de données (<code>DATA_DIR</code>, <code>./data</code> sauf si vous en avez choisi un autre) ; en un seul conteneur, dans son dossier <code>/data</code>. Sauvegardez-le, ou téléchargez une copie à tout moment dans Paramètres → Données & sécurité.",
       "dataBodyAio": "Tout reste sur ce serveur. Calendriers, listes, personnes et réglages sont dans sa base de données ; photos et autres fichiers envoyés sont à côté. Les deux se trouvent dans le dossier que vous avez associé à <code>/data</code> (par exemple <code>/mnt/user/appdata/tiedenwerk-aio</code> sur Unraid). Sauvegardez ce dossier, ou téléchargez une copie à tout moment dans Paramètres → Données & sécurité.",
-      "saveError": "Impossible d'enregistrer l'adresse. Réessayez."
+      "saveError": "Impossible d'enregistrer. Réessayez."
     },
     "push": {
       "title": "Notifications",
-      "ready": "Les notifications push vers les téléphones et navigateurs fonctionnent déjà : cette installation a créé ses propres clés.",
-      "needsHttps": "Les notifications push nécessitent une adresse https. Sur cette adresse http simple, le navigateur ne s'y abonne pas ; tout le reste fonctionne ici.",
-      "notReady": "Le push n'est pas encore disponible : ce serveur n'a pas de clés push. Tout le reste fonctionne sans.",
+      "needsHttps": "Sur cette simple adresse http, le navigateur n'active pas les notifications. Tout le reste fonctionne ici.",
+      "notReady": "Ce serveur n'a pas de clés push. Tout le reste fonctionne sans elles.",
       "contactLabel": "Contact pour les services push (facultatif)",
       "contactBody": "Les services push comme ceux de Google, d'Apple et de Mozilla peuvent écrire à cette adresse si les notifications de ce serveur posent problème. Sans adresse, ils reçoivent admin@example.com.",
       "contactPlaceholder": "vous@example.com",
       "contactFromEnvironment": "Défini sur le serveur (VAPID_SUBJECT) : {value}. Ce réglage l'emporte ; changez-le là-bas.",
       "contactInvalid": "Saisissez une adresse e-mail ou une adresse https://.",
-      "deviceHint": "Chaque téléphone ou tablette active les notifications pour lui-même, dans Paramètres → Notifications.",
-      "saveError": "Impossible d'enregistrer le contact. Réessayez."
+      "deviceHint": "Le choix et les heures calmes se trouvent dans Paramètres → Notifications. Chaque téléphone les active pour lui-même.",
+      "description": "Cet appareil peut vous prévenir, même quand Tiedenwerk n'est pas ouvert.",
+      "thisDevice": "Sur cet appareil",
+      "on": "Activées",
+      "off": "Pas encore activées",
+      "needsHttpsTitle": "Il manque une adresse https",
+      "notReadyTitle": "Pas encore disponible",
+      "blocked": "Vous les avez refusées pour ce site. Autorisez-les dans les réglages du navigateur et rechargez la page ; vous pourrez alors les activer ici.",
+      "wallScreen": "Cet appareil est un écran mural et montre déjà tout. En général, il suffit d'activer les notifications sur les téléphones.",
+      "testFailed": "Le test n'est pas passé. Désactivez puis réactivez les notifications et réessayez.",
+      "whatTitle": "Ce que Tiedenwerk vous annonce",
+      "what_events": "Rendez-vous",
+      "when_events": "avant qu'ils commencent",
+      "what_tasks": "Tâches",
+      "when_tasks": "le matin, ce qui est prévu",
+      "what_shopping": "Courses",
+      "when_shopping": "quand quelque chose s'ajoute",
+      "what_birthdays": "Anniversaires",
+      "when_birthdays": "suffisamment tôt"
     },
     "pin": {
       "title": "Protéger les paramètres par un code PIN",
       "description": "N'importe qui dans la pièce peut toucher un écran mural. Avec un code à quatre chiffres, les paramètres, les clés et les intégrations restent fermés jusqu'à ce qu'un adulte le saisisse. Tout le reste reste ouvert.",
       "enter": "Choisissez quatre chiffres",
       "confirm": "Saisissez-les à nouveau",
-      "unconfirmed": "Saisissez le code encore une fois pour le définir. Pour continuer sans code, choisissez « Ignorer pour l'instant ».",
+      "unconfirmed": "Saisissez le code PIN encore une fois pour le définir. Ou passez cette étape pour continuer sans code.",
       "mismatch": "Ils ne correspondent pas. Choisissez à nouveau quatre chiffres.",
       "hint": "Chaque appareil le demande avant d'ouvrir les paramètres. Modifiez-le ou supprimez-le dans Paramètres → Données & sécurité.",
-      "digitLabel": "Chiffre {position} du code",
       "saved": "Code PIN défini",
       "already": "Cette famille a déjà un code PIN. Vous pouvez le modifier dans Paramètres → Données & sécurité.",
       "saveError": "Impossible de définir le code PIN. Réessayez."
-    }
+    },
+    "skipStepShort": "Passer"
   },
   "einkaufen": {
     "title": "Liste de courses",

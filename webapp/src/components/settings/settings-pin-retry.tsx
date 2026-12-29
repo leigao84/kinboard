@@ -12,7 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { PinDigits, type PinDigitsHandle } from "@/components/settings/pin-digits";
+import { PinDigits, pinDialog, pinDialogBody, type PinDigitsHandle } from "@/components/settings/pin-digits";
+import { cn } from "@/lib/utils";
 import { grantUnlock, UNLOCK_EVENT } from "@/lib/pin-session";
 import { PinLimitedError, pinWaitMinutes, readPinCheck, type PinCheck } from "@/lib/sign-in-failures";
 import { useFamilyStore } from "@/stores/family-store";
@@ -263,30 +264,26 @@ function SettingsPinDialog({
         if (!next) cancel();
       }}
     >
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>{t("title")}</DialogTitle>
-          <DialogDescription>{description ?? t("retryDescription")}</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col items-center gap-3 py-2">
-          <PinDigits
-            ref={digits}
-            onComplete={check}
-            disabled={checking}
-            idPrefix="settings-pin-retry"
-            digitLabel={(position) => t("digitAria", { position })}
-          />
-          <p className="min-h-5 text-sm text-destructive" role="status">
-            {checking ? (
-              <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />
-            ) : error === "rateLimited" ? (
-              t("pinRateLimited", { minutes: waitMinutes })
-            ) : error === "unavailable" ? (
-              t("pinUnavailable")
-            ) : error === "wrong" ? (
-              t("incorrect")
-            ) : null}
-          </p>
+      <DialogContent className={cn(pinDialog, "sm:max-w-sm")}>
+        <div className={pinDialogBody}>
+          <DialogHeader>
+            <DialogTitle>{t("title")}</DialogTitle>
+            <DialogDescription>{description ?? t("retryDescription")}</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center gap-3 pt-2">
+            <PinDigits ref={digits} onComplete={check} disabled={checking} idPrefix="settings-pin-retry" />
+            <p className="min-h-5 text-sm text-destructive" role="status">
+              {checking ? (
+                <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />
+              ) : error === "rateLimited" ? (
+                t("pinRateLimited", { minutes: waitMinutes })
+              ) : error === "unavailable" ? (
+                t("pinUnavailable")
+              ) : error === "wrong" ? (
+                t("incorrect")
+              ) : null}
+            </p>
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={cancel}>

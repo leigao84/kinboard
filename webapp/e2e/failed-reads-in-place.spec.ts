@@ -158,11 +158,11 @@ test("the last setup page never lists a step that was just done", async () => {
   };
   await show(page(require("../src/app/setup/done/page")));
   expect(completed).toBe(true);
-  const listed = () => all('[data-testid="setup-skipped"] a').map((a) => a.getAttribute("href"));
+  const listed = () => all('[data-testid="setup-summary"] a').map((a) => a.getAttribute("href"));
   expect(listed()).toEqual([]);
   release();
   await dom.wait(200);
-  expect(listed()).toEqual(["/setup/homeassistant"]);
+  expect(listed()).toEqual(["/setup/homeassistant?from=done"]);
 });
 
 test.describe("a parent's decision after too many wrong PINs keeps the PIN dialog open and names the minutes", () => {

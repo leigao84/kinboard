@@ -81,7 +81,7 @@ test.describe("the consent page", () => {
 
     await tick(page, "vehicles:read");
     await expect(box(page, "vehicles:read")).toBeChecked();
-    await page.locator("#consent-pin").fill("1234");
+    await page.locator("#consent-pin-0").fill("1234");
     await page.locator("main button").last().click();
     await expect.poll(() => hits.post).toBe(1);
     expect(hits.get).toBeGreaterThan(0);
@@ -101,7 +101,7 @@ test.describe("the consent page", () => {
     // requested scopes as ticked.
     await tick(page, "home:control");
     await expect(box(page, "home:control")).not.toBeChecked();
-    await page.locator("#consent-pin").fill("1234");
+    await page.locator("#consent-pin-0").fill("1234");
     await page.locator("main button").last().click();
     await expect.poll(() => hits.post).toBe(1);
     expect(hits.get).toBeGreaterThan(0);

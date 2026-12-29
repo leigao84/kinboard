@@ -38,7 +38,7 @@ test("pin_required on Delete family puts the PIN screen back up, without an erro
     // Said only when the page asks for the PIN screen itself (relockSettings):
     // the four boxes alone would also come from a refetched PIN status.
     await expect(page.getByText("Enter the settings PIN again to make this change.")).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('input[inputmode="numeric"]')).toHaveCount(4);
+    await expect(page.locator('input[data-pin-digit]')).toHaveCount(4);
     expect(refused).toBe(1);
     await expect(page.getByText("Could not delete the family")).toHaveCount(0);
     await expect(page.getByRole("alertdialog")).toHaveCount(0);

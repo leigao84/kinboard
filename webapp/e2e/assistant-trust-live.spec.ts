@@ -328,13 +328,13 @@ test("Settings: the switch asks for the PIN, shows the warning, refuses a wrong 
   await expect(dialog.locator("[data-trust-warning]")).toHaveText(en.settings.integrations.trustWarning);
   await page.screenshot({ path: test.info().outputPath("trust-dialog.png") });
 
-  await dialog.locator("#trust-pin").fill("0000");
+  await dialog.locator("#trust-pin-0").fill("0000");
   await dialog.getByRole("button", { name: en.settings.integrations.trustConfirm }).click();
   // A dev server compiles the route on first use.
   await expect(dialog.getByRole("alert")).toHaveText(en.settings.integrations.trustPinInvalid, { timeout: 60_000 });
   expect(trustedAt(c.id)).toBe("null");
 
-  await dialog.locator("#trust-pin").fill(PIN);
+  await dialog.locator("#trust-pin-0").fill(PIN);
   await dialog.getByRole("button", { name: en.settings.integrations.trustConfirm }).click();
   // A dev server can hold the request while it compiles another page.
   await expect(dialog).toHaveCount(0, { timeout: 60_000 });

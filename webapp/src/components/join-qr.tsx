@@ -7,15 +7,15 @@ import { useBrowserValue } from "@/hooks/use-browser-value";
 import { joinLink } from "@/lib/join-link";
 
 /** The QR code that opens the join page with the family code filled in (lib/join-link.ts). */
-export function JoinQr({ code }: { code: string }) {
+export function JoinQr({ code, hint }: { code: string; /** false: the text beside it says what the code is for. */ hint?: boolean }) {
   const t = useTranslations("join");
   const origin = useBrowserValue(() => window.location.origin, "");
   if (!origin) return null;
   const link = joinLink(origin, code);
-  return link ? <LinkQr link={link} /> : <p className="text-sm text-muted-foreground" data-testid="join-qr-unavailable">{t("qrLoopback")}</p>;
+  return link ? <LinkQr link={link} hint={hint} /> : <p className="text-sm text-muted-foreground" data-testid="join-qr-unavailable">{t("qrLoopback")}</p>;
 }
 
-export function LinkQr({ link }: { link: string }) {
+export function LinkQr({ link, hint = true }: { link: string; hint?: boolean }) {
   const t = useTranslations("join");
   const { path, size } = useMemo(() => {
     // Four modules of white around it, as the standard asks for.
@@ -35,7 +35,7 @@ export function LinkQr({ link }: { link: string }) {
       >
         <path d={path} fill="#000" />
       </svg>
-      <figcaption className="text-center text-sm text-muted-foreground">{t("qrHint")}</figcaption>
+      {hint && <figcaption className="text-center text-sm text-muted-foreground">{t("qrHint")}</figcaption>}
     </figure>
   );
 }

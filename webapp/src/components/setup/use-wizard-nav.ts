@@ -5,7 +5,7 @@ import { installStepsListed, stepNeighbours, wizardSteps, type WizardStep } from
 
 /**
  * The wizard's steps for this family and where Back and Continue lead from
- * `current`. The install's two steps (RFC-024 §8) are in the list only for
+ * `current`. The install's step (RFC-024 §8) is in the list only for
  * the install's operator during its own first run; until that is known, the
  * family's steps alone, which is what every other family sees.
  */

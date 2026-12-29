@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ShieldQuestion } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PinDigits, type PinDigitsHandle } from "@/components/settings/pin-digits";
 import {
   clientLabel, rewardChildLabel, rewardDecisionFrom, rewardTitleLabel, type ScreenRequest,
 } from "@/lib/home/action-requests";
@@ -127,6 +127,7 @@ export function AssistantActionCard({
   const t = useTranslations("assistantActions");
   const decide = useDecideAssistantAction();
   const [pin, setPin] = useState("");
+  const pinDigits = useRef<PinDigitsHandle>(null);
   const [error, setError] = useState<string | null>(null);
   const remaining = secondsLeft(request.expires_at, now);
   const approveEnabled = canApprove(pin, decide.isPending, remaining);
@@ -140,11 +141,11 @@ export function AssistantActionCard({
       decision === "approve" ? { id: request.id, decision, pin } : { id: request.id, decision },
       {
         onSuccess: (decided) => {
-          setPin("");
+          pinDigits.current?.clear();
           onDecided?.(decided, decision);
         },
         onError: (err) => {
-          setPin("");
+          pinDigits.current?.clear();
           const code = err instanceof DecisionError ? err.code : "network";
           const messageKey = decisionErrorKey(code, decision);
           setError(t(messageKey, { minutes: err instanceof DecisionError ? err.waitMinutes : 1 }));
@@ -160,43 +161,45 @@ export function AssistantActionCard({
       data-assistant-action={request.id}
       role="alertdialog"
       aria-labelledby={`${inputId}-title`}
-      className="space-y-4 border-amber-500/50 bg-background p-5 elev-lg"
+      className="space-y-4 border-amber-500/50 bg-background p-4 elev-lg sm:p-5"
     >
       <div className="flex items-start gap-4">
-        <span className="icon-badge">
+        <span className="icon-badge max-sm:hidden">
           <ShieldQuestion className="size-6" strokeWidth={1.75} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm text-muted-foreground">{t("title")}</p>
+          {/* The countdown shares this line only: beside the text it left a phone half the width, and the pad went under the buttons. */}
+          <div className="flex items-baseline justify-between gap-4 text-sm text-muted-foreground">
+            <p>{t("title")}</p>
+            <p className="shrink-0 tabular-nums" aria-live="off">
+              {t("expiresIn", { seconds: remaining })}
+            </p>
+          </div>
           <ActionHeadline request={request} id={`${inputId}-title`} className="font-display text-2xl leading-tight" />
           <p className="mt-1 text-sm text-muted-foreground">{t("hint")}</p>
           <RewardDecisionDetails request={request} />
         </div>
-        <p className="shrink-0 text-sm tabular-nums text-muted-foreground" aria-live="off">
-          {t("expiresIn", { seconds: remaining })}
-        </p>
       </div>
 
       <form
-        className="flex flex-wrap items-end gap-3"
+        className="flex flex-wrap items-end gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           submit("approve");
         }}
       >
-        <div className="min-w-[8rem]">
-          <Label htmlFor={inputId}>{t("pinLabel")}</Label>
-          <Input
-            id={inputId}
-            type="password"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={4}
-            value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+        <div className="w-full space-y-3 sm:w-[17.75rem] [@media(max-height:480px)_and_(min-width:640px)]:w-[22rem]">
+          <Label id={`${inputId}-label`} htmlFor={`${inputId}-0`}>{t("pinLabel")}</Label>
+          <PinDigits
+            ref={pinDigits}
+            idPrefix={inputId}
+            labelledBy={`${inputId}-label`}
+            onChange={setPin}
+            disabled={decide.isPending}
           />
         </div>
-        <div className="ml-auto flex gap-2">
+        {/* In sight on a low screen, where the pad makes the card scroll. */}
+        <div className="sticky bottom-0 ml-auto flex justify-end gap-2 bg-background py-1 max-sm:w-full">
           <Button type="button" variant="outline" className="min-h-[44px]" disabled={!denyEnabled} onClick={() => submit("deny")}>
             {t("deny")}
           </Button>
