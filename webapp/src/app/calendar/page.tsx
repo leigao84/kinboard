@@ -58,6 +58,7 @@ import { DayPanel } from "@/components/calendar/day-list";
 import { EventDetail } from "@/components/calendar/event-detail";
 import { CalendarSelect } from "@/components/calendar/calendar-select";
 import { EventFormFields } from "@/components/calendar/event-form-fields";
+import { useGridDrag, type GridDrag } from "@/components/calendar/grid-drag";
 import { WallAgenda } from "@/components/calendar/wall-agenda";
 import { ErrorState } from "@/components/error-state";
 import { LocationAutocomplete } from "@/components/location-autocomplete";
@@ -140,6 +141,7 @@ import { useWeekStart } from "@/hooks/use-week-start";
 
 import { TASK_UNASSIGNED_COLOR, eventCoversDay, toCalendarEvent as rowToCalendarEvent, type CalendarEvent } from "@/lib/calendar-event";
 import { formatDay } from "@/lib/format-day";
+import { whyItStays, withPending } from "@/lib/calendar-moves";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 /** Which occurrences of a repeating event a change or a delete is for. */
@@ -537,7 +539,17 @@ export default function CalendarPage() {
   const [scopeAsk, setScopeAsk] = useState<null | {
     kind: "edit" | "delete" | "repeat" | "stop";
     run: (scope: SeriesScope) => Promise<void>;
+    /** Closed without an answer: a moved event goes back. */
+    cancel?: () => void;
   }>(null);
+  const closeScopeAsk = () => {
+    setScopeAsk(null);
+    scopeAsk?.cancel?.();
+  };
+  // Moving events by hand (components/calendar/event-drag.tsx).
+  // The element itself: a kitchen screen that is turned draws the grid in a new one.
+  const [gridRoot, setGridRoot] = useState<HTMLDivElement | null>(null);
+  const dragging = useGridDrag();
   const runScope = async (scope: SeriesScope) => {
     const ask = scopeAsk;
     setScopeAsk(null);
@@ -612,6 +624,8 @@ export default function CalendarPage() {
     if (!eventsData) return [];
     return eventsData.map(toCalendarEvent);
   }, [eventsData, toCalendarEvent]);
+  // As the grid shows them: one that was just moved is at its new place while that is saved.
+  const placedEvents = useMemo(() => withPending(events, dragging.pending), [events, dragging.pending]);
 
   // Apply the person filter, then the search filter. null personIds = no
   // filter yet (show all). Person-less events are always visible.
@@ -631,8 +645,8 @@ export default function CalendarPage() {
   }, [selectedPersonIds, searchQuery]);
   // Birthdays have no person on them, so only the search narrows them.
   const visibleEvents = useMemo(
-    () => filterForView(birthdayEvents.length > 0 ? [...birthdayEvents, ...events] : events),
-    [events, birthdayEvents, filterForView],
+    () => filterForView(birthdayEvents.length > 0 ? [...birthdayEvents, ...placedEvents] : placedEvents),
+    [placedEvents, birthdayEvents, filterForView],
   );
   // Tasks go through the same person and search filters as events, then
   // become the grid's dots and, treated as events, the side panel's items.
@@ -1094,6 +1108,10 @@ export default function CalendarPage() {
     />
   );
 
+  const gridDrag: GridDrag | undefined = dragging.code
+    ? { Column: dragging.code.Column, hours: dragging.hours, canMove: (event) => whyItStays(event, calendars) === null }
+    : undefined;
+
   const grid = error ? (
     <Card className="p-4">
       <ErrorState
@@ -1103,7 +1121,8 @@ export default function CalendarPage() {
         onRetry={handleRetry}
       />
     </Card>
-  ) : isLoading ? (
+  ) : isLoading && !dragging.busy ? (
+    // Not with an event in hand: the week it is carried to fills in under it.
     <Card className="p-4">
       <CalendarSkeleton view={view} />
     </Card>
@@ -1119,6 +1138,7 @@ export default function CalendarPage() {
       schoolBreaks={schoolBreakEntries}
       taskMarkers={taskMarkers}
       wall={isWall}
+      drag={gridDrag}
     />
   ) : (
     <WeekView
@@ -1131,7 +1151,13 @@ export default function CalendarPage() {
       holidayMarkers={holidayMarkers}
       schoolBreaks={schoolBreakEntries}
       taskMarkers={taskMarkers}
+      drag={gridDrag}
     />
+  );
+  const gridBox = (
+    <div ref={setGridRoot} data-event-drag>
+      {grid}
+    </div>
   );
 
   // The event sheet's calendar and whether it is read-only.
@@ -1329,7 +1355,7 @@ export default function CalendarPage() {
           {isWall ? (
             /* The kitchen's portrait screen: the month, and the week ahead under it in large type. */
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-              {grid}
+              {gridBox}
               {view === "month" && !error && (
                 <WallAgenda
                   from={new Date(todayMs)}
@@ -1349,7 +1375,7 @@ export default function CalendarPage() {
                 transition={{ delay: 0.1 }}
                 className="min-w-0"
               >
-                {grid}
+                {gridBox}
               </motion.div>
 
               {/* The selected day: beside the grid from lg, under it below. As
@@ -1776,8 +1802,33 @@ export default function CalendarPage() {
             className="sm:hidden"
           />
 
+          {dragging.code && (
+            <dragging.code.Layer
+              root={gridRoot}
+              events={events}
+              rows={eventsData}
+              shown={visibleEvents}
+              calendars={calendars}
+              people={people ?? undefined}
+              familyTime={familyTime}
+              place={{ currentDate, selectedDate }}
+              onPlace={(place) => {
+                setCurrentDate(place.currentDate);
+                setSelectedDate(place.selectedDate);
+              }}
+              onTurn={(direction) => (direction > 0 ? goToNext() : goToPrevious())}
+              onOpen={openEventDetail}
+              askScope={setScopeAsk}
+              setHours={dragging.setHours}
+              setHeld={dragging.setHeld}
+              pending={dragging.pending}
+              showAt={dragging.showAt}
+              showSaved={dragging.showSaved}
+            />
+          )}
+
           {/* Which occurrences of a repeating event a change or a delete is for */}
-          <AlertDialog open={scopeAsk !== null} onOpenChange={(open) => !open && setScopeAsk(null)}>
+          <AlertDialog open={scopeAsk !== null} onOpenChange={(open) => !open && closeScopeAsk()}>
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>
@@ -1811,18 +1862,18 @@ export default function CalendarPage() {
                 </div>
               ) : (
               <div className="flex flex-col gap-2">
-                <Button variant={scopeAsk?.kind === "delete" ? "destructive" : "default"} onClick={() => void runScope("this")}>
+                <Button className="h-12" variant={scopeAsk?.kind === "delete" ? "destructive" : "default"} onClick={() => void runScope("this")}>
                   {t("scopeThis")}
                 </Button>
                 {scopeAsk?.kind === "delete" && (
-                  <Button variant="destructive" onClick={() => void runScope("following")}>
+                  <Button className="h-12" variant="destructive" onClick={() => void runScope("following")}>
                     {t("scopeFollowing")}
                   </Button>
                 )}
-                <Button variant={scopeAsk?.kind === "delete" ? "destructive" : "outline"} onClick={() => void runScope("all")}>
+                <Button className="h-12" variant={scopeAsk?.kind === "delete" ? "destructive" : "outline"} onClick={() => void runScope("all")}>
                   {t("scopeAll")}
                 </Button>
-                <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
+                <AlertDialogCancel className="min-h-12">{tCommon("cancel")}</AlertDialogCancel>
               </div>
               )}
             </AlertDialogContent>

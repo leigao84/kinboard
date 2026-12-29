@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
+import type { GridDrag } from "@/components/calendar/grid-drag";
 import { eventCoversDay, spansSeveralDays } from "@/lib/calendar-event";
 
 interface CalendarEvent {
@@ -49,6 +50,7 @@ interface CalendarEvent {
   location?: string;
   description?: string;
   person_id?: string;
+  calendar_id?: string;
   is_holiday?: boolean;
   is_waste_collection?: boolean;
 }
@@ -72,6 +74,8 @@ interface MonthViewProps {
    * kitchen, so the numbers, weekdays and chips are a size larger.
    */
   wall?: boolean;
+  /** On the calendar page, where events can be moved to another day by hand. */
+  drag?: GridDrag;
 }
 
 const MAX_EVENTS_PER_CELL = 3;
@@ -96,6 +100,7 @@ export function MonthView({
   taskMarkers,
   now: nowProp,
   wall = false,
+  drag,
 }: MonthViewProps) {
   const now = nowProp ?? new Date();
   const { formatTime } = useTimeFormat();
@@ -269,6 +274,7 @@ export function MonthView({
                   // the portrait wall had ~770px of unused height below the grid.
                   <motion.div
                     key={day.toISOString()}
+                    data-drop-day={dayKey}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ delay: (weekIndex * 7 + dayIndex) * 0.003 }}
@@ -405,6 +411,7 @@ export function MonthView({
                                 <div
                                   role="button"
                                   tabIndex={0}
+                                  {...(drag && { "data-event-id": event.id, "data-can-move": drag.canMove(event) || undefined })}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     onSelectEvent(event);

@@ -34,6 +34,23 @@ Tap a day → day-detail panel slides in showing all events + birthdays + holida
 
 Events happening at the same time split the day's width between them and sit side by side, widening again as soon as nothing is beside them. When a slot is split, the block shows just the title — hover (or tap) for the full time and location. The grid normally runs 6:00–22:00 and stretches automatically when the week contains anything earlier or later, so no event is ever hidden off-grid.
 
+## Moving an event by hand
+
+Hold an event and drag it to where it belongs, on every screen: the wall, a tablet, a phone, a computer.
+
+- **In the week** the event moves to another day and time in steps of 15 minutes. Its new time and day stand beside it, and its old place stays visible with a dashed outline. With a finger, hold the event for a moment until it lifts; a tap still opens it and a swipe still scrolls. With a mouse, drag at once.
+- **Longer or shorter.** With a finger, let go after the event has lifted without moving it: it gets a handle at the top and at the bottom. With a mouse, pull the lower edge. 15 minutes is the least.
+- **At the edge** the view scrolls, and then goes on to the next or the previous week. Held at the bottom or the top, it shows later or earlier hours. An event in the hours stays within its day: it can end at midnight, not after it.
+- **In the month**, and for the all-day row of the week, only the day changes. The times stay, and an event over several days keeps its length. A phone's month shows dots, so there you move events in the week.
+- **Undo** stands there for six seconds and puts the event back. After *all events* it brings back every occurrence as it was. When days you deleted or changed on their own make that impossible, the message says so and offers no Undo.
+- **A repeating event** asks whether you mean *this event* or *all events*, as editing does. *Cancel* puts it back. After *this event* and Undo, the occurrence is back at its old time but still counts as changed on its own: a later change of the time for all events leaves it where it is.
+- **Is that person busy?** When the same person already has something at that time, it says so. You can drop the event there all the same.
+- **What stays put:** events from calendars you can only read, holidays and birthdays. The calendar says why.
+
+The event is saved as soon as you drop it, and goes to Google or CalDAV like any other edit. If it was changed on another screen meanwhile, that change stands and the calendar tells you. If it cannot be saved, it goes back.
+
+**With the keyboard:** select an event with Tab. **Shift** and the arrow keys move it, **+** and **−** change its length in the week, **Enter** saves and **Esc** puts it back.
+
 ## Per-person colors
 
 Each event is color-coded by the person it's assigned to. This works the same for every provider — Google, CalDAV and `.ics` feeds all run through the same assignment, so a household with no Google account gets per-person colors exactly like one with. Assignment happens in three ways:

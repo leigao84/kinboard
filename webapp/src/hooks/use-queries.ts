@@ -1574,6 +1574,14 @@ export function useDeleteEventSeries() {
   });
 }
 
+/** The event is not at the time the change was made from: another screen, a sync or a delete came first. */
+export class EventChangedError extends Error {
+  constructor() {
+    super("the event was changed meanwhile");
+    this.name = "EventChangedError";
+  }
+}
+
 export function useUpdateEvent() {
   const db = createClient();
   const queryClient = useQueryClient();
@@ -1583,16 +1591,22 @@ export function useUpdateEvent() {
   const tGoogle = useTranslations("calendar.googleToast");
 
   return useMutation({
-    mutationFn: async ({ id, ...updates }: Partial<Event> & { id: string }) => {
-
-      const { data, error } = await db
-        .from("events")
-        .update(updates)
-        .eq("id", id)
-        .select()
-        .single();
+    mutationFn: async ({
+      id,
+      onlyIf,
+      ...updates
+    }: Partial<Event> & {
+      id: string;
+      /** Saved only while the event is still at these times, else EventChangedError (moving it by hand). */
+      onlyIf?: Pick<Event, "start_at" | "end_at">;
+    }) => {
+      const update = db.from("events").update(updates).eq("id", id);
+      const { data, error } = onlyIf
+        ? await update.eq("start_at", onlyIf.start_at).eq("end_at", onlyIf.end_at).select().maybeSingle()
+        : await update.select().single();
 
       if (error) throw error;
+      if (!data) throw new EventChangedError();
       const updatedEvent = data as Event;
 
       // CalDAV replaces the whole resource, so the server route re-reads

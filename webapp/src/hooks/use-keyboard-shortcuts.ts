@@ -104,6 +104,7 @@ export function useShortcutsHelp() {
     { keys: `${alt} + E`, description: t("navShopping") },
     { keys: `${alt} + B`, description: t("navBirthdays") },
     { keys: `${alt} + S`, description: t("navSettings") },
+    { keys: "Shift + ← ↑ ↓ →", description: t("moveEvent") },
     { keys: "Tab", description: t("nextElement") },
     { keys: "Shift + Tab", description: t("prevElement") },
     { keys: "Enter / Space", description: t("activate") },

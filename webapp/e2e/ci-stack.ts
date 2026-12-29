@@ -108,6 +108,8 @@ export const BLOCKING_CHROMIUM: readonly string[] = [
   // start: it brings its own family with fixed content, and a report nobody
   // has to read is how the unlabelled fields came back (#915).
   "a11y-pages.spec.ts",
+  // Moving events by hand, in both engines: each handles a held finger and a drag its own way.
+  "calendar-drag-ui.spec.ts",
 ];
 
 /** Empties the database it is given, so it has the dev server job's to itself, first. */
@@ -181,7 +183,7 @@ export const WEBKIT: readonly string[] = [
   "pwa-no-service-worker.spec.ts", "phone-top-and-fields.spec.ts", "nav-overview-ui.spec.ts", "home-automation-layout-wall.spec.ts",
   "vehicles-layout.spec.ts", "energy-layout.spec.ts", "ha-safety-banner-layout.spec.ts",
   "notification-overlaps.spec.ts", "page-edges-layout.spec.ts", "home-steady-ui.spec.ts",
-  "camera-mjpeg-end-ui.spec.ts",
+  "camera-mjpeg-end-ui.spec.ts", "calendar-drag-ui.spec.ts",
 ];
 
 /**

@@ -9,6 +9,8 @@ interface ShowUndoToastOptions {
   onUndo: () => Promise<void> | void;
   /** Shown via toast.error() if onUndo throws/rejects. */
   errorMessage: string;
+  /** A toast with the same id is replaced: an event moved twice has one undo, for the last move. */
+  id?: string;
 }
 
 /**
@@ -24,10 +26,12 @@ export function showUndoToast({
   undoLabel,
   onUndo,
   errorMessage,
+  id: toastId,
 }: ShowUndoToastOptions): void {
   let invoked = false;
 
   const id = toast(message, {
+    ...(toastId ? { id: toastId } : {}),
     duration: 6000,
     action: {
       label: undoLabel,

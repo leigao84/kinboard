@@ -21,6 +21,8 @@ export const DAY_STYLES = {
   monthYear: { month: "long", year: "numeric" },
   /** Fr., 25. Dez. · Fri, Dec 25 · ven. 25 déc. · 12月25日周五 */
   weekdayDayMonth: { weekday: "short", day: "numeric", month: "short" },
+  /** Fr., 25. Dezember · Fri, December 25 */
+  weekdayDayMonthLong: { weekday: "short", day: "numeric", month: "long" },
   /** Freitag, 25. Dez. · Friday, Dec 25 */
   longWeekdayDayMonth: { weekday: "long", day: "numeric", month: "short" },
   /** Freitag, 25. Dezember · Friday, December 25 */
