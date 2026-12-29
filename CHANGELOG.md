@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.52.0] - 2026-12-29
+
 ### Added
 
 - **Open an appointment from Home.** Tap a time or an all-day entry to see its calendar details. Both the built-in board and custom layouts keep today’s timed plans first. Wide screens now have buttons to reach menu items that would otherwise be off screen.
@@ -1725,7 +1727,8 @@ Initial public release.
 
 ---
 
-[Unreleased]: https://github.com/svenger87/tiedenwerk/compare/v1.51.0...HEAD
+[Unreleased]: https://github.com/svenger87/tiedenwerk/compare/v1.52.0...HEAD
+[1.52.0]: https://github.com/svenger87/tiedenwerk/compare/v1.51.0...v1.52.0
 [1.51.0]: https://github.com/svenger87/tiedenwerk/compare/v1.50.0...v1.51.0
 [1.50.0]: https://github.com/svenger87/tiedenwerk/releases/tag/v1.50.0
 [1.17.0]: https://github.com/svenger87/kinboard/compare/v1.16.0...v1.17.0
