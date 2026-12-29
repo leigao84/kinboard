@@ -233,9 +233,29 @@ jobs:
           docker ps -a --format '{{.Names}}' | grep -E '^kbmig-' | xargs -r docker rm -f >/dev/null 2>&1 || true
           docker volume ls --format '{{.Name}}' | grep -E '^kbmig-' | xargs -r docker volume rm >/dev/null 2>&1 || true
 
+  # The desktop app's Rust dependencies against RustSec's advisories, some of
+  # which GitHub's own list (Dependabot) never gets. Here and not in
+  # desktop-check.yml: an advisory published overnight is no fault of the pull
+  # request that happens to be open, and must not hold it up. What doesn't
+  # apply is listed in desktop/src-tauri/.cargo/audit.toml.
+  rust-advisories:
+    name: rust-advisories
+    if: github.event_name == 'schedule' || inputs.rig == 'all'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: cargo audit
+        working-directory: desktop/src-tauri
+        run: |
+          cargo install cargo-audit --version 0.23.0 --locked --root "$RUNNER_TEMP/audit"
+          PATH="$RUNNER_TEMP/audit/bin:$PATH" cargo audit
+
   report:
     name: Report
-    needs: [select, rig]
+    needs: [select, rig, rust-advisories]
     # Only the weekly run: whoever starts one by hand is watching it.
     if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest

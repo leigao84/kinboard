@@ -302,13 +302,15 @@ pub(crate) fn apply_mode(app: &AppHandle, kiosk: bool) -> Result<(), String> {
         wall::follow_mode(app, false);
         crate::display::tick(app);
         window.set_always_on_top(false).map_err(|e| e.to_string())?;
-        window.set_fullscreen(false).map_err(|e| e.to_string())?;
-        window.set_decorations(true).map_err(|e| e.to_string())?;
-        if let Some(page) = app.get_webview(PAGE) {
-            let _ = page.set_zoom(1.0);
-            crate::zoom::forget_applied();
-        }
+        // The page says "window" on every load; only a wall screen has
+        // something to undo then. A window keeps its F11 fullscreen.
         if was_kiosk {
+            window.set_fullscreen(false).map_err(|e| e.to_string())?;
+            window.set_decorations(true).map_err(|e| e.to_string())?;
+            if let Some(page) = app.get_webview(PAGE) {
+                let _ = page.set_zoom(1.0);
+                crate::zoom::forget_applied();
+            }
             restore_geometry(&window);
         }
     }
@@ -879,6 +881,8 @@ pub(crate) fn setup_window(app: &AppHandle) -> Result<tauri::WebviewWindow, Stri
         .fullscreen(kiosk)
         .always_on_top(kiosk)
         .decorations(!kiosk)
+        // Printing, saving, reloading: nothing Connect needs (wall.rs).
+        .browser_accelerator_keys(false)
         .build()
         .map_err(|_| "internal".to_owned())
 }
@@ -1231,7 +1235,9 @@ pub(crate) fn open_dashboard(app: &AppHandle, url: Url) -> Result<(), String> {
         .add_child(page, LogicalPosition::new(0.0, 0.0), LogicalSize::new(w, h))
         .map_err(|_| fail(app))?;
     wall::native(app, &page);
-    let overlay = WebviewBuilder::new(OVERLAY, WebviewUrl::App("overlay.html".into()));
+    let overlay = WebviewBuilder::new(OVERLAY, WebviewUrl::App("overlay.html".into()))
+        // Over a wall screen too: the browser's own keys lead out (wall.rs).
+        .browser_accelerator_keys(false);
     let overlay = window
         .add_child(
             overlay,

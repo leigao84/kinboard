@@ -247,7 +247,7 @@ try {
   if ((Count $r '^online:true') -lt 1) { Fail "the page thinks it is offline" }
   Ok "the page sees the network (navigator.onLine)"
   if ((Count $r '^setup-command:denied') -lt 1) { Fail "the server page reached a setup command" }
-  if ((Count $r '^hello:.*:mode,zoom,reload,display,layout,exit,presence\s*$') -lt 1) { Fail "hello: $r" }
+  if ((Count $r '^hello:.*:mode,zoom,reload,display,layout,exit,presence,notify,alert\s*$') -lt 1) { Fail "hello: $r" }
   if ((Count $r '^disconnect-api:undefined') -lt 1) { Fail "the bridge still offers disconnect" }
   Ok "bridge: hello answers, setup commands refused, nothing beyond the RFC's list"
 
@@ -477,6 +477,26 @@ try {
     }
   }
   Ok "no file chooser on a wall screen: the page's input, a detached one"
+
+  # No print window either: its "Save as PDF" is a file window. WebView2 draws
+  # Ctrl+P's preview inside the page, so the page is asked whether the key was
+  # stopped; Ctrl+Shift+P and print() open a window of their own.
+  $before = @([TwWin]::Dialogs())
+  ClickEl print
+  if (-not (WaitFor { Get-Reports } '^print-clicked' 5)) { Fail "print was never clicked" }
+  [TwWin]::Keys(0x11, 0x50)
+  if (-not (WaitFor { Get-Reports } '^key:p:true:stopped' 5)) { Fail "Ctrl+P was not stopped" }
+  [TwWin]::Keys(0x11, 0x10, 0x50)
+  if (-not (WaitFor { Get-Reports } '^key:P:true:stopped' 5)) { Fail "Ctrl+Shift+P was not stopped" }
+  Start-Sleep 2
+  Shot print-keys
+  $opened = NewDialogs $before
+  if ($opened.Count -ne 0) {
+    foreach ($h in $opened) { [TwWin]::PostMessage($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
+    Fail "printing opened a window on the wall screen: $([TwWin]::Describe($opened[0]))"
+  }
+  if ((Count (Trace) '"browser-keys-failed"') -gt 0) { Fail "the browser's own keys could not be switched off" }
+  Ok "no printing on a wall screen: print(), Ctrl+P, Ctrl+Shift+P"
 
   # Leaving a wall screen needs the family's Settings PIN (§5.4).
   Invoke-WebRequest -UseBasicParsing "$Mock/test/pin?4711" -TimeoutSec 5 | Out-Null

@@ -21,8 +21,8 @@
 use crate::shell;
 use serde_json::json;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 /// Set on the child: it is the app, not the supervisor.
@@ -46,7 +46,13 @@ const TRY_AGAIN: i32 = 102;
 const FIRST_PAUSE: Duration = Duration::from_secs(600);
 const LONGEST_PAUSE: Duration = Duration::from_secs(3600);
 const HANG: Duration = Duration::from_secs(30);
+/// How often it looks, and the gap between two looks that can only mean the
+/// PC slept (or the whole process stood still): nothing could beat then.
+const LOOK: Duration = Duration::from_secs(5);
+const SLEPT: Duration = Duration::from_secs(20);
 
+static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+/// Both in `now()`'s milliseconds.
 static BEAT: AtomicU64 = AtomicU64::new(0);
 static PONG: AtomicU64 = AtomicU64::new(0);
 /// The dashboard's window is on screen: not hidden (closed to the
@@ -56,8 +62,19 @@ static CRASHED_START: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 /// When this start, after too many crashes, tries again by itself.
 static TRY_AGAIN_AT: Mutex<Option<Instant>> = Mutex::new(None);
 
+/// Milliseconds since the app started. Not the time of day: a PC that sets
+/// its clock after boot would look frozen for as long as the jump.
 fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+    u64::try_from(START.elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
+/// Whether thirty seconds have passed since `mark`.
+fn overdue(t: u64, mark: u64) -> bool {
+    u128::from(t.saturating_sub(mark)) > HANG.as_millis()
+}
+
+fn slept(t: u64, last_look: u64) -> bool {
+    u128::from(t.saturating_sub(last_look)) > SLEPT.as_millis()
 }
 
 /// Whether too many crashes in a row: decides the next start.
@@ -240,9 +257,17 @@ pub(crate) fn start(app: &AppHandle) {
     PONG.store(now(), Ordering::SeqCst);
     let app = app.clone();
     let mut reloaded_at: Option<u64> = None;
+    let mut last_look = now();
     let _ = std::thread::Builder::new().name("watchdog".into()).spawn(move || loop {
-        std::thread::sleep(Duration::from_secs(5));
+        std::thread::sleep(LOOK);
         let t = now();
+        if slept(t, last_look) {
+            // Thirty seconds from now for both, as after a start.
+            shell::trace("watchdog-gap", json!({ "seconds": (t - last_look) / 1000 }));
+            BEAT.store(t, Ordering::SeqCst);
+            PONG.store(t, Ordering::SeqCst);
+        }
+        last_look = t;
         let looking = app.clone();
         let _ = app.run_on_main_thread(move || {
             PONG.store(t, Ordering::SeqCst);
@@ -266,15 +291,15 @@ pub(crate) fn start(app: &AppHandle) {
             reloaded_at = None;
         }
         let last = BEAT.load(Ordering::SeqCst);
-        let quiet = t.saturating_sub(last);
+        let quiet = t.saturating_sub(last) / 1000;
         match dashboard {
-            Some(page) if !offline && quiet > HANG.as_secs() => match reloaded_at {
+            Some(page) if !offline && overdue(t, last) => match reloaded_at {
                 None => {
                     shell::trace("page-hung", json!({ "quiet": quiet }));
                     reloaded_at = Some(t);
                     let _ = page.reload();
                 }
-                Some(r) if t.saturating_sub(r) > HANG.as_secs() => {
+                Some(r) if overdue(t, r) => {
                     shell::trace("page-still-hung", json!({ "quiet": quiet }));
                     end_now(101);
                 }
@@ -286,9 +311,9 @@ pub(crate) fn start(app: &AppHandle) {
                 reloaded_at = None;
             }
         }
-        let frozen = t.saturating_sub(PONG.load(Ordering::SeqCst));
-        if shell::is_kiosk(&app) && frozen > HANG.as_secs() {
-            shell::trace("app-frozen", json!({ "frozen": frozen }));
+        let pong = PONG.load(Ordering::SeqCst);
+        if shell::is_kiosk(&app) && overdue(t, pong) {
+            shell::trace("app-frozen", json!({ "frozen": t.saturating_sub(pong) / 1000 }));
             end_now(101);
         }
     });
@@ -325,6 +350,27 @@ mod tests {
         assert_eq!(told(crash_env(Some(FIRST_PAUSE))), Some(Some(FIRST_PAUSE)));
         // From a supervisor of the version before: the flag alone.
         assert_eq!(told(vec![(CRASHED, "1".into())]), Some(None));
+    }
+
+    #[test]
+    fn its_time_is_the_apps_own_not_the_clocks() {
+        // Seconds since 1970 would jump with the clock; this counts from the start.
+        assert!(now() < 3_600_000);
+        let before = now();
+        std::thread::sleep(Duration::from_millis(20));
+        assert!((20..5_000).contains(&(now() - before)));
+    }
+
+    #[test]
+    fn thirty_seconds_without_a_sign_are_a_hang_and_a_long_gap_is_sleep() {
+        assert!(!overdue(130_000, 100_000));
+        assert!(overdue(130_001, 100_000));
+        // A sign that came in after `t` was taken.
+        assert!(!overdue(100_000, 100_050));
+        // An ordinary look, a slow one, a night in standby.
+        assert!(!slept(105_000, 100_000));
+        assert!(!slept(115_000, 100_000));
+        assert!(slept(8 * 3_600_000, 100_000));
     }
 
     #[test]

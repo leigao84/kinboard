@@ -2,6 +2,7 @@
 // dashboard and the link sheet:
 // - no file chooser: it opens the system's file window, a way out to the
 //   desktop (WebKitGTK also refuses it natively: wall.rs);
+// - no printing or saving of the page, for the same reason;
 // - no context menu, no pinch or Ctrl+wheel zoom of the page, no text
 //   selection outside fields;
 // - the mouse cursor hides after 3 s without moving, back on any move.
@@ -64,6 +65,15 @@
   window.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && ['+', '-', '=', '0'].includes(event.key) && wall()) stop(event);
   }, true);
+  // Ctrl+P, S and O, with Shift too: the browser's print and file windows.
+  // The page still gets the key. keyCode: the same key on a layout with
+  // other letters. With Alt it is AltGr, which types (ś, ó).
+  window.addEventListener('keydown', (event) => {
+    const letter = /^[pso]$/i.test(event.key) || [80, 83, 79].includes(event.keyCode);
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && letter && wall()) event.preventDefault();
+  }, true);
+  const print = window.print;
+  if (typeof print === 'function') window.print = () => { if (!wall()) print.call(window); };
   for (const type of ['gesturestart', 'gesturechange']) {
     window.addEventListener(type, (event) => { if (wall()) event.preventDefault(); }, { capture: true, passive: false });
   }

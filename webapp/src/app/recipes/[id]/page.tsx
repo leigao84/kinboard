@@ -19,7 +19,6 @@ import {
   Minus,
   Plus,
   Loader2,
-  Printer,
   Flame,
   CalendarPlus,
   CookingPot,
@@ -75,6 +74,7 @@ import type { MealType, RecipeIngredient, RecipeInstruction } from "@/types/data
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { useUnitWord } from "@/hooks/use-unit-word";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
+import { RecipePrintButton } from "@/components/recipes/recipe-print-button";
 import { RecipeShoppingSheet } from "@/components/recipes/recipe-shopping-sheet";
 import { RecipeIngredientList } from "@/components/recipes/recipe-ingredient-list";
 import { cn } from "@/lib/utils";
@@ -468,9 +468,7 @@ export default function RecipeDetailPage() {
               >
                 <Heart className={cn("size-5", recipe.is_favorite && "fill-destructive text-destructive")} />
               </Button>
-              <Button variant="ghost" size="icon" className="size-11" onClick={() => window.print()} aria-label={t("detail.printAria")}>
-                <Printer className="size-5" />
-              </Button>
+              <RecipePrintButton />
               <Button asChild variant="ghost" size="icon" className="size-11">
                 <Link href={`/recipes/${recipe.id}/edit`} aria-label={t("detail.editAria")}>
                   <Pencil className="size-5" />

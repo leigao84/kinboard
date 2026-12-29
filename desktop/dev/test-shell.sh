@@ -98,12 +98,17 @@ desktop_env=GNOME
 # Its own home: the login entry for "start with the computer" goes under
 # $HOME/.config/autostart, which must not be the developer's.
 mkdir -p "$tmp/home"
+# What the app hands to the system ends here: this machine's own browser would
+# open over the app and take the clicks and keys of every later check.
+mkdir -p "$tmp/bin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$1" >>"%s"\n' "$tmp/opened" >"$tmp/bin/xdg-open"
+chmod +x "$tmp/bin/xdg-open"
 # A pretend radar on a pseudo-terminal (someone there while radar-present exists).
 python3 desktop/dev/radar-sim.py "$tmp/radar" "$tmp/radar-present" 2>/dev/null &
 radar_pid=$!
 # $app_pid is the watchdog's supervisor; the app is its child.
 launch() {
-  HOME=$tmp/home XDG_CONFIG_HOME=${config:-$tmp/config} TIEDENWERK_TEST_TRACE=$trace XDG_CURRENT_DESKTOP=$desktop_env \
+  PATH=$tmp/bin:$PATH HOME=$tmp/home XDG_CONFIG_HOME=${config:-$tmp/config} TIEDENWERK_TEST_TRACE=$trace XDG_CURRENT_DESKTOP=$desktop_env \
     TIEDENWERK_RADAR_PORT=$tmp/radar \
     WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 "$binary" >>"$tmp/app.log" 2>&1 &
   app_pid=$!
@@ -176,6 +181,7 @@ ok "the server's own new-tab link stays in the window"
 
 send mailto
 wait_for "$trace" '"link-system"' 5 || fail "mailto in a window was not handed to the system"
+wait_for "$tmp/opened" '^mailto:' 5 || fail "the system never got the mailto link"
 ok "mailto in a window goes to the system"
 
 send file; send smb
@@ -231,8 +237,7 @@ main=$(xdotool search --onlyvisible --name '^Tiedenwerk$' | head -1)
 (( $(app_windows) == 1 )) || fail "after a crash: $(app_windows) windows"
 ok "an app that dies is started again and connects by itself"
 
-# The mailto hand-off may briefly take focus in this bare session; settle,
-# then give the key up to three tries.
+# The window may not have the focus yet: give the key up to three tries.
 sleep 2
 for ((try = 0; try < 3; try++)); do
   xdotool windowactivate --sync "$main" || true
@@ -251,8 +256,10 @@ copied=$(xclip -o -selection clipboard 2>/dev/null || true)
 grep -q ' started {' <<<"$copied" || fail "the copied log lacks the start"
 (( $(wc -l <<<"$copied") <= 202 )) || fail "Copy log copied more than 200 lines"
 ok "the menu's Copy log puts the log's last lines on the clipboard"
+# The sheets above have left "hidden" lines, so count.
+hidden=$(count "$trace" '"kind":"hidden"')
 xdotool key Escape
-wait_for "$trace" '"kind":"hidden"' 5 || fail "Escape did not close the menu"
+wait_for "$trace" '"kind":"hidden"' 5 $((hidden + 1)) || fail "Escape did not close the menu"
 ok "Ctrl+, opens the app menu, Escape closes it"
 
 touch "$tmp/mock/down"
@@ -366,6 +373,13 @@ if [[ $session == cage ]]; then
   wait_for "$trace" '"on":true,"why":"night-clock"' 10 || fail "the night clock did not keep the display on"
   ok "at night: off, presence doesn't wake it, a touch does; the night clock keeps it on"
 
+  # A rule this version doesn't know (a newer server): the others hold.
+  send "policy:{\"night\":\"normal\",\"from\":\"00:00\",\"to\":\"00:00\",\"timeZone\":\"UTC\",\"dayOffAfter\":null,\"later\":1}"
+  wait_for "$trace" '"event":"display".*"why":"day"\|"night":"normal"' 10 || fail "one unknown rule cost all the others: $(grep '^policy-' "$reports" | tail -1)"
+  policy clock "$(utc '-1 minute')" "$(utc '+1 hour')"
+  wait_for "$trace" '"display-policy".*"night":"clock"\|"night":"clock".*"display-policy"' 10 2 || fail "the night clock rule did not come back"
+  ok "a display rule from a newer server is ignored, the others hold"
+
   # Match my layout (§5.2): a portrait 1080x1920 layout on this 1280x800 screen.
   send layout:1080x1920
   wait_for "$trace" '"factor":0.417' 5 || fail "match my layout: $(grep '"zoom"' "$trace" | tail -1)"
@@ -423,6 +437,16 @@ if [[ $session == cage ]]; then
   sleep 1
   (( $(app_windows) == 1 )) || fail "another site's frame opened a file chooser on the wall screen"
   ok "no file chooser on a wall screen: page, detached input, another site's frame"
+
+  # No print window either (its "save as file" is a file window): the page's
+  # own print() and Ctrl+P.
+  click_el print
+  wait_for "$reports" '^print-clicked' 5 || fail "print was never clicked"
+  sleep 2
+  (( $(app_windows) == 1 )) || { shot print; fail "print() opened a window on the wall screen"; }
+  xdotool windowactivate --sync "$main" key ctrl+p
+  wait_for "$reports" '^key:p:true:stopped' 5 || fail "Ctrl+P was not stopped: $(grep '^key:p' "$reports")"
+  ok "no printing on a wall screen: print() and Ctrl+P"
 
   # Leaving a wall screen needs the family's Settings PIN (§5.4).
   echo -n 4711 > "$tmp/mock/pin"
@@ -491,6 +515,35 @@ else
   wait_for "$reports" '^mode-error:kiosk-needs-cage' 5 || fail "outside Cage: $(grep mode- "$reports")"
   ! grep -q '"kiosk":true' "$trace" || fail "went fullscreen outside Cage"
   ok "outside Cage the app refuses the wall screen with kiosk-needs-cage"
+  # F11 in a window, then what the page says on every load ("window"): still
+  # fullscreen, and F11 brings the window back.
+  full() { xprop -id "$main" _NET_WM_STATE | grep -q _NET_WM_STATE_FULLSCREEN; }
+  before=$(xdotool getwindowgeometry "$main" | awk '/Geometry/ {print $2}')
+  xdotool windowactivate --sync "$main" key F11
+  for ((n = 0; n < 20; n++)); do full && break; sleep 0.25; done
+  full || fail "F11 did not make the window fullscreen"
+  loads=$(count "$reports" '^loaded:')
+  send blank
+  wait_for "$reports" '^loaded:' 15 $((loads + 1)) || fail "the page did not load again"
+  send window
+  wait_for "$reports" '^mode-ok:window' 5 || fail "window mode refused"
+  sleep 1
+  full || { shot f11-lost; fail "a page load took the window out of fullscreen"; }
+  xdotool windowactivate --sync "$main" key F11
+  for ((n = 0; n < 20; n++)); do full || break; sleep 0.25; done
+  ! full || fail "F11 did not leave fullscreen"
+  sleep 1
+  after=$(xdotool getwindowgeometry "$main" | awk '/Geometry/ {print $2}')
+  [[ $after == "$before" ]] || fail "back from fullscreen the window is $after, it was $before"
+  ok "F11 fullscreen in a window survives a page load"
+  # Printing works there (and the wall-screen check above can see the window).
+  click_el print
+  for ((n = 0; n < 40; n++)); do (( $(app_windows) >= 2 )) && break; sleep 0.25; done
+  (( $(app_windows) >= 2 )) || fail "print() opened nothing in a window"
+  xdotool key Escape
+  for ((n = 0; n < 20; n++)); do (( $(app_windows) == 1 )) && break; sleep 0.25; done
+  (( $(app_windows) == 1 )) || fail "the print window did not close"
+  ok "in a window the page can print"
   # In a window the file chooser opens (and the check above can see one).
   click_el file
   for ((n = 0; n < 20; n++)); do (( $(app_windows) >= 2 )) && break; sleep 0.25; done

@@ -30,7 +30,8 @@ SERVER_PAGE = """<!doctype html><html><meta charset='utf-8'><title>Mock Tiedenwe
 <p><a id='blank' href='OUTSIDE/' target='_blank'>Outside, new tab</a></p>
 <p><a id='same' href='OUTSIDE/?same'>Outside, same tab</a></p>
 <p><a id='own' href='/?own' target='_blank' onclick="report('own-clicked')">Own page, new tab</a></p>
-<p><button id='opener' onclick="report('opener-clicked'); window.open('OUTSIDE/?opened')">window.open</button></p>
+<p><button id='opener' onclick="report('opener-clicked'); window.open('OUTSIDE/?opened')">window.open</button>
+<button id='print' onclick="report('print-clicked'); window.print()">print</button></p>
 <p><input id='file' type='file' onpointerdown="report('picked:pick')">
 <input id='text' value='type here'>
 <button id='detached' onclick="const i = document.createElement('input'); i.type = 'file'; i.click(); report('picked:detached')">detached file input</button></p>
@@ -49,7 +50,7 @@ window.addEventListener('wheel', (e) => { if (e.ctrlKey) report('ctrl-wheel:' + 
   report('online:' + navigator.onLine);
   report('loaded:' + location.href);
 })();
-document.addEventListener('keydown', (e) => report('key:' + e.key + ':' + e.ctrlKey));
+document.addEventListener('keydown', (e) => report('key:' + e.key + ':' + e.ctrlKey + (e.defaultPrevented ? ':stopped' : '')));
 setInterval(async () => {
   const cmd = (await (await fetch('/cmd')).text()).trim();
   if (!cmd) return;

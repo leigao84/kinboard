@@ -96,12 +96,19 @@ export interface DesktopBridge {
 declare global {
   interface Window {
     __TIEDENWERK_DESKTOP__?: DesktopBridge;
+    /** The app's own answer on every page it shows: is this a wall screen right now? */
+    __tiedenwerkIsWall?: () => boolean;
   }
 }
 
 export function desktopBridge(): DesktopBridge | null {
   if (typeof window === "undefined") return null;
   return window.__TIEDENWERK_DESKTOP__ ?? null;
+}
+
+/** This page is on a wall screen of the desktop app, where nothing may open a system window. */
+export function isDesktopWallScreen(): boolean {
+  return typeof window !== "undefined" && window.__tiedenwerkIsWall?.() === true;
 }
 
 /** The design size of the layout a screen runs, or null when it runs the built-in one. */

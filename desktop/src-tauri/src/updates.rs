@@ -75,9 +75,9 @@ fn check(app: AppHandle, report_status: bool) {
 }
 
 /// A wall screen: installs in the family's night window (else 03:00–05:00)
-/// with nobody at the screen (display.rs), then starts again. Checked every
-/// five minutes; a failure keeps the old version and waits for the next
-/// check.
+/// with nobody at the screen and no alarm (display.rs), then starts again.
+/// Checked every five minutes, and once more after the download, which takes
+/// a while; a failure keeps the old version and waits for the next check.
 async fn install_when_quiet(app: AppHandle, update: tauri_plugin_updater::Update) {
     if WAITING.swap(true, Ordering::SeqCst) {
         return;
@@ -88,9 +88,26 @@ async fn install_when_quiet(app: AppHandle, update: tauri_plugin_updater::Update
 
 async fn wait_and_install(app: &AppHandle, update: tauri_plugin_updater::Update) {
     crate::shell::trace("update-waiting", serde_json::json!({ "version": update.version }));
+    let mut package = None;
     loop {
         if crate::display::quiet_for_update() {
-            break;
+            match package.take() {
+                None => match update.download(|_, _| {}, || {}).await {
+                    Ok(bytes) => {
+                        package = Some(bytes);
+                        // Someone may have come, or an alarm gone off, meanwhile.
+                        continue;
+                    }
+                    Err(error) => {
+                        crate::shell::trace("update-failed", serde_json::json!({ "why": error.to_string() }));
+                        return;
+                    }
+                },
+                Some(bytes) => {
+                    install(app, &update, bytes);
+                    return;
+                }
+            }
         }
         tokio::time::sleep(std::time::Duration::from_secs(300)).await;
         if !crate::shell::is_kiosk(app) {
@@ -98,8 +115,11 @@ async fn wait_and_install(app: &AppHandle, update: tauri_plugin_updater::Update)
             return;
         }
     }
+}
+
+fn install(app: &AppHandle, update: &tauri_plugin_updater::Update, package: Vec<u8>) {
     crate::shell::trace("update-installing", serde_json::json!({ "version": update.version }));
-    match update.download_and_install(|_, _| {}, || {}).await {
+    match update.install(package) {
         // Windows: the installer has ended the app and starts it again.
         Ok(()) => app.restart(),
         Err(error) => crate::shell::trace("update-failed", serde_json::json!({ "why": error.to_string() })),

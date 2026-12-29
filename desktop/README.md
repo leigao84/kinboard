@@ -38,8 +38,9 @@ one window:
   server" ask for the family's Settings PIN on the overlay's number pad.
   The app checks it with the server (`/api/desktop/pin`) and keeps a right
   one as an Argon2id hash for when the server is away; without a PIN, a
-  confirm. No file chooser on a wall screen (WebKitGTK natively, a script in
-  every frame on both).
+  confirm. No file chooser and no printing on a wall screen (WebKitGTK
+  refuses the chooser natively, a script in every frame on both; on Windows
+  the browser's own keys, Ctrl+P among them, are off too).
 - **Staying awake** (§7.3): a wall screen keeps the display and the
   system awake (Windows' execution state, logind's inhibitor, `caffeinate`);
   a window doesn't. When it may sleep is the display policy below.
@@ -130,7 +131,8 @@ its checksum for a private handoff.
 
 The native menu can check for updates. A connected window also checks
 shortly after opening and daily while it stays open, and asks; a wall
-screen checks every six hours and installs in its night window. The server
+screen checks every six hours and installs in its night window, never while
+an alarm is live or within ten minutes of one. The server
 page has no permission to call the updater. No updates for a 0.x build
 (every local build: `tauri.conf.json` says 0.x) or a `.deb` install, which
 is updated through its package.
@@ -175,6 +177,15 @@ installed app, and a stable release reaches them once it is published. Run
 by hand, the workflow builds and checks at a 0.x version and publishes
 nothing; on macOS it then also runs an update end to end (1.0.0 to 1.0.1,
 a throwaway key and a manifest on the runner).
+
+## Dependencies
+
+Dependabot raises security updates for `Cargo.lock`. The `rust-advisories`
+job in `.github/workflows/rigs.yml` asks RustSec's own list as well, weekly
+and never on a pull request; a finding opens the `rigs-red` issue. Locally:
+`cargo install cargo-audit`, then `cargo audit` in `desktop/src-tauri`. What
+doesn't apply to this app is listed with its reason in
+`src-tauri/.cargo/audit.toml`.
 
 ## Testing an update
 
@@ -241,6 +252,10 @@ Page → app (all through `window.__TIEDENWERK_DESKTOP__`, token-checked):
   }
   ```
   The app keeps the last policy (file) so it works while the page doesn't.
+  A field it doesn't know is ignored; versions up to 1.52 refuse the whole
+  policy for one, and any version refuses a value it doesn't know (a new
+  `night`). So send an addition only to an app whose `hello()` lists a
+  capability for it.
 - `matchLayout({ width, height } | null)`: the running layout's design
   size; the app zooms so that it fits the viewport whole (§5.2) and
   re-applies on resize and rotation. `null` = zoom 1.

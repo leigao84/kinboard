@@ -1,0 +1,15 @@
+# Advisories that don't apply to this app, each with its reason. Read by
+# `cargo audit` here and in .github/workflows/rigs.yml (rust-advisories).
+[advisories]
+ignore = [
+  # curve25519-dalek 4.1.3, wrong results on AVX-512: that code is compiled
+  # by a nightly Rust only, and every build uses stable. The fix comes
+  # with ed25519-dalek 3, a new major version.
+  "RUSTSEC-2026-0620",
+  # zbus 5, an odd message cuts the program off from D-Bus: the app is only
+  # on the session bus, where the sender is a program of the same signed-in
+  # user, and all it could stop is notifications and "already running". Tauri's
+  # single-instance and opener plugins still ask for zbus 5; remove this once
+  # they take 6.9.
+  "RUSTSEC-2026-0724",
+]
