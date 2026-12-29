@@ -160,7 +160,6 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A migration applies in one piece more reliably.** The words `BEGIN;` in a comment or a string no longer make the runner leave out its transaction.
 - **Daily automatic backups no longer keep deleted pictures on the disk.** The nightly clean-up leaves a file alone that was used in the last day, and took each backup for such a use. With a backup every day, no deleted or replaced picture ever went, and each new backup carried them all. This was so in the all-in-one image; leftovers now go over the next nights.
 - **Joining writes to the server's log when it could not note a known device's visit.** The device joins as before.
-- **Lessons are readable in every subject colour.** The later lessons on Home were written in the subject's own colour, and *Now* in white on it: a yellow subject could hardly be read. Both take a shade that can, and lessons that are over are quieter without being faint.
 
 ### Security
 
