@@ -34,6 +34,9 @@ import {
   type RtspRecovery,
 } from "@/lib/camera-live";
 import { iceServersFor } from "@/lib/camera-stun";
+import { smallStreamOf } from "@/lib/camera-small-stream";
+import { useCameraQuality } from "@/hooks/use-camera-quality";
+import { CameraQualityMenu, LastPicture, WeakConnectionNote } from "@/components/camera-quality";
 import type { CameraConfig } from "@/types/home-assistant";
 import { pressable } from "@/lib/pressable";
 
@@ -89,6 +92,15 @@ function LivePill({ label }: { label: string }) {
       {label}
     </div>
   );
+}
+
+/** Which stream a refused offer was for, out of the proxy's answer. */
+function streamIn(body: string): unknown {
+  try {
+    return (JSON.parse(body) as { stream?: unknown } | null)?.stream;
+  } catch {
+    return undefined;
+  }
 }
 
 export function CameraViewer({
@@ -153,16 +165,9 @@ export function CameraViewer({
   // the tile's and mounts the dialog's a render later.
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
 
-  // Callback ref to attach stream when video element mounts
-  const setVideoRef = useCallback((el: HTMLVideoElement | null) => {
-    videoRef.current = el;
-    setVideoEl(el);
-    if (el && streamRef.current) {
-      el.srcObject = streamRef.current;
-    }
-  }, []);
-
   const { stream_type, stream_url, snapshot_url, name, id: cameraId } = camera;
+  // A second, smaller stream for a weak connection. Without one, everything below is as it was.
+  const hasSmall = smallStreamOf(camera) !== null;
   // The scanline look is each camera's own choice, off unless ticked.
   const showScanlines = camera.scanlines === true;
   const stunServer = camera.webrtc_config?.stun_server;
@@ -226,13 +231,16 @@ export function CameraViewer({
   // installations have neither. So the snapshot renders immediately and video
   // replaces it only once the connection is actually up — a camera that can't
   // do WebRTC still shows a picture rather than a black rectangle.
+  //
+  // A camera with a small stream goes through the proxy by id too, whichever
+  // type it is: the server picks the address for the quality asked for.
   const signalingUrl = useMemo(() => {
-    if (stream_type === "webrtc") return stream_url;
-    if (stream_type === "rtsp" && family?.id) {
+    if (stream_type === "webrtc" && !hasSmall) return stream_url;
+    if (stream_type !== "mjpeg" && family?.id) {
       return `/api/cameras/webrtc?camera_id=${encodeURIComponent(cameraId)}`;
     }
     return null;
-  }, [stream_type, stream_url, family?.id, cameraId]);
+  }, [stream_type, stream_url, hasSmall, family?.id, cameraId]);
 
   // Cleanup WebRTC connection
   const cleanupWebRTC = useCallback(() => {
@@ -243,6 +251,88 @@ export function CameraViewer({
       pcRef.current = null;
     }
   }, []);
+
+  // Follows a connection's state from here on. One that takes over from another
+  // (use-camera-quality.ts) brings its picture along: `live`.
+  const followConnection = useCallback((pc: RTCPeerConnection, live = false) => {
+    const isFallbackCapable = stream_type === "rtsp";
+    pc.oniceconnectionstatechange = () => {
+      console.log("[WebRTC] ICE connection state:", pc.iceConnectionState);
+      if (pc.iceConnectionState === "connected") {
+        setIsLoading(false);
+        if (!isFallbackCapable && pcRef.current === pc) {
+          setError(null);
+          recoveryRef.current?.live();
+        }
+      }
+      // A lost attempt tries again by itself. An RTSP camera falls back to
+      // the still meanwhile, which is trackRtspLive's call; a WebRTC camera
+      // has none and says so.
+      const lost = () => {
+        cleanupWebRTC();
+        recoveryRef.current?.failed();
+        if (isFallbackCapable) return;
+        setIsLoading(false);
+        setError(t("errorConnectionLost"));
+      };
+      // `disconnected` often recovers on its own, so it gets a few seconds first.
+      if (pcRef.current === pc) {
+        if (pc.iceConnectionState === "failed" || pc.iceConnectionState === "closed") {
+          lost();
+        } else if (pc.iceConnectionState === "disconnected") {
+          setTimeout(() => {
+            if (pcRef.current === pc && pc.iceConnectionState === "disconnected") lost();
+          }, DISCONNECTED_GRACE_MS);
+        }
+      }
+    };
+
+    // An RTSP tile goes live only through trackRtspLive, which listens to
+    // the connection itself: when video is arriving, not when ICE is up. It
+    // also puts the tile back on the still for this new attempt. Created
+    // after the handlers above, so the stream is attached before it acts.
+    liveTrackerRef.current = isFallbackCapable
+      ? trackRtspLive(pc, {
+          setLive: setRtspLive,
+          isCurrent: () => pcRef.current === pc,
+          giveUp: () => {
+            console.log("[WebRTC] Connected, but no video arrived; keeping the snapshot");
+            cleanupWebRTC();
+            recoveryRef.current?.failed();
+          },
+        }, undefined, live)
+      : null;
+  }, [stream_type, cleanupWebRTC, t]);
+
+  const viewer = useMemo(() => ({
+    current: () => pcRef.current,
+    adopt: (pc: RTCPeerConnection, media: MediaStream) => {
+      cleanupWebRTC();
+      pcRef.current = pc;
+      streamRef.current = media;
+      if (videoRef.current) videoRef.current.srcObject = media;
+      followConnection(pc, true);
+      // It plays: an attempt still waiting to replace the old connection is not needed.
+      setIsLoading(false);
+      setError(null);
+      recoveryRef.current?.live();
+    },
+    release: cleanupWebRTC,
+    restart: () => restartRef.current(),
+    hold: () => recoveryRef.current?.frame(),
+  }), [cleanupWebRTC, followConnection]);
+  const { quality, canvasRef, offerUrl, answered, lost: qualityLost, videoRef: qualityVideoRef } =
+    useCameraQuality({ enabled: hasSmall && autoPlay, signalingUrl, stunServer, viewer });
+
+  // Callback ref to attach stream when video element mounts
+  const setVideoRef = useCallback((el: HTMLVideoElement | null) => {
+    videoRef.current = el;
+    setVideoEl(el);
+    qualityVideoRef.current = el;
+    if (el && streamRef.current) {
+      el.srcObject = streamRef.current;
+    }
+  }, [qualityVideoRef]);
 
   // Initialize WebRTC connection. `quiet`: a WebRTC camera tried again by
   // itself, which keeps its error card until the connection is up.
@@ -275,52 +365,7 @@ export function CameraViewer({
         }
       };
 
-      pc.oniceconnectionstatechange = () => {
-        console.log("[WebRTC] ICE connection state:", pc.iceConnectionState);
-        if (pc.iceConnectionState === "connected") {
-          setIsLoading(false);
-          if (!isFallbackCapable && pcRef.current === pc) {
-            setError(null);
-            recoveryRef.current?.live();
-          }
-        }
-        // A lost attempt tries again by itself. An RTSP camera falls back to
-        // the still meanwhile, which is trackRtspLive's call; a WebRTC camera
-        // has none and says so.
-        const lost = () => {
-          cleanupWebRTC();
-          recoveryRef.current?.failed();
-          if (isFallbackCapable) return;
-          setIsLoading(false);
-          setError(t("errorConnectionLost"));
-        };
-        // `disconnected` often recovers on its own, so it gets a few seconds first.
-        if (pcRef.current === pc) {
-          if (pc.iceConnectionState === "failed" || pc.iceConnectionState === "closed") {
-            lost();
-          } else if (pc.iceConnectionState === "disconnected") {
-            setTimeout(() => {
-              if (pcRef.current === pc && pc.iceConnectionState === "disconnected") lost();
-            }, DISCONNECTED_GRACE_MS);
-          }
-        }
-      };
-
-      // An RTSP tile goes live only through trackRtspLive, which listens to
-      // the connection itself: when video is arriving, not when ICE is up. It
-      // also puts the tile back on the still for this new attempt. Created
-      // after the handlers above, so the stream is attached before it acts.
-      liveTrackerRef.current = isFallbackCapable
-        ? trackRtspLive(pc, {
-            setLive: setRtspLive,
-            isCurrent: () => pcRef.current === pc,
-            giveUp: () => {
-              console.log("[WebRTC] Connected, but no video arrived; keeping the snapshot");
-              cleanupWebRTC();
-              recoveryRef.current?.failed();
-            },
-          })
-        : null;
+      followConnection(pc);
 
       // Add transceivers for receiving media
       pc.addTransceiver("video", { direction: "recvonly" });
@@ -335,10 +380,11 @@ export function CameraViewer({
         throw new Error("No SDP available");
       }
 
-      console.log("[WebRTC] Sending offer to:", signalingUrl);
+      const url = offerUrl(signalingUrl);
+      console.log("[WebRTC] Sending offer to:", url);
 
       // Send offer to signaling server (go2rtc expects JSON format)
-      const response = await fetch(signalingUrl, {
+      const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -352,12 +398,14 @@ export function CameraViewer({
       if (!response.ok) {
         const errorText = await response.text();
         console.error("[WebRTC] Signaling error:", errorText);
+        if (hasSmall) answered(pc, streamIn(errorText));
         throw new Error(`Signaling failed: ${response.status}`);
       }
 
       const answer = await response.json();
       console.log("[WebRTC] Got answer, has SDP:", !!answer.sdp);
 
+      if (hasSmall) answered(pc, answer.stream);
       if (answer.error) {
         throw new Error(answer.error);
       }
@@ -385,7 +433,7 @@ export function CameraViewer({
         recoveryRef.current?.failed();
       }
     }
-  }, [stream_type, signalingUrl, stunServer, cleanupWebRTC, t]);
+  }, [stream_type, signalingUrl, stunServer, hasSmall, offerUrl, answered, followConnection, cleanupWebRTC, t]);
 
   // Handle video loaded
   const handleVideoLoaded = () => {
@@ -452,13 +500,14 @@ export function CameraViewer({
   useEffect(() => {
     restartRef.current = () => {
       if (stream_type !== "mjpeg") {
+        qualityLost();
         void initWebRTC(stream_type === "webrtc");
         return;
       }
       setProbing(true);
       setStreamAttempt((n) => n + 1);
     };
-  }, [stream_type, initWebRTC]);
+  }, [stream_type, initWebRTC, qualityLost]);
 
   // One recovery per mounted viewer of a camera that plays by itself.
   useEffect(() => {
@@ -609,6 +658,35 @@ export function CameraViewer({
     }
   };
 
+  /** Sound (while video plays) and Refresh; in the size of the quality button where that is beside them. */
+  const viewButtons = (
+    <>
+      {showsLiveVideo && (
+        <Button aria-label={isMuted ? tMedia("unmuteAria") : tMedia("muteAria")} aria-pressed={isMuted}
+          variant="outline"
+          size="sm"
+          className={hasSmall ? "size-11 shrink-0 p-0 md:size-12" : undefined}
+          onClick={() => setIsMuted(!isMuted)}
+        >
+          {isMuted ? (
+            <VolumeX className="size-4" />
+          ) : (
+            <Volume2 className="size-4" />
+          )}
+        </Button>
+      )}
+      <Button
+        variant="outline"
+        size="sm"
+        className={hasSmall ? "h-11 px-2.5 md:h-12 md:px-3" : undefined}
+        onClick={retryStream}
+      >
+        <RefreshCw className={hasSmall ? "size-4" : "size-4 mr-2"} />
+        {t("refresh")}
+      </Button>
+    </>
+  );
+
   const renderStream = (isFullscreen = false) => {
     const containerClass = isFullscreen
       ? "size-full"
@@ -682,7 +760,7 @@ export function CameraViewer({
             getUrl={() =>
               getStreamUrl(
                 "snapshot",
-                isFullscreen ? SNAPSHOT_WIDTH_FULLSCREEN : SNAPSHOT_WIDTH_TILE,
+                isFullscreen && !(hasSmall && quality.choice === "low") ? SNAPSHOT_WIDTH_FULLSCREEN : SNAPSHOT_WIDTH_TILE,
               )
             }
             alt={name}
@@ -750,6 +828,7 @@ export function CameraViewer({
                     <Video className="size-8 text-white/30" />
                   </div>
                 )}
+                {hasSmall && !fullscreenOpen && <LastPicture canvasRef={canvasRef} />}
                 {showScanlines && !fullscreenOpen && <ScanlineOverlay />}
               </div>
             ) : (
@@ -787,38 +866,34 @@ export function CameraViewer({
           if (!open) onClose?.();
         }}
       >
-        <DialogContent className="sm:max-w-5xl max-h-[min(95vh,calc(100dvh-2rem-var(--safety-banner-offset,0px)))] p-0">
-          <DialogHeader className="p-4 pb-0 pr-12">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Video className="size-5" />
-                <DialogTitle>{name}</DialogTitle>
+        <DialogContent
+          // The close button in line with the buttons beside it, and clear of them.
+          className={`sm:max-w-5xl max-h-[min(95vh,calc(100dvh-2rem-var(--safety-banner-offset,0px)))] p-0 ${hasSmall ? "md:[&>button:last-child]:top-4 md:[&>button:last-child]:size-12" : "[&>button:last-child]:right-1"}`}
+        >
+          {hasSmall ? (
+            <DialogHeader className="p-4 pb-0 pr-4">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:pr-12">
+                <div className="flex min-h-9 items-center gap-2 pr-12 sm:pr-0">
+                  <Video className="size-5" />
+                  <DialogTitle>{name}</DialogTitle>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {viewButtons}
+                  <CameraQualityMenu quality={quality} />
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                {showsLiveVideo && (
-                  <Button aria-label={isMuted ? tMedia("unmuteAria") : tMedia("muteAria")} aria-pressed={isMuted}
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsMuted(!isMuted)}
-                  >
-                    {isMuted ? (
-                      <VolumeX className="size-4" />
-                    ) : (
-                      <Volume2 className="size-4" />
-                    )}
-                  </Button>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={retryStream}
-                >
-                  <RefreshCw className="size-4 mr-2" />
-                  {t("refresh")}
-                </Button>
+            </DialogHeader>
+          ) : (
+            <DialogHeader className="p-4 pb-0 pr-12">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Video className="size-5" />
+                  <DialogTitle>{name}</DialogTitle>
+                </div>
+                <div className="flex items-center gap-2">{viewButtons}</div>
               </div>
-            </div>
-          </DialogHeader>
+            </DialogHeader>
+          )}
 
           <div className="p-4 pt-2">
             <div className="relative aspect-video bg-black rounded-lg overflow-hidden">
@@ -843,6 +918,8 @@ export function CameraViewer({
               ) : (
                 renderStream(true)
               )}
+              {hasSmall && showsLiveVideo && <LastPicture canvasRef={canvasRef} />}
+              {hasSmall && showsLiveVideo && <WeakConnectionNote quality={quality} />}
             </div>
           </div>
         </DialogContent>

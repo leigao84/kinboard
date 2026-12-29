@@ -98,9 +98,9 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      {/* 44px minimum touch target. The 10px inset (16px − half the 12px the
-          box grew on each side) keeps the X itself exactly where it was. */}
-      <DialogPrimitive.Close className="absolute right-2.5 top-2.5 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg opacity-70 ring-offset-background transition-all hover:opacity-100 hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+      {/* 44px minimum touch target. `!`: the panel's `[&>*]:min-w-0` reaches
+          this button too, and without it the button was as narrow as its X. */}
+      <DialogPrimitive.Close className="absolute right-2.5 top-2.5 inline-flex min-h-11 !min-w-11 items-center justify-center rounded-lg opacity-70 ring-offset-background transition-all hover:opacity-100 hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
         <X className="h-5 w-5" />
         <CloseLabel />
       </DialogPrimitive.Close>

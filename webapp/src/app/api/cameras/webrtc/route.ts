@@ -3,8 +3,10 @@ import { getMergedSetting } from "@/lib/integration-secrets";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { requireSession } from "@/lib/require-session";
 import { clientAddress, isPublicAddress } from "@/lib/client-ip";
-import { webrtcUrl, withRtspCredentials } from "@/lib/go2rtc";
-import { cameraLogin } from "@/lib/camera-login";
+import { announceSource, webrtcUrl } from "@/lib/go2rtc";
+import { cameraSource } from "@/lib/camera-source";
+import { STREAM_NAME, smallStreamOf } from "@/lib/camera-small-stream";
+import type { CameraStream } from "@/lib/camera-quality";
 import { redactForLog, redactUrlCredentials } from "@/lib/redact-url";
 import type { CameraSettings, CameraConfig } from "@/types/home-assistant";
 
@@ -21,13 +23,6 @@ async function loadCamera(familyId: string, cameraId: string): Promise<CameraCon
 
   return settings.cameras?.find((c: CameraConfig) => c.id === cameraId) ?? null;
 }
-
-/**
- * A go2rtc stream name: letters, digits, `_` and `-`. go2rtc reads anything
- * else in `src` — `rtsp://…`, `http://…`, `ffmpeg:…` — as a source to dial,
- * so a value that is not a plain name is never passed on.
- */
-const STREAM_NAME = /^[A-Za-z0-9_-]+$/;
 
 /**
  * Whether one of the family's cameras plays this named stream: a WebRTC
@@ -66,6 +61,13 @@ async function familyUsesStream(familyId: string, name: string, away: string | n
 // Both are behind a session. The `src` form used to be open on the argument
 // that stream names are unguessable, which they are not — the names shipped in
 // the example config are `hikvision` and `amcrest`.
+//
+// `quality` goes with `camera_id`, for a camera that has a small stream
+// (lib/camera-small-stream.ts): `high`, `low`, or `auto` for the first
+// connection, where the client's address is the only hint there is. The browser
+// watches the connection from then on and asks for the one it wants, so a wrong
+// hint (a VPN, a proxy that hides addresses) only costs a few seconds. The
+// answer, also a failed one, says in `stream` which of the two it was.
 export async function POST(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
@@ -73,6 +75,14 @@ export async function POST(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const cameraId = searchParams.get("camera_id");
   let src = searchParams.get("src");
+  let stream: CameraStream | undefined;
+
+  // Detect client location and use appropriate stream
+  // The client's address the way every other route reads it: forwarded
+  // headers only from a trusted proxy (lib/client-ip.ts). Unknown counts as
+  // WAN, as it always did.
+  const clientIP = clientAddress(request.headers) ?? "unknown";
+  const isLAN = clientIP !== "unknown" && !isPublicAddress(clientIP);
 
   if (cameraId) {
     const camera = await loadCamera(auth.session.familyId, cameraId);
@@ -84,7 +94,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Camera is disabled" }, { status: 403 });
     }
 
-    src = withRtspCredentials(camera.stream_url, cameraLogin(camera, "stream"));
+    const quality = searchParams.get("quality");
+    if (quality !== null && quality !== "auto" && quality !== "high" && quality !== "low") {
+      return NextResponse.json({ error: "quality must be auto, high or low" }, { status: 400 });
+    }
+    if (quality && smallStreamOf(camera) !== null) {
+      stream = quality === "low" || (quality === "auto" && !isLAN) ? "small" : "large";
+    }
+    src = cameraSource(camera, stream ?? "large");
   } else if (!src) {
     return NextResponse.json(
       { error: "camera_id or src is required" },
@@ -96,16 +113,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unknown stream" }, { status: 400 });
   }
 
-  // Detect client location and use appropriate stream
-  // The client's address the way every other route reads it: forwarded
-  // headers only from a trusted proxy (lib/client-ip.ts). Unknown counts as
-  // WAN, as it always did.
-  const clientIP = clientAddress(request.headers) ?? "unknown";
-  const isLAN = clientIP !== "unknown" && !isPublicAddress(clientIP);
-
   // Away from home, the stream the camera's URL names for that, if it does
-  // (usually the camera's smaller one). Named streams only — a camera_id
-  // resolves to one URL and there is no second one to swap to.
+  // (usually the camera's smaller one). The older form only: with a camera_id
+  // `quality` decides.
   const away = searchParams.get("away");
   if (
     !cameraId && !isLAN && away && STREAM_NAME.test(away) &&
@@ -116,7 +126,7 @@ export async function POST(request: NextRequest) {
     console.log(`[WebRTC Proxy] WAN client (${clientIP}), switching ${redactUrlCredentials(originalSrc)} → ${redactUrlCredentials(src)}`);
   } else {
     console.log(
-      `[WebRTC Proxy] ${isLAN ? "LAN" : "WAN"} client (${clientIP}), using ${cameraId ? `camera ${cameraId}` : redactUrlCredentials(src)}`,
+      `[WebRTC Proxy] ${isLAN ? "LAN" : "WAN"} client (${clientIP}), using ${cameraId ? `camera ${cameraId}${stream ? ` (${stream})` : ""}` : redactUrlCredentials(src)}`,
     );
   }
 
@@ -132,14 +142,22 @@ export async function POST(request: NextRequest) {
     // the camera's password in it.
     console.log("[WebRTC Proxy] POST → go2rtc");
 
-    const response = await fetch(targetUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(10_000),
-    });
+    const signal = AbortSignal.timeout(10_000);
+    const offer = () =>
+      fetch(targetUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+        signal,
+      });
+    let response = await offer();
+    // An address go2rtc has not opened yet is unknown to it.
+    if (response.status === 404 && stream && !STREAM_NAME.test(src)) {
+      await announceSource(src, signal);
+      response = await offer();
+    }
 
     const responseText = await response.text();
 
@@ -151,7 +169,7 @@ export async function POST(request: NextRequest) {
     if (!response.ok) {
       console.error(`[WebRTC Proxy] Error ${response.status}: ${redactUrlCredentials(responseText)}`);
       return NextResponse.json(
-        { error: `Streaming bridge returned ${response.status}` },
+        { error: `Streaming bridge returned ${response.status}`, stream },
         { status: response.status }
       );
     }
@@ -159,19 +177,19 @@ export async function POST(request: NextRequest) {
     // Try to parse as JSON, go2rtc returns JSON for successful responses
     try {
       const answer = JSON.parse(responseText);
-      return NextResponse.json(answer);
+      return NextResponse.json(stream ? { ...answer, stream } : answer);
     } catch {
       // If not JSON, return the text as error
       console.error(`[WebRTC Proxy] Invalid JSON response: ${redactUrlCredentials(responseText)}`);
       return NextResponse.json(
-        { error: "Invalid response from the streaming bridge" },
+        { error: "Invalid response from the streaming bridge", stream },
         { status: 500 }
       );
     }
   } catch (err) {
     console.error("[WebRTC Proxy] Error:", redactForLog(err));
     return NextResponse.json(
-      { error: "Failed to connect to the streaming bridge" },
+      { error: "Failed to connect to the streaming bridge", stream },
       { status: 500 }
     );
   }

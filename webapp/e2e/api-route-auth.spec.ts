@@ -383,6 +383,10 @@ test("a route that still takes family_id checks it against the session", () => {
     // URL with the camera's password in it, so "whose cameras" is not a
     // question the caller gets to answer.
     "cameras/webrtc/route.ts",
+    // The test of a camera's small stream: the local `familyId` is
+    // auth.session.familyId; the body carries one camera as the dialog has it
+    // (camera-small-stream.spec.ts: another family's camera is refused).
+    "cameras/test/route.ts",
     // The family's holiday region (RFC-014 §4.2). The regex matches the
     // `family_id` column it writes and the local `familyId`, both taken from
     // auth.session.familyId; the body carries only `{ code }`.

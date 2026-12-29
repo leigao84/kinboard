@@ -29,6 +29,7 @@ Open Settings → Cameras → **+ Camera**. For each camera:
 - **Name** — friendly label
 - **Stream type** — `rtsp`, `webrtc`, or `mjpeg`
 - **Stream URL** — varies by type (see below)
+- **Small stream** (optional, not for `mjpeg`) — a second, smaller stream for slow connections, see [below](#a-small-stream-for-slow-connections)
 - **Snapshot URL** (optional) — HTTP image URL for thumbnail
 - **Scanline effect** (off by default) — faint horizontal lines over the camera's tile, like a security monitor; the full-screen view never has them
 - **Authentication** (optional) — Digest (Hikvision, Amcrest) or Basic, with username/password
@@ -62,9 +63,9 @@ What you see depends on whether WebRTC can connect:
 
 So a camera with no WebRTC path still shows a picture rather than a black rectangle, and one with a working path shows live video.
 
-For Hikvision cameras the path is usually `/Streaming/Channels/101` (main) or `/Streaming/Channels/102` (sub). Use the sub-stream for tile thumbnails to save bandwidth.
+For Hikvision cameras the path is usually `/Streaming/Channels/101` (main) or `/Streaming/Channels/102` (sub).
 
-For Amcrest/Dahua: `/cam/realmonitor?channel=1&subtype=0`.
+For Amcrest/Dahua: `/cam/realmonitor?channel=1&subtype=0` (main) or `subtype=1` (sub).
 
 #### WebRTC (go2rtc native)
 
@@ -76,7 +77,7 @@ Used when your go2rtc instance is already configured with named camera entries (
 
 Most people do not need this: an RTSP camera reaches WebRTC on its own now. Named streams are still worth it when several viewers watch one camera that only allows a single RTSP session, or when you want ffmpeg options such as hardware transcoding on a specific stream.
 
-A camera can name a second, smaller stream for when you are away from home: add `&away=<name>`, for example `/api/cameras/webrtc?src=hikvision&away=hikvision_wan`. Devices outside your home network then get that one. Up to 1.52 the names `hikvision` and `amcrest_hd` were switched to `hikvision_wan` and `amcrest_wan` without it.
+A named camera can have a [small stream](#a-small-stream-for-slow-connections) too: enter the name of another entry in `go2rtc.yaml`. An address that carries it as `&away=<name>`, for example `/api/cameras/webrtc?src=hikvision&away=hikvision_wan`, keeps working; that name is the small stream, and the camera's dialog shows it in the field. The address is only rewritten when you change the field.
 
 The shipped go2rtc.yaml has placeholder entries you customize for your hardware:
 
@@ -97,6 +98,41 @@ http://192.168.1.100/mjpeg
 ```
 
 Direct HTTP image stream. Highest bandwidth. Use as fallback for cameras whose RTSP is broken.
+
+## A small stream for slow connections
+
+Most IP cameras send two streams: a large one and a smaller one, often called *substream*. Enter the address of the smaller one as **Small stream** and Tiedenwerk shows it when the connection can't carry the large one, for example on a phone away from home. A camera without a small stream works exactly as before.
+
+**Entering it.** For addresses in the pattern of Hikvision (channel 101) and Dahua or Amcrest (`subtype=0`), the dialog suggests the usual address of the small stream. *Use and test* enters it and tries it; nothing is entered by itself. *Test* asks go2rtc for a picture of both streams and says one of three things:
+
+| Result | What it means |
+|---|---|
+| **The picture is there** | The small stream works. The dialog shows its picture and both sizes. |
+| **No answer** | No picture came within 15 seconds. Check the address and the login, and that the second stream is switched on in the camera. |
+| **Just as large as the large stream** | It works, but saves nothing. Set a smaller picture for the second stream in the camera. |
+
+Saving works whatever the test says. The test needs the settings PIN and runs at most 20 times a minute.
+
+The small stream signs in like the large one. A login typed into its address is moved out and kept with the other passwords, and a stored password is never sent to another host: if the small stream is on another device, enter its login in the address (`rtsp://user:pass@…`).
+
+**In the live view** a camera with a small stream has a button next to *Refresh*:
+
+- **Automatic**: the large picture as long as the connection is good enough.
+- **High**: always the large picture. While it doesn't come at all, the small one is shown and the large one tried again, at most every 30 seconds.
+- **Low**: always the small picture. Saves data.
+
+The choice applies to all cameras on that device, and each device remembers its own.
+
+**How Automatic decides.** The first picture depends on the device's address: large at home, small from outside. That is only a guess, because behind a VPN or some Docker setups every device looks the same. From then on the connection decides:
+
+- Every second Tiedenwerk looks at lost packets, freezes and the number of pictures arriving. Three bad looks within six seconds, and it changes to the small stream. The old picture stays until the new one is there; if the connection is too weak for both at once, the last picture stands still in between.
+- After a quiet minute it tries the large stream again, out of sight, and shows it only once it runs well. If that fails, it waits two minutes before the next try, then four, up to half an hour, so the picture doesn't keep changing.
+- If the small stream doesn't come, the large one stays. The same if it stops coming later: Tiedenwerk asks for it once more and then shows the large one.
+- Nothing is measured while the page is in the background.
+
+On a very bad connection that loses a few percent of all packets, the small picture can stall as well: go2rtc does not send lost packets again.
+
+The small stream is available for RTSP cameras and for named go2rtc streams (`/api/cameras/webrtc?src=…`). A WebRTC camera whose address points to another server is always played from there directly and has no small stream here.
 
 ## Authentication
 
@@ -167,6 +203,8 @@ If the device isn't present, ffmpeg silently falls back to software encode and t
 | Symptom | Likely cause |
 |---|---|
 | **Black tile, snapshot works** | WebRTC ICE failure. Check `WEBRTC_LAN_IP` matches your LAN IP, and UDP 8555 isn't blocked by firewall. |
+| **Stutters away from home or on weak Wi-Fi** | Enter a [small stream](#a-small-stream-for-slow-connections) for the camera. With *Automatic* the picture then gets smaller instead of stuttering. |
+| **Always the small picture although you're at home** | Open the menu of the quality button: it says why. If it is the connection, *High* keeps the large picture anyway. |
 | **Slow to start, stutters or freezes on a tablet** | The stream is probably too big for it. A 4K main stream is hard work for a wall tablet over Wi-Fi: use the camera's lower-resolution stream instead (UniFi Protect: enable RTSP for the *Medium* quality, 1280x720, and paste that address). The tile now reconnects by itself, but a lighter stream is what makes it quick |
 | **Stream lags by 5-15 seconds** | Probably transcoding bottleneck — check go2rtc CPU. Try the sub-stream (lower resolution) or attach a hardware encoder (see Performance section above). |
 | **Stream loads in `/api/streams` probe but no video in browser** | WebRTC ICE is failing. Likely cause: the host port mapped to go2rtc's UDP 8555 doesn't match what go2rtc.yaml advertises in `webrtc.candidates`. Both must be `8555` end-to-end on the LAN path, or you need to edit the candidate to match the mapped host port. |

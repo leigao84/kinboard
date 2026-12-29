@@ -97,12 +97,13 @@ export interface RtspLiveHooks {
  *
  * A new attempt starts from the still, because whatever video the last
  * connection had is gone. Without that, Refresh on a live tile kept LIVE over
- * a dead picture whenever the new connection never got video.
+ * a dead picture whenever the new connection never got video. Only a connection
+ * that takes over with its video already flowing (`alreadyLive`) starts live.
  */
-export function trackRtspLive(pc: LiveConnection, hooks: RtspLiveHooks, graceMs: number = NO_VIDEO_GRACE_MS) {
+export function trackRtspLive(pc: LiveConnection, hooks: RtspLiveHooks, graceMs: number = NO_VIDEO_GRACE_MS, alreadyLive = false) {
   const setTimer = hooks.setTimer ?? ((callback: () => unknown, ms: number) => setTimeout(callback, ms));
   const clearTimer = hooks.clearTimer ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>));
-  let videoArrived = false;
+  let videoArrived = alreadyLive;
   let timer: unknown = null;
   // Set by dispose(): the connection is closing, and anything it still
   // delivers -- a late unmute, a stats reply -- is ignored.
@@ -164,7 +165,7 @@ export function trackRtspLive(pc: LiveConnection, hooks: RtspLiveHooks, graceMs:
 
   pc.addEventListener("track", onTrack);
   pc.addEventListener("iceconnectionstatechange", onIceStateChange);
-  hooks.setLive(false);
+  hooks.setLive(alreadyLive);
 
   return {
     /** The connection is closing: stop listening, and stop waiting for its video. */

@@ -115,6 +115,17 @@ export function webrtcUrl(src: string): string {
   return `${baseUrl()}/api/webrtc?src=${encodeURIComponent(src)}`;
 }
 
+/**
+ * Makes an address known to go2rtc. Its WebRTC endpoint only plays streams it
+ * has: an address becomes one with the first snapshot asked of it, and nobody
+ * asks for one of a camera's small stream. PATCH, not PUT: PUT also writes the
+ * address, password and all, into go2rtc's config file.
+ */
+export async function announceSource(src: string, signal?: AbortSignal): Promise<void> {
+  const name = encodeURIComponent(src);
+  await fetch(`${baseUrl()}/api/streams?name=${name}&src=${name}`, { method: "PATCH", signal });
+}
+
 export function fetchSnapshot(
   src: string,
   signal?: AbortSignal,

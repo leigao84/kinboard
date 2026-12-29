@@ -42,6 +42,7 @@ export const SECRET_FIELDS: Record<string, string[]> = {
   [SETTINGS_KEYS.cameras]: [
     "cameras.*.auth.password",
     "cameras.*.stream_auth.password",
+    "cameras.*.small_stream_auth.password",
     "cameras.*.snapshot_auth.password",
     "cameras.*.webrtc_config.turn_password",
   ],

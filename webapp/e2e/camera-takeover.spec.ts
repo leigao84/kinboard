@@ -516,7 +516,10 @@ test.describe("a camera's doorbell (the pairs the Home Assistant integration rea
 
   test("the dialog saves the doorbell with the camera and offers only the four domains", () => {
     const form = read("src", "plugins", "cameras", "drivers", "go2rtc.tsx");
-    expect(form.match(/doorbell_entity_id: doorbellId,/g)?.length).toBe(2);
+    // Once, in the fields a new and an edited camera are both saved with.
+    expect(form.match(/doorbell_entity_id: doorbellId,/g)?.length).toBe(1);
+    expect(form).toContain("addCamera.mutateAsync({ ...updates, enabled: true })");
+    expect(form).toContain("updateCamera.mutateAsync({ cameraId: editingCamera.id, updates })");
     expect(form).toMatch(/DOORBELL_DOMAINS as readonly string\[\]\)\.includes\(e\.domain\)/);
     expect(form).toMatch(/disabled=\{!haConnected\}/);
     expect(form).toContain("Home-Assistant#doorbell--camera");

@@ -28,7 +28,8 @@ test("the camera form offers the switch, starts it off, reads it back on edit an
   expect(form).toMatch(/setDoorbellId\(null\);\s*setScanlines\(false\);/);
   expect(form).toContain("setScanlines(camera.scanlines === true);");
   expect(form).toMatch(/doorbell_entity_id: doorbellId,\s*scanlines,\s*\};/);
-  expect(form).toMatch(/doorbell_entity_id: doorbellId,\s*scanlines,\s*enabled: true,/);
+  // A new camera is saved with the same fields.
+  expect(form).toContain("addCamera.mutateAsync({ ...updates, enabled: true })");
   expect(form).toContain('id="camera-scanlines"');
   expect(form).toContain('checked={scanlines}');
   expect(form).toContain('{t("scanlinesLabel")}');

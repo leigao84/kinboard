@@ -10,11 +10,13 @@ import { SCHEME } from "@/lib/redact-url";
  * saved, read or exported, a password in an address moves out of it, and
  * lib/go2rtc.ts puts it back on the server when the camera is asked.
  *
- * The two addresses of a camera can be two devices, and a login only ever
+ * The addresses of a camera can be different devices, and a login only ever
  * goes where it was typed for. It moves into the Authentication fields
- * (`auth`), which both addresses sign in with, when that changes nothing for
- * the other one's host; otherwise the address keeps it beside them, in
- * `stream_auth` or `snapshot_auth`. An address's own login goes before the
+ * (`auth`), which every address signs in with, when that changes nothing for
+ * the others' hosts; otherwise the address keeps it beside them, in
+ * `stream_auth`, `small_stream_auth` or `snapshot_auth`. The small stream
+ * (lib/camera-small-stream.ts) follows the large one's own login while both
+ * are on the same machine. An address's own login goes before the
  * fields, as one written into it did. A stored password stays with the host it
  * was typed for: one of an address goes when that address names another
  * machine, and the one in the fields has to be typed again.
@@ -24,8 +26,8 @@ import { SCHEME } from "@/lib/redact-url";
 
 type Login = { username: string; password: string };
 type Camera = Record<string, unknown>;
-const ADDRESSES = ["stream", "snapshot"] as const;
-const otherOf = { stream: "snapshot", snapshot: "stream" } as const;
+const ADDRESSES = ["stream", "small_stream", "snapshot"] as const;
+type Address = (typeof ADDRESSES)[number];
 
 /** Source prefixes (`ffmpeg:`), scheme, authority, and the rest from its first `/`, `?` or `#`. */
 const ADDRESS = new RegExp(String.raw`^(\s*(?:${SCHEME}:)*?${SCHEME}:\/\/)([^/?#]*)([\s\S]*)$`, "i");
@@ -188,6 +190,12 @@ function sameMachine(a: unknown, b: unknown, by: "host" | "endpoint"): boolean {
   return a === b || (known !== undefined && known === machine(b)?.[by]);
 }
 
+/** `/api/cameras/webrtc?src=door`: a stream of this server, no login is ever sent there. */
+const ownPath = (address: unknown) => typeof address === "string" && /^\/(?!\/)/.test(address);
+
+/** A small stream can be a go2rtc stream, by its bare name too: no host, and no login is ever sent there. */
+const isStreamName = (address: unknown) => ownPath(address) || (typeof address === "string" && /^\s*[A-Za-z0-9_-]+\s*$/.test(address));
+
 const isLogin = (v: unknown): v is Login =>
   typeof v === "object" && v !== null && Boolean((v as Login).username || (v as Login).password);
 const same = (a: Login, b: Login) => a.username === b.username && a.password === b.password;
@@ -208,10 +216,14 @@ export function moveCameraLogin<T>(camera: T): T {
 
   let taken = false;
   for (const { name, login } of own) {
-    const other = otherOf[name];
-    const otherUrl = out[`${other}_url`];
-    const sameHost = !otherUrl || sameMachine(otherUrl, out[`${name}_url`], "host");
-    const otherUsesFields = Boolean(otherUrl) && !own.some((o) => o.name === other) && !isLogin(out[`${other}_auth`]);
+    const others = ADDRESSES.filter((other) => other !== name && out[`${other}_url`] && !(other === "small_stream" && isStreamName(out.small_stream_url)));
+    const sameHost = others.every((other) => sameMachine(out[`${other}_url`], out[`${name}_url`], "host"));
+    const otherUsesFields = others.some(
+      (other) =>
+        !own.some((o) => o.name === other) && !isLogin(out[`${other}_auth`]) &&
+        // The small stream comes along with the large one's login.
+        !(name === "stream" && other === "small_stream" && sameMachine(out.small_stream_url, out.stream_url, "endpoint")),
+    );
     const fields = isLogin(out.auth) ? out.auth : null;
     if (fields && same(fields, login)) {
       delete out[`${name}_auth`];
@@ -269,12 +281,17 @@ export function forgetMovedLogins<T>(value: T, previous: unknown, masked: string
   });
 }
 
-/** `/api/cameras/webrtc?src=door`: a stream of this server, no login is ever sent there. */
-const ownPath = (address: unknown) => typeof address === "string" && /^\/(?!\/)/.test(address);
+/** What an address signs in with: its own login, else, for the small stream, the large one's on the same machine, else the fields. */
+function loginOf(camera: Camera, name: Address): unknown {
+  const followsStream = name === "small_stream" && sameMachine(camera.small_stream_url, camera.stream_url, "endpoint");
+  return camera[`${name}_auth`] ?? (followsStream ? camera.stream_auth : undefined) ?? camera.auth;
+}
 
 /** The addresses of a camera that sign in with the fields, `auth`. */
 const signInWithFields = (camera: Camera) =>
-  ADDRESSES.filter((name) => camera[`${name}_url`] && (camera[`${name}_auth`] ?? camera.auth) === camera.auth).map((name) => camera[`${name}_url`]);
+  ADDRESSES.filter((name) => camera[`${name}_url`] && loginOf(camera, name) === camera.auth)
+    .map((name) => camera[`${name}_url`])
+    .filter((url) => !(url === camera.small_stream_url && isStreamName(url)));
 
 /**
  * The name of the first camera whose password has to be typed again, else
@@ -311,7 +328,7 @@ export function newAddressProblem(value: unknown, previous: unknown): { camera: 
   return null;
 }
 
-/** The login one of a camera's addresses signs in with: its own, else the fields. */
-export function cameraLogin(camera: CameraConfig, address: "stream" | "snapshot"): Login | undefined {
-  return camera[`${address}_auth`] ?? camera.auth;
+/** The login one of a camera's addresses signs in with. */
+export function cameraLogin(camera: CameraConfig, address: Address): Login | undefined {
+  return loginOf(camera as unknown as Camera, address) as Login | undefined;
 }

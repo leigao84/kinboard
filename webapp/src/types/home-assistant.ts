@@ -334,6 +334,11 @@ export interface CameraConfig {
   name: string;
   stream_type: CameraStreamType;
   stream_url: string;          // RTSP/MJPEG URL or WebRTC signaling URL
+  /**
+   * Optional smaller stream for a weak connection: an address, or the name of
+   * a go2rtc stream (lib/camera-small-stream.ts). Never for MJPEG.
+   */
+  small_stream_url?: string;
   snapshot_url?: string;       // Optional snapshot URL for thumbnail
   // Authentication (for cameras requiring digest/basic auth)
   auth?: {
@@ -347,6 +352,7 @@ export interface CameraConfig {
    * server.
    */
   stream_auth?: { username: string; password: string };
+  small_stream_auth?: { username: string; password: string };
   snapshot_auth?: { username: string; password: string };
   webrtc_config?: {
     stun_server?: string;      // STUN server URL; none is asked without it (lib/camera-stun.ts)

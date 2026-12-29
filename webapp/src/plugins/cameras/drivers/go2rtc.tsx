@@ -56,6 +56,8 @@ import { EntitySelector } from "@/components/home-assistant/entity-selector";
 import { addressProblem, passwordNeededAgain } from "@/lib/camera-login";
 import { DOORBELL_DOMAINS, doorbellEntityId, takenDoorbells } from "@/lib/camera-takeover";
 import { normalizeStunServer } from "@/lib/camera-stun";
+import { namedStream, newSmallStreamProblem, savedStreams, smallStreamOf, takesSmallStream, withoutAway } from "@/lib/camera-small-stream";
+import { SmallStreamField } from "@/components/settings/small-stream-field";
 import type { CameraConfig, CameraSettings, CameraStreamType, HAEntity } from "@/types/home-assistant";
 
 /** The wiki section the doorbell field's help links to. */
@@ -168,6 +170,7 @@ function Go2rtcConfigForm() {
   const [streamType, setStreamType] = useState<CameraStreamType>("mjpeg");
   const [streamUrl, setStreamUrl] = useState("");
   const [snapshotUrl, setSnapshotUrl] = useState("");
+  const [smallUrl, setSmallUrl] = useState("");
   const [showUrls, setShowUrls] = useState(false);
   const [authEnabled, setAuthEnabled] = useState(false);
   const [authType, setAuthType] = useState<"basic" | "digest">("digest");
@@ -177,8 +180,8 @@ function Go2rtcConfigForm() {
   const [roomId, setRoomId] = useState<string | null>(null);
   const [doorbellId, setDoorbellId] = useState<string | null>(null);
   const [scanlines, setScanlines] = useState(false);
-  /** Addresses whose own login (`stream_auth`, `snapshot_auth`) goes with this save. */
-  const [removedLogins, setRemovedLogins] = useState<("stream" | "snapshot")[]>([]);
+  /** Addresses whose own login (`stream_auth` and so on) goes with this save. */
+  const [removedLogins, setRemovedLogins] = useState<("stream" | "small_stream" | "snapshot")[]>([]);
   const [stunServer, setStunServer] = useState("");
 
   const cameras = settings?.cameras || [];
@@ -207,6 +210,7 @@ function Go2rtcConfigForm() {
     setStreamType("mjpeg");
     setStreamUrl("");
     setSnapshotUrl("");
+    setSmallUrl("");
     setShowUrls(false);
     setAuthEnabled(false);
     setAuthType("digest");
@@ -230,7 +234,9 @@ function Go2rtcConfigForm() {
     setEditingCamera(camera);
     setName(camera.name);
     setStreamType(camera.stream_type);
-    setStreamUrl(camera.stream_url);
+    // A small stream named in the address itself (`&away=`) is shown in its own field.
+    setStreamUrl(withoutAway(camera.stream_url));
+    setSmallUrl(camera.small_stream_url || (smallStreamOf(camera) ?? ""));
     setSnapshotUrl(camera.snapshot_url || "");
     setAuthEnabled(!!camera.auth);
     setAuthType(camera.auth?.type || "digest");
@@ -244,6 +250,19 @@ function Go2rtcConfigForm() {
     setError("");
     setDialogOpen(true);
   };
+
+  // Only for a camera that can play one; the field is not shown for the others.
+  const canHaveSmall = streamType !== "mjpeg" && (!streamUrl.trim() || takesSmallStream({ stream_type: streamType, stream_url: streamUrl.trim() }));
+
+  /** The addresses and logins as they are saved, and as a test of the small stream sends them. */
+  const addressesWith = (small: string) => ({
+    stream_type: streamType,
+    stream_url: streamUrl.trim(),
+    small_stream_url: (canHaveSmall && small.trim()) || undefined,
+    snapshot_url: snapshotUrl.trim() || undefined,
+    auth: authEnabled ? { username: username.trim(), password: password.trim(), type: authType } : undefined,
+    ...Object.fromEntries(removedLogins.map((name) => [`${name}_auth`, undefined])),
+  });
 
   const handleSave = async () => {
     if (!name.trim()) {
@@ -261,9 +280,14 @@ function Go2rtcConfigForm() {
     // The server refuses these too; here the message is in the family's language.
     const problem =
       (streamUrl.trim() !== editingCamera?.stream_url && addressProblem(streamUrl.trim())) ||
+      (canHaveSmall && smallUrl.trim() !== (editingCamera?.small_stream_url ?? "") && addressProblem(smallUrl.trim())) ||
       (snapshotUrl.trim() !== (editingCamera?.snapshot_url ?? "") && addressProblem(snapshotUrl.trim()));
     if (problem) {
       setError(t(({ ambiguous: "errorAddressAmbiguous", unreadable: "errorAddressUnreadable", option: "errorAddressOption" } as const)[problem]));
+      return;
+    }
+    if (newSmallStreamProblem({ cameras: [{ ...editingCamera, ...addressesWith(smallUrl) }] }, { cameras: [editingCamera] }) !== null) {
+      setError(t("errorSmallStream"));
       return;
     }
     if (doorbellId && takenBells.has(doorbellId)) {
@@ -281,17 +305,11 @@ function Go2rtcConfigForm() {
         ? { ...editingCamera?.webrtc_config, stun_server: stun || undefined }
         : undefined;
 
-    const authConfig = authEnabled
-      ? { username: username.trim(), password: password.trim(), type: authType }
-      : undefined;
     const updates = {
       name: name.trim(),
-      stream_type: streamType,
-      stream_url: streamUrl.trim(),
-      snapshot_url: snapshotUrl.trim() || undefined,
-      auth: authConfig,
+      ...addressesWith(smallUrl),
+      ...savedStreams(editingCamera, streamUrl.trim(), canHaveSmall ? smallUrl.trim() : ""),
       webrtc_config: webrtcConfig,
-      ...Object.fromEntries(removedLogins.map((name) => [`${name}_auth`, undefined])),
       room_id: roomId,
       doorbell_entity_id: doorbellId,
       scanlines,
@@ -308,18 +326,7 @@ function Go2rtcConfigForm() {
       if (editingCamera) {
         await updateCamera.mutateAsync({ cameraId: editingCamera.id, updates });
       } else {
-        await addCamera.mutateAsync({
-          name: name.trim(),
-          stream_type: streamType,
-          stream_url: streamUrl.trim(),
-          snapshot_url: snapshotUrl.trim() || undefined,
-          auth: authConfig,
-          webrtc_config: webrtcConfig,
-          room_id: roomId,
-          doorbell_entity_id: doorbellId,
-          scanlines,
-          enabled: true,
-        });
+        await addCamera.mutateAsync({ ...updates, enabled: true });
       }
       setDialogOpen(false);
       resetForm();
@@ -511,7 +518,7 @@ function Go2rtcConfigForm() {
         if (!open) resetForm();
         setDialogOpen(open);
       }}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto [overflow-wrap:anywhere]">
+        <DialogContent className="max-h-[85dvh] overflow-y-auto [overflow-wrap:anywhere] [&_input]:h-11 md:[&_input]:h-12 [&_[role=combobox]]:h-11 md:[&_[role=combobox]]:h-12">
           <DialogHeader>
             <DialogTitle>
               {editingCamera ? t("dialogEditTitle") : t("dialogAddTitle")}
@@ -624,12 +631,12 @@ function Go2rtcConfigForm() {
                   }
                   value={streamUrl}
                   onChange={(e) => setStreamUrl(e.target.value)}
-                  className="pr-10"
+                  className="pr-11 md:pr-12"
                 />
                 <button aria-label={showUrls ? t("hideUrlsAria") : t("showUrlsAria")} aria-pressed={showUrls}
                   type="button"
                   onClick={() => setShowUrls(!showUrls)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  className="absolute right-0 top-0 grid size-11 place-items-center text-muted-foreground hover:text-foreground md:size-12"
                 >
                   {showUrls ? (
                     <EyeOff className="size-4" />
@@ -640,6 +647,19 @@ function Go2rtcConfigForm() {
               </div>
               <OwnLoginHint login={editingCamera?.stream_auth} removed={removedLogins.includes("stream")} onRemove={() => setRemovedLogins((l) => [...l, "stream"])} />
             </div>
+
+            {canHaveSmall && (
+              <SmallStreamField
+                large={streamUrl}
+                named={streamType === "webrtc" && (!streamUrl.trim() || namedStream(streamUrl) !== null)}
+                value={smallUrl}
+                onChange={setSmallUrl}
+                show={showUrls}
+                cameraWith={(small) => ({ ...editingCamera, ...addressesWith(small) })}
+              >
+                <OwnLoginHint login={editingCamera?.small_stream_auth} removed={removedLogins.includes("small_stream")} onRemove={() => setRemovedLogins((l) => [...l, "small_stream"])} />
+              </SmallStreamField>
+            )}
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="snapshot-url">{t("snapshotUrlLabel")}</Label>
@@ -746,7 +766,7 @@ function Go2rtcConfigForm() {
             <Button
               onClick={handleSave}
               disabled={addCamera.isPending || updateCamera.isPending}
-              className="w-full"
+              className="h-11 w-full md:h-12"
             >
               <BusyIcon busy={addCamera.isPending || updateCamera.isPending} icon={Check} className="size-4 mr-2" />
               {addCamera.isPending || updateCamera.isPending ? t("savingButton") : editingCamera ? t("saveButton") : t("addSubmitButton")}

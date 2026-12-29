@@ -21,6 +21,7 @@ import { API_KEY_NAMES } from "@/lib/api-key-status";
 import { embedUrlAcceptable, embeddedDashboards } from "@/lib/ha-embed";
 import { isFamilyTimeZone } from "@/lib/integration-event-input";
 import { newAddressProblem, passwordNeededAgain, type AddressProblem } from "@/lib/camera-login";
+import { newSmallStreamProblem } from "@/lib/camera-small-stream";
 import { checkCameraDoorbells } from "@/lib/camera-takeover";
 import { withSettingLock } from "@/lib/setting-lock";
 import { withStoredSyncStatus } from "@/lib/google-sync-status";
@@ -337,6 +338,13 @@ async function storeSetting(family_id: string, key: string, value: any): Promise
           option: "an option after the # in this address can send the login to another host; remove it (names and numbers such as video=h264 are possible, and for transport tcp, udp or ws:// with the same host)",
         };
         return NextResponse.json({ error: `"${refused.camera}": ${why[refused.problem]}` }, { status: 400 });
+      }
+      const small = newSmallStreamProblem(value, previous);
+      if (small !== null) {
+        return NextResponse.json(
+          { error: `"${small}": the small stream has to be an address such as rtsp://host/path, or the name of a stream from go2rtc.yaml` },
+          { status: 400 }
+        );
       }
       const camera = passwordNeededAgain(value, previous, SECRET_SENTINEL);
       if (camera !== null) {
