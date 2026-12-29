@@ -26,7 +26,10 @@
  *
  * URLs that come from a family's own settings (Home Assistant, Immich,
  * CalDAV) are a different case: a LAN address is the point there, and the
- * boundary is the session and family scope, not this check.
+ * boundary is the session and family scope, not this check. Calendar feeds
+ * and the tests of an address before it is saved take a middle way,
+ * `isOwnMachineOrLinkLocal`: the home network is fine, the server itself and
+ * link-local addresses are not.
  */
 import { BlockList, isIP } from "node:net";
 
@@ -59,8 +62,24 @@ for (const [network, prefix] of [
   PRIVATE_V4.addSubnet(network, prefix, "ipv4");
 }
 
-function isPrivateIpv4(address: string): boolean {
-  return PRIVATE_V4.check(address, "ipv4");
+/**
+ * The part of it a household does use: its own network, a VPN's addresses
+ * (Tailscale's are in 100.64/10), and 198.18/15, which some routers' DNS
+ * proxies answer for every name.
+ */
+const HOME_V4 = new BlockList();
+for (const [network, prefix] of [
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["172.16.0.0", 12],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+] as const) {
+  HOME_V4.addSubnet(network, prefix, "ipv4");
+}
+
+function isPrivateIpv4(address: string, home: boolean): boolean {
+  return PRIVATE_V4.check(address, "ipv4") && !(home && HOME_V4.check(address, "ipv4"));
 }
 
 function v4FromWords(high: number, low: number): string {
@@ -89,12 +108,12 @@ function ipv6Words(address: string): number[] {
   return [...left, ...fill, ...right];
 }
 
-function isPrivateIpv6(address: string): boolean {
+function isPrivateIpv6(address: string, home: boolean): boolean {
   const w = ipv6Words(address);
   if (w.length !== 8 || w.some((x) => !Number.isInteger(x))) return true; // unparseable: refuse
 
   const zeros = (n: number) => w.slice(0, n).every((x) => x === 0);
-  const embedded = () => isPrivateIpv4(v4FromWords(w[6], w[7]));
+  const embedded = () => isPrivateIpv4(v4FromWords(w[6], w[7]), home);
 
   // IPv6 forms that carry an IPv4 address: the IPv4 rules decide.
   if (zeros(5) && w[5] === 0xffff) return embedded(); //                       ::ffff:a.b.c.d (mapped)
@@ -103,7 +122,7 @@ function isPrivateIpv6(address: string): boolean {
   if (w[0] === 0x64 && w[1] === 0xff9b && w.slice(2, 6).every((x) => x === 0)) {
     return embedded(); //                                                       64:ff9b::/96 (NAT64)
   }
-  if (w[0] === 0x2002) return isPrivateIpv4(v4FromWords(w[1], w[2])); //       2002::/16 (6to4)
+  if (w[0] === 0x2002) return isPrivateIpv4(v4FromWords(w[1], w[2]), home); //       2002::/16 (6to4)
 
   const first = w[0];
   if (first < 0x0100) return true; //                    ::/8 otherwise: reserved
@@ -111,7 +130,8 @@ function isPrivateIpv6(address: string): boolean {
   if (first === 0x0100 && w[1] === 0 && w[2] === 0 && w[3] === 0) return true; // 100::/64, discard
   if (first === 0x2001 && w[1] === 0) return true; //                            2001::/32, Teredo
   if (first === 0x2001 && w[1] === 0x0db8) return true; //                       2001:db8::/32, documentation
-  if ((first & 0xfe00) === 0xfc00) return true; //                               fc00::/7, unique local
+  if (w[0] === 0xfd00 && w[1] === 0x0ec2) return true; //                        fd00:ec2::/32, cloud metadata
+  if ((first & 0xfe00) === 0xfc00) return !home; //                              fc00::/7, unique local
   if ((first & 0xffc0) === 0xfe80) return true; //                               fe80::/10, link-local
   if ((first & 0xffc0) === 0xfec0) return true; //                               fec0::/10, site-local
   if ((first & 0xff00) === 0xff00) return true; //                               ff00::/8, multicast
@@ -132,6 +152,25 @@ function isPrivateIpv6(address: string): boolean {
  * judged by the IPv4 rules.
  */
 export function isPrivateOrLoopbackHostname(hostname: string): boolean {
+  return refuses(hostname, false);
+}
+
+/**
+ * The same check with the home network let through: true for loopback,
+ * link-local (where cloud metadata services live), multicast and reserved
+ * addresses, in every spelling; false for a public address and for one on
+ * the household's own network.
+ */
+export function isOwnMachineOrLinkLocal(hostname: string): boolean {
+  return refuses(hostname, true);
+}
+
+/** `localhost`, 127.x and ::1 as they are usually written: the server itself. */
+export function isLoopbackHostname(hostname: string): boolean {
+  return /^(?:(?:.+\.)?localhost\.*|127(?:\.\d{1,3}){3}|::1|\[::1\])$/i.test(hostname);
+}
+
+function refuses(hostname: string, home: boolean): boolean {
   let host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
   host = host.replace(/%.*$/, ""); // IPv6 zone id
   host = host.replace(/\.+$/, ""); // fully qualified: "localhost.", "localhost.."
@@ -152,16 +191,19 @@ export function isPrivateOrLoopbackHostname(hostname: string): boolean {
 
   switch (isIP(host)) {
     case 4:
-      return isPrivateIpv4(host);
+      return isPrivateIpv4(host, home);
     case 6:
-      return isPrivateIpv6(host);
+      return isPrivateIpv6(host, home);
     default:
       // Contains a colon but isn't an address: refuse rather than guess.
       return host.includes(":");
   }
 }
 
-export function validateExternalUrl(input: string): ValidateExternalUrlResult {
+export function validateExternalUrl(
+  input: string,
+  refused: (hostname: string) => boolean = isPrivateOrLoopbackHostname,
+): ValidateExternalUrlResult {
   let url: URL;
   try {
     url = new URL(input);
@@ -173,7 +215,7 @@ export function validateExternalUrl(input: string): ValidateExternalUrlResult {
     return { ok: false, reason: "non-http-protocol" };
   }
 
-  if (isPrivateOrLoopbackHostname(url.hostname)) {
+  if (refused(url.hostname)) {
     return { ok: false, reason: "private-or-loopback-host" };
   }
 

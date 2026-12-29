@@ -165,6 +165,7 @@ export function useTestHomeAssistantConnection() {
         body: JSON.stringify(settings),
       });
 
+      if (await isPinRequired(response)) throw new Error("pin_required");
       if (!response.ok) throw await requestErrorFrom(response, "Connection failed");
 
       return response.json();

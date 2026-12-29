@@ -130,12 +130,13 @@ const nextConfig = {
   // protection, no TLS pinning, no MIME-sniff protection.
   //
   // Everything here is safe against the app as it stands. Notably absent is a
-  // script-src CSP: the root layout ships an inline `window.__ENV=...` script
-  // (so the Docker image can pick up the self-hoster's Supabase URL at runtime
-  // without a rebuild), and Next injects its own inline hydration scripts.
-  // Locking script-src down needs a nonce threaded through both, which is a
-  // separate change — the CSP below deliberately sets only the directives that
-  // do not touch scripts.
+  // script-src CSP: the root layout has inline scripts that must run before the
+  // first paint (storage migration, palette, motion, festival), and Next injects
+  // its own inline hydration scripts. Locking script-src down needs a nonce per
+  // request in proxy.ts for Next's and hashes for the layout's, and the pages
+  // the service worker keeps must carry the policy they were made with. That is
+  // a separate change — the CSP below deliberately sets only the directives
+  // that do not touch scripts.
   async headers() {
     const securityHeaders = [
       // Pin HTTPS for two years, including subdomains. Only sent over TLS, so

@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { isPrivateOrLoopbackHostname, validateExternalUrl } from "../src/lib/validate-external-url";
+import { isOwnMachineOrLinkLocal, isPrivateOrLoopbackHostname, validateExternalUrl } from "../src/lib/validate-external-url";
 import { Agent } from "undici";
-import { safeFetch, BlockedAddressError, isBlockedAddressError } from "../src/lib/safe-fetch";
+import { homeNetworkFetch, safeFetch, BlockedAddressError, isBlockedAddressError } from "../src/lib/safe-fetch";
 
 /**
  * The address check behind every fetch of a URL somebody typed.
@@ -222,4 +222,63 @@ test.describe("safeFetch refuses a literal address before connecting", () => {
       expect(hits).toBe(before);
     });
   }
+
+  test("homeNetworkFetch does not reach it either, unless the server itself is asked for", async () => {
+    const before = hits;
+    await expect(homeNetworkFetch(`http://127.0.0.1:${port}/`)).rejects.toBeInstanceOf(BlockedAddressError);
+    await expect(homeNetworkFetch(`http://localhost:${port}/`)).rejects.toBeInstanceOf(BlockedAddressError);
+    expect(hits).toBe(before);
+    expect(await (await homeNetworkFetch(`http://127.0.0.1:${port}/`, { ownMachine: true })).text()).toBe("reached");
+    // A name: resolved, and checked again as it connects.
+    expect(await (await homeNetworkFetch(`http://localhost:${port}/`, { ownMachine: true })).text()).toBe("reached");
+  });
+});
+
+test.describe("homeNetworkFetch: the home network, not the server or link-local", () => {
+  const HOME = [
+    "10.1.2.3", "172.16.0.1", "192.168.1.1", "100.64.0.1", "198.18.0.1", "fd12:3456::1", "fc00::1",
+    "::ffff:192.168.1.1", "nas.local", "93.184.215.14", "2606:4700::1111",
+  ];
+  const REFUSED = [
+    "127.0.0.1", "0.0.0.0", "0.1.2.3", "169.254.169.254", "192.0.0.8", "224.0.0.1", "255.255.255.255", "localhost", "app.localhost.",
+    "::1", "::", "fe80::1", "ff02::1", "fd00:ec2::254", "::ffff:127.0.0.1", "::ffff:a9fe:a9fe", "64:ff9b::7f00:1",
+  ];
+  test("reads every address, whatever its spelling", () => {
+    expect(HOME.filter(isOwnMachineOrLinkLocal)).toEqual([]);
+    expect(REFUSED.filter((h) => !isOwnMachineOrLinkLocal(h))).toEqual([]);
+  });
+
+  /** Runs `fn` with fetch answering from `answers`, and returns the requests it got. */
+  async function requestsDuring(answers: Record<string, Response>, fn: () => Promise<unknown>) {
+    const real = globalThis.fetch;
+    const seen: Array<{ url: string; headers: Record<string, string> }> = [];
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      seen.push({ url, headers: init.headers as Record<string, string> });
+      return answers[url] ?? new Response("");
+    }) as typeof fetch;
+    try {
+      await fn();
+    } finally {
+      globalThis.fetch = real;
+    }
+    return seen;
+  }
+  const to = (location: string) => new Response(null, { status: 302, headers: { location } });
+
+  test("a redirect to the server itself or a link-local address is refused, with and without ownMachine", async () => {
+    for (const [target, ownMachine] of [["http://127.0.0.1/", false], ["http://169.254.169.254/", false], ["http://169.254.169.254/", true]] as const) {
+      const seen = await requestsDuring({ "http://192.168.1.5/a": to(target) }, () =>
+        expect(homeNetworkFetch("http://192.168.1.5/a", { ownMachine })).rejects.toBeInstanceOf(BlockedAddressError));
+      expect(seen.map((s) => s.url), target).toEqual(["http://192.168.1.5/a"]);
+    }
+  });
+
+  test("a redirect keeps the token on its own origin and drops it on another", async () => {
+    const headers = { Authorization: "Bearer claude", Accept: "text/plain" };
+    const seen = await requestsDuring(
+      { "http://192.168.1.5/a": to("/b"), "http://192.168.1.5/b": to("http://192.168.1.6/c") },
+      () => homeNetworkFetch("http://192.168.1.5/a", { headers }),
+    );
+    expect(seen.map((s) => s.headers)).toEqual([headers, headers, { Accept: "text/plain" }]);
+  });
 });

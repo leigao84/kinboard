@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMergedSetting } from "@/lib/integration-secrets";
 import type { HomeAssistantSettings, HAConfig } from "@/types/home-assistant";
+import { hitLimit } from "@/lib/rate-limit";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { fetchErrorForLog, homeNetworkFetch } from "@/lib/safe-fetch";
+import { requireSettingsUnlock } from "@/lib/settings-pin";
 
 // GET: Test connection and return HA config
 // Every one of these proxies a request to the household's own Home Assistant,
@@ -85,12 +88,17 @@ export async function GET(request: NextRequest) {
 // POST: Test connection with provided credentials (before saving)
 //
 // No family_id — the credentials to test are in the body, not in storage — so
-// there is nothing to match. It still takes a session, because otherwise it is
-// an open "fetch this URL with this header and tell me what came back" service
-// running inside the operator's network.
+// there is nothing to match. It takes a session, the settings PIN like saving
+// the connection does, and a handful of tries a minute, and answers only
+// whether Home Assistant accepted the token.
 export async function POST(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
+  const locked = await requireSettingsUnlock(auth.session);
+  if (locked) return locked;
+  if (hitLimit(`connection-test:${auth.session.familyId}`, 20, 60_000).limited) {
+    return NextResponse.json({ error: "Too many tests" }, { status: 429 });
+  }
 
   try {
     const { url, access_token } = await request.json();
@@ -106,12 +114,13 @@ export async function POST(request: NextRequest) {
     const normalizedUrl = url.replace(/\/$/, "");
 
     // Test connection by fetching config
-    const response = await fetch(`${normalizedUrl}/api/config`, {
+    const response = await homeNetworkFetch(`${normalizedUrl}/api/config`, {
       headers: {
         Authorization: `Bearer ${access_token}`,
         "Content-Type": "application/json",
       },
       signal: AbortSignal.timeout(10_000),
+      ownMachine: true,
     });
 
     if (!response.ok) {
@@ -121,9 +130,10 @@ export async function POST(request: NextRequest) {
           { status: 401 }
         );
       }
+      console.error("Home Assistant connection test answered", response.status);
       return NextResponse.json(
         { error: "Failed to connect to Home Assistant" },
-        { status: response.status }
+        { status: 502 }
       );
     }
 
@@ -137,10 +147,10 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (err) {
-    console.error("Error testing Home Assistant connection:", err);
+    console.error("Error testing Home Assistant connection:", fetchErrorForLog(err));
     return NextResponse.json(
       { error: "Failed to connect to Home Assistant. Check the URL." },
-      { status: 500 }
+      { status: 502 }
     );
   }
 }

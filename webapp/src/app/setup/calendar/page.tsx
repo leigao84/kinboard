@@ -23,6 +23,7 @@ import {
 } from "@/hooks";
 import { useDraft } from "@/hooks/use-draft";
 import { useFamilyStore } from "@/stores/family-store";
+import { isPinRequired } from "@/lib/pin-session";
 import { GoogleCalendarPicker } from "@/components/setup/google-calendar-picker";
 import { GoogleRedirectHint } from "@/components/settings/google-redirect-hint";
 import { GoogleClientCard } from "@/components/settings/install-key-cards";
@@ -32,7 +33,6 @@ import { icsTestReasonKey } from "@/lib/ics-failure";
 interface TestResult {
   ok: boolean;
   eventCount?: number;
-  error?: string;
   reason?: string;
 }
 
@@ -149,15 +149,18 @@ export default function SetupCalendarPage() {
     setTesting(true);
     setTestResult(null);
     try {
-      const res = await fetch("/api/calendar/test-ics", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim() }),
+      const data = await withSettingsPin(async () => {
+        const res = await fetch("/api/calendar/test-ics", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: url.trim() }),
+        });
+        if (await isPinRequired(res)) throw new Error("pin_required");
+        return (await res.json()) as TestResult;
       });
-      const data = (await res.json()) as TestResult;
-      if (!data.ok) console.warn("ICS feed test failed:", data.error);
       if (started === revision.current) setTestResult(data);
     } catch (err) {
+      if (err instanceof PinNotEnteredError) return;
       console.error("ICS feed test failed", err);
       if (started === revision.current) setTestResult({ ok: false });
     } finally {

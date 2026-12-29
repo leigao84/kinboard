@@ -129,7 +129,7 @@ families  (id, name, join_code)
 
 The browser talks to PostgREST directly, so the Next.js API is not in that request path and can't police it. The database does. Row-level security is **on** for every family-scoped table (52 of the 59 tables in `public`), and every policy resolves the caller's family from a `family_id` claim on the request's JWT:
 
-- **The anon key that ships in the browser bundle carries no `family_id`**, so on its own it reads nothing.
+- **The anon key that ships in the browser bundle carries no `family_id`**, so on its own it reads nothing; its role, `anon`, holds no privilege on any table.
 - **A device that has joined gets a family-scoped token** from `/api/session/token`, which is gated by the HttpOnly device-session cookie. The token is signed with the stack's JWT secret, lasts an hour, and the client refreshes it well before then, so a kiosk never needs attention (`src/lib/family-jwt.ts`, `src/lib/db/family-token.ts`).
 - **The service role bypasses RLS.** Every API route and cron job uses it and establishes the family server-side, so RLS is the backstop for the direct-PostgREST path, not a replacement for the `family_id` filtering in the routes.
 

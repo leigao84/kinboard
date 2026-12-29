@@ -4,7 +4,10 @@ import {
   CaldavAuthError,
   type DiscoveredCaldavCalendar,
 } from "@/lib/caldav-client";
+import { hitLimit } from "@/lib/rate-limit";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { fetchErrorForLog } from "@/lib/safe-fetch";
+import { requireSettingsUnlock } from "@/lib/settings-pin";
 
 // tsdav reaches for Node's http/https stack through its fetch shim, and
 // discovery is inherently per-request — same constraints as the ICS routes.
@@ -24,7 +27,8 @@ export const dynamic = "force-dynamic";
  * password is never used here: the server address comes from the request,
  * so the password for it has to come with it.
  *
- * Auth model: a device session for the family in the body.
+ * Auth model: a device session for the family in the body, the settings PIN
+ * like adding a calendar, and the limit the other connection tests share.
  */
 export async function POST(request: NextRequest) {
   const auth = await requireSession(request);
@@ -52,6 +56,11 @@ export async function POST(request: NextRequest) {
   if (!familyMatchesSession(auth.session, familyId)) {
     return NextResponse.json({ ok: false, error: "not authenticated" }, { status: 401 });
   }
+  const locked = await requireSettingsUnlock(auth.session);
+  if (locked) return locked;
+  if (hitLimit(`connection-test:${familyId}`, 20, 60_000).limited) {
+    return NextResponse.json({ ok: false, error: "Too many tests", reason: "rate_limited" }, { status: 429 });
+  }
   if (!serverUrl || !username) {
     return NextResponse.json(
       { ok: false, error: "server_url and username are required" },
@@ -70,57 +79,36 @@ export async function POST(request: NextRequest) {
   try {
     calendars = await discoverCaldavCalendars({ serverUrl, username, password });
   } catch (err) {
-    const { message, reason } = describeDiscoveryError(err);
-    // Logged without the server URL's userinfo or any credential material.
-    console.warn(`[caldav-discover] Discovery failed: ${message}`);
-    // `reason` is what the settings page shows a translated sentence for;
-    // `error` stays the English text for logs and older clients.
-    return NextResponse.json({ ok: false, error: message, reason }, { status: 200 });
+    const reason = discoveryFailure(err);
+    // Without the error's own text: the client's repeats the address.
+    console.warn(`[caldav-discover] Discovery failed (${reason}): ${fetchErrorForLog(err)}`);
+    // `reason` is what the settings page shows a translated sentence for.
+    return NextResponse.json({ ok: false, reason }, { status: 200 });
   }
 
   return NextResponse.json({ ok: true, calendars });
 }
 
 /**
- * Turn a transport failure into something a person can act on. tsdav
- * surfaces raw fetch errors, and "fetch failed" in a toast tells a user
- * nothing about whether they typed the host wrong or the password wrong.
+ * Which failure it was, so the page can say whether the host or the password
+ * is wrong.
  */
 type DiscoveryFailure = "auth" | "not_found" | "dns" | "refused" | "tls" | "timeout" | "unknown";
 
-function describeDiscoveryError(err: unknown): { message: string; reason: DiscoveryFailure } {
-  if (err instanceof CaldavAuthError) return { message: err.message, reason: "auth" };
+function discoveryFailure(err: unknown): DiscoveryFailure {
+  if (err instanceof CaldavAuthError) return "auth";
 
-  const message = err instanceof Error ? err.message : String(err);
   // Node's fetch only says "fetch failed"; which failure it was is the cause's
   // code. Not the cause's message: that one repeats the address, and a port
   // 40123 or a host "cloud404" would read as a status.
   const code = err instanceof Error ? (err.cause as { code?: unknown } | undefined)?.code : undefined;
-  const raw = typeof code === "string" ? code : message;
+  const raw = typeof code === "string" ? code : err instanceof Error ? err.message : String(err);
 
-  if (/401|unauthor/i.test(raw)) {
-    return { message: "Authentication failed — check the username and password", reason: "auth" };
-  }
-  if (/404/.test(raw)) {
-    return {
-      message: "No CalDAV service at that URL — try the server root, e.g. https://cloud.example.com/remote.php/dav",
-      reason: "not_found",
-    };
-  }
-  if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(raw)) {
-    return { message: "Server not found — check the hostname", reason: "dns" };
-  }
-  if (/ECONNREFUSED/i.test(raw)) {
-    return { message: "Connection refused — check the port and that the server is running", reason: "refused" };
-  }
-  if (/cert|self.signed|UNABLE_TO_VERIFY/i.test(raw)) {
-    return {
-      message: "TLS certificate rejected — a self-signed certificate needs to be trusted by the Tiedenwerk container",
-      reason: "tls",
-    };
-  }
-  if (/abort|timeout|ETIMEDOUT/i.test(raw)) {
-    return { message: "Timed out while contacting the server", reason: "timeout" };
-  }
-  return { message, reason: "unknown" };
+  if (/401|unauthor/i.test(raw)) return "auth";
+  if (/404/.test(raw)) return "not_found";
+  if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(raw)) return "dns";
+  if (/ECONNREFUSED/i.test(raw)) return "refused";
+  if (/cert|self.signed|UNABLE_TO_VERIFY/i.test(raw)) return "tls";
+  if (/abort|timeout|ETIMEDOUT/i.test(raw)) return "timeout";
+  return "unknown";
 }

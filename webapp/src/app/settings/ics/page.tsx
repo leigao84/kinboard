@@ -40,6 +40,7 @@ import {
 import type { Calendar } from "@/types/database";
 import { copyText } from "@/lib/clipboard";
 import { icsTestReasonKey } from "@/lib/ics-failure";
+import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
 
@@ -68,7 +69,6 @@ interface TestResult {
   ok: boolean;
   eventCount?: number;
   firstEventTitle?: string | null;
-  error?: string;
   reason?: string;
 }
 
@@ -154,8 +154,8 @@ export default function IcsSettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: form.url.trim() }),
       });
+      if (await isPinRequired(res)) return relockSettings();
       const data = (await res.json()) as TestResult;
-      if (!data.ok) console.warn("ICS feed test failed:", data.error);
       setTestResult(data);
     } catch (err) {
       console.error("ICS feed test failed", err);

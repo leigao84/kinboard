@@ -170,7 +170,7 @@ test.describe("live database", () => {
     ).trim();
   }
 
-  test("anon and authenticated hold SELECT on every pocket_money_* table, and no write", () => {
+  test("a family token holds SELECT on every pocket_money_* table, and no write; no token holds nothing", () => {
     const rows = psql(`
       SELECT c.relname || ':' || r || ':' || string_agg(p, ',' ORDER BY p)
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace,
@@ -179,7 +179,7 @@ test.describe("live database", () => {
       WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname LIKE 'pocket\\_money\\_%'
         AND has_table_privilege(r, c.oid, p)
       GROUP BY c.relname, r ORDER BY 1;`).split("\n");
-    expect(rows).toEqual(TABLES.flatMap((t) => [`${t}:anon:SELECT`, `${t}:authenticated:SELECT`]));
+    expect(rows).toEqual(TABLES.map((t) => `${t}:authenticated:SELECT`));
   });
 
   test("a family token reads its pocket money but cannot write any of it; the service role still can", () => {

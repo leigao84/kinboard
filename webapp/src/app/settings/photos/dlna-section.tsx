@@ -57,7 +57,7 @@ export function DlnaSection() {
 
     const result = await testConnection.mutateAsync(trimmed);
     if (!result.ok || !result.controlUrl) {
-      setError(result.error || t("connectFailed"));
+      setError(t("connectFailed"));
       return;
     }
 

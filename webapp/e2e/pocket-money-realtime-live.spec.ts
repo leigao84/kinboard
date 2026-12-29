@@ -162,7 +162,7 @@ test("the four pocket-money tables announce their changes, and the browser roles
          unnest(ARRAY['anon', 'authenticated']) r,
          unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
     WHERE has_table_privilege(r, 'public.' || t, p)`);
-  expect(held).toBe(POCKET_MONEY_TABLES.flatMap((t) => [`${t}:anon:SELECT`, `${t}:authenticated:SELECT`]).join(" "));
+  expect(held).toBe(POCKET_MONEY_TABLES.map((t) => `${t}:authenticated:SELECT`).join(" "));
 });
 
 test("a family's stream receives its own pocket-money rows and never another family's", async () => {

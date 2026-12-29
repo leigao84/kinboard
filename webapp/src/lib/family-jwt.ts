@@ -60,9 +60,9 @@ export interface FamilyToken {
  * Mint a token scoped to one family.
  *
  * `role` is `authenticated` rather than `anon` so a real session is
- * distinguishable from the public key at the database level — which leaves
- * open the option of revoking anon's table grants entirely later, as defence
- * in depth behind the policies.
+ * distinguishable from the public key at the database level: `anon` holds no
+ * privilege on any table (migrations/138), as defence in depth behind the
+ * policies.
  *
  * `now` is when the session was checked, for a caller that checked one: a
  * device signed out between the check and the mint then holds a token from

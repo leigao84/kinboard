@@ -14,8 +14,10 @@ import { DB_CONTAINER, SKIP_WITHOUT_DATABASE, dbContainer } from "./whole-databa
  * a FOR ALL policy, so a family token could do the same thing through the
  * database API with no confirmation at all.
  *
- * The browser reads its own row and updates it (rename, new join code); those
- * must keep working, so they are asserted too.
+ * The browser reads its own row and renames it; those must keep working, so
+ * they are asserted too. Renaming is all it may change: the rest of the row is
+ * written by the server, and migrations/136_families_update_columns.sql
+ * narrows UPDATE to the columns a rename writes.
  */
 
 const DOCKER = join(__dirname, "..", "docker");
@@ -23,6 +25,11 @@ const SRC = join(__dirname, "..", "src");
 
 const rls = codeOnly(readFileSync(join(DOCKER, "migrations/049_row_level_security.sql"), "utf8"), { sql: true });
 const revoke = codeOnly(readFileSync(join(DOCKER, "migrations/068_families_server_only.sql"), "utf8"), { sql: true });
+
+const COLUMNS_SELF = "migrations/136_families_update_columns.sql";
+const columns = codeOnly(readFileSync(join(DOCKER, COLUMNS_SELF), "utf8"), { sql: true });
+/** What a browser may write on its family's row: what useRenameFamily sends. */
+const BROWSER_COLUMNS = ["name", "updated_at"];
 
 /** Every CREATE POLICY statement on public.families, as written. */
 function familiesPolicies(sql: string): string[] {
@@ -55,11 +62,29 @@ test.describe("migrations", () => {
   test("the revoke sorts after every migration that touches families", () => {
     const self = "migrations/068_families_server_only.sql";
     const touching = readdirSync(join(DOCKER, "migrations")).map((f) => `migrations/${f}`)
-      .filter((f) => /^migrations\/\d{3}_.*\.sql$/.test(f) && f !== self)
+      // 136 comes later on purpose and only takes away: see the next test.
+      .filter((f) => /^migrations\/\d{3}_.*\.sql$/.test(f) && f !== self && f !== COLUMNS_SELF)
       .filter((f) => touchesFamilies(codeOnly(readFileSync(join(DOCKER, f), "utf8"), { sql: true })))
       .sort();
     expect(touching).toContain("migrations/049_row_level_security.sql");
     for (const f of touching) expect(f < self, `${f} sorts after ${self}`).toBe(true);
+  });
+
+  test("136 gives the browser back only the rename's columns", () => {
+    // Its one grant: nothing on the whole table, no INSERT, no DELETE.
+    expect([...columns.matchAll(/\bGRANT\b[^;]*;/gi)].map((m) => m[0]))
+      .toEqual([`GRANT UPDATE (${BROWSER_COLUMNS.join(", ")}) ON TABLE public.families TO authenticated;`]);
+  });
+
+  test("the browser's one update of a family writes only those columns", () => {
+    const hooks = codeOnly(readFileSync(join(SRC, "hooks", "use-queries.ts"), "utf8"));
+    const updates = [...hooks.matchAll(/\.from\("families"\)\s*\.update\(\{([^}]*)\}/g)];
+    // Guard the guard: the rename is still there to be read.
+    expect(updates.length).toBeGreaterThan(0);
+    for (const u of updates) {
+      const keys = u[1].split(",").map((part) => part.split(":")[0].trim()).filter(Boolean);
+      for (const key of keys) expect(BROWSER_COLUMNS, `families.update writes ${key}`).toContain(key);
+    }
   });
 
   test("what counts as touching families, and what is only a read", () => {
@@ -172,7 +197,7 @@ test.describe("live database", () => {
     ).trim();
   }
 
-  test("anon and authenticated hold SELECT and UPDATE on families, not INSERT or DELETE", () => {
+  test("a family token holds SELECT on families and UPDATE on the rename's columns; no token holds nothing", () => {
     expect(DB_CONTAINER).not.toBeNull();
     const rows = psql(`
       SELECT r || ':' || p || ':' || has_table_privilege(r, 'public.families', p)
@@ -182,13 +207,20 @@ test.describe("live database", () => {
     expect(rows).toEqual([
       "anon:DELETE:false",
       "anon:INSERT:false",
-      "anon:SELECT:true",
-      "anon:UPDATE:true",
+      "anon:SELECT:false",
+      "anon:UPDATE:false",
       "authenticated:DELETE:false",
       "authenticated:INSERT:false",
       "authenticated:SELECT:true",
-      "authenticated:UPDATE:true",
+      "authenticated:UPDATE:false",
     ]);
+    // UPDATE above is the whole row. Column by column:
+    expect(psql(`
+      SELECT r || ':' || string_agg(column_name, ',' ORDER BY column_name)
+      FROM unnest(ARRAY['anon','authenticated']) r, information_schema.columns c
+      WHERE c.table_schema = 'public' AND c.table_name = 'families'
+        AND has_column_privilege(r, 'public.families', c.column_name, 'UPDATE')
+      GROUP BY r ORDER BY 1;`)).toBe("authenticated:name,updated_at");
   });
 
   test("no families policy permits INSERT or DELETE", () => {
@@ -196,7 +228,7 @@ test.describe("live database", () => {
     expect(cmds.split("\n")).toEqual(["SELECT", "UPDATE"]);
   });
 
-  test("a family token cannot delete its own family, but can read and rename it", () => {
+  test("a family token can read and rename its family, and change or delete nothing else of it", () => {
     const own = "0f0f0f0f-0000-4000-8000-00000000c1a0";
     const other = "0f0f0f0f-0000-4000-8000-00000000c1a1";
     const out = psql(`
@@ -207,8 +239,28 @@ test.describe("live database", () => {
       SET LOCAL ROLE authenticated;
       SELECT set_config('request.jwt.claims', '{"role":"authenticated","family_id":"${own}"}', true) IS NOT NULL;
       SELECT 'visible:' || string_agg(name, ',' ORDER BY name) FROM families;
-      UPDATE families SET name = 'claude-grants-renamed' WHERE id = '${own}';
+      UPDATE families SET name = 'claude-grants-renamed', updated_at = now() WHERE id = '${own}';
       SELECT 'renamed:' || name FROM families WHERE id = '${own}';
+      SELECT 'code-before:' || join_code FROM families WHERE id = '${own}';
+      SAVEPOINT code;
+      DO $$
+      BEGIN
+        UPDATE families SET join_code = 'AAAAAA', join_code_expires_at = NULL WHERE id = '${own}';
+        PERFORM 1 / 0;
+      EXCEPTION WHEN insufficient_privilege THEN
+        RAISE NOTICE 'denied';
+      END $$;
+      ROLLBACK TO code;
+      SAVEPOINT setup;
+      DO $$
+      BEGIN
+        UPDATE families SET setup_completed = NOT setup_completed WHERE id = '${own}';
+        PERFORM 1 / 0;
+      EXCEPTION WHEN insufficient_privilege THEN
+        RAISE NOTICE 'denied';
+      END $$;
+      ROLLBACK TO setup;
+      SELECT 'code-after:' || join_code FROM families WHERE id = '${own}';
       SAVEPOINT attempt;
       DO $$
       BEGIN
@@ -224,6 +276,10 @@ test.describe("live database", () => {
     expect(out).toContain("visible:claude-grants-own");
     expect(out).not.toContain("claude-grants-other");
     expect(out).toContain("renamed:claude-grants-renamed");
+    // Anything but insufficient_privilege divides by zero and fails psql.
+    const code = (label: string) => new RegExp(`${label}:(\\S+)`).exec(out)?.[1];
+    expect(code("code-before")).toBeTruthy();
+    expect(code("code-after")).toBe(code("code-before"));
     expect(out).toContain("remaining:1");
   });
 });

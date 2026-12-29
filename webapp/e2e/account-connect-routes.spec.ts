@@ -5,7 +5,7 @@ import { NextRequest } from "next/server";
 import { POST as bringAuth } from "../src/app/api/bring/auth/route";
 import { POST as caldavDiscover } from "../src/app/api/caldav/discover/route";
 import { POST as icloudTest } from "../src/app/api/icloud/test/route";
-import { STUB_FAMILY, installRouteDbStub, routeDbAnswer, stubCookie } from "./helpers/route-db-stub";
+import { SESSION_ROW, STUB_FAMILY, installRouteDbStub, routeDbAnswer, rows, stubCookie } from "./helpers/route-db-stub";
 
 /**
  * The three "connect" steps that take an account or an address from the
@@ -212,6 +212,35 @@ test.describe("CalDAV discovery", () => {
   test("https:// to a server that only speaks http is not called a certificate problem", async () => {
     const res = await call(caldavDiscover, { ...connect(), server_url: `${base.replace("http:", "https:")}/` });
     expect([res.body.ok, res.body.reason], res.text).toEqual([false, "unknown"]);
+  });
+
+  test("a failure names its reason only, and the address stays out of the answer and the log", async () => {
+    const address = "claude-user:claude-pw@127.0.0.1";
+    for (const server_url of [`http://${address}/claude-path`, `ftp://${address}/claude-path`, `${base}/claude-path?key=claude-query`]) {
+      logged.length = 0;
+      const res = await call(caldavDiscover, { ...connect(), server_url, password: "e2e-wrong-password" });
+      expect(Object.keys(res.body).sort(), server_url).toEqual(["ok", "reason"]);
+      expect(logged).toHaveLength(1);
+      expect(logged[0], server_url).not.toMatch(/claude-/);
+    }
+  });
+
+  test("a family with a PIN is asked for it first, and the twenty-first try within a minute waits", async () => {
+    const family_id = "c1a0de00-5e55-4000-8000-0000000fa003";
+    SESSION_ROW.family_id = family_id;
+    try {
+      rows.integration_secrets = [{ family_id, key: "settings_pin", value: { pin: "1234" } }];
+      const locked = await call(caldavDiscover, { ...connect(), family_id });
+      expect([locked.status, locked.body]).toEqual([403, { error: "pin_required" }]);
+      rows.integration_secrets = [];
+      expect(requests).toBe(0);
+      for (let i = 0; i < 20; i++) expect((await call(caldavDiscover, { ...connect(), family_id })).status).toBe(200);
+      requests = 0;
+      const waits = await call(caldavDiscover, { ...connect(), family_id });
+      expect([waits.status, waits.body.reason, requests]).toEqual([429, "rate_limited", 0]);
+    } finally {
+      SESSION_ROW.family_id = STUB_FAMILY;
+    }
   });
 
   test("another family, a missing field or no session is refused before the server is asked", async () => {

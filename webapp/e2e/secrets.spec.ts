@@ -102,7 +102,7 @@ test.describe("/rest/v1 keeps the credentials in", () => {
   });
 
   test("settings cannot be written past PUT /api/settings, signed in or not", async ({ request }) => {
-    // Milestone D (migrations/039_settings_write_lockdown.sql): SELECT stays open, writes do not.
+    // Milestone D (migrations/039_settings_write_lockdown.sql): a family token keeps SELECT, writes go through the route.
     const signedIn = await familyHeaders(request);
     for (const [who, headers, status] of [["signed in", signedIn, 403], ["no token", {}, 401]] as const) {
       const response = await request.patch(HOME_ASSISTANT, { headers, data: { value: { url: "http://attacker.example" } } });
@@ -115,8 +115,8 @@ test.describe("/rest/v1 keeps the credentials in", () => {
 
   test("without a token no settings are read, and with one no PIN row is there", async ({ request }) => {
     const anonymous = await request.get(`/rest/v1/settings?family_id=eq.${FAMILY_ID}&select=key`);
-    expect(anonymous.status()).toBe(200);
-    expect(await anonymous.json()).toEqual([]);
+    expect(anonymous.status()).toBe(401);
+    expect((await anonymous.json()).code).toBe("42501");
     const pins = await request.get("/rest/v1/settings?key=eq.settings_pin&select=key", { headers: await familyHeaders(request) });
     expect(pins.status()).toBe(200);
     expect(await pins.json()).toEqual([]);

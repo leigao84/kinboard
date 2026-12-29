@@ -1,4 +1,5 @@
 import * as ical from "node-ical";
+import { homeNetworkFetch } from "@/lib/safe-fetch";
 import { appUserAgent } from "@/lib/user-agent";
 
 export interface IcsEvent {
@@ -64,6 +65,9 @@ export function icsSyncWindow(
  * ahead of now, default 60) to keep the events table from growing
  * unboundedly for calendars that include long histories. Recurring events
  * that land in the window are expanded; events outside are skipped.
+ *
+ * The feed may be on the home network (a NAS, Nextcloud); the server's own
+ * and link-local addresses are refused, also after a redirect.
  */
 export async function fetchIcsCalendar(
   rawUrl: string,
@@ -79,6 +83,7 @@ export async function fetchIcsCalendar(
   if (!url.startsWith("https://") && !url.startsWith("http://")) {
     throw new Error("ICS URL must be http(s) or webcal");
   }
+  if (!URL.canParse(url)) throw new Error("Invalid URL");
 
   const headers: Record<string, string> = {
     "User-Agent": appUserAgent("ICS sync"),
@@ -86,10 +91,9 @@ export async function fetchIcsCalendar(
   };
   if (previousEtag) headers["If-None-Match"] = previousEtag;
 
-  const response = await fetch(url, {
+  const response = await homeNetworkFetch(url, {
     headers,
     signal: AbortSignal.timeout(ICS_FETCH_TIMEOUT_MS),
-    redirect: "follow",
   });
 
   if (response.status === 304) {
@@ -148,10 +152,10 @@ function assertLooksLikeCalendar(text: string, response: Response): void {
 
   const contentType = response.headers.get("content-type") ?? "unknown";
   const preview = text.slice(0, 80).replace(/\s+/g, " ").trim();
-  throw new Error(
-    `Response was not an iCalendar document (content-type: ${contentType}). ` +
-      `Existing events were left untouched. First bytes: ${preview}`,
-  );
+  // The preview is for whoever reads the server's log; the error text is
+  // stored with the calendar and answered to the browser.
+  console.warn(`[ics] not an iCalendar document (content-type: ${contentType}). First bytes: ${preview}`);
+  throw new Error("Response was not an iCalendar document. Existing events were left untouched.");
 }
 
 /**

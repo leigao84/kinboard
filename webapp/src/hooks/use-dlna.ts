@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFamilyStore } from "@/stores/family-store";
 import { photoRefetchInterval } from "@/lib/photo-refetch";
+import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 
 /**
@@ -186,14 +187,15 @@ export function useTestDlnaConnection() {
   return useMutation({
     mutationFn: async (
       descriptionUrl: string,
-    ): Promise<{ ok: boolean; friendlyName?: string; controlUrl?: string; error?: string }> => {
+    ): Promise<{ ok: boolean; friendlyName?: string; controlUrl?: string }> => {
       if (!family?.id) throw new Error("No family");
       const r = await fetch("/api/dlna/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ family_id: family.id, description_url: descriptionUrl }),
       });
-      if (!r.ok) return { ok: false, error: `HTTP ${r.status}` };
+      if (await isPinRequired(r)) relockSettings();
+      if (!r.ok) return { ok: false };
       return r.json();
     },
   });

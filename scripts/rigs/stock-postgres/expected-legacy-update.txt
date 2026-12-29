@@ -52,3 +52,24 @@
 # (allowance-pay-days-db.spec.ts).
 > ^procacl\|public\.pay_pocket_money_allowance_for\(p_account_id uuid, p_amount_cents integer, p_note text, p_expected_last timestamp with time zone, p_due date\)\|service_role\|EXECUTE\|f\|f$
 > ^procacl\|public\.(pocket_money_allowance_since|people_restored_allowance_since)\(\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|t$
+
+# 136_families_update_columns.sql: the browser renames its family and changes
+# nothing else on the row: UPDATE on two columns instead of the whole table
+# (families-grants.spec.ts).
+< ^relacl\|r\|public\.families\|authenticated\|UPDATE\|f$
+> ^colacl\|public\.families\.(name|updated_at)\|authenticated\|UPDATE\|f$
+
+# 137_notification_tables_server_only.sql: four tables only the server uses
+# leave the browser's reach, and the two triggers that queue a notification
+# for an added item or task run as their owner. Trigger functions with the
+# default grants: they cannot be called through /rpc
+# (notification-tables-db.spec.ts).
+< ^relacl\|r\|public\.(messages|notification_logs|scheduled_notifications|timers)\|authenticated\|[A-Z]+\|f$
+< ^procacl\|public\.notify_(shopping_item|todo)_inserted\(\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|f$
+> ^procacl\|public\.notify_(shopping_item|todo)_inserted\(\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|t$
+
+# 138_no_table_grants_without_sign_in.sql: `anon` loses every privilege on
+# tables and sequences in public, and the default ones on new tables
+# (anon-table-grants.spec.ts).
+< ^relacl\|[rS]\|public\.[a-z0-9_]+\|anon\|[A-Z]+\|f$
+< ^defacl\|postgres\|public\|[rS]\|anon\|[A-Z]+\|f$

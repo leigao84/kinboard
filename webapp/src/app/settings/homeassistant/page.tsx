@@ -50,6 +50,8 @@ import { IntegrationConfigHint } from "@/components/integration-config-hint";
 import { IntegrationStatusBanner } from "@/components/integration-status-banner";
 import Link from "next/link";
 import { errorMessageKey } from "@/lib/user-error";
+import { relockSettings } from "@/lib/pin-session";
+import { isPinRequiredError } from "@/components/settings/settings-pin-retry";
 
 export default function HomeAssistantSettingsPage() {
   const t = useTranslations("settings.homeassistant");
@@ -155,6 +157,7 @@ export default function HomeAssistantSettingsPage() {
     } catch (error) {
       if (attempt !== connectionAttempt.current) return;
       setTestSuccess(false);
+      if (isPinRequiredError(error)) return relockSettings();
       setConnectError(t(errorMessageKey(error, { statuses: { 401: "invalidToken" }, fallback: "connectionFailed" })));
     }
   };

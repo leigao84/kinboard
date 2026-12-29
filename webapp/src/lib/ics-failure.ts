@@ -6,6 +6,9 @@
  */
 export type IcsTestFailure =
   | "bad_url"
+  | "own_address"
+  | "login_in_address"
+  | "rate_limited"
   | "denied"
   | "not_found"
   | "http"
@@ -17,10 +20,12 @@ export type IcsTestFailure =
 export function icsFailureReason(err: unknown): IcsTestFailure {
   const name = err instanceof Error ? err.name : "";
   const message = err instanceof Error ? err.message : String(err);
-  const cause = err instanceof Error ? (err as Error & { cause?: { code?: unknown } }).cause : undefined;
+  const cause = err instanceof Error ? (err as Error & { cause?: { code?: unknown; message?: unknown } }).cause : undefined;
   const causeCode = typeof cause?.code === "string" ? cause.code : "";
 
   if (/must be http\(s\) or webcal|Invalid URL|Failed to parse URL/i.test(message)) return "bad_url";
+  if (/Refusing to fetch/.test(`${message} ${cause?.message ?? ""}`)) return "own_address";
+  if (name === "LoginInAddressError") return "login_in_address";
   const http = /HTTP (\d{3})/.exec(message);
   if (http) {
     const status = Number(http[1]);
@@ -43,6 +48,9 @@ export function icsFailureReason(err: unknown): IcsTestFailure {
 
 const KEYS: Record<IcsTestFailure, string> = {
   bad_url: "badUrl",
+  own_address: "ownAddress",
+  login_in_address: "loginInAddress",
+  rate_limited: "rateLimited",
   denied: "denied",
   not_found: "notFound",
   http: "http",

@@ -22,8 +22,9 @@ import { join } from "node:path";
  *   - A can't insert a copy of B's row, and its update and delete reach
  *     none of B's rows (the database's own count of the rows touched is 0,
  *     and every one of them is still there);
- *   - the bare anon role, no Authorization header, reads nothing from any
- *     table;
+ *   - the bare anon role, no Authorization header, is refused by every
+ *     table: it holds no privilege on one (138), so row-level security is
+ *     not the only thing that keeps it out;
  *   - no Authorization header reaches exactly what the anon key reached,
  *     table by table, for a read and for an insert (RFC-024 §4.6 step 3: the
  *     browser stopped sending the key), and an `apikey` header changes
@@ -75,14 +76,15 @@ const INSTANCE_WIDE = new Set(["instance_settings"]);
 /**
  * Tables the browser must not read at all, its own family's rows included:
  * no grant to anon or authenticated (the REVOKEs in 005, 012, 020, 065, 093,
- * 106 and 111), so only the server's service role reaches them. Every other table with row-level
+ * 106, 111 and 137), so only the server's service role reaches them. Every other table with row-level
  * security must let a family read its own rows. Pinned here, not read from
  * the database under test, so a grant lost or gained there fails this spec
  * instead of redefining what it expects.
  */
 const SERVER_ONLY = new Set([
   "birthday_contact_tombstones", "bring_removals", "device_sessions", "family_photos", "instance_settings", "integration_secrets",
-  "integration_sync_runs", "kept_images", "ledger_sync_mirror", "oauth_credentials", "shopping_sync_items",
+  "integration_sync_runs", "kept_images", "ledger_sync_mirror", "messages", "notification_logs", "oauth_credentials",
+  "scheduled_notifications", "shopping_sync_items", "timers",
 ]);
 
 /** The table the filterless-write checks empty if the database lets them. */
@@ -281,12 +283,12 @@ test.describe("row-level security matrix over /rest/v1", () => {
     expect(open, "the browser read a server-only table").toEqual([]);
   });
 
-  test("the bare anon role, no Authorization header, reads nothing from any table", async () => {
+  test("the bare anon role, no Authorization header, is refused by every table", async () => {
     const leaks: string[] = [];
     for (const t of tables) {
       const res = await call(rest(`${t.name}?select=*`));
-      if (res.status === 200 && Array.isArray(res.body) && res.body.length > 0) leaks.push(`${t.name}: ${res.body.length}`);
-      else if (res.status !== 200 && res.status !== 401 && res.status !== 403) leaks.push(`${t.name}: HTTP ${res.status}`);
+      const code = (res.body as { code?: string } | null)?.code;
+      if (res.status !== 401 || code !== "42501") leaks.push(`${t.name}: HTTP ${res.status} ${JSON.stringify(res.body).slice(0, 100)}`);
     }
     expect(leaks).toEqual([]);
   });

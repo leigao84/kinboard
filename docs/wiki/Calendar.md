@@ -149,7 +149,7 @@ Read-only `.ics` feeds shipped in v1.0.19 and live alongside Google Calendar. Th
 Add a feed at `/settings/ics`:
 
 1. Paste the feed URL. `webcal://` links from iCloud and Google's "secret iCal address" are auto-rewritten to `https://`.
-2. Click **Test** — Tiedenwerk fetches the feed and reports the event count + the first event's title so you can sanity-check before saving.
+2. Click **Test** — Tiedenwerk fetches the feed and reports the event count + the first event's title so you can sanity-check before saving. The feed may be on your home network (a NAS, Nextcloud): use that device's address. `localhost` is the Tiedenwerk server itself and is refused, for the test and for syncing.
 3. Set a name, color, and (optionally) the family member it represents.
 4. Click **Sync now** any time to refresh; otherwise the feed re-syncs every 30 minutes via cron. ETag conditional GETs mean a 304 from the upstream is a no-op (no re-parse).
 

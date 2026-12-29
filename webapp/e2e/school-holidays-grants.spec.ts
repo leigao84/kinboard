@@ -6,7 +6,8 @@ import { postJoin } from "./session";
 
 /**
  * The browser client reads and writes `school_holidays` directly through
- * PostgREST as `anon`, so the table needs an explicit grant to that role.
+ * PostgREST as `authenticated`, the role of its family token, so the table
+ * needs an explicit grant to that role.
  *
  * `ALTER DEFAULT PRIVILEGES` in this database grants new tables to
  * service_role, authenticator and the supabase admin roles — and to nobody
@@ -25,8 +26,8 @@ import { postJoin } from "./session";
 
 const sql = readFileSync("docker/migrations/036_school_holidays.sql", "utf8");
 
-test("the migration grants school_holidays to the browser roles", () => {
-  for (const role of ["anon", "authenticated"]) {
+test("the migration grants school_holidays to the browser's role", () => {
+  for (const role of ["authenticated"]) {
     const granted = new RegExp(
       `GRANT[^;]*\\bON\\s+TABLE\\s+public\\.school_holidays\\s+TO\\s+${role}\\b`,
       "i",

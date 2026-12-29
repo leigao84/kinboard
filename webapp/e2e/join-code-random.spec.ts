@@ -77,10 +77,7 @@ test("server code that names a file, a run or a nonce does not use Math.random",
   // Shuffles and visual jitter are fine; anything that becomes part of an
   // identifier is not. Each file here used Math.random for one.
   const files = [
-    ["app", "api", "catalogue", "upload-image", "route.ts"],
-    ["app", "api", "recipes", "upload-image", "route.ts"],
-    ["app", "api", "pocket-money", "goal-image-upload", "route.ts"],
-    ["app", "api", "vehicles", "upload-image", "route.ts"],
+    ["lib", "files", "image-upload.ts"],
     ["app", "api", "photos", "upload", "route.ts"],
     ["app", "api", "recipes", "keep-image", "route.ts"],
     ["app", "api", "cameras", "route.ts"],

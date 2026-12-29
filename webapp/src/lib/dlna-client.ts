@@ -25,10 +25,13 @@
  * the same shape /api/immich/image already uses.
  *
  * On SSRF: these URLs are LAN addresses by definition, so they are not run
- * through validateExternalUrl — the same call the CalDAV client makes, for the
+ * through validateExternalUrl; the check before saving goes through
+ * homeNetworkFetch, which refuses link-local addresses only — the same call the CalDAV client makes, for the
  * same reason (see caldav-client.ts). The trust boundary is an admin-typed URL
  * in a PIN-gated settings page.
  */
+
+import { homeNetworkFetch } from "@/lib/safe-fetch";
 
 const DLNA_TIMEOUT_MS = 10_000;
 const CONTENT_DIRECTORY = "urn:schemas-upnp-org:service:ContentDirectory:1";
@@ -453,7 +456,11 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}): Promise<Re
 /** Read a device description and locate its ContentDirectory. */
 export async function describeServer(descriptionUrl: string): Promise<DlnaServer> {
   assertDlnaUrl(descriptionUrl);
-  const res = await fetchWithTimeout(descriptionUrl, { headers: { Accept: "text/xml" } });
+  const res = await homeNetworkFetch(descriptionUrl, {
+    headers: { Accept: "text/xml" },
+    signal: AbortSignal.timeout(DLNA_TIMEOUT_MS),
+    ownMachine: true,
+  });
   if (!res.ok) {
     throw new Error(`dlna: device description returned ${res.status}`);
   }

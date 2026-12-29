@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { syncFamilyIcsCalendars } from "@/lib/ics-sync";
+import { hitLimit } from "@/lib/rate-limit";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 
 // Same Node-runtime + dynamic constraints as the cron path — node-ical's
@@ -19,6 +20,9 @@ export const dynamic = "force-dynamic";
  * passing it explicitly is sufficient" — which was never true. The id is in
  * localStorage and in the query string of most requests; knowing one proves
  * nothing about having joined.
+ *
+ * A handful of runs a minute per family, and the answer only counts: what a
+ * feed answered is for the log.
  */
 export async function POST(request: NextRequest) {
   const auth = await requireSession(request);
@@ -40,16 +44,22 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
+  if (hitLimit(`ics-sync:${familyId}`, 10, 60_000).limited) {
+    return NextResponse.json({ ok: false, error: "Too many syncs", reason: "rate_limited" }, { status: 429 });
+  }
+
   try {
-    const result = await syncFamilyIcsCalendars(familyId);
+    const { processed, succeeded, failed } = await syncFamilyIcsCalendars(familyId);
     return NextResponse.json({
       ok: true,
-      ...result,
+      processed,
+      succeeded,
+      failed,
       timestamp: new Date().toISOString(),
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Sync failed";
-    console.error("[sync-ics:user] Failed:", msg);
-    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
+    // Only the database throws here; each feed's failure is in the counts.
+    console.error("[sync-ics:user] Failed:", err instanceof Error ? err.message : err);
+    return NextResponse.json({ ok: false, error: "Sync failed" }, { status: 500 });
   }
 }

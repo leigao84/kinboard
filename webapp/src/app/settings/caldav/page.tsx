@@ -164,8 +164,10 @@ export default function CaldavSettingsPage() {
         new Set(calendars.filter((c) => !alreadyAddedUrls.has(c.url)).map((c) => c.url)),
       );
     } catch (err) {
+      // The PIN screen is back up.
+      if (err instanceof Error && err.message === "pin_required") return;
       console.error("CalDAV discovery failed", err);
-      setDiscoverError(t(errorMessageKey(err, { reasons: CALDAV_DISCOVER_REASONS, fallback: "discoverErrors.unknown" })));
+      setDiscoverError(t(errorMessageKey(err, { reasons: CALDAV_DISCOVER_REASONS, statuses: { 429: "discoverErrors.rateLimited" }, fallback: "discoverErrors.unknown" })));
     }
   };
 

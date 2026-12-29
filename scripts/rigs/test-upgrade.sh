@@ -270,6 +270,8 @@ seed_files() {
     "$BASE_URL/api/photos/upload" >"$SCRATCH/photo.json"
   grep -q '"url":"/storage/v1/object/public/recipe-images/' "$SCRATCH/recipe.json" \
     && step "uploaded a recipe image" || { fail "recipe upload failed: $(head -c 200 "$SCRATCH/recipe.json")"; return 1; }
+  # As the old app stored it, for assert_files: an upload is kept as a WebP made from it.
+  curl -s -o "$SCRATCH/recipe-stored" "$BASE_URL$(sed -n 's/.*"url":"\([^"]*\)".*/\1/p' "$SCRATCH/recipe.json")"
   grep -q '"storage_path"' "$SCRATCH/photo.json" \
     && step "uploaded a family photo" || { fail "photo upload failed: $(head -c 200 "$SCRATCH/photo.json")"; return 1; }
 }
@@ -297,7 +299,7 @@ assert_files() {
   local url got
   url=$(sed -n 's/.*"url":"\([^"]*\)".*/\1/p' "$SCRATCH/recipe.json")
   curl -s -o "$SCRATCH/got-recipe" "$BASE_URL$url"
-  cmp -s "$SCRATCH/got-recipe" "$SCRATCH/img.jpg" && pass "recipe image served byte for byte from the new store" \
+  [ -s "$SCRATCH/recipe-stored" ] && cmp -s "$SCRATCH/got-recipe" "$SCRATCH/recipe-stored" && pass "recipe image served byte for byte from the new store" \
                                                  || fail "recipe image at $url differs or is missing"
   curl -s -b "$SCRATCH/jar" "$BASE_URL/api/photos?family_id=$(cat "$SCRATCH/family")" >"$SCRATCH/photos.json"
   url=$(sed -n 's/.*"url":"\([^"]*\)".*/\1/p' "$SCRATCH/photos.json" | head -1)

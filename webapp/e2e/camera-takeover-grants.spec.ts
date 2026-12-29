@@ -96,7 +96,7 @@ test.describe("live database", () => {
     ROLLBACK TO ${label};
     SELECT '${label}:denied';`;
 
-  test("anon and authenticated hold SELECT on camera_takeovers and nothing that writes", () => {
+  test("a family token holds SELECT on camera_takeovers and nothing that writes; no token holds nothing", () => {
     expect(DB_CONTAINER).not.toBeNull();
     const rows = psql(`
       SELECT r || ':' || p || ':' || has_table_privilege(r, 'public.camera_takeovers', p)
@@ -106,7 +106,7 @@ test.describe("live database", () => {
     expect(rows).toEqual([
       "anon:DELETE:false",
       "anon:INSERT:false",
-      "anon:SELECT:true",
+      "anon:SELECT:false",
       "anon:TRUNCATE:false",
       "anon:UPDATE:false",
       "authenticated:DELETE:false",

@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchIcsCalendar } from "@/lib/ics-fetcher";
+import { hitLimit } from "@/lib/rate-limit";
 import { requireSession } from "@/lib/require-session";
+import { requireSettingsUnlock } from "@/lib/settings-pin";
 import { icsFailureReason } from "@/lib/ics-failure";
+import { fetchErrorForLog } from "@/lib/safe-fetch";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 
 // Force Node.js runtime + dynamic — node-ical's transitive deps (http,
@@ -12,12 +15,17 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // No family_id — nothing here is family data — but it fetches whatever URL it
-// is handed and reports what came back, which is an open request proxy if it
-// takes no session at all. The ICS settings screen is the only caller, and it
-// has one.
+// is handed, so it takes a session, the settings PIN like the rest of
+// Settings, and a handful of tries a minute. The answer says what a feed
+// needs (its events, or the reason it failed) and nothing else of the page.
 export async function POST(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
+  const locked = await requireSettingsUnlock(auth.session);
+  if (locked) return locked;
+  if (hitLimit(`connection-test:${auth.session.familyId}`, 20, 60_000).limited) {
+    return NextResponse.json({ ok: false, error: "Too many tests", reason: "rate_limited" }, { status: 429 });
+  }
 
   let body: unknown;
   try {
@@ -55,9 +63,10 @@ export async function POST(request: NextRequest) {
       firstEventTitle: result.events[0]?.title ?? null,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unexpected error";
-    // `reason` is what the pages show a translated sentence for; `error`
-    // stays the English text, for the console.
-    return NextResponse.json({ ok: false, error: message, reason: icsFailureReason(err) }, { status: 200 });
+    // `reason` is what the pages show a translated sentence for; the log
+    // adds the kind of error, without the address.
+    const reason = icsFailureReason(err);
+    console.warn(`[test-ics] feed test failed (${reason}): ${fetchErrorForLog(err)}`);
+    return NextResponse.json({ ok: false, reason }, { status: 200 });
   }
 }

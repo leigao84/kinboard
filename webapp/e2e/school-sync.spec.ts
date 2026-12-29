@@ -339,7 +339,7 @@ test("the live fetch is safeFetch with the running version in the User-Agent and
     // documentation ranges (TEST-NET) are refused as not public.
     await liveSchoolSyncFetch("https://93.184.215.14/SchoolHolidays", { headers: { Accept: "application/json" }, signal });
     // A private address is refused before fetch is called: safeFetch, not fetch.
-    await expect(liveSchoolSyncFetch("http://10.0.0.1/SchoolHolidays", { headers: {}, signal })).rejects.toThrow(/not a public address/);
+    await expect(liveSchoolSyncFetch("http://10.0.0.1/SchoolHolidays", { headers: {}, signal })).rejects.toThrow(/Refusing to fetch .*10\.0\.0\.1/);
   } finally {
     globalThis.fetch = real;
   }

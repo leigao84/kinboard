@@ -948,16 +948,6 @@ export function useIcsSync() {
         processed: number;
         succeeded: number;
         failed: number;
-        results: Array<{
-          calendarId: string;
-          success: boolean;
-          synced?: number;
-          created?: number;
-          updated?: number;
-          deleted?: number;
-          notModified?: boolean;
-          error?: string;
-        }>;
         timestamp: string;
       }>;
     },

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { errorMessageKey, requestErrorFrom, RequestError } from "../src/lib/user-error";
+import { BlockedAddressError, LoginInAddressError } from "../src/lib/safe-fetch";
 import { icsFailureReason, icsTestReasonKey, type IcsTestFailure } from "../src/lib/ics-failure";
 
 /**
@@ -58,6 +59,9 @@ test.describe("ICS feed test failures", () => {
     [Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" }), "unreachable"],
     [Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } }), "unreachable"],
     [Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }), "unreachable"],
+    [new BlockedAddressError("127.0.0.1"), "own_address"],
+    [Object.assign(new TypeError("fetch failed"), { cause: new BlockedAddressError("feed.example") }), "own_address"],
+    [new LoginInAddressError("nas.local"), "login_in_address"],
     [new Error("something nobody planned for"), "unknown"],
   ];
 
@@ -68,7 +72,7 @@ test.describe("ICS feed test failures", () => {
   }
 
   test("every reason has a sentence in all four catalogues, and anything else falls back to one", () => {
-    const reasons = new Set(cases.map(([, r]) => r));
+    const reasons = new Set<IcsTestFailure>([...cases.map(([, r]) => r), "rate_limited"]);
     for (const code of ["en", "de", "fr", "zh"]) {
       const sentences = catalogue(code).settings.ics.testReasons as Record<string, string>;
       for (const reason of reasons) expect(typeof sentences[icsTestReasonKey(reason)], `${code} ${reason}`).toBe("string");

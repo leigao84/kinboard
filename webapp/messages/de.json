@@ -3186,6 +3186,9 @@
       "deleteAria": "{name} löschen",
       "testReasons": {
         "badUrl": "das ist keine Kalenderadresse (sie beginnt mit https:// oder webcal://)",
+        "ownAddress": "diese Adresse gehört zum Tiedenwerk-Server selbst; nimm die Adresse des Kalenderservers in deinem Heimnetz",
+        "loginInAddress": "die Adresse enthält Benutzername oder Passwort (vor dem @); das wird nicht unterstützt. Nimm einen Freigabelink oder richte den Kalender unter CalDAV ein",
+        "rateLimited": "zu viele Tests in kurzer Zeit; versuch es in einer Minute noch einmal",
         "denied": "der Server verweigert den Zugriff; ist das der öffentliche oder geheime Link?",
         "notFound": "unter dieser Adresse ist nichts; der Link ist vielleicht abgelaufen",
         "http": "der Server hat mit einem Fehler geantwortet",
@@ -3696,6 +3699,7 @@
         "refused": "Verbindung abgelehnt. Bitte den Port prüfen und ob der Server läuft.",
         "tls": "Das Zertifikat des Servers wurde abgelehnt. Ein selbst signiertes Zertifikat muss im Tiedenwerk-Container als vertrauenswürdig hinterlegt sein.",
         "timeout": "Der Server hat zu lange nicht geantwortet.",
+        "rateLimited": "Zu viele Versuche in kurzer Zeit. Versuche es in einer Minute noch einmal.",
         "unknown": "Dort konnten keine Kalender gelesen werden. Bitte die Adresse prüfen und erneut versuchen."
       }
     },

@@ -3,6 +3,8 @@ import { lookup as connectLookup } from "node:dns";
 import { Agent } from "undici";
 import {
   validateExternalUrl,
+  isLoopbackHostname,
+  isOwnMachineOrLinkLocal,
   isPrivateOrLoopbackHostname,
 } from "@/lib/validate-external-url";
 
@@ -29,11 +31,17 @@ import {
  * Resolve and validate every redirect hop. The custom connection lookup below
  * also validates the address actually used by fetch, so a DNS answer changing
  * between the preflight check and the connection cannot reach a private IP.
+ *
+ * `homeNetworkFetch` is the same for an address that may be in the house (a
+ * calendar on a NAS, Home Assistant, a media server): the home network is
+ * allowed, the server itself and link-local addresses are not. With
+ * `ownMachine` the server itself is too: Home Assistant or a media server can
+ * run beside a Tiedenwerk that uses the host's network.
  */
 
 export class BlockedAddressError extends Error {
   constructor(readonly host: string) {
-    super(`Refusing to fetch ${host}: not a public address`);
+    super(`Refusing to fetch ${host}: not an address this may fetch`);
     this.name = "BlockedAddressError";
   }
 }
@@ -53,17 +61,50 @@ export function isBlockedAddressError(err: unknown): boolean {
   return false;
 }
 
+/**
+ * An address with a user name or password in it (`https://user:pass@host/`).
+ * The platform's fetch refuses those with an error that repeats the whole
+ * address, so it is refused here first, naming the host only.
+ */
+export class LoginInAddressError extends Error {
+  constructor(readonly host: string) {
+    super(`Not fetching from ${host}: the address contains a login`);
+    this.name = "LoginInAddressError";
+  }
+}
+
+/**
+ * What the log says about a request that failed: the error's name, the
+ * network's code or the HTTP status, and the host of a refused address. Never
+ * the error itself or its text, which can repeat an address with a login or a
+ * private link in it.
+ */
+export function fetchErrorForLog(err: unknown): string {
+  if (!(err instanceof Error)) return "unknown error";
+  if (err instanceof BlockedAddressError || err instanceof LoginInAddressError) return err.message;
+  const cause = err.cause as { code?: unknown } | undefined;
+  if (cause instanceof BlockedAddressError) return cause.message;
+  const status = /\bHTTP \d{3}\b/.exec(err.message)?.[0];
+  return [err.name, typeof cause?.code === "string" ? cause.code : status].filter(Boolean).join(" ");
+}
+
+/** The host of an address for an error text; an address that has none is not repeated. */
+function hostOnly(input: string): string {
+  return (URL.canParse(input) && new URL(input).hostname) || "an address without a host";
+}
+
 const MAX_REDIRECTS = 5;
 
 // Check the address at connection time as well as before each hop. Without
 // this, a hostile DNS server can answer "public" for the check and "private"
 // for fetch's second lookup (DNS rebinding).
-const publicAgent = new Agent({
+type Refused = (hostname: string) => boolean;
+const checkingAgent = (refused: Refused) => new Agent({
   connect: {
     lookup(hostname, options, callback) {
       connectLookup(hostname, { all: true, verbatim: true }, (error, addresses) => {
         if (error) return callback(error, undefined as never, undefined as never);
-        if (!addresses.length || addresses.some(({ address }) => isPrivateOrLoopbackHostname(address))) {
+        if (!addresses.length || addresses.some(({ address }) => refused(address))) {
           return callback(new BlockedAddressError(hostname), undefined as never, undefined as never);
         }
         if (options.all) {
@@ -75,17 +116,21 @@ const publicAgent = new Agent({
     },
   },
 });
+const publicAgent = checkingAgent(isPrivateOrLoopbackHostname);
+const homeAgent = checkingAgent(isOwnMachineOrLinkLocal);
+const isLinkLocal: Refused = (hostname) => !isLoopbackHostname(hostname) && isOwnMachineOrLinkLocal(hostname);
+const homeAndOwnAgent = checkingAgent(isLinkLocal);
 
-/** Reject a URL whose hostname resolves to anything non-public. */
-async function assertPublicAddress(url: URL): Promise<void> {
+/** Reject a URL whose hostname resolves to anything `refused` names. */
+async function assertAddress(url: URL, refused: Refused): Promise<void> {
   const host = url.hostname.replace(/^\[|\]$/g, "");
 
   // Literal IPs and `localhost`. This is the only check a literal meets:
   // Node's net.connect skips the `lookup` hook for an IP address, so the
-  // connection-time check below never sees one. isPrivateOrLoopbackHostname
-  // parses the address, so every spelling of it (hex-mapped IPv6, NAT64,
+  // connection-time check above never sees one. `refused` parses the
+  // address, so every spelling of it (hex-mapped IPv6, NAT64,
   // `127.1`) gets the same answer.
-  if (isPrivateOrLoopbackHostname(host)) throw new BlockedAddressError(host);
+  if (refused(host)) throw new BlockedAddressError(host);
 
   let addresses: Array<{ address: string }>;
   try {
@@ -100,7 +145,7 @@ async function assertPublicAddress(url: URL): Promise<void> {
   // one private A record would otherwise get through on the public one
   // while fetch is free to connect to the other.
   for (const { address } of addresses) {
-    if (isPrivateOrLoopbackHostname(address)) throw new BlockedAddressError(host);
+    if (refused(address)) throw new BlockedAddressError(host);
   }
 }
 
@@ -113,21 +158,37 @@ export interface SafeFetchOptions {
  * `fetch` for user-supplied URLs. Validates the address, then each
  * redirect hop, and returns the final response.
  */
-export async function safeFetch(input: string, options: SafeFetchOptions = {}): Promise<Response> {
-  const first = validateExternalUrl(input);
-  if (!first.ok) throw new BlockedAddressError(input);
+export function safeFetch(input: string, options: SafeFetchOptions = {}): Promise<Response> {
+  return checkedFetch(input, options, isPrivateOrLoopbackHostname, publicAgent);
+}
+
+/** `safeFetch` for an address that may be on the household's own network. */
+export function homeNetworkFetch(
+  input: string,
+  { ownMachine = false, ...options }: SafeFetchOptions & { ownMachine?: boolean } = {},
+): Promise<Response> {
+  return ownMachine
+    ? checkedFetch(input, options, isLinkLocal, homeAndOwnAgent)
+    : checkedFetch(input, options, isOwnMachineOrLinkLocal, homeAgent);
+}
+
+async function checkedFetch(input: string, options: SafeFetchOptions, refused: Refused, agent: Agent): Promise<Response> {
+  const first = validateExternalUrl(input, refused);
+  if (!first.ok) throw new BlockedAddressError(hostOnly(input));
 
   let current = first.url;
+  let headers = options.headers;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    await assertPublicAddress(current);
+    if (current.username || current.password) throw new LoginInAddressError(current.hostname);
+    await assertAddress(current, refused);
 
     const response = await fetch(current.href, {
-      headers: options.headers,
+      headers,
       signal: options.signal,
       // Handled below rather than by fetch, so each hop is checked.
       redirect: "manual",
-      dispatcher: publicAgent,
+      dispatcher: agent,
     } as RequestInit & { dispatcher: Agent });
 
     const location = response.headers.get("location");
@@ -145,9 +206,13 @@ export async function safeFetch(input: string, options: SafeFetchOptions = {}): 
     // Not returned, so nobody else will read it: release the connection.
     await response.body?.cancel().catch(() => {});
 
-    const checked = validateExternalUrl(next.href);
-    if (!checked.ok) throw new BlockedAddressError(next.hostname || location);
+    const checked = validateExternalUrl(next.href, refused);
+    if (!checked.ok) throw new BlockedAddressError(hostOnly(next.href));
 
+    // As fetch does by itself: a credential stays with the origin it was for.
+    if (headers && checked.url.origin !== current.origin) {
+      headers = Object.fromEntries(Object.entries(headers).filter(([name]) => name.toLowerCase() !== "authorization"));
+    }
     current = checked.url;
   }
 

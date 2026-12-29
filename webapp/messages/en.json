@@ -3186,6 +3186,9 @@
       "deleteAria": "Delete {name}",
       "testReasons": {
         "badUrl": "that isn't a calendar address (it starts with https:// or webcal://)",
+        "ownAddress": "that address belongs to the Tiedenwerk server itself; use the calendar server's address on your home network",
+        "loginInAddress": "the address contains a user name or password (before the @), which is not supported; use a share link, or connect the calendar under CalDAV",
+        "rateLimited": "too many tests in a short time; try again in a minute",
         "denied": "the server refused access; check that this is the public or secret link",
         "notFound": "nothing at that address; the link may have expired",
         "http": "the server answered with an error",
@@ -3696,6 +3699,7 @@
         "refused": "Connection refused. Check the port and that the server is running.",
         "tls": "The server's certificate was rejected. A self-signed certificate has to be trusted by the Tiedenwerk container.",
         "timeout": "The server took too long to answer.",
+        "rateLimited": "Too many tries in a short time. Try again in a minute.",
         "unknown": "No calendars could be read there. Check the address and try again."
       }
     },

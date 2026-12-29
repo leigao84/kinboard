@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { HomeAssistantUrlHint } from "@/components/settings/home-assistant-url-hint";
+import { PinNotEnteredError, useSettingsPinRetry } from "@/components/settings/settings-pin-retry";
 import { SecretField } from "@/components/settings/secret-field";
 import { House, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -31,6 +32,8 @@ export default function SetupHomeAssistantPage() {
 
   const test = useTestHomeAssistantConnection();
   const save = useSaveHomeAssistantSettings();
+  // The wizard has no PIN screen of its own; a family that has a PIN is asked over the step.
+  const { withSettingsPin, pinPrompt } = useSettingsPinRetry();
 
   const revision = useRef(0);
   useEffect(() => () => { revision.current += 1; }, []);
@@ -46,12 +49,13 @@ export default function SetupHomeAssistantPage() {
     const started = revision.current;
     setTestResult(null);
     try {
-      const res = await test.mutateAsync(credentials);
+      const res = await withSettingsPin(() => test.mutateAsync(credentials));
       if (started !== revision.current) return false;
       const locationName: string = res?.config?.location_name ?? "Home Assistant";
       setTestResult({ ok: true, locationName });
       return true;
     } catch (err) {
+      if (err instanceof PinNotEnteredError) return false;
       if (started === revision.current) {
         setTestResult({ ok: false, message: t(errorMessageKey(err, { statuses: { 401: "invalidToken" }, fallback: "fail" })) });
       }
@@ -139,6 +143,7 @@ export default function SetupHomeAssistantPage() {
         </fieldset>
       </CardContent></Card>
 
+      {pinPrompt}
       <WizardStepFooter
         step="homeassistant"
         onNextClick={handleNext}
