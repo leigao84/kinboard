@@ -9,6 +9,19 @@ export function defaultSyncSetting(derived: { region: string | null; group: stri
   return { enabled: true, region: derived.region, group: derived.group, pending: derived.pending, ...FRESH };
 }
 
+/**
+ * A setting that waits for a region, in a country that has none to pick:
+ * what every family there got before the whole country was a choice. It takes
+ * the default; the switch stays as it is. Any other setting comes back as is.
+ */
+export function withoutDeadEnd(
+  setting: SchoolSyncSetting,
+  derived: { region: string | null; group: string | null; pending: PendingPick } | null,
+): SchoolSyncSetting {
+  if (setting.region !== null || !derived || derived.region === null) return setting;
+  return { ...setting, region: derived.region, group: derived.group, pending: derived.pending, ...FRESH };
+}
+
 /** Switched on, a region, nothing left to pick: a fetch would actually happen. */
 export function readyToFetch(setting: SchoolSyncSetting): boolean {
   return setting.enabled && setting.region !== null && setting.pending === null;
@@ -104,7 +117,7 @@ export function reconcileOnRegionPick(
   // Confirming the same region keeps the family's choice -- unless the
   // setting no longer belongs to it: a region saved by an earlier request
   // whose sync update failed. Re-picking the region repairs that.
-  if (previous === next && agrees(existing, derived)) return { setting: existing, clear: false };
+  if (previous === next && agrees(existing, derived)) return { setting: withoutDeadEnd(existing, derived), clear: false };
   return {
     setting: { ...existing, region: derived.region, group: derived.group, pending: derived.pending, ...FRESH },
     clear: true,
@@ -137,7 +150,7 @@ export function applySyncChange(
 ): { setting: SchoolSyncSetting; clear: boolean } | { error: "invalid_region" | "invalid_group" } {
   // No row yet with a chosen, covered region (the route checks both) is the
   // default, which is on (§5.4): a Refresh must not save it as off.
-  let next: SchoolSyncSetting = existing ?? defaultSyncSetting(derived);
+  let next: SchoolSyncSetting = existing ? withoutDeadEnd(existing, derived) : defaultSyncSetting(derived);
   let clear = false;
   if (change.enabled === false) {
     next = { ...next, enabled: false };

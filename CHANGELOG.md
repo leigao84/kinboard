@@ -70,6 +70,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **School holidays in countries without school regions.** In Belgium, Luxembourg, Estonia and 20 other countries, Settings → Holidays asked for a school region and had none to offer, so nothing was ever fetched. The holidays of the whole country now come by themselves; Belgium has its three language communities to choose from. Where OpenHolidays has no school holidays yet, for example for Ireland and Sweden, the card says so. (#1004)
 - **The X that closes a dialog is easy to hit.** Its touch area was only 20 pixels wide in every dialog; it is 44 by 44 now.
 - **The car on a designed screensaver no longer shrinks while it charges.** The charging power stood beside the charge as a second figure, so everything in the box was drawn at about half the size. It now takes the place of the range while the car charges, as on Home, with the label "… charging", and the box keeps its size.
 - **A device that joined twice at the same moment can join again.** A double tap on Join could register the device twice, and every later attempt then answered "could not look up the device, try again". It now goes on with the first entry.

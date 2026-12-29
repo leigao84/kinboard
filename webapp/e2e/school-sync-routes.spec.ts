@@ -8,6 +8,7 @@ import {
   restoredSyncSetting,
   type RegionOptions,
   type SyncChange,
+  withoutDeadEnd,
 } from "../src/lib/school-sync/reconcile";
 import { resetOptionsCache, schoolRegionOptions } from "../src/lib/school-sync/options";
 import { backingOff, syncLimited } from "../src/lib/school-sync/limit";
@@ -346,4 +347,44 @@ test("both session routes fetch through fetchIfReady, and the region route repor
   const store = codeOnly(read("src/lib/school-sync/store.ts"));
   expect(store).toContain('.eq("value->>enabled", "true")');
   expect(store).toContain(".range(from, from + ENABLED_PAGE - 1)");
+});
+
+test("a country without regions offers its groups, and picking one fetches (#1004)", async () => {
+  resetOptionsCache();
+  const asked: string[] = [];
+  const name = (text: string) => [{ language: "EN", text }];
+  const deps = {
+    now: () => new Date("2026-12-29T10:00:00Z"), userAgent: "Tiedenwerk/test",
+    fetch: async (url: string) => {
+      asked.push(new URL(url).pathname);
+      const body = url.includes("/Groups") ? [{ code: "BE-FR", name: name("French") }, { code: "BE-NL", name: name("Flemish") }] : [];
+      return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  };
+  const options = await schoolRegionOptions("BE", null, "en", deps);
+  expect(options).toEqual({ subdivisions: [], children: [], groups: [{ code: "BE-FR", name: "French" }, { code: "BE-NL", name: "Flemish" }] });
+  // The route asks with the stored region, the country itself.
+  expect(await schoolRegionOptions("BE", "BE", "en", deps)).toEqual(options);
+  expect(asked).toEqual(["/Subdivisions", "/Groups"]);
+  resetOptionsCache();
+
+  const derived = { region: "BE", group: null, pending: "group" as const };
+  const stuck: SchoolSyncSetting = { ...SYNCED, region: null, group: null, pending: "region", ...FRESH };
+  for (const existing of [null, stuck]) {
+    expect(applySyncChange(existing, { group: "BE-NL" }, derived, options)).toMatchObject({ setting: { enabled: true, region: "BE", group: "BE-NL", pending: null } });
+  }
+  expect(applySyncChange(stuck, { group: "BE-VLG" }, derived, options)).toEqual({ error: "invalid_group" });
+});
+
+test("a setting that waited for a region nobody can pick takes the country; every other stays (#1004)", () => {
+  const stuck: SchoolSyncSetting = { ...SYNCED, region: null, group: null, pending: "region", ...FRESH };
+  const sweden = { region: "SE", group: null, pending: null };
+  expect(withoutDeadEnd(stuck, sweden)).toEqual({ ...stuck, region: "SE", pending: null });
+  expect(withoutDeadEnd({ ...stuck, enabled: false }, sweden).enabled).toBe(false);
+  expect(withoutDeadEnd(SYNCED, sweden)).toBe(SYNCED);
+  expect(withoutDeadEnd(stuck, null)).toBe(stuck);
+  // The Netherlands have provinces: still to pick.
+  expect(withoutDeadEnd(stuck, { region: null, group: null, pending: "region" })).toBe(stuck);
+  // Confirming the same country again repairs it too.
+  expect(reconcileOnRegionPick("SE", "SE", stuck, true)).toEqual({ setting: { ...stuck, region: "SE", pending: null }, clear: false });
 });

@@ -3297,6 +3297,7 @@
         "lastError": "OpenHolidays war am {date} nicht erreichbar",
         "lastErrorOnly": "OpenHolidays war am {date} nicht erreichbar",
         "neverUpdated": "Noch nicht abgerufen",
+        "noneFound": "OpenHolidays hat für euch zurzeit keine kommenden Schulferien. Trag sie weiter unten selbst ein; Tiedenwerk fragt weiter einmal pro Woche nach.",
         "refresh": "Jetzt aktualisieren",
         "rateLimited": "Gerade aktualisiert. Versuch es in einer Minute noch einmal.",
         "rateLimitedAfterPick": "Gespeichert. OpenHolidays wurde gerade erst abgefragt – tippe in einer Minute auf „Jetzt aktualisieren“, um die Schulferien abzurufen.",

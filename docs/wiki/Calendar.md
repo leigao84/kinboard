@@ -145,6 +145,8 @@ The weekly fetch is a job of the scheduler (the `cron` container, ofelia), which
 
 Self-hosters can turn the sync off for the whole install with `SCHOOL_HOLIDAY_SYNC=off` in `webapp/docker/.env` (then `docker compose up -d webapp`). Nothing is fetched after that and the switch and region controls disappear, but school holidays fetched before it stay and keep counting as no school: they are still correct, and a failed fetch keeps them the same way. Settings → Holidays still lists them, with OpenHolidays' attribution, and offers to remove them; they also go when the family picks a different region.
 
+Some countries have no school regions at OpenHolidays, so there is none to pick: the holidays are those of the whole country, and in Belgium those of your language community. For many of them, Ireland and Sweden among them, OpenHolidays has no school holidays at all yet. The card then says so; enter them as your own school holidays.
+
 Known gaps in OpenHolidays' data, not Tiedenwerk's: Zürich (`CH-ZH`) has no Sportferien, and the Graubünden Region Maloja (`CH-GR-ML`) has only its autumn and Christmas breaks. Add the missing weeks as your own school holidays.
 
 ## Calendar mapping rule editor

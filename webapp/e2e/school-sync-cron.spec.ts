@@ -255,3 +255,23 @@ test.describe("a language change makes a family due", () => {
     expect(logs.join("\n")).toContain("could not read the families' languages (db down)");
   });
 });
+
+test("a family that waited for a region its country does not have is synced; one that has to pick still waits (#1004)", async () => {
+  const store = new CronStore();
+  const stuck: SchoolSyncSetting = { ...ON("DE-NI"), region: null, pending: "region" };
+  store.regions.set("lu", { code: "LU", chosen: true });
+  store.settings.set("lu", stuck);
+  store.regions.set("vlg", { code: "BE-VLG", chosen: true });
+  store.settings.set("vlg", stuck);
+  store.regions.set("nl", { code: "NL", chosen: true });
+  store.settings.set("nl", stuck);
+  store.regions.set("off", { code: "LU", chosen: true });
+  store.settings.set("off", { ...stuck, enabled: false });
+  const { deps, calls } = cronDeps(store);
+  expect(await runSchoolSyncCron(deps)).toMatchObject({ due: 2, synced: 2, failed: 0 });
+  expect(store.settings.get("lu")).toMatchObject({ region: "LU", pending: null, last_success_at: NOW.toISOString() });
+  expect(store.settings.get("vlg")).toMatchObject({ region: "BE", group: "BE-NL", pending: null });
+  expect(store.settings.get("nl")).toEqual(stuck);
+  expect(store.settings.get("off")).toMatchObject({ enabled: false, region: null });
+  for (const url of calls) expect(new URL(url).searchParams.has("subdivisionCode")).toBe(false);
+});

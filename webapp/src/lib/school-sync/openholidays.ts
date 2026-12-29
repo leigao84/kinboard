@@ -22,7 +22,11 @@ export interface OpenHolidaysDeps {
   userAgent: string;
 }
 
-/** Where a family's school holidays come from: an OpenHolidays subdivision and group. */
+/**
+ * Where a family's school holidays come from: an OpenHolidays subdivision and
+ * group. For a country without subdivisions `region` is the country itself
+ * (`BE`): the whole of it, asked for without a subdivision.
+ */
 export interface SchoolRegion {
   country: string;
   region: string | null;
@@ -86,7 +90,7 @@ export function syncWindow(today: string): { from: string; to: string } {
 export function schoolHolidaysUrl(choice: SchoolRegion, window: { from: string; to: string }, language: string): string {
   const url = new URL("/SchoolHolidays", OPENHOLIDAYS_ORIGIN);
   url.searchParams.set("countryIsoCode", choice.country);
-  if (choice.region) url.searchParams.set("subdivisionCode", choice.region);
+  if (choice.region && choice.region !== choice.country) url.searchParams.set("subdivisionCode", choice.region);
   url.searchParams.set("validFrom", window.from);
   url.searchParams.set("validTo", window.to);
   url.searchParams.set("languageIsoCode", language.toUpperCase());
@@ -108,7 +112,8 @@ export function coversRegion(code: string, region: string): boolean {
 export function rowApplies(row: SchoolHolidayRow, choice: SchoolRegion): boolean {
   if (row.type !== "School") return false;
   const subdivisions = row.subdivisions ?? [];
-  if (choice.region && !row.nationwide && subdivisions.length > 0 && !subdivisions.some((s) => coversRegion(s.code, choice.region!))) {
+  const wholeCountry = choice.region === choice.country;
+  if (choice.region && !wholeCountry && !row.nationwide && subdivisions.length > 0 && !subdivisions.some((s) => coversRegion(s.code, choice.region!))) {
     return false;
   }
   const groups = row.groups ?? [];

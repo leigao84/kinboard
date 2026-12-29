@@ -3297,6 +3297,7 @@
         "lastError": "couldn't reach OpenHolidays on {date}",
         "lastErrorOnly": "Couldn't reach OpenHolidays on {date}",
         "neverUpdated": "Not fetched yet",
+        "noneFound": "OpenHolidays has no upcoming school holidays for you at the moment. Enter them yourself further down; Tiedenwerk keeps asking once a week.",
         "refresh": "Refresh now",
         "rateLimited": "Just refreshed. Try again in a minute.",
         "rateLimitedAfterPick": "Saved. OpenHolidays was asked moments ago, so press Refresh now in a minute to fetch the school holidays.",

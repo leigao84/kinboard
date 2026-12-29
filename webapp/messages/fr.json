@@ -3297,6 +3297,7 @@
         "lastError": "OpenHolidays injoignable le {date}",
         "lastErrorOnly": "OpenHolidays injoignable le {date}",
         "neverUpdated": "Pas encore récupéré",
+        "noneFound": "OpenHolidays n’a actuellement aucunes vacances scolaires à venir pour vous. Saisissez-les vous-même plus bas ; Tiedenwerk continue de demander une fois par semaine.",
         "refresh": "Actualiser",
         "rateLimited": "Actualisé à l'instant. Réessayez dans une minute.",
         "rateLimitedAfterPick": "Enregistré. OpenHolidays vient d’être interrogé : appuyez sur « Actualiser » dans une minute pour récupérer les vacances scolaires.",

@@ -26,13 +26,31 @@ const NEEDS_FINER_REGION: ReadonlySet<string> = new Set(["CH-GR", "CH-AI"]);
 /** Swiss cantons with school-type groups whose general schools are `<canton>-VS` (2026-10-02). */
 const SWISS_VOLKSSCHULE: ReadonlySet<string> = new Set(["CH-ZH", "CH-BE", "CH-SO", "CH-AR"]);
 
+/**
+ * Offered countries for which OpenHolidays' /Subdivisions is empty
+ * (2026-12-29). There is no region to pick there: the school region is the
+ * country itself, which the sync asks for without a subdivision. Most of them
+ * have no school holidays at OpenHolidays yet either; the card says so.
+ */
+const WITHOUT_SUBDIVISIONS: ReadonlySet<string> = new Set([
+  "AD", "AL", "BE", "BG", "BR", "BY", "EE", "HR", "HU", "IE", "LI", "LT",
+  "LU", "LV", "MC", "MD", "MT", "MX", "RS", "SE", "SM", "VA", "ZA",
+]);
+
+/**
+ * Belgium's holidays follow the language community. The region picker offers
+ * the communities themselves (VLG, WAL, DE); Brussels has schools of two, so
+ * the family picks.
+ */
+const BELGIAN_COMMUNITY: Readonly<Record<string, string>> = Object.freeze({ "BE-VLG": "BE-NL", "BE-WAL": "BE-FR", "BE-DE": "BE-DE" });
+
 export type PendingPick = "region" | "group" | null;
 
 /**
  * The school region a picked public-holiday region implies. Null when
  * OpenHolidays does not cover the country; `pending: "region"` when the
- * family has to pick (every country but DE, AT and CH; a bare country;
- * GR and AI, which need the level below).
+ * family has to pick (every country with subdivisions but DE, AT and CH; a
+ * bare country; GR and AI, which need the level below).
  */
 export function defaultSchoolRegion(
   holidayRegion: string,
@@ -40,6 +58,11 @@ export function defaultSchoolRegion(
   const resolved = resolveRegion(holidayRegion);
   if (!resolved || !hasOpenHolidays(resolved.country)) return null;
   const { country, state, code } = resolved;
+  if (country === "BE") {
+    const group = BELGIAN_COMMUNITY[code] ?? null;
+    return { country, region: country, group, pending: group ? null : "group" };
+  }
+  if (WITHOUT_SUBDIVISIONS.has(country)) return { country, region: country, group: null, pending: null };
   const pick = { country, region: null, group: null, pending: "region" as const };
   if (state === null) return pick;
   if (country === "DE") return { country, region: code, group: code === "DE-MV" ? "DE-MV-ABS" : null, pending: null };

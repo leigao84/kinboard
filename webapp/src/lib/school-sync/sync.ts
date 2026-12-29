@@ -19,7 +19,7 @@ import type { PendingPick } from "./school-region";
 
 export interface SchoolSyncSetting {
   enabled: boolean;
-  /** OpenHolidays subdivision: `DE-NI`, `AT-WI`, `CH-GR-ML`, `NL-UT`, `FR-ZA`. While `pending` is "region", a parent the family still has to narrow down. */
+  /** OpenHolidays subdivision: `DE-NI`, `AT-WI`, `CH-GR-ML`, `NL-UT`, `FR-ZA`; the country itself (`BE`) where there are none. While `pending` is "region", a parent the family still has to narrow down. */
   region: string | null;
   /** OpenHolidays group: `DE-MV-ABS`, `CH-ZH-VS`, `NL-MI`. */
   group: string | null;

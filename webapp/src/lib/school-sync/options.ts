@@ -49,6 +49,10 @@ export async function schoolRegionOptions(
     parseGroups(await getOpenHolidaysJson(`${OPENHOLIDAYS_ORIGIN}/Groups?countryIsoCode=${country}&languageIsoCode=${lang}`, deps), language),
   );
   const top = subdivisions.map(({ code, name }) => ({ code, name }));
+  // No regions in this country: its groups, if any, belong to all of it.
+  if (top.length === 0) {
+    return { subdivisions: [], children: [], groups: groups.filter((g) => g.subdivisions.length === 0).map(({ code, name }) => ({ code, name })) };
+  }
   const parent = subdivision ? subdivisions.find((s) => s.code === subdivision) : undefined;
   if (!parent) return { subdivisions: top, children: [], groups: [] };
 

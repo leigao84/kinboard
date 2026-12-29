@@ -27,8 +27,8 @@ const external = (href: string) =>
 /** `CH-GR-ML` → `CH-GR` (kept here: lib/school-sync is server-only). */
 const topLevel = (code: string) => code.split("-").slice(0, 2).join("-");
 
-/** Countries whose OpenHolidays groups are holiday regions, not school types (NL: Regio Noord, Midden, Zuid). */
-const REGION_GROUPS = new Set(["NL"]);
+/** Countries whose OpenHolidays groups are holiday regions, not school types (NL: Regio Noord, Midden, Zuid; BE: the three communities). */
+const REGION_GROUPS = new Set(["NL", "BE"]);
 
 /** A local calendar day, `YYYY-MM-DD`: rows are local days, so UTC would keep yesterday's break until 02:00 CEST. */
 const localDay = (d: Date) =>
@@ -48,9 +48,11 @@ export function SchoolHolidaySyncSection() {
   const intlLocale = useIntlLocale();
   const { data: status } = useSchoolHolidaySync();
   const update = useUpdateSchoolHolidaySync();
-  const { data: holidays = [] } = useSchoolHolidays();
+  const { data: holidays = [], isSuccess: holidaysLoaded, isFetching: holidaysFetching } = useSchoolHolidays();
   const setting = status?.setting ?? null;
-  const parent = setting?.region ? topLevel(setting.region) : null;
+  // A country without regions is its own school region (`BE`): nothing to pick, and no subdivision to ask for.
+  const wholeCountry = !!setting?.region && !setting.region.includes("-");
+  const parent = setting?.region && !wholeCountry ? topLevel(setting.region) : null;
   const { data: options, isError: optionsFailed } = useSchoolRegionOptions(parent, !!setting?.enabled && !!status?.installEnabled);
   // useToday rolls over at local midnight, so a kiosk left open drops a break the day after it ends.
   const todayMs = useToday();
@@ -144,6 +146,15 @@ export function SchoolHolidaySyncSection() {
   } else if (setting?.last_error_at) statusLine = t("lastErrorOnly", { date: day(setting.last_error_at) });
   else statusLine = t("neverUpdated");
 
+  // Fetched, and OpenHolidays had nothing: without a word, "Last updated" reads as if it had worked.
+  const noneFound =
+    !!setting?.last_success_at &&
+    setting.pending === null &&
+    holidaysLoaded &&
+    !holidaysFetching &&
+    !update.isPending &&
+    !holidays.some((h) => h.source === "openholidays" && h.ends_on >= localDay(new Date(todayMs)));
+
   const children = options?.children ?? [];
   const groups = options?.groups ?? [];
   // "" rather than undefined keeps each Select controlled (and shows the placeholder).
@@ -174,21 +185,23 @@ export function SchoolHolidaySyncSection() {
       {setting?.enabled && (
         <>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-2">
-              <Label htmlFor="school-sync-region">{t("regionLabel")}</Label>
-              <Select value={parent ?? ""} onValueChange={(v) => change({ region: v })} disabled={update.isPending}>
-                <SelectTrigger id="school-sync-region" className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-left [&>span]:line-clamp-none [&>span]:[overflow-wrap:anywhere]">
-                  <SelectValue placeholder={t("regionPlaceholder")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {(options?.subdivisions ?? []).map((s) => (
-                    <SelectItem key={s.code} value={s.code}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {!wholeCountry && (
+              <div className="flex min-w-0 flex-col gap-2">
+                <Label htmlFor="school-sync-region">{t("regionLabel")}</Label>
+                <Select value={parent ?? ""} onValueChange={(v) => change({ region: v })} disabled={update.isPending}>
+                  <SelectTrigger id="school-sync-region" className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-left [&>span]:line-clamp-none [&>span]:[overflow-wrap:anywhere]">
+                    <SelectValue placeholder={t("regionPlaceholder")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(options?.subdivisions ?? []).map((s) => (
+                      <SelectItem key={s.code} value={s.code}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             {children.length > 0 && (
               <div className="flex min-w-0 flex-col gap-2">
                 <Label htmlFor="school-sync-child">{t("childLabel")}</Label>
@@ -241,6 +254,12 @@ export function SchoolHolidaySyncSection() {
               {t("refresh")}
             </Button>
           </div>
+
+          {noneFound && (
+            <p className="mt-3 text-sm" data-testid="school-sync-none-found">
+              {t("noneFound")}
+            </p>
+          )}
 
           {syncedList}
         </>

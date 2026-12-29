@@ -319,4 +319,55 @@ test.describe("rendered, with the routes stubbed", () => {
     await expect(page.getByTestId("school-sync-options-error")).toHaveText(/OpenHolidays/);
     for (const [name, n] of Object.entries(hits)) expect(n, name).toBeGreaterThan(0);
   });
+
+  test("Belgium: no region to pick, the communities instead (#1004)", async ({ page }) => {
+    const hits = { status: 0, options: 0, pick: 0 };
+    const setting = { enabled: true, region: "BE", group: null, pending: "group", last_success_at: null, last_error_at: null, last_error: null };
+    await page.route(/\/api\/school-holidays\/sync$/, (route) => {
+      if (route.request().method() === "POST") {
+        hits.pick++;
+        expect(route.request().postDataJSON()).toEqual({ group: "BE-NL" });
+        return route.fulfill({ json: { setting, outcome: { status: "synced", rows: 9 } } });
+      }
+      hits.status++;
+      return route.fulfill({ json: { installEnabled: true, covered: true, chosen: true, setting } });
+    });
+    await page.route(/\/api\/school-holidays\/options/, (route) => {
+      hits.options++;
+      expect(new URL(route.request().url()).searchParams.has("subdivision")).toBe(false);
+      return route.fulfill({ json: { subdivisions: [], children: [], groups: [{ code: "BE-FR", name: "French community" }, { code: "BE-NL", name: "Flemish community" }] } });
+    });
+    await establishSession(page, familyCode!, "claude-school-sync-ui");
+    await page.goto("/settings/holidays", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("#school-sync-group")).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("#school-sync-region")).toHaveCount(0);
+    await page.locator("#school-sync-group").click();
+    await page.getByRole("option", { name: "Flemish community" }).click();
+    await expect.poll(() => hits.pick).toBe(1);
+    for (const [name, n] of Object.entries(hits)) expect(n, name).toBeGreaterThan(0);
+  });
+
+  test("a country OpenHolidays has nothing for says so, and Refresh works (#1004)", async ({ page }) => {
+    const hits = { status: 0, rows: 0 };
+    const setting = { enabled: true, region: "SE", group: null, pending: null, last_success_at: new Date().toISOString(), last_error_at: null, last_error: null };
+    await page.route(/\/api\/school-holidays\/sync$/, (route) => {
+      hits.status++;
+      return route.fulfill({ json: { installEnabled: true, covered: true, chosen: true, setting } });
+    });
+    await page.route(/\/api\/school-holidays\/options/, (route) => route.fulfill({ json: { subdivisions: [], children: [], groups: [] } }));
+    await page.route(/\/rest\/v1\/school_holidays/, (route) => {
+      hits.rows++;
+      return route.fulfill({ json: [] });
+    });
+    await establishSession(page, familyCode!, "claude-school-sync-ui");
+    await page.goto("/settings/holidays", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("school-sync-none-found")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("school-sync-none-found")).toHaveText(/OpenHolidays/);
+    await expect(page.locator("#school-sync-region")).toHaveCount(0);
+    await expect(page.locator("#school-sync-group")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(Refresh now|Jetzt aktualisieren|Actualiser)$/ })).toBeEnabled();
+    const dir = process.env.KB_SHOTS;
+    if (dir) await page.locator("#school-sync").screenshot({ path: `${dir}/none-found-${test.info().project.name}.png` });
+    for (const [name, n] of Object.entries(hits)) expect(n, name).toBeGreaterThan(0);
+  });
 });

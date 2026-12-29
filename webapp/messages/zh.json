@@ -3297,6 +3297,7 @@
         "lastError": "{date} 无法访问 OpenHolidays",
         "lastErrorOnly": "{date} 无法访问 OpenHolidays",
         "neverUpdated": "尚未获取",
+        "noneFound": "OpenHolidays 目前没有你所在地即将到来的学校假期。请在下方自行填写；Tiedenwerk 会继续每周查询一次。",
         "refresh": "立即刷新",
         "rateLimited": "刚刚刷新过。一分钟后重试。",
         "rateLimitedAfterPick": "已保存。刚刚询问过 OpenHolidays，请在一分钟后按“立即刷新”来获取学校假期。",

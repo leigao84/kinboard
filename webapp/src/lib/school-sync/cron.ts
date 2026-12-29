@@ -1,5 +1,5 @@
 import { backingOff } from "./limit";
-import { defaultSyncSetting } from "./reconcile";
+import { defaultSyncSetting, withoutDeadEnd } from "./reconcile";
 import { defaultSchoolRegion } from "./school-region";
 import { isDue, syncFamily, type SchoolSyncDeps, type SchoolSyncSetting } from "./sync";
 
@@ -39,6 +39,38 @@ async function adoptDefaults(deps: SchoolSyncDeps): Promise<{ familyId: string; 
 }
 
 /**
+ * Settings saved before a country without regions could be synced wait for a
+ * region nobody can pick. They take the country's default here, so those
+ * families get their holidays without opening the settings. The setting is
+ * read again right before the write: a change made meanwhile wins.
+ */
+async function leaveDeadEnds(
+  deps: SchoolSyncDeps,
+  enabled: { familyId: string; setting: SchoolSyncSetting }[],
+): Promise<{ familyId: string; setting: SchoolSyncSetting }[]> {
+  const result: { familyId: string; setting: SchoolSyncSetting }[] = [];
+  for (const entry of enabled) {
+    if (entry.setting.region !== null) {
+      result.push(entry);
+      continue;
+    }
+    const { familyId } = entry;
+    try {
+      const holiday = await deps.store.holidayRegion(familyId);
+      const derived = holiday?.code && holiday.chosen ? defaultSchoolRegion(holiday.code) : null;
+      const now = await deps.store.setting(familyId);
+      if (!now?.enabled) continue;
+      const setting = withoutDeadEnd(now, derived);
+      if (setting !== now) await deps.store.saveSetting(familyId, setting);
+      result.push({ familyId, setting });
+    } catch (err) {
+      deps.log(`[school-sync] family ${familyId}: could not settle the school region (${(err as Error)?.message ?? String(err)})`);
+    }
+  }
+  return result;
+}
+
+/**
  * The language each family would fetch in now, in a few queries for the
  * whole list. A failure is logged and answers an empty map: the run goes on
  * with the week-old rule alone, as before the language was recorded.
@@ -64,7 +96,7 @@ async function currentLanguages(deps: SchoolSyncDeps, familyIds: string[]): Prom
 export async function runSchoolSyncCron(deps: SchoolSyncDeps): Promise<SchoolSyncCronResult> {
   if (!deps.installEnabled) return { skipped: "SCHOOL_HOLIDAY_SYNC=off" };
   const now = deps.now();
-  const enabled = await deps.store.enabledFamilies();
+  const enabled = await leaveDeadEnds(deps, await deps.store.enabledFamilies());
   const adopted = await adoptDefaults(deps);
 
   const seen = new Set<string>();

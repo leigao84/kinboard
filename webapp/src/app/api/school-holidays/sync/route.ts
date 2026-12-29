@@ -4,7 +4,7 @@ import { requireSession } from "@/lib/require-session";
 import { logApiError } from "@/lib/api-error";
 import { hasOpenHolidays, resolveRegion } from "@/lib/holidays/region";
 import { liveSchoolSyncDeps } from "@/lib/school-sync/live";
-import { applySyncChange, defaultSyncSetting, fetchIfReady, type RegionOptions } from "@/lib/school-sync/reconcile";
+import { applySyncChange, defaultSyncSetting, fetchIfReady, withoutDeadEnd, type RegionOptions } from "@/lib/school-sync/reconcile";
 import { defaultSchoolRegion, topLevel } from "@/lib/school-sync/school-region";
 import { schoolRegionOptions } from "@/lib/school-sync/options";
 import { SyncError } from "@/lib/school-sync/openholidays";
@@ -38,11 +38,12 @@ export async function GET(request: NextRequest) {
     // No row with a chosen, covered region is the default, which is on
     // (§5.4); the card shows it as such, and the next change saves it.
     const derived = deps.installEnabled && chosen && region?.code ? defaultSchoolRegion(region.code) : null;
+    const saved = await deps.store.setting(familyId);
     return NextResponse.json({
       installEnabled: deps.installEnabled,
       covered: country !== null && hasOpenHolidays(country),
       chosen,
-      setting: (await deps.store.setting(familyId)) ?? (derived ? defaultSyncSetting(derived) : null),
+      setting: saved ? withoutDeadEnd(saved, derived) : derived ? defaultSyncSetting(derived) : null,
     });
   } catch (err) {
     await logApiError("school-holidays/sync", err);
@@ -89,7 +90,8 @@ export async function POST(request: NextRequest) {
     const derived = holiday?.code && holiday.chosen ? defaultSchoolRegion(holiday.code) : null;
     if (!derived) return NextResponse.json({ error: "pick a covered region first", code: "not_covered" }, { status: 409 });
 
-    const existing = await deps.store.setting(familyId);
+    const saved = await deps.store.setting(familyId);
+    const existing = saved && withoutDeadEnd(saved, derived);
     const target = body.data.region ?? (body.data.group !== undefined ? existing?.region ?? null : null);
     let options: RegionOptions | null = null;
     if (target) {

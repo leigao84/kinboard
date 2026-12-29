@@ -295,3 +295,24 @@ for (const [zone, januaryOffset] of [["Pacific/Auckland", -780], ["America/Los_A
     }
   });
 }
+
+/** Issue #1004: 23 offered countries have no subdivisions at OpenHolidays, so there was nothing to pick. */
+test("a country without regions is its own school region, asked for without a subdivision", () => {
+  expect(defaultSchoolRegion("SE")).toEqual({ country: "SE", region: "SE", group: null, pending: null });
+  expect(defaultSchoolRegion("LU")).toEqual({ country: "LU", region: "LU", group: null, pending: null });
+  const url = new URL(schoolHolidaysUrl({ country: "LU", region: "LU", group: null }, WINDOW, "fr"));
+  expect(url.searchParams.get("countryIsoCode")).toBe("LU");
+  expect(url.searchParams.has("subdivisionCode")).toBe(false);
+});
+
+test("Belgium: a community implies its group, Brussels and a bare country leave it to pick", () => {
+  expect(defaultSchoolRegion("BE-VLG")).toEqual({ country: "BE", region: "BE", group: "BE-NL", pending: null });
+  expect(defaultSchoolRegion("BE-WAL")).toEqual({ country: "BE", region: "BE", group: "BE-FR", pending: null });
+  expect(defaultSchoolRegion("BE-DE")).toEqual({ country: "BE", region: "BE", group: "BE-DE", pending: null });
+  for (const code of ["BE", "BE-BRU"]) expect(defaultSchoolRegion(code), code).toEqual({ country: "BE", region: "BE", group: null, pending: "group" });
+  const row = (group: string): SchoolHolidayRow => ({
+    id: group, startDate: "2027-02-08", endDate: "2027-02-14", type: "School", name: [{ language: "EN", text: "x" }], nationwide: false, groups: [{ code: group }],
+  });
+  const flemish = { country: "BE", region: "BE", group: "BE-NL" };
+  expect(["BE-DE", "BE-FR", "BE-NL"].filter((g) => rowApplies(row(g), flemish))).toEqual(["BE-NL"]);
+});
