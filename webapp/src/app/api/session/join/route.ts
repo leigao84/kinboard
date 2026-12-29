@@ -121,6 +121,9 @@ export async function POST(request: NextRequest) {
     .select("*")
     .eq("family_id", family.id)
     .eq("hardware_id", hardwareId)
+    // Two joins at the same moment leave two rows: the first one is the device.
+    .order("created_at", { ascending: true })
+    .limit(1)
     .maybeSingle();
   // Not "a new device": going on would try to register a known one again.
   if (existingError) {

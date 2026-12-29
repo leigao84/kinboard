@@ -69,6 +69,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A device that joined twice at the same moment can join again.** A double tap on Join could register the device twice, and every later attempt then answered "could not look up the device, try again". It now goes on with the first entry.
 - **The car on a designed screensaver no longer shrinks while it charges.** The charging power stood beside the charge as a second figure, so everything in the box was drawn at about half the size. It now takes the place of the range while the car charges, as on Home, with the label "… charging", and the box keeps its size.
 - **The X that closes a dialog is easy to hit.** Its touch area was only 20 pixels wide in every dialog; it is 44 by 44 now.
 - **Messages at the edge of the screen follow the dark theme.** They were white boxes in a font of their own; now they have the theme's colours and the app's font, and success, warning and error stay easy to tell apart.
