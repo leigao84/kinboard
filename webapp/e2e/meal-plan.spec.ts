@@ -3,6 +3,7 @@ import {
   inMealOrder,
   addDayFor,
   alreadyOnList,
+  copiedWeek,
   itemsTouched,
   mealEditPatch,
   plannedServings,
@@ -41,6 +42,29 @@ import { join } from "node:path";
 const KW50 = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"];
 const KW51 = ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"];
 const TODAY = "2026-12-09";
+
+test.describe("the week before, copied", () => {
+  const meal = (date: string, meal_type: string, over: object = {}) => ({
+    date, meal_type, recipe_id: "r1", recipe: { title: "Pizza" }, note: null, servings: 4, attendees: null, ...over,
+  });
+  test("each meal lands on the same weekday, with its dish, servings and people", () => {
+    const named = meal("2026-12-13", "lunch", { recipe_id: null, recipe: null, note: "Essen bei Oma", servings: null, attendees: ["p1"] });
+    expect(copiedWeek([meal("2026-12-11", "dinner"), named], [])).toEqual([
+      { date: "2026-12-18", meal_type: "dinner", recipe_id: "r1", note: null, servings: 4, attendees: null },
+      { date: "2026-12-20", meal_type: "lunch", recipe_id: null, note: "Essen bei Oma", servings: null, attendees: ["p1"] },
+    ]);
+  });
+  test("a planned slot keeps its meal, so a second copy adds nothing", () => {
+    // Two dishes in one slot come over together.
+    const before = [meal("2026-12-07", "dinner"), meal("2026-12-08", "dinner"), meal("2026-12-08", "dinner", { recipe_id: "r2" })];
+    const first = copiedWeek(before, [meal("2026-12-14", "dinner"), meal("2026-12-15", "lunch")]);
+    expect(first.map((m) => [m.date, m.recipe_id])).toEqual([["2026-12-15", "r1"], ["2026-12-15", "r2"]]);
+    expect(copiedWeek(before, [meal("2026-12-14", "dinner"), ...first])).toEqual([]);
+  });
+  test("a recipe in the recycle bin, and a meal without a dish, stay behind", () => {
+    expect(copiedWeek([meal("2026-12-07", "dinner", { recipe: null }), meal("2026-12-07", "lunch", { recipe_id: null, recipe: null })], [])).toEqual([]);
+  });
+});
 
 test.describe("which day an add lands on", () => {
   test("this week: today", () => {

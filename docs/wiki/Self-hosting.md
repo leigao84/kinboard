@@ -83,7 +83,7 @@ In a git install, all driven from `webapp/docker/.env`. The shipped `.env.exampl
 | `TIEDENWERK_ALLOW_INSECURE_WAN` | empty | `true` accepts sign-ins and access tokens over plain http from the internet. Not recommended. See [Security](Security-and-Threat-Model#use-https) |
 | `TRAEFIK_CERT_RESOLVER` | `letsencrypt` | Name of your Traefik cert resolver |
 | `TRAEFIK_NETWORK` | `proxy` | External network Traefik watches |
-| `PHOTON_URL` | *(empty)* | The place search behind the calendar's Location field, and the place names of photos (sent as positions rounded to about 100 m; see [Photos](Photos#place-names-and-your-privacy)). Empty: komoot's public [Photon](https://photon.komoot.io) (free, no key). Point it at your own Photon to keep both on your network |
+| `PHOTON_URL` | *(empty)* | The place search behind the calendar's Location field, and the place names of photos (only once a family turns them on; sent as positions rounded to about 1 km; see [Photos](Photos#place-names-and-your-privacy)). Empty: komoot's public [Photon](https://photon.komoot.io) (free, no key). Point it at your own Photon to keep both on your network |
 | `PUID`, `PGID` | *(empty)* | The numeric user and group the webapp runs as and the uploaded files (`DATA_DIR/storage/files`) belong to, for a NAS share owned by your own user: `99`/`100` on Unraid, usually `1000`/`1000` elsewhere. Empty keeps `1001:1001`. After a change, the next start hands the uploaded files over once. PostgreSQL and PostgREST keep their images' own users |
 
 The desktop app finds the server on the home network through an mDNS
@@ -107,7 +107,7 @@ are ordinary container variables.
 
 | Variable | Default | What |
 |---|---|---|
-| `NOMINATIM_URL` | OpenStreetMap's public Nominatim | Where the place names of photos come from when Photon (`PHOTON_URL`) can't answer. Point it at your own Nominatim to keep those lookups on your network. It is sent coordinates rounded to about a street's length, and only the town and country are kept |
+| `NOMINATIM_URL` | OpenStreetMap's public Nominatim | Where the place names of photos come from when Photon (`PHOTON_URL`) can't answer. Point it at your own Nominatim to keep those lookups on your network. Asked only once a family turns place names on. It is sent coordinates rounded to about 1 km, and only the town and country are kept |
 | `OPENWEATHERMAP_GEO_URL` | `https://api.openweathermap.org/geo/1.0` | The city search behind Settings → Weather. Only for a proxy or a test double; `OPENWEATHERMAP_BASE_URL` is the same for the forecasts |
 | `DOMAIN_EVENT_RETENTION_DAYS` | `30` | How many days the log of changes that apps built on Tiedenwerk catch up from is kept, trimmed nightly. In days; a fraction is rounded down, and zero, a negative number or text means 30 |
 

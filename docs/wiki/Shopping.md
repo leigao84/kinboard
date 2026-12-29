@@ -66,7 +66,7 @@ The text input at the top is a smart adder:
 - **Quantity prefix** → `2 Milch` adds two milks, `500g Butter` parses the unit
 - **Multiple items at once** → comma-separated: `Brot, Butter, Käse`
 - **From history** → starts a dropdown of recent items as you type; tap to re-add
-- **Already on the list** → the amount is added to the item that is there (`2 Milch` on top of one milk makes three), with an undo. It stays a separate row when the note differs, when somebody has just changed or ticked off the item, for scanned packages, and while the server is out of reach
+- **Already on the list** → the amount is added to the item that is there (`2 Milch` on top of one milk makes three), with an undo. It stays a separate row when the note differs, when somebody has just changed or ticked off the item, and while the server is out of reach
 
 Items appear instantly for everyone in the family thanks to real-time sync — a mom adding "milk" from her phone while shopping shows up on the kitchen wall in <1 s.
 
@@ -78,7 +78,7 @@ The barcode button (next to the microphone on the shopping list, left of the inp
 - **Photo:** take a picture of the barcode. Works on every address, plain http included.
 - **Type it:** the digits under the barcode. A wrong digit is caught by the check digit before anything is looked up.
 
-Each add leaves the scanner open for the next package. Retail barcodes are read: EAN-13, EAN-8, UPC-A and UPC-E. The phone's own barcode reader is used where it has one (Chrome and Edge on Android); Safari on iPhone and iPad and Firefox read it with [ZXing](https://github.com/zxing-js/library), loaded only then.
+Each add leaves the scanner open for the next package. A scanned package counts as one, and the same product scanned again (same name, brand and size) makes the row on the list two, with an undo. Typing just its name again does not: that is the same wish said twice. Retail barcodes are read: EAN-13, EAN-8, UPC-A and UPC-E. The phone's own barcode reader is used where it has one (Chrome and Edge on Android); Safari on iPhone and iPad and Firefox read it with [ZXing](https://github.com/zxing-js/library), loaded only then.
 
 **Where the product comes from.** First your family's own catalog, then [Open Food Facts](https://world.openfoodfacts.org), an open, worldwide, crowd-sourced product database (millions of products from well over 150 countries; best covered in Europe, good in North America, thinner elsewhere). Products that aren't food come from its sister databases: [Open Beauty Facts](https://world.openbeautyfacts.org) (shampoo, toothpaste), [Open Pet Food Facts](https://world.openpetfoodfacts.org) and [Open Products Facts](https://world.openproductsfacts.org) (everything else). Names come in the family's language where the database has one, else in the product's own; brand and size go into the item's note, and the category follows the product's.
 

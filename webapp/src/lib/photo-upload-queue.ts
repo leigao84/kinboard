@@ -83,6 +83,29 @@ export function countQueue(items: QueueItem<unknown>[]): QueueCounts {
   return c;
 }
 
+/**
+ * While the queue runs, closing the tab or reloading asks first: the files
+ * still waiting are held by this page alone. On the queue rather than in a
+ * component, because a run carries on while the person looks at another page.
+ */
+export function warnWhileUploading<F extends { size: number }>(
+  queue: PhotoUploadQueue<F>,
+  target: Pick<Window, "addEventListener" | "removeEventListener">,
+): void {
+  const warn = (e: BeforeUnloadEvent) => {
+    e.preventDefault();
+    e.returnValue = "";
+  };
+  let on = false;
+  queue.subscribe(() => {
+    const running = queue.getSnapshot().running;
+    if (running === on) return;
+    on = running;
+    if (running) target.addEventListener("beforeunload", warn);
+    else target.removeEventListener("beforeunload", warn);
+  });
+}
+
 const REJECT_REASONS: readonly string[] = ["empty", "heic", "type", "size", "undecodable"];
 
 export function isRejectReason(value: unknown): value is RejectReason {

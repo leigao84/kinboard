@@ -157,6 +157,18 @@ test.describe("the barcode scanner", () => {
     await expect(dialog.getByTestId("barcode-added")).toContainText("claude Testmilch");
     await expect.poll(() => listed("claude Testmilch")).toBe("1");
 
+    // The next empty package of the same: two to buy, in the same row, and Undo is in reach.
+    const amount = () => psql(`SELECT string_agg(quantity::real || ' ' || unit, ',') FROM shopping_items WHERE family_id = '${FAMILY}' AND name = 'claude Testmilch'`);
+    expect(amount()).toBe("1 Stück");
+    await manual.fill(KNOWN);
+    await manual.press("Enter");
+    await dialog.getByTestId("barcode-add").click();
+    await expect(page.getByText("claude Testmilch is already on the list, now 2 pieces")).toBeVisible({ timeout: 15_000 });
+    expect(amount()).toBe("2 Stück");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(amount).toBe("1 Stück");
+    await expect(dialog).toBeVisible();
+
     // A photo of it: read and looked up the same way.
     await dialog.getByTestId("barcode-photo").setInputFiles({ name: "barcode.png", mimeType: "image/png", buffer: await ean13Png(page, KNOWN) });
     await expect(dialog.getByTestId("barcode-product-name")).toHaveText("claude Testmilch", { timeout: 20_000 });

@@ -33,6 +33,7 @@ import {
   SCREENSAVER_PANEL_RGB,
   parseSaverBlocksSelection,
   screensaverOverlayOpacity,
+  photoPlaceNamesOn,
   screensaverPanelColor,
   screensaverPanelTextColor,
   type ScreensaverBlockId,
@@ -40,6 +41,7 @@ import {
   type ScreensaverPanelTextColor,
 } from "@/types/screensaver";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useCreatureBedtime } from "@/hooks/use-creature-mood";
 import { formatClock } from "@/lib/creature-mood";
@@ -120,6 +122,20 @@ export default function ScreensaverSettingsPage() {
 
   const updateDisplayOption = (field: "showNews" | "largeDetails" | "showBirthdays" | "showNextEvent" | "night" | "showForecast" | "showLessons" | "showTrivia" | "showPhotoInfo" | "weatherEffects", value: boolean) => {
     updateSettings.mutate({ key: "screensaver", value: { ...settings, [field]: value } });
+  };
+
+  const queryClient = useQueryClient();
+  const setPhotoPlaceNames = (value: boolean) => {
+    updateSettings.mutate(
+      { key: "screensaver", value: { ...settings, photoPlaceNames: value } },
+      {
+        // The names come with the photo lists, which are otherwise kept for half an hour.
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: ["family-photos"] });
+          void queryClient.invalidateQueries({ queryKey: ["icloud-photos"] });
+        },
+      },
+    );
   };
 
   const updateListCount = (field: "eventCount" | "birthdayCount", value: string) => {
@@ -376,6 +392,13 @@ export default function ScreensaverSettingsPage() {
               <p className="text-xs text-muted-foreground">{t("showPhotoInfoDescription")}</p>
             </div>
             <Switch id="screensaver-photo-info" checked={settings.showPhotoInfo ?? true} onCheckedChange={(value) => updateDisplayOption("showPhotoInfo", value)} disabled={updateSettings.isPending} />
+          </div>
+          <div id="photo-place-names" data-setting="photo-place-names" className="flex items-center justify-between gap-4">
+            <div>
+              <Label htmlFor="screensaver-photo-place-names">{t("photoPlaceNamesLabel")}</Label>
+              <p className="text-xs text-muted-foreground">{t("photoPlaceNamesDescription")}</p>
+            </div>
+            <Switch id="screensaver-photo-place-names" checked={photoPlaceNamesOn(settings)} onCheckedChange={setPhotoPlaceNames} disabled={updateSettings.isPending || settings.showPhotoInfo === false} />
           </div>
           <div id="lists" data-setting="lists" className="flex items-center justify-between gap-4">
             <div>

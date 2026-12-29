@@ -147,7 +147,7 @@ export function IcloudSection() {
               </ConfirmDestructive>
             </div>
           )}
-          <PhotoPositionNotice />
+          <PhotoPositionNotice sayWhenOff />
         </div>
       </Card>
 

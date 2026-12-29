@@ -10,6 +10,8 @@ import {
   formatDate,
   getWeekStart,
   mealPlanQueryKeys,
+  useCopyWeekBefore,
+  useDeleteMealPlanEntries,
   useDeleteMealPlanEntry,
   useRescheduleMealPlanEntry,
   useWeekStart,
@@ -17,7 +19,7 @@ import {
 import type { MealPlanEntryWithRecipe, MealType } from "@/types/database";
 
 /**
- * Moving and deleting a planned meal, each with an undo: a drag, "Auf
+ * Moving, deleting and copying planned meals, each with an undo: a drag, "Auf
  * morgen", and a new day or meal in the sheet all move through `move`. A
  * move used to happen without a word, so Sunday's "auf morgen" took the meal
  * out of the week on screen and it was simply gone.
@@ -27,6 +29,8 @@ export function useMealActions({ intlLocale, mealTypeLabel }: { intlLocale: stri
   const tCommon = useTranslations("common");
   const reschedule = useRescheduleMealPlanEntry();
   const deleteEntry = useDeleteMealPlanEntry();
+  const copyBefore = useCopyWeekBefore();
+  const deleteEntries = useDeleteMealPlanEntries();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
   const { weekStartsOn } = useWeekStart();
@@ -87,7 +91,27 @@ export function useMealActions({ intlLocale, mealTypeLabel }: { intlLocale: stri
     }
   };
 
-  return { move, announceMove, postpone, pendingDelete, setPendingDelete, confirmDelete, weekOf };
+  /** Copy the week before into this one's free slots, and offer to take it back. */
+  const copyWeekBefore = async (weekStart: string) => {
+    if (copyBefore.isPending) return;
+    try {
+      const { ids, before } = await copyBefore.mutateAsync({ weekStart });
+      if (ids.length === 0) {
+        toast.info(t(before === 0 ? "copyWeekEmpty" : "copyWeekFull"));
+        return;
+      }
+      showUndoToast({
+        message: t("copyWeekDone", { count: ids.length }),
+        undoLabel: tCommon("undo"),
+        errorMessage: tCommon("undoFailed"),
+        onUndo: () => deleteEntries.mutateAsync({ ids, weekStart }),
+      });
+    } catch {
+      toast.error(t("copyWeekFailed"));
+    }
+  };
+
+  return { copyWeekBefore, isCopying: copyBefore.isPending, move, announceMove, postpone, pendingDelete, setPendingDelete, confirmDelete, weekOf };
 }
 
 export type MealActions = ReturnType<typeof useMealActions>;

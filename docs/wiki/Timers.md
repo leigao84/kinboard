@@ -8,6 +8,9 @@ integration or account and is enabled by default.
 Tap one of the preset times in the Timers widget: **3 min**, **5 min**,
 **10 min** and **15 min** until the family changes them (see below). The
 countdown appears immediately and is shared with every device in the family.
+In a recipe's cooking mode, a step that names a time has its own button for a
+timer ([Recipes](Recipes#cooking-mode)).
+
 Several timers can run at once, and any family device can stop one with its
 close button.
 

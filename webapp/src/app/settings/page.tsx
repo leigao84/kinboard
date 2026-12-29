@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import {
@@ -9,6 +10,7 @@ import {
   DatabaseBackup,
   Lock,
   Pencil,
+  QrCode,
   RefreshCw,
   Rss,
   Settings,
@@ -141,6 +143,9 @@ function DiagnosticsJobsRow({ label, okLabel, overdueLabel }: { label: string; o
     </div>
   );
 }
+
+/** Fetched when its dialog opens: the QR encoder is of no use to the rest of the page. */
+const JoinQr = dynamic(() => import("@/components/join-qr").then((m) => m.JoinQr), { ssr: false });
 
 export default function SettingsPage() {
   useKeyboardShortcuts();
@@ -648,6 +653,22 @@ export default function SettingsPage() {
               : t("joinCodeNoExpiry")}
           </p>
           <p className="text-xs text-muted-foreground mt-1">{t("joinCodeHint")}</p>
+          {family.join_code && (
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="outline" className="mt-3 min-h-11" data-testid="join-qr-open">
+                  <QrCode className="size-4" aria-hidden="true" />
+                  {t("joinQrButton")}
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-sm" aria-describedby={undefined}>
+                <DialogHeader>
+                  <DialogTitle>{t("joinQrTitle")}</DialogTitle>
+                </DialogHeader>
+                <JoinQr code={family.join_code} />
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
         <div className="flex shrink-0 gap-2">
           <Button

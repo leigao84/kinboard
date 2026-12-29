@@ -310,6 +310,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     { anchor: "trivia-language", labelKey: "settings.screensaver.triviaLanguageLabel", descriptionKey: "settings.screensaver.triviaLanguageDescription" },
     { anchor: "quotes-language", labelKey: "settings.screensaver.quotesLanguageLabel", descriptionKey: "settings.screensaver.quotesLanguageDescription" },
     { anchor: "photo-info", labelKey: "settings.screensaver.showPhotoInfoLabel", descriptionKey: "settings.screensaver.showPhotoInfoDescription" },
+    { anchor: "photo-place-names", labelKey: "settings.screensaver.photoPlaceNamesLabel", descriptionKey: "settings.screensaver.photoPlaceNamesDescription" },
     { anchor: "weather-effects", labelKey: "settings.screensaver.weatherEffectsLabel" },
     { anchor: "night", labelKey: "settings.screensaver.nightLabel" },
     { anchor: "timeout", labelKey: "settings.screensaver.timeoutHeading" },

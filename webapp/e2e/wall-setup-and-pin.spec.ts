@@ -15,7 +15,7 @@ import { domRender, type DomRender } from "./helpers/dom-render";
  *  - a wall screen does not leave the wizard for Home;
  *  - two PIN prompts that are up at once are answered by one entry, and a
  *    refusal by the server still locks;
- *  - photos: nothing is said about positions while none are sent.
+ *  - photos: what is said about positions, and that none are sent until asked.
  */
 
 const FAMILY = "11111111-1111-1111-1111-111111111111";
@@ -194,14 +194,15 @@ test.describe("the PIN was changed on another device: a refused save and the loc
 });
 
 test.describe("what is said about a photo's position", () => {
-  for (const [value, shown] of [[undefined, true], [{ showPhotoInfo: true }, true], [{ showPhotoInfo: false }, false]] as const) {
-    test(`screensaver setting ${JSON.stringify(value) ?? "never saved"}: ${shown ? "said" : "nothing"}`, async () => {
+  for (const [value, shown] of [[undefined, false], [{ showPhotoInfo: true }, false], [{ photoPlaceNames: true }, true], [{ photoPlaceNames: true, showPhotoInfo: false }, false]] as const) {
+    test(`screensaver setting ${JSON.stringify(value) ?? "never saved"}: ${shown ? "said" : "that nothing is sent"}`, async () => {
       answer = (path) => json(path.endsWith("/settings") && value ? [{ key: "screensaver", value }] : []);
       const { PhotoPositionNotice } = require("../src/components/photo-position-notice") as typeof import("../src/components/photo-position-notice");
-      await mount(createElement(PhotoPositionNotice));
-      await until(() => client.getQueriesData({ queryKey: ["settings"] }).some(([, d]) => d !== undefined));
-      await dom.wait(50);
+      await mount(createElement(PhotoPositionNotice, { sayWhenOff: true }));
+      expect(byTestId("photo-place-names-off")).toBeNull(); // not read yet
+      await until(() => !!byTestId(shown ? "photo-position-notice" : "photo-place-names-off"));
       expect(!!byTestId("photo-position-notice")).toBe(shown);
+      expect(dom.document.querySelector("a")?.getAttribute("href")).toBe("/settings/screensaver#photo-place-names");
     });
   }
 });

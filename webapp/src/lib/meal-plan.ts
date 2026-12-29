@@ -100,6 +100,40 @@ export function recipeInBin(entry: { recipe_id?: string | null; recipe?: unknown
   return !!entry?.recipe_id && !entry.recipe;
 }
 
+/** What a planned meal carries into another week. */
+export interface CopiedMeal {
+  date: string;
+  meal_type: MealType;
+  recipe_id: string | null;
+  note: string | null;
+  servings: number | null;
+  attendees: string[] | null;
+}
+
+/**
+ * The meals of one week for the next, each on the same weekday. A slot that
+ * already has a meal keeps it and gets nothing added, so copying twice adds
+ * nothing twice. A meal whose recipe is in the recycle bin stays behind: it
+ * would arrive without a dish.
+ */
+export function copiedWeek(
+  from: ReadonlyArray<Omit<CopiedMeal, "meal_type"> & { meal_type: string; recipe?: { title?: string | null } | null }>,
+  into: ReadonlyArray<{ date: string; meal_type: string }>,
+): CopiedMeal[] {
+  const taken = new Set(into.map((meal) => `${meal.date}_${meal.meal_type}`));
+  return from
+    .filter((meal) => mealName(meal) !== null && !recipeInBin(meal))
+    .map((meal) => ({
+      date: shiftDay(meal.date, 7),
+      meal_type: meal.meal_type as MealType,
+      recipe_id: meal.recipe_id,
+      note: meal.note,
+      servings: meal.servings,
+      attendees: meal.attendees,
+    }))
+    .filter((meal) => !taken.has(`${meal.date}_${meal.meal_type}`));
+}
+
 /** What the sheet hands over when a planned meal is saved. */
 export interface MealEdit {
   entry: { recipe_id?: string | null; recipe?: unknown };

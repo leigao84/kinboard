@@ -143,6 +143,7 @@ export function UploadSection() {
         <div className="min-w-0">
           <p className="font-medium">{t("heading")}</p>
           <p className="text-sm text-muted-foreground">{t("description")}</p>
+          <p className="mt-1 text-xs text-muted-foreground" data-testid="photo-display-copy">{t("displayCopy")}</p>
           <p className="mt-1 hidden text-xs text-muted-foreground [@media(pointer:fine)]:block">
             {t("dropHint")}
           </p>
@@ -182,7 +183,7 @@ export function UploadSection() {
       </div>
 
       <div className="mt-3">
-        <PhotoPositionNotice />
+        <PhotoPositionNotice sayWhenOff />
       </div>
 
       {snapshot.items.length + snapshot.ignored > 0 && (
@@ -362,6 +363,8 @@ export function UploadProgress({
       </div>
 
       <Progress value={percent} aria-label={t("progressAria")} className="mt-2 h-1.5" />
+
+      {snapshot.running && <p className="mt-2 text-xs text-muted-foreground">{t("keepOpen")}</p>}
 
       <p className="mt-2 text-xs text-muted-foreground" data-testid="photo-upload-summary">
         {[

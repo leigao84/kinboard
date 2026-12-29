@@ -5,6 +5,7 @@ import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { getSharedAlbumPhotos, IcloudAlbumNotFound } from "@/lib/icloud-album";
 import { PLACE_NAMES_BUDGET_MS } from "@/lib/photo-facts";
 import { attachPlaceNames } from "@/lib/photo-place";
+import { photoPlaceNamesOn, type ScreensaverSettings } from "@/types/screensaver";
 
 interface IcloudSettings {
   token: string;
@@ -53,19 +54,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ photos: [] });
   }
 
-  // Whether this family shows photo information on the screensaver
-  // (Settings -> Screensaver; on unless switched off). The place names
-  // below are resolved only for a family that will see them — a board
-  // that shows nothing should not have its photos' positions sent to a
-  // geocoder for nothing.
+  // Whether this family turned place names on (Settings -> Screensaver;
+  // off until then). Off, no position is sent to a geocoder.
   const { data: saverData } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
     .eq("key", "screensaver")
     .maybeSingle();
-  const saverSettings = (saverData as { value: { showPhotoInfo?: boolean } | null } | null)?.value ?? null;
-  const showPhotoInfo = saverSettings?.showPhotoInfo !== false;
+  const placeNames = photoPlaceNamesOn((saverData as { value: ScreensaverSettings | null } | null)?.value);
 
   try {
     const { streamName, photos } = await getSharedAlbumPhotos(settings.token, limit, settings.format ?? "legacy");
@@ -82,7 +79,7 @@ export async function GET(request: NextRequest) {
     // restart take minutes, and the screensaver waited with it. What
     // is not named by then is named from the cache on a later fetch;
     // the lookups carry on without the list.
-    const named = showPhotoInfo
+    const named = placeNames
       ? await attachPlaceNames(photos, locale, undefined, Date.now(), { budgetMs: PLACE_NAMES_BUDGET_MS })
       : photos.map((photo) => ({ ...photo, locationName: null }));
     // The coordinates a name was resolved from stay on the server: the

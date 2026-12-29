@@ -235,7 +235,7 @@ Tiedenwerk recognizes a returning device by a **random device id** the device ge
 
 **No fingerprint.** Before 1.15 a device whose saved id was gone could also be recognized, and signed in, by a browser fingerprint (language, screen size, time zone, CPU count). Those are common values: another tablet of the same model on the same network could be offered a family's name and a session. Since 1.15 only the saved id counts. `devices.fingerprint` and `fingerprint_history` are still recorded at join, but nothing reads them for sign-in.
 
-**What this means after a wipe:** a device whose site data was cleared, a new device or another browser joins with the family code. Any device still connected can show it (**Settings** → "Family code"); on the new one, open `/join`, enter the code, name the device and tap "Join". The old row stays in **Settings → Devices** until you delete it.
+**What this means after a wipe:** a device whose site data was cleared, a new device or another browser joins with the family code. Any device still connected can show it (**Settings** → "Family code"); on the new one, open `/join`, enter the code, name the device and tap "Join". The QR code beside it opens that page with the code filled in; the code sits after the `#` of the link, which a browser does not send, and the page removes it from the address bar at once. The old row stays in **Settings → Devices** until you delete it.
 
 All of these routes are rate-limited per address and, because a forwarded address can be forged, also across all callers.
 

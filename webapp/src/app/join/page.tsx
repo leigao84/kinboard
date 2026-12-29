@@ -33,6 +33,7 @@ import {
   useFindRecognizedDevice,
   useQuickRejoin,
 } from "@/hooks";
+import { codeFromHash } from "@/lib/join-link";
 import { postLocale } from "@/lib/locale-client";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { BrandLogo } from "@/components/brand-logo";
@@ -141,6 +142,18 @@ export default function JoinPage() {
       window.clearTimeout(timeout);
     };
   }, [recognize]);
+
+  // Scanned from a QR code (lib/join-link.ts): the form, with the code filled
+  // in. Joining still takes a tap, and the code leaves the address bar and
+  // the history. {} rather than the old state: Next.js then takes the new
+  // address over, and does not write the old one back later.
+  useEffect(() => {
+    const code = codeFromHash(window.location.hash);
+    if (!code) return;
+    window.history.replaceState({}, "", window.location.pathname + window.location.search);
+    setCodeCells([...code]);
+    setModeChosen(true);
+  }, []);
 
   // Detect fresh install — flip to "create" mode if no families exist
   useEffect(() => {

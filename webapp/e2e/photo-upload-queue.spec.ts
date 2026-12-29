@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { PhotoUploadQueue, countQueue, type QueueDeps, type UploadOutcome } from "../src/lib/photo-upload-queue";
+import { PhotoUploadQueue, countQueue, warnWhileUploading, type QueueDeps, type UploadOutcome } from "../src/lib/photo-upload-queue";
 
 /**
  * RFC-009 §4, M2: the folder drop's queue. One file at a time, every file
@@ -185,4 +185,32 @@ test("the snapshot tells subscribers about every step, and counts the ignored fi
   expect(h.queue.getSnapshot().ignored).toBe(4);
   h.queue.clearFinished();
   expect(h.queue.getSnapshot()).toMatchObject({ items: [], ignored: 0 });
+});
+
+test("closing the tab asks while photos are still going up, and not before or after", async () => {
+  const page = new EventTarget();
+  const leaving = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    page.dispatchEvent(event);
+    return event.defaultPrevented ? "asks" : "leaves";
+  };
+  const during: string[] = [];
+  const queue = new PhotoUploadQueue<FakeFile>({
+    hash: async (file) => sha(file.bytes),
+    exists: async () => false,
+    upload: async (file) => {
+      during.push(leaving());
+      if (file.name === "2.jpg") throw new Error("offline");
+      return { kind: "done" };
+    },
+  });
+  warnWhileUploading(queue, page as unknown as Window);
+  expect(leaving()).toBe("leaves");
+  await queue.add(["1.jpg", "2.jpg"].map((name) => ({ file: f(name), path: name, type: "image/jpeg" })));
+  expect(during).toEqual(["asks", "asks"]);
+  expect(leaving()).toBe("leaves");
+  // A second run, too.
+  await queue.retryFailed();
+  expect(during).toEqual(["asks", "asks", "asks"]);
+  expect(leaving()).toBe("leaves");
 });

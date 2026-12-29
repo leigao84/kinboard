@@ -120,6 +120,7 @@ export default function PhotosPage() {
   useSwipeNavigation();
 
   const t = useTranslations("photosViewer");
+  const tUpload = useTranslations("settings.photos.upload");
   const router = useRouter();
   const intlLocale = useIntlLocale();
   const zone = useFamilyDisplayZone();
@@ -322,7 +323,8 @@ export default function PhotosPage() {
               onRetryAll={() => void queue.retryFailed()}
               onClear={() => queue.clearFinished()}
             />
-            <div className="mt-3">
+            <div className="mt-3 space-y-1">
+              <p className="text-xs text-muted-foreground" data-testid="photo-display-copy">{tUpload("displayCopy")}</p>
               <PhotoPositionNotice />
             </div>
           </Card>

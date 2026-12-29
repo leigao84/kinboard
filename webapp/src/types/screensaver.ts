@@ -92,6 +92,10 @@ export interface ScreensaverSettings {
   // On unless switched off; the Unsplash credit that shares the line
   // is not governed by it (that one is a condition of the photos).
   showPhotoInfo?: boolean;
+  // Whether that line may name the place of uploaded and iCloud photos.
+  // The name comes from a map service outside the house, so it is off
+  // until a family turns it on — see photoPlaceNamesOn below.
+  photoPlaceNames?: boolean;
   // Home's weather effects (snow, rain, frost...) over the photos too, with
   // the thresholds from Settings -> Weather; separate from Home's own switch.
   weatherEffects?: boolean;
@@ -269,6 +273,7 @@ export const DEFAULT_SCREENSAVER_SETTINGS: ScreensaverSettings = {
   showLessons: false,
   showTrivia: false,
   showPhotoInfo: true,
+  photoPlaceNames: false,
   weatherEffects: false,
   overlayOpacity: SCREENSAVER_OVERLAY_OPACITY_DEFAULT,
   panelColor: "black",
@@ -276,6 +281,17 @@ export const DEFAULT_SCREENSAVER_SETTINGS: ScreensaverSettings = {
   // panel colour, not a constant — a stored object that gained "white"
   // from these defaults would keep white writing on a silver panel.
 };
+
+/**
+ * Whether photo positions may be sent out for their place names: only with
+ * the switch on, and never while photo information is off, because then
+ * nobody would see the names. Anything unreadable counts as off.
+ */
+export function photoPlaceNamesOn(
+  settings: Pick<ScreensaverSettings, "showPhotoInfo" | "photoPlaceNames"> | null | undefined,
+): boolean {
+  return settings?.photoPlaceNames === true && settings.showPhotoInfo !== false;
+}
 
 export interface PresenceState {
   detected: boolean;

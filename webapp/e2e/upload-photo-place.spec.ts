@@ -13,6 +13,7 @@ import {
 import { clearPhotonCache } from "../src/lib/photon-client";
 import { clearNominatimCache } from "../src/lib/nominatim-client";
 import { clearPhotoPlaceCache } from "../src/lib/photo-place";
+import { DEFAULT_SCREENSAVER_SETTINGS, photoPlaceNamesOn } from "../src/types/screensaver";
 import { photoTakenDateLabel } from "../src/lib/photo-info";
 import { PhotoUploadQueue, type QueueDeps } from "../src/lib/photo-upload-queue";
 import { SPACE_NEEDLE, dms, exifBlock, jpegWithExif, type ExifFixture } from "./helpers/exif-fixture";
@@ -206,8 +207,10 @@ test.describe("what the photo list sends", () => {
     const list = readFileSync("src/app/api/photos/route.ts", "utf8");
     expect(list).toContain(".select(FAMILY_PHOTO_LIST_COLUMNS, { count: \"exact\" })");
     expect(list).toContain("toClientPhotos(rows, sign, names)");
-    expect(list).toContain("placeNamesFor(rows, showPhotoInfo, () => getLocale())");
-    expect(list).toContain("saverSettings?.showPhotoInfo !== false");
+    expect(list).toContain("placeNamesFor(rows, placeNames, () => getLocale())");
+    for (const route of [list, readFileSync("src/app/api/icloud/photos/route.ts", "utf8")]) {
+      expect(route).toContain("const placeNames = photoPlaceNamesOn(");
+    }
   });
 
   const stub = (calls: string[]) =>
@@ -219,7 +222,7 @@ test.describe("what the photo list sends", () => {
       );
     }) as typeof fetch;
 
-  test("with photo information on, names are resolved in the request's language", async () => {
+  test("with place names on, names are resolved in the request's language", async () => {
     clearPhotonCache(); clearNominatimCache(); clearPhotoPlaceCache();
     const calls: string[] = [];
     const names = await placeNamesFor([row(), row({ id: "p2", taken_latitude: null, taken_longitude: null })], true, async () => "de", stub(calls));
@@ -227,9 +230,19 @@ test.describe("what the photo list sends", () => {
     expect(names.get("p2")).toBeNull();
     expect(calls).toHaveLength(1);
     expect(calls[0]).toContain("lang=de");
+    // Two decimals leave the house, about a kilometre; the row keeps three.
+    expect(calls[0]).toContain("lat=47.62&lon=-122.35&");
   });
 
-  test("with photo information off, no position goes to any geocoder", async () => {
+  test("place names are off until a family turns them on, and with photo information off", () => {
+    for (const value of [undefined, null, {}, { showPhotoInfo: true }, { photoPlaceNames: false }, { photoPlaceNames: "true" }, { photoPlaceNames: true, showPhotoInfo: false }]) {
+      expect(photoPlaceNamesOn(value as never), JSON.stringify(value)).toBe(false);
+    }
+    expect(photoPlaceNamesOn({ photoPlaceNames: true })).toBe(true);
+    expect(DEFAULT_SCREENSAVER_SETTINGS.photoPlaceNames).toBe(false);
+  });
+
+  test("with place names off, no position goes to any geocoder", async () => {
     clearPhotonCache(); clearNominatimCache(); clearPhotoPlaceCache();
     const calls: string[] = [];
     let asked = false;

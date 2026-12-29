@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/page-header";
-import { ChefHat, Calendar, Plus, ShoppingCart, Grid3X3, List, MoreHorizontal } from "lucide-react";
+import { ChefHat, Calendar, Plus, CopyPlus, ShoppingCart, Grid3X3, List, MoreHorizontal } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -174,6 +174,14 @@ export default function MealPlannerPage() {
                         {t("recipesButton")}
                       </Link>
                     </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={!mealPlanData || actions.isCopying}
+                      onClick={() => void actions.copyWeekBefore(weekStart)}
+                      data-testid="copy-week-before"
+                    >
+                      <CopyPlus className="size-4 mr-2" />
+                      {t("copyWeek")}
+                    </DropdownMenuItem>
                     {!narrow && (
                       <>
                         <DropdownMenuSeparator />
@@ -206,7 +214,7 @@ export default function MealPlannerPage() {
             ) : isMealPlanLoading ? (
               <MealPlanLoading viewMode={viewMode} />
             ) : mealPlanData && entries.length === 0 && viewMode === "list" ? (
-              <MealPlanEmpty recipes={recipes} seed={weekStart} onAdd={addAnywhere} onSuggestion={onSuggestion} />
+              <MealPlanEmpty recipes={recipes} seed={weekStart} onAdd={addAnywhere} onCopyWeek={() => void actions.copyWeekBefore(weekStart)} isCopying={actions.isCopying} onSuggestion={onSuggestion} />
             ) : viewMode === "grid" ? (
               <MealWeekGrid {...weekView} recipes={recipes} onSuggestion={onSuggestion} />
             ) : (

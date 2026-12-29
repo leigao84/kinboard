@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, KeyRound, Loader2, RefreshCw } from "lucide-react";
 import { useMarkSetupCompleted, useSetupState } from "@/hooks";
 import { useFamilyStore } from "@/stores/family-store";
+import { JoinQr } from "@/components/join-qr";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { setupChecklist } from "@/lib/setup-checklist";
 
@@ -100,9 +101,12 @@ export default function SetupDonePage() {
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">{t(joinCode ? "connectHintCode" : "connectHint")}</p>
           {joinCode ? (
-            <p className="py-1 text-center font-mono text-3xl font-medium tracking-[0.3em]" data-testid="setup-join-code">
-              {joinCode}
-            </p>
+            <>
+              <JoinQr code={joinCode} />
+              <p className="py-1 text-center font-mono text-3xl font-medium tracking-[0.3em]" data-testid="setup-join-code">
+                {joinCode}
+              </p>
+            </>
           ) : (
             <Button variant="outline" className="h-auto min-h-11 w-full whitespace-normal" asChild>
               <Link href="/settings#join-code">{t("connectAction")}</Link>

@@ -41,7 +41,7 @@ Four paths:
 
 - All / Favorites
 - Per tag (vegetarian, quick, dessert, etc.)
-- Search box (matches title + ingredients)
+- Search box: matches title, description, tags and ingredients. Recipes that only have your word among the ingredients come after those named for it
 
 Tap a tile → the recipe detail page (`/recipes/[id]`).
 
@@ -56,6 +56,10 @@ Full ingredients list, full instructions (numbered, large readable type for kitc
 - 🗑 Delete
 
 The "Add to shopping list" pre-fills quantities by current serving size, so doubling the recipe doubles the list items. Deleting a recipe or a meal-plan entry shows an "Undo" toast that restores it exactly as it was.
+
+### Cooking mode
+
+**Cook** shows ingredients and steps in large type and keeps the screen on. Where a step names a time ("simmer for 20 to 25 minutes"), a button below it starts a timer: of a range the shorter time, so you look in time. The button then counts down and ✕ stops it. It is an ordinary [timer](Timers), named after the step and the recipe, so it also shows on Home and rings on your wall screens. Times are read in German, English, French and Chinese.
 
 ### Editing together
 
@@ -74,6 +78,10 @@ Each recipe can have multiple tags. Tiedenwerk's catalog suggests common ones (`
 Tap **+** in a slot, the **+** of a day, or the round button on a phone. One sheet opens: pick the meal (breakfast is one tap), the day, the servings and who it is for, then search your recipes or just type a name ("Pizza bestellen", "Reste", "Lena: Schulessen") and press **Plan**. A meal with just a name works the same way as a recipe meal, only without ingredients.
 
 **For whom** defaults to everyone. Pick single people for meals that differ, such as a lunch at school or the office: the card shows their colour dots, and the list and the wall show their names. The servings follow the number of people unless you change them.
+
+### Copying a week
+
+**⋯ → Copy the week before** takes the meals of the week before the one on screen and plans each on the same weekday, with its servings, people and note. Slots that already have a meal stay as they are, so you can plan the special days first. **Undo** in the message takes the copied meals back out.
 
 ### A planned meal
 

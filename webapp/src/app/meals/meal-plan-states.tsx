@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { ChefHat } from "lucide-react";
+import { ChefHat, CopyPlus } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Recipe } from "@/types/database";
@@ -54,11 +55,15 @@ export function MealPlanEmpty({
   recipes,
   seed,
   onAdd,
+  onCopyWeek,
+  isCopying,
   onSuggestion,
 }: {
   recipes: Recipe[];
   seed: string;
   onAdd: () => void;
+  onCopyWeek: () => void;
+  isCopying: boolean;
   onSuggestion: (recipe: Recipe) => void;
 }) {
   const t = useTranslations("meals");
@@ -69,7 +74,12 @@ export function MealPlanEmpty({
         title={t("emptyTitle")}
         description={t("emptyDescription")}
         action={{ label: t("emptyAction"), onClick: onAdd, variant: "default" }}
-      />
+      >
+        <Button variant="outline" className="min-h-11" onClick={onCopyWeek} disabled={isCopying}>
+          <CopyPlus className="size-4" aria-hidden="true" />
+          {t("copyWeek")}
+        </Button>
+      </EmptyState>
       <RecipeSuggestions recipes={recipes} seed={seed} onSelect={onSuggestion} />
     </div>
   );

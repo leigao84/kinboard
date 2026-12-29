@@ -8,7 +8,7 @@ import { queryKeys, requireFamilyId } from "./use-queries";
 import { addOrMergeShoppingItems, shoppingStore } from "@/lib/shopping-add";
 import { useWeekStart } from "./use-week-start";
 import { matchCatalogForList, recipeQueryKeys } from "./use-recipes";
-import { dayAsDate, itemsTouched, weekShoppingRows, type WeekShoppingEntry } from "@/lib/meal-plan";
+import { copiedWeek, dayAsDate, itemsTouched, shiftDay, weekShoppingRows, type WeekShoppingEntry } from "@/lib/meal-plan";
 import type { WeekStartsOn } from "./use-week-start";
 import type {
   MealPlanEntry,
@@ -227,6 +227,64 @@ export function useAddMealPlanEntry() {
         queryKey: mealPlanQueryKeys.week(requireFamilyId(family), variables.weekStart),
       });
     },
+  });
+}
+
+/**
+ * Copy the week before into `weekStart`'s free slots (lib/meal-plan.ts
+ * copiedWeek). Both weeks are read here rather than taken from the page, so a
+ * meal another screen has just planned is not doubled. One insert: all of
+ * them arrive, or none. Resolves to the new meals' ids, and how many meals
+ * the week before had.
+ */
+export function useCopyWeekBefore() {
+  const db = createClient();
+  const queryClient = useQueryClient();
+  const { family } = useFamilyStore();
+
+  return useMutation({
+    mutationFn: async ({ weekStart }: { weekStart: string }): Promise<{ ids: string[]; before: number }> => {
+      const familyId = requireFamilyId(family);
+      const { data, error } = await db
+        .from("meal_plan_entries")
+        .select("date, meal_type, recipe_id, note, servings, attendees, recipe:recipes(title), meal_plan:meal_plans!inner(family_id)")
+        .eq("meal_plan.family_id", familyId)
+        .gte("date", shiftDay(weekStart, -7))
+        .lte("date", shiftDay(weekStart, 6))
+        .order("date")
+        .order("created_at");
+      if (error) throw error;
+      const meals = (data ?? []) as unknown as Parameters<typeof copiedWeek>[0];
+      const before = meals.filter((meal) => meal.date < weekStart);
+      const rows = copiedWeek(before, meals.filter((meal) => meal.date >= weekStart));
+      if (rows.length === 0) return { ids: [], before: before.length };
+
+      const mealPlanId = await getOrCreateMealPlanId(db, familyId, weekStart);
+      const { data: added, error: insertError } = await db
+        .from("meal_plan_entries")
+        .insert(rows.map((row) => ({ meal_plan_id: mealPlanId, ...row })))
+        .select("id");
+      if (insertError) throw insertError;
+      return { ids: (added ?? []).map((row) => row.id as string), before: before.length };
+    },
+    onSettled: (_data, _error, { weekStart }) =>
+      queryClient.invalidateQueries({ queryKey: mealPlanQueryKeys.week(requireFamilyId(family), weekStart) }),
+  });
+}
+
+/** Take back what a copy added: those meals only, into the recycle bin like any other. */
+export function useDeleteMealPlanEntries() {
+  const db = createClient();
+  const queryClient = useQueryClient();
+  const { family } = useFamilyStore();
+
+  return useMutation({
+    mutationFn: async ({ ids }: { ids: string[]; weekStart: string }): Promise<void> => {
+      const { error } = await db.from("meal_plan_entries").delete().in("id", ids);
+      if (error) throw error;
+    },
+    onSettled: (_data, _error, { weekStart }) =>
+      queryClient.invalidateQueries({ queryKey: mealPlanQueryKeys.week(requireFamilyId(family), weekStart) }),
   });
 }
 

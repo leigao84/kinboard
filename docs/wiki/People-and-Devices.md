@@ -46,6 +46,10 @@ Deleting a person doesn't touch any device — devices and people are independen
 
 Each row shows an auto-detected icon, an editable name, an online indicator (green = active in the last 5 minutes, from a 60-second heartbeat), a "this device" badge, and edit/delete actions.
 
+### Connecting another device
+
+**Settings → Family code → Show QR code**, or the last page of the first setup: scan it with the new device's camera. Tiedenwerk opens there with the family code filled in; name the device and tap *Join*. Or open the same address by hand and type the code. The QR code holds the family code, so show it only to people who may join. It works for devices that reach the address your board is open at; opened as `localhost` there is no QR code.
+
 ### Wall screen toggle
 
 For the display on the wall (called *Kiosk* up to 1.51): it goes back to Home by itself after ten minutes without a touch, hides the mouse pointer, and keeps the display on where the browser allows it, which needs `https` or the desktop app. Leave it off for phones and computers. A new device can say so straight away: *This is the wall screen* on the create and join pages. To keep kids from disabling it, set a [Settings PIN](Security-and-Threat-Model#the-settings-pin).

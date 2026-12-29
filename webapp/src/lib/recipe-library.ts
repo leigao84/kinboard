@@ -38,18 +38,25 @@ export function filterRecipes<T extends LibraryRecipe>(recipes: T[], filter: Lib
   const query = filter.query.trim();
   const needle = query.length >= MIN_QUERY ? fold(query) : null;
 
+  // Found by an ingredient alone: "Tomate" is Tomatensuppe first, and the
+  // recipes that merely use some after it.
+  const byIngredient = new Set<T>();
   const shown = recipes.filter((recipe) => {
     if (filter.favoritesOnly && !recipe.is_favorite) return false;
     if (filter.tagId && !(recipe.tags ?? []).some((tag) => tag.id === filter.tagId)) return false;
     if (needle) {
       const haystack = [recipe.title, recipe.description ?? "", ...(recipe.tags ?? []).map((t) => t.name)];
-      if (!haystack.some((text) => fold(text).includes(needle))) return false;
+      if (!haystack.some((text) => fold(text).includes(needle))) {
+        if (!(recipe.ingredients ?? []).some((ing) => fold(ing.name).includes(needle))) return false;
+        byIngredient.add(recipe);
+      }
     }
     return true;
   });
 
   const collator = new Intl.Collator(locale, { sensitivity: "base", numeric: true });
   return shown.sort((a, b) => {
+    if (byIngredient.has(a) !== byIngredient.has(b)) return byIngredient.has(a) ? 1 : -1;
     switch (filter.sort) {
       case "name":
         return collator.compare(a.title, b.title);

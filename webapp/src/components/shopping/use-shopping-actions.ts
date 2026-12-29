@@ -165,19 +165,19 @@ export function useShoppingActions({
   };
 
   /**
-   * What the barcode scanner found, always as an item of its own: each empty
-   * package held up is one to buy, and it comes without an amount. Throws on
-   * failure so the scanner keeps the product up.
+   * What the barcode scanner found. Each package held up is one to buy, so it
+   * counts as one, and the same product scanned again (same name, brand and
+   * size) makes it two. A bare "Milch" typed twice stays one: that is the
+   * same wish said again. Throws on failure so the scanner keeps the product up.
    */
   const addScanned = async (item: ScannedItem) => {
+    const added = { name: item.name, quantity: 1, unit: "Stück", notes: item.notes };
     let result;
     try {
+      if (await addToExisting(added)) return;
       result = await createItem.mutateAsync({
-        name: item.name,
+        ...added,
         category: item.category,
-        quantity: null,
-        unit: null,
-        notes: item.notes,
         image_url: item.image_url,
         catalog_item_id: item.catalog_item_id,
       });

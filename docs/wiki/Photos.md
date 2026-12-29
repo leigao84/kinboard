@@ -122,19 +122,37 @@ a NAS that is asleep keeps the entry; the page says what is wrong.
 
 ## Place names and your privacy
 
-Phone photos usually carry the position where they were taken. To show
-"Hannover" instead of coordinates, Tiedenwerk's server looks the position up at
-a map service: [Photon](https://photon.komoot.io), run by komoot, and
-OpenStreetMap's public Nominatim when Photon has no answer. What is sent is
-the position, rounded to about 100 m, and the language for the name. The photo,
-its file name and your family's name are not sent.
+Phone photos usually carry the position where they were taken. Tiedenwerk can
+show "Hannover" under such a photo, but the name has to come from a map
+service outside your home, so this is **off until you turn it on**:
+**Settings → Screensaver → Place names for photos**, one switch for the whole
+family, for **your own photos** and **iCloud** photos.
 
-This happens for **your own photos** and for **iCloud** photos that carry a
-position, and it is on until you switch it off: **Settings → Screensaver →
-Photo information**. Off, no position is looked up, and the date and place also
-disappear from the screensaver. To keep the names and the lookups at home, run
-your own Photon or Nominatim and set `PHOTON_URL` and `NOMINATIM_URL`
-([Self-hosting](Self-hosting)).
+With it on, Tiedenwerk's server looks the position up at
+[Photon](https://photon.komoot.io), run by komoot, and at OpenStreetMap's
+public Nominatim when Photon has no answer. What is sent is the position,
+rounded to about 1 km, and the language for the name. The photo, its file name
+and your family's name are not sent. Names appear for photos you already have,
+too. Turned off again, nothing is sent and the names disappear; *Photo
+information* off does the same, and also hides the date.
+
+To keep the names and the lookups at home, run your own Photon or Nominatim and
+set `PHOTON_URL` and `NOMINATIM_URL` ([Self-hosting](Self-hosting)).
+
+## Your own photos: what is kept
+
+Tiedenwerk is for showing photos, not for archiving them. It stores a copy that
+is turned upright and compressed again, without the camera data that was in the
+file (the date and the position are kept in the database). **Keep your originals
+somewhere else.**
+
+Uploading a folder runs in the open page. You can use Tiedenwerk's other pages
+meanwhile, but closing the tab stops it, so the browser asks first. Add the
+same folder again to carry on: photos already there are skipped.
+
+iPhone photos in the **HEIC** format can't be read yet. Open Tiedenwerk on the
+iPhone and add them there: the iPhone then hands them over as JPEG. On a
+computer, export them as JPEG first.
 
 ## The dashboard widget
 

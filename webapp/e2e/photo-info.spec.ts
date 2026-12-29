@@ -453,7 +453,7 @@ test.describe("attachPlaceNames with a budget: the iCloud list's wait", () => {
     const impl = (async (input: RequestInfo | URL) => {
       const url = String(input);
       calls.push(url);
-      const slow = url.includes("48.857");
+      const slow = url.includes("lat=48.86&");
       if (slow) await new Promise((r) => setTimeout(r, SLOW_MS));
       const properties = slow ? { city: "Paris", country: "France" } : { city: "Seattle", country: "United States" };
       return new Response(JSON.stringify({ features: [{ geometry: { coordinates: [0, 0] }, properties }] }), {

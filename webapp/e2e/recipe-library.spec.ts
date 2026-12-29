@@ -39,6 +39,18 @@ test("search ignores case and accents", () => {
   expect(ids(filterRecipes(R, { ...all, query: "vegetarisch" }))).toEqual(["1", "3"]); // and the tags
 });
 
+test("search finds a recipe by what is in it, after those named for it", () => {
+  const withIngredients = [
+    { ...R[0], ingredients: [{ name: "Mehl" }, { name: "Zucchini, geraspelt" }] },
+    { ...R[1], ingredients: [{ name: "Halloumi" }] },
+    { ...R[2], title: "Zucchinisuppe", ingredients: [{ name: "Zucchini" }] }, // the oldest of them
+    { ...R[3], ingredients: null },
+  ];
+  expect(ids(filterRecipes(withIngredients, { ...all, query: "zucchini" }))).toEqual(["3", "1"]);
+  expect(ids(filterRecipes(withIngredients, { ...all, query: "zucchini", sort: "time" }))).toEqual(["3", "1"]);
+  expect(ids(filterRecipes(withIngredients, { ...all, query: "zucchini", tagId: grill.id }))).toEqual([]);
+});
+
 test("favourites filter the collection; they don't replace it", () => {
   expect(ids(filterRecipes(R, { ...all, favoritesOnly: true }))).toEqual(["4", "3"]);
   expect(R.length).toBe(4); // what the subtitle counts

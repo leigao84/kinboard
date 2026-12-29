@@ -68,10 +68,22 @@ test("connecting asks the server, and a wrong key is not saved", async ({ page }
 });
 
 test("own photos: where positions go is said, with the way to switch it off", async ({ page }) => {
+  await routeSetting(page, "screensaver", () => ({ value: { photoPlaceNames: true } }));
   await open(page, "upload", null);
   const notice = page.getByTestId("photo-position-notice");
   await expect(notice).toContainText("map services outside your home", { timeout: 60_000 });
   await notice.getByRole("link").click();
-  await expect(page).toHaveURL(/\/settings\/screensaver#photo-info$/, { timeout: 60_000 });
-  await expect(page.locator("#photo-info")).toContainText("Switched off, nothing is sent", { timeout: 60_000 });
+  await expect(page).toHaveURL(/\/settings\/screensaver#photo-place-names$/, { timeout: 60_000 });
+  await expect(page.locator("#photo-place-names")).toContainText("Switched off, nothing is sent", { timeout: 60_000 });
+  await expect(page.locator("#screensaver-photo-place-names")).toBeChecked();
+});
+
+test("own photos: place names are off until asked for, and a display copy is what is kept", async ({ page }) => {
+  await routeSetting(page, "screensaver", () => ({ value: {} }));
+  await open(page, "upload", null);
+  await expect(page.getByTestId("photo-place-names-off")).toContainText("stay on this server", { timeout: 60_000 });
+  await expect(page.getByTestId("photo-display-copy")).toContainText("not the original file");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByTestId("photo-place-names-off").getByRole("link").click();
+  await expect(page.locator("#screensaver-photo-place-names")).not.toBeChecked({ timeout: 60_000 });
 });

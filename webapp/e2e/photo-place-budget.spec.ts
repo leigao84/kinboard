@@ -39,7 +39,7 @@ function geocoder() {
   const impl = (async (input: RequestInfo | URL) => {
     const url = String(input);
     calls.push(url);
-    const slow = url.includes(String(SLOW.lat));
+    const slow = url.includes("lat=48.86&");
     if (slow) await new Promise((r) => setTimeout(r, SLOW_MS));
     const properties = slow ? { city: "Paris", country: "France" } : { city: "Seattle", country: "United States" };
     return new Response(JSON.stringify({ features: [{ geometry: { coordinates: [0, 0] }, properties }] }), {
@@ -86,7 +86,7 @@ test("a second list while a lookup is still running joins it instead of asking a
     placeNamesFor(rows, true, async () => "en", g.impl, 100),
     placeNamesFor(rows, true, async () => "en", g.impl, 100),
   ]);
-  expect(g.calls.filter((u) => u.includes(String(SLOW.lat)))).toHaveLength(1);
+  expect(g.calls.filter((u) => u.includes("lat=48.86&"))).toHaveLength(1);
   await new Promise((r) => setTimeout(r, SLOW_MS + 100));
 });
 

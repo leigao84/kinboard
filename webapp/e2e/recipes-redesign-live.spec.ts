@@ -147,7 +147,7 @@ test("the edit form saves without losing what it does not show", async ({ page }
 
 test("search and a tag chip together", async ({ page }) => {
   await open(page, "/recipes");
-  await page.getByRole("searchbox", { name: "Rezepte durchsuchen…" }).fill("Pfann");
+  await page.getByRole("searchbox", { name: "Rezept oder Zutat suchen…" }).fill("Pfann");
   await expect(page.getByRole("heading", { name: "Pfannengemüse" })).toBeVisible();
   await page.getByRole("button", { name: "Vegetarisch" }).click();
   await expect(page.getByRole("heading", { name: "Pfannkuchen" })).toBeVisible();

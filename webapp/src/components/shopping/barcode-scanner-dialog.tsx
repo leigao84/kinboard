@@ -251,7 +251,15 @@ export function BarcodeScannerDialog({ open, onOpenChange, onAdd }: BarcodeScann
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md" data-testid="barcode-scanner">
+      <DialogContent
+        className="max-w-md"
+        data-testid="barcode-scanner"
+        // "…now 2 pieces · Undo" shows while the scanner stays open for the next package.
+        data-toasts-reachable=""
+        onInteractOutside={(e) => {
+          if ((e.target as Element | null)?.closest?.("[data-sonner-toaster]")) e.preventDefault();
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ScanBarcode className="size-5" strokeWidth={1.75} />

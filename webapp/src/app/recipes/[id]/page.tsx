@@ -58,6 +58,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { formatRecipeTime } from "@/lib/recipe-time";
 import { parseInstructions } from "@/lib/recipe-instructions";
+import { stepTimes } from "@/lib/recipe-step-times";
 import { ingredientAmount, scaleFactor } from "@/lib/recipe-amount";
 import { groupIngredients } from "@/lib/recipe-ingredient-line";
 import {
@@ -76,6 +77,7 @@ import { useUnitWord } from "@/hooks/use-unit-word";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
 import { RecipePrintButton } from "@/components/recipes/recipe-print-button";
 import { RecipeShoppingSheet } from "@/components/recipes/recipe-shopping-sheet";
+import { StepTimers } from "@/components/recipes/step-timers";
 import { RecipeIngredientList } from "@/components/recipes/recipe-ingredient-list";
 import { cn } from "@/lib/utils";
 import { usePageTitle } from "@/hooks/use-page-title";
@@ -389,16 +391,23 @@ export default function RecipeDetailPage() {
               {instructions.map((step) => {
                 const done = cooking.steps.includes(step.step);
                 const next = step.step === nextStep;
+                const times = stepTimes(step.text);
                 return (
-                  <li key={step.step}>
+                  <li
+                    key={step.step}
+                    className={cn(
+                      "rounded-2xl border bg-card",
+                      !done && next ? "border-primary ring-2 ring-primary/40" : "border-border",
+                    )}
+                  >
                     <button
                       type="button"
                       role="checkbox"
                       aria-checked={done}
                       onClick={() => saveCooking(recipeId, { ...cooking, steps: toggleIn(cooking.steps, step.step) })}
                       className={cn(
-                        "flex w-full gap-4 rounded-2xl border bg-card p-4 text-left transition-opacity md:p-5",
-                        done ? "border-border opacity-50" : next ? "border-primary ring-2 ring-primary/40" : "border-border",
+                        "flex w-full gap-4 rounded-2xl p-4 text-left transition-opacity md:p-5",
+                        done && "opacity-50",
                       )}
                     >
                       <span
@@ -421,6 +430,12 @@ export default function RecipeDetailPage() {
                         )}
                       </span>
                     </button>
+                    {/* Beside the step's own button, not in it; lined up with its text. */}
+                    {times.length > 0 && (
+                      <div className="pb-4 pl-[4.5rem] pr-4 md:pb-5 md:pl-[4.75rem]">
+                        <StepTimers step={step.step} times={times} recipeTitle={recipe.title} />
+                      </div>
+                    )}
                   </li>
                 );
               })}

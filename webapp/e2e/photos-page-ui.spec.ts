@@ -448,3 +448,22 @@ test("a failed load says so, with a retry, and keeps the nav entry", async ({ pa
   expect(hits.pages).toBeGreaterThan(0);
   await expect(page.locator('nav a[href="/photos"]').first()).toBeAttached();
 });
+
+test("a photo added here: the page says that a display copy is kept, not the original", async ({ page }) => {
+  test.setTimeout(180_000);
+  await stubLibrary(page);
+  let uploads = 0;
+  await page.route("**/api/photos/duplicates", (route) => route.fulfill({ json: { existing: [] } }));
+  await page.route("**/api/photos/upload", (route) => {
+    uploads++;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await join(page, DEVICE);
+  await openPage(page);
+  await page.getByTestId("photos-add-input").setInputFiles({ name: "strand.png", mimeType: "image/png", buffer: PIXEL });
+  await expect(page.getByTestId("photo-upload-row")).toHaveAttribute("data-status", "done", { timeout: 30_000 });
+  expect(uploads).toBe(1);
+  await expect(page.getByTestId("photo-display-copy")).toContainText("nicht die Originaldatei");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

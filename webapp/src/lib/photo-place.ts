@@ -10,7 +10,7 @@ import { reversePhoton } from "@/lib/photon-client";
  * Turning photo positions into place names, on the server.
  *
  * A photo's coordinates are the family's own business: they are rounded
- * to three decimals here (about a street's length), resolved to a place
+ * to two decimals here (about a kilometre), resolved to a place
  * — town and country, "Paris, France" — and never passed on: what leaves
  * this module is the name alone. Nothing is logged and nothing is
  * stored; the name rides along in the photo list's response and is
@@ -38,7 +38,7 @@ import { reversePhoton } from "@/lib/photon-client";
  */
 
 /** How far a position is rounded before it is looked up or shared. */
-const POSITION_DECIMALS = 3;
+const POSITION_DECIMALS = 2;
 
 /** A resolved name is kept for a day; a failed lookup retried in 30 min. */
 const NAME_TTL_MS = 24 * 60 * 60 * 1000;

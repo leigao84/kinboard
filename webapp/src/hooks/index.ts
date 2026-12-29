@@ -298,6 +298,8 @@ export {
   MEAL_TYPES,
   useMealPlan,
   useAddMealPlanEntry,
+  useCopyWeekBefore,
+  useDeleteMealPlanEntries,
   useUpdateMealPlanEntry,
   useRescheduleMealPlanEntry,
   useDeleteMealPlanEntry,
