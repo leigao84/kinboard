@@ -150,7 +150,8 @@ test.describe("every sync caller passes the family's value", () => {
   test("app/api/caldav/calendars/route.ts: the first sync a newly added calendar gets", () => {
     const src = read("app/api/caldav/calendars/route.ts");
     expect(src).toMatch(/import\s*\{\s*familyCalendarSyncFutureDays\s*\}\s*from\s*"@\/lib\/calendar-sync-range-server"/);
-    expect(src).toMatch(/syncCaldavCalendar\(\s*\{[\s\S]*?\},\s*await getMappingRules\(payload\.family_id\),\s*await familyCalendarSyncFutureDays\(payload\.family_id, db\),\s*await getFamilyPeople\(payload\.family_id\),?\s*\)/);
+    expect(src).toMatch(/syncCaldavCalendar\(\s*\{[\s\S]*?\},\s*firstSync\.mappingRules,\s*firstSync\.futureDays,\s*firstSync\.people,?\s*\)/);
+    expect(src).toMatch(/futureDays: await familyCalendarSyncFutureDays\(payload\.family_id, db\)/);
   });
 
   test("app/api/calendar/test-ics/route.ts: the connectivity test before adding a feed", () => {

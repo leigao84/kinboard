@@ -118,6 +118,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // What the first sync needs, read before anything is stored: a calendar
+  // whose request then failed could not be added again (409).
+  let firstSync;
+  try {
+    firstSync = {
+      mappingRules: await getMappingRules(payload.family_id),
+      futureDays: await familyCalendarSyncFutureDays(payload.family_id, db),
+      people: await getFamilyPeople(payload.family_id),
+    };
+  } catch (err) {
+    console.error("[caldav-calendars] Could not read the family's settings:", (err as { message?: string })?.message ?? err);
+    return NextResponse.json({ error: "Failed to create calendar" }, { status: 500 });
+  }
+
   const { data: calendar, error } = await db
     .from("calendars")
     .insert({
@@ -163,9 +177,9 @@ export async function POST(request: NextRequest) {
       caldav_ctag: null,
       person_id: payload.person_id,
     },
-    await getMappingRules(payload.family_id),
-    await familyCalendarSyncFutureDays(payload.family_id, db),
-    await getFamilyPeople(payload.family_id),
+    firstSync.mappingRules,
+    firstSync.futureDays,
+    firstSync.people,
   );
 
   return NextResponse.json({ ok: true, calendar, sync });

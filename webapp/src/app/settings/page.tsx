@@ -44,6 +44,7 @@ import { ComposeHoldNotice, ComposeRevisionNotice } from "@/components/settings/
 import { InstanceCard } from "@/components/settings/instance-card";
 import { InsecureTransportNotice } from "@/components/settings/insecure-transport-notice";
 import { PinDigits, saveSettingsPin, type PinDigitsHandle } from "@/components/settings/pin-digits";
+import { calendarSourceStatus } from "@/lib/calendar-source-status";
 import { showsRollbackNotice, showsUpdatedLine } from "@/lib/update-status";
 import { usePWA } from "@/hooks/use-pwa";
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
@@ -140,8 +141,12 @@ export default function SettingsPage() {
   const haNeedsReauth = haConnected && haCheck.data === "unauthorized";
   const haUnreachable = haConnected && isHaUnreachable(haCheck);
   const { data: googleStatus } = useGoogleCalendarStatus();
-  const googleConnected = !!googleStatus?.access_token;
-  const googleNeedsReauth = googleConnected && !!googleStatus?.needs_reauth;
+  // Any source counts, not just Google. Reported by a tester on discussion
+  // #18: a household syncing via CalDAV — or ICS before that — saw "not
+  // connected" permanently, with nothing wrong at their end and no way to
+  // tell the label was lying.
+  const { data: calendarRows } = useCalendars();
+  const calendarStatus = calendarSourceStatus(googleStatus, calendarRows);
   const { data: bringSettings } = useBringSettings();
   const bringConnected = !!bringSettings?.credentials;
   const { data: immichStatus } = useImmichStatus();
@@ -463,25 +468,8 @@ export default function SettingsPage() {
     () => (device?.name ? { devices: device.name } : ({} as Record<string, string>)),
     [device?.name],
   );
-  // A calendar counts as connected if ANY source is set up, not just
-  // Google. Reported by a tester on discussion #18: a household syncing
-  // via CalDAV — or ICS before that — saw "not connected" permanently,
-  // with nothing wrong at their end and no way to tell the label was
-  // lying.
-  const { data: calendarRows } = useCalendars();
-  const calendarConnected =
-    googleConnected ||
-    (calendarRows ?? []).some((c) => !!c.ics_url || !!c.caldav_url);
-
-  // A CalDAV calendar that has stopped syncing — usually an expired app
-  // password — is the same situation as Google needing re-auth, so it
-  // gets the same "needs attention" treatment rather than sitting there
-  // looking healthy.
-  const calendarNeedsReauth =
-    googleNeedsReauth || (calendarRows ?? []).some((c) => !!c.caldav_last_error);
-
   const integrationStatusByHref: Record<string, { connected: boolean; needsReauth: boolean; unreachable?: boolean }> = {
-    "/settings/calendar": { connected: calendarConnected, needsReauth: calendarNeedsReauth },
+    "/settings/calendar": { connected: calendarStatus.connected, needsReauth: calendarStatus.failing },
     "/settings/bring": { connected: bringConnected, needsReauth: false },
     "/settings/photos": { connected: photosConnected, needsReauth: false },
     "/settings/homeassistant": { connected: haConnected, needsReauth: haNeedsReauth, unreachable: haUnreachable },
@@ -891,13 +879,13 @@ export default function SettingsPage() {
       )}
       {(() => {
         const ha = integrationStatus(haConnected, haNeedsReauth, haUnreachable);
-        const google = integrationStatus(googleConnected, googleNeedsReauth);
+        const calendars = integrationStatus(calendarStatus.connected, calendarStatus.failing);
         const bring = integrationStatus(bringConnected, false);
         const photos = integrationStatus(photosConnected, false);
         return (
           <>
             {diagRow(t("itemHomeAssistantLabel"), ha.node, ha.right)}
-            {diagRow(t("itemCalendarLabel"), google.node, google.right)}
+            {diagRow(t("itemCalendarLabel"), calendars.node, calendars.right)}
             {diagRow(t("itemBringLabel"), bring.node, bring.right)}
             {diagRow(t("itemPhotosLabel"), photos.node, photos.right)}
           </>
@@ -943,7 +931,7 @@ export default function SettingsPage() {
     {
       id: "calendars",
       summary: summary(...menuNames("calendars"), t("feedTitle")),
-      attention: calendarNeedsReauth ? "error" : undefined,
+      attention: calendarStatus.failing ? "error" : undefined,
       content: (
         <>
           {menuLinks("calendars")}

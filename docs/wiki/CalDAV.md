@@ -42,7 +42,7 @@ Per-calendar colour, the assigned family member, and the holidays/waste-pickup f
 
 - **Window** — events from 30 days ago through 60 days ahead, the same slice ICS feeds use. Multi-year calendars don't bloat the events table.
 - **Schedule** — every 30 minutes (`sync-caldav` in `webapp/src/lib/schedule/jobs.ts`, at :15 and :45), plus **Sync now** in the settings page.
-- **Change detection** — Tiedenwerk reads the collection's CTag first and skips the full fetch when nothing has changed, so a quiet calendar costs one cheap request per cycle.
+- **Change detection** — Tiedenwerk reads the collection's CTag first and skips the full fetch when nothing has changed, so a quiet calendar costs one cheap request per cycle. It fetches in full anyway once a week, after you change the sync range, and up to three times in a row when some events could not be saved.
 - **Recurring events** — expanded locally, capped at 200 instances per series. Server-side expansion is optional in RFC 4791 and implemented inconsistently, so Tiedenwerk does it the same way for every provider.
 - **Writes** — sent the moment you save, not on the sync cycle. Creating, editing or deleting an event in Tiedenwerk issues a `PUT`/`DELETE` against that event's resource straight away.
 - **An edit keeps the rest of the event.** Tiedenwerk reads the event from the server and changes only what you changed: reminders, guests, categories, links and the time zone set in another app stay as they are. If the server's copy no longer contains the event, or it has become a repeating one, the edit is refused.

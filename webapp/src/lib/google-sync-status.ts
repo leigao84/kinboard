@@ -19,9 +19,9 @@ export interface GoogleSyncStatus {
   needs_reauth?: boolean;
 }
 
-/** Every ticked calendar failed: nothing was refreshed. */
+/** No ticked calendar could be read: nothing was refreshed. */
 export function everyCalendarFailed(result: Pick<GoogleEventsSyncResult, "failed">, enabledCalendars: string[]): boolean {
-  return enabledCalendars.length > 0 && result.failed.length >= enabledCalendars.length;
+  return enabledCalendars.length > 0 && result.failed.filter((f) => !f.partial).length >= enabledCalendars.length;
 }
 
 /**

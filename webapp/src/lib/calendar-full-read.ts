@@ -44,6 +44,46 @@ export function fullReadIsRecent(
   return age >= 0 && age < maxAgeDays * DAY_MS;
 }
 
+/** What a calendar's row says about its last full read. */
+export interface FullReadState {
+  last_full_sync_at?: string | null;
+  last_full_sync_range_days?: number | null;
+  sync_write_failures?: number | null;
+}
+
+/**
+ * When the calendar was last read in full over the range the family has now.
+ * A read over another range says nothing about this one: after a change from
+ * two months to a year, "unchanged" would leave the other ten months empty.
+ */
+export function lastFullReadOf(state: FullReadState | null | undefined, futureDays: number): string | null {
+  return state?.last_full_sync_range_days === futureDays ? state.last_full_sync_at ?? null : null;
+}
+
+/**
+ * How many full reads in a row may leave events unsaved before the change
+ * token is trusted again. A short database outage is over by the next run;
+ * an event the database always rejects is not, and must not make every run a
+ * full read for ever. After this it is tried again when the calendar changes,
+ * at the weekly full read, and by "Sync now".
+ */
+export const FAILED_WRITE_ATTEMPTS = 3;
+
+/**
+ * What to record after a full read that left `notSaved` events unwritten.
+ * With no last_full_sync_at on record the next run reads in full again.
+ */
+export function afterFullRead(notSaved: number, previousFailures: number | null | undefined, futureDays: number, now: string) {
+  const failures = notSaved > 0 ? (previousFailures ?? 0) + 1 : 0;
+  const readAgain = failures > 0 && failures < FAILED_WRITE_ATTEMPTS;
+  return {
+    last_full_sync_at: readAgain ? null : now,
+    last_full_sync_range_days: futureDays,
+    sync_write_failures: failures,
+    ...(notSaved > 0 ? {} : { last_synced_at: now }),
+  };
+}
+
 /** The ETag to send with the ICS request: the stored one, or none when a full read is due. */
 export function icsConditionalEtag(
   storedEtag: string | null | undefined,

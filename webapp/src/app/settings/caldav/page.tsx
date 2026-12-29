@@ -50,6 +50,7 @@ import {
 } from "@/hooks";
 import type { DiscoveredCaldavCalendar } from "@/hooks";
 import type { Calendar } from "@/types/database";
+import { EVENTS_NOT_SAVED } from "@/lib/ics-failure";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { errorMessageKey, RequestError } from "@/lib/user-error";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
@@ -269,7 +270,9 @@ export default function CaldavSettingsPage() {
   const handleSyncNow = async () => {
     try {
       const result = await caldavSync.mutateAsync();
-      toast.success(t("syncSuccessTitle"), {
+      // Some or all calendars failed: each row says why.
+      const partly = result.failed > 0;
+      toast[partly ? "warning" : "success"](t(partly ? "syncPartialTitle" : "syncSuccessTitle"), {
         description: t("syncSuccessBody", {
           succeeded: result.succeeded,
           failed: result.failed,
@@ -403,7 +406,9 @@ export default function CaldavSettingsPage() {
                     {cal.caldav_last_error && (
                       <p className="text-xs text-destructive mt-1 flex items-start gap-1.5">
                         <AlertTriangle className="size-3.5 shrink-0 mt-px" />
-                        <span className="min-w-0">{cal.caldav_last_error}</span>
+                        <span className="min-w-0">
+                          {cal.caldav_last_error === EVENTS_NOT_SAVED ? t("notSaved") : cal.caldav_last_error}
+                        </span>
                       </p>
                     )}
                   </div>

@@ -7,6 +7,7 @@ import {
   icsConditionalEtag,
 } from "../src/lib/calendar-full-read";
 import { syncGoogleCalendarEvents, type GoogleCalendarReader } from "../src/lib/google-calendar-sync";
+import { googleSyncOutcome } from "../src/lib/google-sync-status";
 import { providerAlreadyDeleted } from "../src/lib/calendar-write-through";
 import { codeOnly } from "./source-helpers";
 
@@ -81,22 +82,8 @@ test.describe("a change token is trusted only after a recent full read", () => {
     }
   });
 
-  test("only a full read records itself as one", () => {
-    const ics = codeOnly(readFileSync("src/lib/ics-sync.ts", "utf8"));
-    const notModified = ics.slice(ics.indexOf("if (fetchResult.notModified)"), ics.indexOf("const { events } = fetchResult"));
-    expect(notModified, "the 304 branch is not where it was").toContain("last_synced_at: now");
-    expect(notModified, "a 304 must not count as a full read").not.toContain("last_full_sync_at: now");
-    expect(ics.slice(ics.indexOf("const { events } = fetchResult"))).toContain("last_full_sync_at: now");
-    expect(ics, "the ETag decision must use the full-read age").toContain("icsConditionalEtag(");
-    expect(ics).toContain('.select("last_full_sync_at")');
-
-    const caldav = codeOnly(readFileSync("src/lib/caldav-sync.ts", "utf8"));
-    const unchanged = caldav.slice(caldav.indexOf("if (caldavCtagUnchanged("), caldav.indexOf("let events;"));
-    expect(unchanged, "the CTag shortcut is not where it was").toContain("last_synced_at: now");
-    expect(unchanged, "an unchanged CTag must not count as a full read").not.toContain("last_full_sync_at: now");
-    expect(caldav.slice(caldav.indexOf("let events;"))).toContain("last_full_sync_at: now");
-    expect(caldav, "the cron and the button must load the column").toMatch(/CALDAV_COLUMNS =\s*"[^"]*last_full_sync_at/);
-  });
+  // That only a full read records itself as one is checked by running both
+  // syncs, in calendar-failed-writes.spec.ts.
 });
 
 // ---------------------------------------------------------------------------
@@ -106,10 +93,11 @@ test.describe("a change token is trusted only after a recent full read", () => {
 type Row = Record<string, any>;
 
 /** Enough of the service-role client for the Google sync's reads and writes. */
-function fakeDb(tables: Record<string, Row[]>, opts: { failInsertOf?: string } = {}) {
+function fakeDb(tables: Record<string, Row[]>, opts: { failInsertOf?: string; failVerb?: string; failSelectOf?: string } = {}) {
   let seq = 0;
   return {
     tables,
+    opts,
     from(table: string) {
       const filters: Array<(r: Row) => boolean> = [];
       let verb: "select" | "insert" | "update" | "delete" = "select";
@@ -125,6 +113,9 @@ function fakeDb(tables: Record<string, Row[]>, opts: { failInsertOf?: string } =
           const row = { id: `${table}-${++seq}`, created_at: iso(T0 + seq), ...payload };
           rows.push(row);
           return { data: one ? { ...row } : [{ ...row }], error: null };
+        }
+        if ((table === "events" && opts.failVerb === verb) || (verb === "select" && opts.failSelectOf === table)) {
+          return { data: null, error: { code: "PGRST000", message: "database unavailable" } };
         }
         let hit = rows.filter((r) => filters.every((f) => f(r)));
         if (verb === "update") hit.forEach((r) => Object.assign(r, payload));
@@ -250,6 +241,33 @@ test.describe("the Google sync both routes run", () => {
     });
     expect(result.created).toBe(1);
     expect(db.tables.events.map((e) => e.google_event_id)).toEqual(["g-ok"]);
+    // Named as incomplete, but read: one event the database never takes must
+    // not read as "Google could not be reached" for the whole calendar.
+    expect(result.failed).toEqual([{ id: SHARED, name: "Familie", reason: "1 event(s) could not be saved", partial: true }]);
+    expect(googleSyncOutcome(result, [SHARED], iso(T0))).toMatchObject({ last_sync: iso(T0), failed_calendars: [{ name: "Familie" }] });
+  });
+
+  for (const verb of ["update", "delete"] as const) {
+    test(`a failed ${verb} is not counted, and its calendar is named`, async () => {
+      const db = household();
+      Object.assign(db.opts, { failVerb: verb });
+      // "Zahnarzt" is renamed for the update, and gone from Google for the delete.
+      const { reader } = fakeGoogle(verb === "update" ? [timed("g-gone", "2026-12-20"), timed("g-cancelled", "2026-12-20")] : [], 2500);
+      const result = await syncGoogleCalendarEvents({
+        db, calendar: reader, familyId: OURS, enabledCalendars: [SHARED], mappingRules: [], logTag: "spec", now: () => T0,
+      });
+      expect(result).toMatchObject({ updated: 0, deleted: 0, failed: [{ id: SHARED, partial: true }] });
+    });
+  }
+
+  test("a calendar list that cannot be read adds no calendar twice", async () => {
+    const db = household();
+    Object.assign(db.opts, { failSelectOf: "calendars" });
+    const { reader } = fakeGoogle([timed("g-1", "2026-12-20")], 2500);
+    await expect(syncGoogleCalendarEvents({
+      db, calendar: reader, familyId: OURS, enabledCalendars: [SHARED], mappingRules: [], logTag: "spec", now: () => T0, timeZone: "UTC",
+    })).rejects.toThrow(/Could not read the calendars/);
+    expect(db.tables.calendars).toHaveLength(2);
   });
 
   test("a calendar whose read fails is never pruned", async () => {

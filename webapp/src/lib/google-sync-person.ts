@@ -1,4 +1,5 @@
 import type { createAdminClient } from "@/lib/db/server";
+import { jsonObject } from "@/lib/db/json";
 import {
   matchPersonForEvent,
   type PersonMappingRule,
@@ -55,6 +56,26 @@ export async function familyMembers(db: Db, familyId: string): Promise<PersonNam
     .order("id");
   if (error) throw error;
   return ((data ?? []) as { id: string; name: string }[]).map((p) => ({ id: p.id, name: p.name }));
+}
+
+/**
+ * The family's rules for whom an event is for. They live on the
+ * `google_calendar` settings key for historical reasons (the rule editor
+ * shipped with the Google integration); the ICS and CalDAV syncs share them.
+ * No row means no rules. Throws on a database error: taken for "no rules", it
+ * would take the person off every event that got one from a rule.
+ */
+export async function familyMappingRules(db: Db, familyId: string): Promise<PersonMappingRule[]> {
+  const { data, error } = await db
+    .from("settings")
+    .select("value")
+    .eq("family_id", familyId)
+    .eq("key", "google_calendar")
+    .maybeSingle();
+  if (error) throw new Error(`Could not read the person rules: ${error.message}`);
+  // The Google settings page writes mapping_rules as PersonMappingRule[];
+  // read back unvalidated, as before.
+  return (jsonObject(data?.value)?.mapping_rules ?? []) as unknown as PersonMappingRule[];
 }
 
 export function syncedEventPersonId(args: {

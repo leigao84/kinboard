@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { syncIcsCalendar, IcsSyncResult } from "@/lib/ics-sync";
 import type { PersonMappingRule, PersonNameCandidate } from "@/lib/calendar-person-matcher";
-import { familyMembers } from "@/lib/google-sync-person";
+import { familyMappingRules, familyMembers } from "@/lib/google-sync-person";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 import type { CalendarSyncRangeDays } from "@/lib/calendar-sync-range";
 import { requireCronAuth } from "@/lib/cron-auth";
-import { jsonObject } from "@/lib/db/json";
+import { FAMILY_SETTINGS_UNREADABLE } from "@/lib/ics-failure";
 
 // Force Node.js runtime + dynamic — node-ical (transitive: http, https,
 // fs) is Node-only and Next's static page-data collector fails to bundle
@@ -59,41 +59,45 @@ export async function POST(request: NextRequest) {
   const peopleByFamily = new Map<string, PersonNameCandidate[]>();
   const futureDaysByFamily = new Map<string, CalendarSyncRangeDays>();
 
+  const unreadable = new Set<string>();
+
   for (const familyId of familyIds) {
-
-    const { data: settingsRow } = await db
-      .from("settings")
-      .select("value")
-      .eq("family_id", familyId)
-      .eq("key", "google_calendar")
-      .single();
-
-    // The Google settings page writes mapping_rules as PersonMappingRule[];
-    // read back unvalidated, as before.
-    const rules = (jsonObject(settingsRow?.value)?.mapping_rules ?? []) as unknown as PersonMappingRule[];
-    mappingRulesByFamily.set(familyId, rules);
-    peopleByFamily.set(familyId, await familyMembers(db, familyId));
-    futureDaysByFamily.set(familyId, await familyCalendarSyncFutureDays(familyId, db));
+    try {
+      mappingRulesByFamily.set(familyId, await familyMappingRules(db, familyId));
+      peopleByFamily.set(familyId, await familyMembers(db, familyId));
+      futureDaysByFamily.set(familyId, await familyCalendarSyncFutureDays(familyId, db));
+    } catch (err) {
+      // This family's feeds wait for the next run; the others go on.
+      console.error(`[sync-ics] Family ${familyId}: ${(err as { message?: string })?.message ?? err}`);
+      unreadable.add(familyId);
+      await db
+        .from("calendars")
+        .update({ ics_last_error: "unknown" })
+        .eq("family_id", familyId)
+        .not("ics_url", "is", null);
+    }
   }
 
   const results = await Promise.allSettled(
     icsCalendars.map(
-      (cal: {
+      async (cal: {
         id: string;
         family_id: string;
         ics_url: string;
         ics_etag: string | null;
         person_id: string | null;
-      }) =>
-        syncIcsCalendar(
-          cal.id,
-          cal.ics_url,
-          cal.ics_etag,
-          cal.person_id,
-          mappingRulesByFamily.get(cal.family_id) ?? [],
-          futureDaysByFamily.get(cal.family_id),
-          peopleByFamily.get(cal.family_id) ?? [],
-        ),
+      }): Promise<IcsSyncResult> =>
+        unreadable.has(cal.family_id)
+          ? { calendarId: cal.id, success: false, error: FAMILY_SETTINGS_UNREADABLE }
+          : syncIcsCalendar(
+              cal.id,
+              cal.ics_url,
+              cal.ics_etag,
+              cal.person_id,
+              mappingRulesByFamily.get(cal.family_id) ?? [],
+              futureDaysByFamily.get(cal.family_id),
+              peopleByFamily.get(cal.family_id) ?? [],
+            ),
     ),
   );
 

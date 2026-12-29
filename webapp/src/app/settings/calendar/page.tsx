@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
-import { Calendar, CalendarPlus, Rss, Server, ChevronRight, Check, AlertCircle, Users } from "lucide-react";
+import { Calendar, CalendarPlus, Rss, Server, ChevronRight, Check, AlertCircle, AlertTriangle, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
 import { CalendarDisplayCard } from "@/components/settings/calendar-display-card";
@@ -12,6 +12,7 @@ import { CalendarSyncRangeCard } from "@/components/settings/calendar-sync-range
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { useGoogleCalendarStatus, useCalendars } from "@/hooks";
+import { calendarSourceStatus } from "@/lib/calendar-source-status";
 import { isLocalCalendar } from "@/lib/local-calendars";
 
 /**
@@ -33,27 +34,21 @@ export default function CalendarSettingsPage() {
   const { data: googleStatus, isLoading: googleLoading } = useGoogleCalendarStatus();
   const { data: allCalendars = [], isLoading: calendarsLoading } = useCalendars();
 
-  const icsCount = useMemo(
-    () => allCalendars.filter((c) => Boolean(c.ics_url)).length,
-    [allCalendars],
-  );
-
-  const caldavCount = useMemo(
-    () => allCalendars.filter((c) => Boolean(c.caldav_url)).length,
-    [allCalendars],
-  );
+  // The same status the settings index shows for "Calendar".
+  const { google, ics, caldav } = calendarSourceStatus(googleStatus, allCalendars);
 
   const localCount = useMemo(
     () => allCalendars.filter(isLocalCalendar).length,
     [allCalendars],
   );
 
-  // GoogleCalendarSettings has no boolean `connected` field — presence
-  // of `access_token` (set after OAuth callback completes) is the
-  // canonical "is this family connected" signal. `connected_at` is
-  // useful as a "since when" hint but `access_token` is the gate.
-  const googleConnected = Boolean(googleStatus?.access_token);
   const googleEmail = googleStatus?.email ?? null;
+  const failingBadge = (
+    <Badge variant="outline" className="border-destructive/50 text-destructive text-xs">
+      <AlertTriangle className="size-3 mr-1" />
+      {t("statusFailing")}
+    </Badge>
+  );
 
   return (
     <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
@@ -87,7 +82,9 @@ export default function CalendarSettingsPage() {
                 <h2 className="font-semibold">{t("googleHeading")}</h2>
                 {googleLoading ? (
                   <Skeleton className="h-5 w-20" />
-                ) : googleConnected ? (
+                ) : google.failing ? (
+                  failingBadge
+                ) : google.connected ? (
                   <Badge variant="outline" className="border-success/50 text-success-strong text-xs">
                     <Check className="size-3 mr-1" />
                     {t("statusConnected")}
@@ -99,7 +96,7 @@ export default function CalendarSettingsPage() {
                 )}
               </div>
               <p className="text-sm text-muted-foreground">
-                {googleConnected && googleEmail
+                {google.connected && googleEmail
                   ? googleEmail
                   : t("googleDescription")}
               </p>
@@ -128,9 +125,11 @@ export default function CalendarSettingsPage() {
                 <h2 className="font-semibold">{t("icsHeading")}</h2>
                 {calendarsLoading ? (
                   <Skeleton className="h-5 w-16" />
-                ) : icsCount > 0 ? (
+                ) : ics.failing ? (
+                  failingBadge
+                ) : ics.count > 0 ? (
                   <Badge variant="outline" className="border-success/50 text-success-strong text-xs">
-                    {t("statusFeedCount", { count: icsCount })}
+                    {t("statusFeedCount", { count: ics.count })}
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="text-xs">
@@ -164,9 +163,11 @@ export default function CalendarSettingsPage() {
                 <h2 className="font-semibold">{t("caldavHeading")}</h2>
                 {calendarsLoading ? (
                   <Skeleton className="h-5 w-16" />
-                ) : caldavCount > 0 ? (
+                ) : caldav.failing ? (
+                  failingBadge
+                ) : caldav.count > 0 ? (
                   <Badge variant="outline" className="border-success/50 text-success-strong text-xs">
-                    {t("statusCalendarCount", { count: caldavCount })}
+                    {t("statusCalendarCount", { count: caldav.count })}
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="text-xs">

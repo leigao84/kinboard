@@ -16,11 +16,14 @@ export async function familyCalendarSyncFutureDays(
   familyId: string,
   db: ReturnType<typeof createAdminClient> = createAdminClient(),
 ): Promise<CalendarSyncRangeDays> {
-  const { data } = await db
+  const { data, error } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
     .eq("key", SETTINGS_KEYS.calendarSyncRange)
     .maybeSingle();
+  // Not the default: a sync that took 60 days for a family that picked a year
+  // would remove everything after them.
+  if (error) throw new Error(`Could not read the calendar sync range: ${error.message}`);
   return normalizeCalendarSyncRangeDays(data?.value);
 }

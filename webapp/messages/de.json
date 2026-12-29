@@ -3176,8 +3176,10 @@
       "syncNow": "Jetzt synchronisieren",
       "syncing": "Synchronisiere…",
       "syncSuccessTitle": "Sync abgeschlossen",
+      "syncPartialTitle": "Nicht alle Feeds wurden synchronisiert",
       "syncSuccessBody": "{succeeded} Feed(s) synchronisiert{failed, plural, =0 {} one {, # fehlgeschlagen} other {, # fehlgeschlagen}}.",
       "syncErrorTitle": "Sync fehlgeschlagen",
+      "syncProblem": "Letzte Synchronisation fehlgeschlagen: {reason}.",
       "holidaysBadge": "Feiertage",
       "wasteBadge": "Müll",
       "copyUrlTitle": "URL kopieren",
@@ -3195,7 +3197,8 @@
         "tooLarge": "der Kalender ist zu groß",
         "notCalendar": "diese Adresse liefert eine Webseite, keinen Kalender",
         "unreachable": "der Server ist nicht erreichbar",
-        "unknown": "der Feed konnte nicht gelesen werden"
+        "unknown": "der Feed konnte nicht gelesen werden",
+        "notSaved": "einige Termine konnten nicht gespeichert werden"
       }
     },
     "localCalendars": {
@@ -3599,6 +3602,7 @@
       "icsHeading": "iCalendar-Feeds (.ics)",
       "icsDescription": "Nur lesbare öffentliche URLs — funktioniert mit iCloud-Familienfreigabe, Google-Geheimadresse, CalDAV.",
       "statusConnected": "Verbunden",
+      "statusFailing": "Synchronisiert nicht",
       "statusNotConnected": "Nicht verbunden",
       "statusNoFeeds": "Noch keine Feeds",
       "statusFeedCount": "{count, plural, one {1 Feed} other {# Feeds}}",
@@ -3684,8 +3688,10 @@
       "syncNow": "Jetzt synchronisieren",
       "syncing": "Synchronisiere…",
       "syncSuccessTitle": "Synchronisation abgeschlossen",
+      "syncPartialTitle": "Nicht alle Kalender wurden synchronisiert",
       "syncSuccessBody": "{succeeded} Kalender synchronisiert{failed, plural, =0 {} one {, # fehlgeschlagen} other {, # fehlgeschlagen}}.",
       "syncErrorTitle": "Synchronisation fehlgeschlagen",
+      "notSaved": "Einige Termine konnten nicht gespeichert werden. Neue oder geänderte Termine fehlen womöglich.",
       "readOnlyBadge": "Nur lesen",
       "holidaysBadge": "Ferien",
       "wasteBadge": "Abfall",

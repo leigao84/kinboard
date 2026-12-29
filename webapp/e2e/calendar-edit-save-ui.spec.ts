@@ -140,6 +140,49 @@ test("an event whose first push to Google failed is sent on the next edit", asyn
   await expect.poll(() => patches.map((p) => p.event_id), { message: "the edit was sent on" }).toEqual([unsent]);
 });
 
+for (const provider of ["google", "caldav"] as const) {
+  test(`undoing a delete makes the event on ${provider} again, and says when that failed`, async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const link = provider === "google"
+      ? "google_event_id = 'claude-undo-google'"
+      : "google_event_id = 'caldav:claude-undo', caldav_href = 'https://dav.invalid/cal/family/claude-undo.ics', caldav_etag = '\"1\"'";
+    const id = psql(`INSERT INTO events (calendar_id, title, description, start_at, end_at, all_day)
+      SELECT calendar_id, 'Zahnarzt', 'Karte mitnehmen', start_at, end_at, false FROM events WHERE id = '${provider === "google" ? googleEventId : caldavEventId}' RETURNING id`).split("\n")[0];
+    psql(`UPDATE events SET ${link} WHERE id = '${id}'`);
+    const sent: { method: string; body: Record<string, unknown> }[] = [];
+    let accepts = true;
+    await page.route(`**/api/${provider}/events`, async (route) => {
+      const method = route.request().method();
+      sent.push({ method, body: route.request().postDataJSON() });
+      await route.fulfill(method === "POST" && !accepts
+        ? { status: 502, contentType: "application/json", body: '{"error":"stubbed"}' }
+        : { status: 200, contentType: "application/json", body: "{}" });
+    });
+    await establishSession(page, joinCode, `${DEVICE}-${testInfo.project.name}`);
+
+    for (accepts of [true, false]) {
+      sent.length = 0;
+      // WebKit refuses a goto that meets the app's own navigation after a load.
+      await expect(() => page.goto(`/calendar?event=${id}`, { waitUntil: "domcontentloaded" })).toPass({ timeout: 60_000 });
+      const sheet = page.locator("[data-event-sheet]");
+      await expect(sheet).toBeVisible({ timeout: 60_000 });
+      await page.waitForLoadState("load");
+      await sheet.getByRole("button", { name: "Delete" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+      const undo = page.getByRole("button", { name: "Undo" });
+      await expect(undo).toBeVisible({ timeout: 15_000 });
+      expect(psql(`SELECT count(*) FROM events WHERE id = '${id}'`)).toBe("0");
+      await undo.click();
+      await expect.poll(() => sent.map((s) => s.method), { message: "the undo went to the provider" }).toEqual(["DELETE", "POST"]);
+      expect(sent[1].body).toMatchObject({ event_id: id });
+      // The same row, without links to what was deleted.
+      expect(psql(`SELECT title, description, google_event_id IS NULL AND caldav_href IS NULL AND caldav_etag IS NULL FROM events WHERE id = '${id}'`))
+        .toBe("Zahnarzt|Karte mitnehmen|t");
+      await expect(page.getByText(/Event saved, but not sent to/)).toHaveCount(accepts ? 0 : 1);
+    }
+  });
+}
+
 test("a CalDAV event keeps its end too: the server re-reads the row it pushes", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   const pushes: Record<string, unknown>[] = [];

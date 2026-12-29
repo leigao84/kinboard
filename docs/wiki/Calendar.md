@@ -61,7 +61,7 @@ The blue "+ New event" button opens a dialog:
 
 Events show up immediately for everyone in the family. If you picked a Google calendar, the event lands on Google within a few seconds and the next sync round-trip cements it. Edits and deletes also propagate.
 
-Tap any existing event → edit dialog with the same fields. Another **Calendar** moves the event there: it is made in the new calendar and deleted from the old one. If Google or the CalDAV server does not take it, the event stays where it was. A repeating event stays in its calendar. Delete via the trash icon — a confirmation dialog guards it, and an "Undo" toast appears afterward to restore the event exactly as it was.
+Tap any existing event → edit dialog with the same fields. Another **Calendar** moves the event there: it is made in the new calendar and deleted from the old one. If Google or the CalDAV server does not take it, the event stays where it was. A repeating event stays in its calendar. Delete via the trash icon — a confirmation dialog guards it, and an "Undo" toast appears afterward to restore it. For an event from Google or a CalDAV server, Undo makes the event there again; what only that service knew, such as guests or reminders set on a phone, does not come back. If it cannot be sent, a message says so.
 
 ## Repeating events
 
@@ -152,6 +152,8 @@ Add a feed at `/settings/ics`:
 2. Click **Test** — Tiedenwerk fetches the feed and reports the event count + the first event's title so you can sanity-check before saving. The feed may be on your home network (a NAS, Nextcloud): use that device's address. `localhost` is the Tiedenwerk server itself and is refused, for the test and for syncing.
 3. Set a name, color, and (optionally) the family member it represents.
 4. Click **Sync now** any time to refresh; otherwise the feed re-syncs every 30 minutes via cron. ETag conditional GETs mean a 304 from the upstream is a no-op (no re-parse).
+
+A feed that cannot be read says so with the reason on this page and marks **Calendar** in the settings; its events stay as they were. If the feed was read but some events could not be saved, the next runs try again, three times in all, then once a week, when the feed changes, or when you press **Sync now**.
 
 Recurring events are expanded server-side and capped at 200 instances per calendar. The sync window is −30 days to +60 days from "now" so multi-year feeds don't bloat the events table. Events present in a previous fetch but absent from the current one are removed.
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { presetColorName } from "@/lib/preset-colors";
-import { Rss, Plus, Pencil, Trash2, Copy, Check, Loader2, Info, RefreshCw, Users, ChevronRight } from "lucide-react";
+import { Rss, Plus, Pencil, Trash2, Copy, Check, AlertTriangle, Loader2, Info, RefreshCw, Users, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -98,7 +98,9 @@ export default function IcsSettingsPage() {
   async function handleSyncNow() {
     try {
       const result = await icsSync.mutateAsync();
-      toast.success(t("syncSuccessTitle"), {
+      // Some or all feeds failed: each row says why.
+      const partly = result.failed > 0;
+      toast[partly ? "warning" : "success"](t(partly ? "syncPartialTitle" : "syncSuccessTitle"), {
         description: t("syncSuccessBody", {
           succeeded: result.succeeded,
           failed: result.failed,
@@ -178,6 +180,8 @@ export default function IcsSettingsPage() {
           is_holidays: form.is_holidays,
           is_waste_collection: form.is_waste_collection,
           ics_url: form.url.trim(),
+          // Another address: what the old one last answered says nothing about it.
+          ...(form.url.trim() !== editingCalendar.ics_url ? { ics_etag: null, ics_last_error: null } : {}),
         },
         {
           onSuccess: () => {
@@ -332,6 +336,14 @@ export default function IcsSettingsPage() {
                     <p className="text-xs text-muted-foreground truncate mt-0.5 font-mono">
                       {cal.ics_url}
                     </p>
+                    {cal.ics_last_error && (
+                      <p data-sync-error className="text-xs text-destructive mt-1 flex items-start gap-1.5">
+                        <AlertTriangle className="size-3.5 shrink-0 mt-px" />
+                        <span className="min-w-0">
+                          {t("syncProblem", { reason: tReasons(icsTestReasonKey(cal.ics_last_error)) })}
+                        </span>
+                      </p>
+                    )}
                   </div>
                   <div className="col-span-full flex items-center justify-end gap-1 border-t border-border/50 pt-2 sm:col-span-1 sm:border-0 sm:pt-0">
                     <Button

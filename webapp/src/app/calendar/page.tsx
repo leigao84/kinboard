@@ -5,7 +5,6 @@ import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/db/client";
 import { useFamilyStore } from "@/stores/family-store";
 import { showUndoToast } from "@/lib/undo-toast";
 import {
@@ -942,17 +941,15 @@ export default function CalendarPage() {
           undoLabel: tCommon("undo"),
           errorMessage: tCommon("undoFailed"),
           onUndo: async () => {
-            const db = createClient();
-            // useDeleteEvent already deleted the Google-side copy before the
-            // local delete — undo can only restore the local row, so the
-            // Google link is nulled to avoid pointing at a deleted event.
-            const { error } = await db
-              .from("events")
-              .insert({ ...eventSnapshot, google_event_id: null });
-            if (error) throw error;
-            if (family?.id) {
-              queryClient.invalidateQueries({ queryKey: queryKeys.events(family.id) });
-            }
+            // The delete took the event off Google or the CalDAV server as
+            // well, so it is made anew there like any new event (a toast says
+            // when that fails), without the links to what was deleted.
+            await createEvent.mutateAsync({
+              ...eventSnapshot,
+              google_event_id: null,
+              caldav_href: null,
+              caldav_etag: null,
+            });
           },
         });
       }

@@ -59,6 +59,8 @@ export interface FailedGoogleCalendar {
   /** The name the family knows it by, or Google's id for one never read. */
   name: string;
   reason: string;
+  /** Read, but some of its events could not be stored. */
+  partial?: true;
 }
 
 /** Google's own short message ("Not Found"), without a response dump. */
@@ -86,10 +88,12 @@ export async function syncGoogleCalendarEvents(args: {
   const timeZone = args.timeZone ?? (await familyTimeZone(familyId, db));
 
   // Get calendars from database
-  const { data: dbCalendars } = await db
+  const { data: dbCalendars, error: calendarsError } = await db
     .from("calendars")
     .select("id, name, google_calendar_id, person_id")
     .eq("family_id", familyId);
+  // An empty list would add every ticked calendar a second time.
+  if (calendarsError) throw new Error(`Could not read the calendars: ${calendarsError.message}`);
 
   const familyPeople = await familyPersonIds(db, familyId);
   const familyMembersList = await familyMembers(db, familyId);
@@ -119,6 +123,17 @@ export async function syncGoogleCalendarEvents(args: {
   const failed: FailedGoogleCalendar[] = [];
   const fail = (id: string, error: unknown) =>
     failed.push({ id, name: calendarNames.get(id) ?? id, reason: failureReason(error) });
+  // Events the database did not take, by Google calendar. The client returns
+  // errors instead of throwing; the other events go on.
+  const unsaved = new Map<string, number>();
+  const notSaved = (googleCalendarId: string, error: { message: string } | null): boolean => {
+    if (!error) return false;
+    const before = unsaved.get(googleCalendarId) ?? 0;
+    if (before === 0) console.error(`[${logTag}] Could not save an event of calendar ${googleCalendarId}:`, error.message);
+    unsaved.set(googleCalendarId, before + 1);
+    return true;
+  };
+  const googleIds = new Map<string, string>();
 
   for (const googleCalendarId of enabledCalendars) {
     try {
@@ -185,6 +200,7 @@ export async function syncGoogleCalendarEvents(args: {
           .eq("id", localCalendar.id);
       }
 
+      googleIds.set(localCalendar.id, googleCalendarId);
       const seenInCalendar = new Set<string>();
 
       for (const event of items) {
@@ -197,16 +213,16 @@ export async function syncGoogleCalendarEvents(args: {
           // families matched the OTHER family's row and deleted it.
           // `.single()` also errors on more than one match, which the
           // caller read as "not found".
-          const { data: existingToDelete } = await db
+          const { data: existingToDelete, error: lookupError } = await db
             .from("events")
             .select("id")
             .eq("google_event_id", event.id)
             .eq("calendar_id", localCalendar.id)
             .maybeSingle();
 
-          if (existingToDelete) {
-            await db.from("events").delete().eq("id", existingToDelete.id);
-            deleted++;
+          if (!notSaved(googleCalendarId, lookupError) && existingToDelete) {
+            const { error } = await db.from("events").delete().eq("id", existingToDelete.id);
+            if (!notSaved(googleCalendarId, error)) deleted++;
           }
           continue;
         }
@@ -283,7 +299,7 @@ export async function syncGoogleCalendarEvents(args: {
           updated_at: new Date().toISOString(),
         };
 
-        const { data: linked } = await db
+        const { data: linked, error: linkedError } = await db
           .from("events")
           .select(syncedColumns(eventData))
           .eq("google_event_id", event.id)
@@ -291,12 +307,13 @@ export async function syncGoogleCalendarEvents(args: {
           .order("created_at", { ascending: true })
           .limit(1)
           .maybeSingle();
+        if (notSaved(googleCalendarId, linkedError)) continue;
 
         // Created from a row here whose link is still missing, because
         // Google's answer was lost or is on its way: that row is this event,
         // and gets the link with the update below instead of a second copy.
         const madeFromRow = linked ? null : rowIdForGoogleEvent(event.id);
-        const { data: unlinked } = madeFromRow
+        const { data: unlinked, error: unlinkedError } = madeFromRow
           ? await db
               .from("events")
               .select(syncedColumns(eventData))
@@ -304,17 +321,18 @@ export async function syncGoogleCalendarEvents(args: {
               .eq("calendar_id", localCalendar.id)
               .is("google_event_id", null)
               .maybeSingle()
-          : { data: null };
+          : { data: null, error: null };
+        if (notSaved(googleCalendarId, unlinkedError)) continue;
         const existing = linked ?? unlinked;
 
         if (existing && !eventRowChanged(existing, eventData)) {
           unchanged++;
         } else if (existing) {
-          await db
+          const { error: updateErr } = await db
             .from("events")
             .update(eventData)
             .eq("id", existing.id);
-          updated++;
+          if (!notSaved(googleCalendarId, updateErr)) updated++;
         } else {
           const { error: insertErr } = await db
             .from("events")
@@ -325,12 +343,7 @@ export async function syncGoogleCalendarEvents(args: {
             // this event between our lookup and our insert. That's the
             // race the index exists to catch, and the row we wanted is
             // already there, so there is nothing to repair.
-            if (insertErr.code !== "23505") {
-              console.error(
-                `[${logTag}] insert failed for ${event.id}:`,
-                insertErr.message,
-              );
-            }
+            if (insertErr.code !== "23505") notSaved(googleCalendarId, insertErr);
           } else {
             created++;
           }
@@ -358,13 +371,15 @@ export async function syncGoogleCalendarEvents(args: {
   // timeMin..timeMax were never fetched, so their absence says nothing.
   // ---------------------------------------------------------------------
   for (const fetch of prunableCalendars(fetches)) {
-    const { data: localEvents } = await db
+    const googleCalendarId = googleIds.get(fetch.calendarId)!;
+    const { data: localEvents, error: listError } = await db
       .from("events")
       .select("id, google_event_id")
       .eq("calendar_id", fetch.calendarId)
       .not("google_event_id", "is", null)
       .gte("start_at", timeMin)
       .lte("start_at", timeMax);
+    if (notSaved(googleCalendarId, listError)) continue;
 
     const orphans = orphanedEventIds(localEvents ?? [], fetch.seen);
     if (orphans.length === 0) continue;
@@ -378,12 +393,14 @@ export async function syncGoogleCalendarEvents(args: {
         .from("events")
         .delete()
         .in("id", chunk);
-      if (pruneError) {
-        console.error(`[${logTag}] Error pruning events for family ${familyId}:`, pruneError);
-        break;
-      }
+      if (notSaved(googleCalendarId, pruneError)) break;
       deleted += chunk.length;
     }
+  }
+
+  for (const [id, count] of unsaved) {
+    if (failed.some((f) => f.id === id)) continue;
+    failed.push({ id, name: calendarNames.get(id) ?? id, reason: `${count} event(s) could not be saved`, partial: true });
   }
 
   return { synced: googleEventIds.size, created, updated, unchanged, deleted, failed };

@@ -358,15 +358,18 @@ export type Database = {
           family_id: string
           google_calendar_id: string | null
           ics_etag: string | null
+          ics_last_error: string | null
           ics_url: string | null
           id: string
           is_holidays: boolean | null
           is_waste_collection: boolean | null
           last_full_sync_at: string | null
+          last_full_sync_range_days: number | null
           last_synced_at: string | null
           name: string
           person_id: string | null
           sync_enabled: boolean | null
+          sync_write_failures: number | null
           updated_at: string | null
         }
         Insert: {
@@ -380,15 +383,18 @@ export type Database = {
           family_id: string
           google_calendar_id?: string | null
           ics_etag?: string | null
+          ics_last_error?: string | null
           ics_url?: string | null
           id?: string
           is_holidays?: boolean | null
           is_waste_collection?: boolean | null
           last_full_sync_at?: string | null
+          last_full_sync_range_days?: number | null
           last_synced_at?: string | null
           name: string
           person_id?: string | null
           sync_enabled?: boolean | null
+          sync_write_failures?: number | null
           updated_at?: string | null
         }
         Update: {
@@ -402,15 +408,18 @@ export type Database = {
           family_id?: string
           google_calendar_id?: string | null
           ics_etag?: string | null
+          ics_last_error?: string | null
           ics_url?: string | null
           id?: string
           is_holidays?: boolean | null
           is_waste_collection?: boolean | null
           last_full_sync_at?: string | null
+          last_full_sync_range_days?: number | null
           last_synced_at?: string | null
           name?: string
           person_id?: string | null
           sync_enabled?: boolean | null
+          sync_write_failures?: number | null
           updated_at?: string | null
         }
         Relationships: [

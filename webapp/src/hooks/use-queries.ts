@@ -843,6 +843,8 @@ export function useUpdateCalendar() {
       is_holidays?: boolean;
       is_waste_collection?: boolean;
       ics_url?: string | null;
+      ics_etag?: null;
+      ics_last_error?: null;
     }) => {
 
       const { data, error } = await db
@@ -1305,15 +1307,23 @@ export function useCreateEvent() {
     mutationFn: async ({ mustReachProvider = false, ...event }: {
       calendar_id: string;
       title: string;
-      description?: string;
-      location?: string;
+      description?: string | null;
+      location?: string | null;
       start_at: string;
       end_at: string;
-      all_day?: boolean;
+      all_day?: boolean | null;
       /** An all-day event's first and last day (#733). */
-      starts_on?: string;
-      ends_on?: string;
+      starts_on?: string | null;
+      ends_on?: string | null;
       person_id?: string | null;
+      /**
+       * An undone delete: the row as it was, id included, without the links
+       * to the Google or CalDAV event that was deleted with it.
+       */
+      id?: string;
+      google_event_id?: null;
+      caldav_href?: null;
+      caldav_etag?: null;
       /**
        * A move to another calendar: the original is deleted next, so an
        * event its Google or CalDAV calendar did not take is removed again

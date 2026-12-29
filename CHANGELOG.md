@@ -6,6 +6,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Calendar sync no longer hides events it could not save.** If the database refused an event during an ICS or CalDAV sync, the sync still counted as complete and the event could be missing for a week. It is now tried again at the next runs and shown in Settings; Google calendars with unsaved events are named there as well. If the database cannot read a family's person rules or sync range, that family's calendars wait for the next run instead of losing their people; other families sync as usual.
+- **A calendar feed that stops working says so.** Settings → Calendar → iCalendar feeds shows why the last sync of a feed failed, and the settings index, the calendar page and the diagnostics now agree on which calendars have a problem, a Google sync that failed as a whole included. A household with only ICS or CalDAV calendars is no longer called "not connected" in the diagnostics.
+- **A new sync range takes effect at the next sync.** Raising it from two months to a year could show nothing new for up to a week. After this update every ICS and CalDAV calendar is read in full once.
+- **Undo brings a deleted event back to Google and CalDAV too,** not only to the board.
+
 ### Security
 
 - **An uploaded picture is stored without the camera's extras.** A picture uploaded for a recipe, a car, a device or a savings goal is now kept as a WebP made from it: upright, at most 1600 pixels (1200 for devices and goals), and without the place, time and camera a phone writes into the file. A file that cannot be read as a picture is refused. Pictures uploaded before stay as they are, at the same address.

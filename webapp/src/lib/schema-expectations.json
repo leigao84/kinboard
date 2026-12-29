@@ -87,15 +87,18 @@
     "family_id",
     "google_calendar_id",
     "ics_etag",
+    "ics_last_error",
     "ics_url",
     "id",
     "is_holidays",
     "is_waste_collection",
     "last_full_sync_at",
+    "last_full_sync_range_days",
     "last_synced_at",
     "name",
     "person_id",
     "sync_enabled",
+    "sync_write_failures",
     "updated_at"
   ],
   "camera_takeovers": [

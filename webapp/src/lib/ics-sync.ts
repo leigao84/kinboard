@@ -1,11 +1,11 @@
 import { createAdminClient } from "@/lib/db/server";
 import { fetchIcsCalendar, ICS_WINDOW_FUTURE_DAYS } from "@/lib/ics-fetcher";
 import { matchPersonForEvent, PersonMappingRule, type PersonNameCandidate } from "@/lib/calendar-person-matcher";
-import { familyMembers } from "@/lib/google-sync-person";
+import { familyMappingRules, familyMembers } from "@/lib/google-sync-person";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 import { eventRowChanged, syncedColumns } from "@/lib/event-sync-write";
-import { icsConditionalEtag } from "@/lib/calendar-full-read";
-import { jsonObject } from "@/lib/db/json";
+import { afterFullRead, icsConditionalEtag, lastFullReadOf, type FullReadState } from "@/lib/calendar-full-read";
+import { EVENTS_NOT_SAVED, icsFailureReason } from "@/lib/ics-failure";
 
 /**
  * Per-calendar ICS sync helper. Shared by:
@@ -30,17 +30,17 @@ export interface IcsSyncResult {
   error?: string;
 }
 
-/** When the last full parse was, or null. Only a full parse writes it, never a 304. */
-async function lastFullReadAt(
+/** What is on record about the last full parse. Only a full parse writes it, never a 304. */
+async function fullReadState(
   db: any,
   calendarId: string,
-): Promise<string | null> {
+): Promise<FullReadState | null> {
   const { data } = await db
     .from("calendars")
-    .select("last_full_sync_at")
+    .select("last_full_sync_at, last_full_sync_range_days, sync_write_failures")
     .eq("id", calendarId)
     .maybeSingle();
-  return data?.last_full_sync_at ?? null;
+  return data ?? null;
 }
 
 export async function syncIcsCalendar(
@@ -65,9 +65,11 @@ export async function syncIcsCalendar(
   // its job the rest of the time. The age is the last *full* read's
   // (lib/calendar-full-read.ts): measured from last_synced_at, which the
   // 304 branch below bumps, it never got old enough to matter.
+  // A full read over another range than the family has now does not count.
+  const state = await fullReadState(db, calendarId);
   const effectiveEtag = icsConditionalEtag(
     previousEtag,
-    await lastFullReadAt(db, calendarId),
+    lastFullReadOf(state, futureDays),
     Date.now(),
   );
 
@@ -75,9 +77,14 @@ export async function syncIcsCalendar(
   try {
     fetchResult = await fetchIcsCalendar(icsUrl, effectiveEtag, futureDays);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Unknown fetch error";
-    console.error(`[ics-sync] Fetch failed for calendar ${calendarId}: ${msg}`);
-    return { calendarId, success: false, error: msg };
+    const reason = icsFailureReason(err);
+    // The text about a malformed address repeats it whole; it may hold a token.
+    const detail = reason === "bad_url" || !(err instanceof Error) ? "" : `: ${err.message}`;
+    console.error(`[ics-sync] Fetch failed for calendar ${calendarId} (${reason})${detail}`);
+    // Stored so the settings can say why the calendar stands still; the next
+    // answer from the feed, a 304 included, clears it.
+    await db.from("calendars").update({ ics_last_error: reason }).eq("id", calendarId);
+    return { calendarId, success: false, error: reason };
   }
 
   const now = new Date().toISOString();
@@ -85,10 +92,10 @@ export async function syncIcsCalendar(
   if (fetchResult.notModified) {
     // Server returned 304 — no parse needed, just bump last_synced_at.
     // Not last_full_sync_at: nothing was parsed, so the window did not move.
-
+    // Events the last full read could not save are still missing.
     await db
       .from("calendars")
-      .update({ last_synced_at: now })
+      .update(state?.sync_write_failures ? { ics_last_error: EVENTS_NOT_SAVED } : { last_synced_at: now, ics_last_error: null })
       .eq("id", calendarId);
     console.log(`[ics-sync] Calendar ${calendarId}: 304 Not Modified`);
     return { calendarId, success: true, notModified: true, synced: 0, created: 0, updated: 0, deleted: 0 };
@@ -100,6 +107,14 @@ export async function syncIcsCalendar(
   let created = 0;
   let updated = 0;
   let deleted = 0;
+  // The client returns errors instead of throwing. Each one is an event the
+  // board does not show as the calendar has it.
+  let notSaved = 0;
+  const failed = (error: { message: string } | null): boolean => {
+    if (!error) return false;
+    if (notSaved++ === 0) console.error(`[ics-sync] Calendar ${calendarId}: could not save an event: ${error.message}`);
+    return true;
+  };
 
   for (const ev of events) {
     const googleEventId = `ics:${ev.uid}`;
@@ -126,7 +141,7 @@ export async function syncIcsCalendar(
     };
 
 
-    const { data: found } = await db
+    const { data: found, error: lookupError } = await db
       .from("events")
       .select(syncedColumns(eventData))
       .eq("calendar_id", calendarId)
@@ -138,6 +153,7 @@ export async function syncIcsCalendar(
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
+    if (failed(lookupError)) continue;
     // syncedColumns() picks the columns at run time, which a typed select
     // cannot parse: the row holds those columns, id among them.
     const existing = found as unknown as ({ id: string } & Record<string, unknown>) | null;
@@ -145,58 +161,56 @@ export async function syncIcsCalendar(
     if (existing && !eventRowChanged(existing, eventData)) {
       // Identical: nothing written, nothing for open screens to refetch.
     } else if (existing) {
-
-      await db
-        .from("events")
-        .update(eventData)
-        .eq("id", existing.id);
-      updated++;
+      const { error } = await db.from("events").update(eventData).eq("id", existing.id);
+      if (!failed(error)) updated++;
     } else {
-
-      await db.from("events").insert(eventData);
-      created++;
+      const { error } = await db.from("events").insert(eventData);
+      // 23505: another run stored it between the lookup and here.
+      if (error?.code !== "23505" && !failed(error)) created++;
     }
   }
 
   // Delete events present in the previous fetch but not the current one
 
-  const { data: existingIcsEvents } = await db
+  const { data: existingIcsEvents, error: listError } = await db
     .from("events")
     .select("id, google_event_id")
     .eq("calendar_id", calendarId)
     .like("google_event_id", "ics:%");
+  failed(listError);
 
   for (const row of existingIcsEvents ?? []) {
     // The prefix filter only returns rows that have an external id.
     if (!freshUids.has(row.google_event_id!)) {
-
-      await db.from("events").delete().eq("id", row.id);
-      deleted++;
+      const { error } = await db.from("events").delete().eq("id", row.id);
+      if (!failed(error)) deleted++;
     }
   }
 
-  // Persist updated ETag + last_synced_at, and that this was a full read
-
-  await db
+  // The new ETag, and that this was a full read -- unless events are missing
+  // and the next run is to read in full again.
+  const { error: recordError } = await db
     .from("calendars")
     .update({
       ics_etag: fetchResult.etag,
-      last_synced_at: now,
-      last_full_sync_at: now,
+      ics_last_error: notSaved > 0 ? EVENTS_NOT_SAVED : null,
+      ...afterFullRead(notSaved, state?.sync_write_failures, futureDays, now),
     })
     .eq("id", calendarId);
+  failed(recordError);
 
   console.log(
-    `[ics-sync] Calendar ${calendarId}: synced=${events.length}, created=${created}, updated=${updated}, deleted=${deleted}`,
+    `[ics-sync] Calendar ${calendarId}: synced=${events.length}, created=${created}, updated=${updated}, deleted=${deleted}, not saved=${notSaved}`,
   );
 
   return {
     calendarId,
-    success: true,
+    success: notSaved === 0,
     synced: events.length,
     created,
     updated,
     deleted,
+    ...(notSaved > 0 ? { error: EVENTS_NOT_SAVED } : {}),
   };
 }
 
@@ -211,7 +225,7 @@ export async function syncFamilyIcsCalendars(familyId: string) {
 
   const { data: icsCalendars, error } = await db
     .from("calendars")
-    .select("id, family_id, ics_url, ics_etag, person_id")
+    .select("id, family_id, ics_url, ics_etag, person_id, sync_write_failures")
     .eq("family_id", familyId)
     .not("ics_url", "is", null);
 
@@ -228,24 +242,14 @@ export async function syncFamilyIcsCalendars(familyId: string) {
     };
   }
 
-  // Reuse the per-family mapping rules saved on the google_calendar
-  // settings key (same conventions as the cron path).
-
-  const { data: settingsRow } = await db
-    .from("settings")
-    .select("value")
-    .eq("family_id", familyId)
-    .eq("key", "google_calendar")
-    .single();
-
-  // The Google settings page writes mapping_rules as PersonMappingRule[];
-  // read back unvalidated, as before.
-  const mappingRules = (jsonObject(settingsRow?.value)?.mapping_rules ?? []) as unknown as PersonMappingRule[];
+  const mappingRules = await familyMappingRules(db, familyId);
   const people = await familyMembers(db, familyId);
   const futureDays = await familyCalendarSyncFutureDays(familyId, db);
 
   const results = await Promise.allSettled(
-    icsCalendars.map(
+    // Pressed while events are missing: without the ETag the feed is read in
+    // full, however often that failed before.
+    icsCalendars.map((cal) => (cal.sync_write_failures ? { ...cal, ics_etag: null } : cal)).map(
       (cal: {
         id: string;
         ics_url: string;
