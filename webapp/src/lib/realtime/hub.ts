@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import type { HaLiveDelta, HaLiveStatus } from "@/lib/ha/live/messages";
 
 /**
  * The change feed's server half: one LISTEN connection per server process,
@@ -37,6 +38,9 @@ export type HubMessage =
   | { kind: "change"; change: ChangeEvent }
   /** A device's own sensor saw somebody come or go. Kept in memory, so no row change says it. */
   | { kind: "presence"; deviceId: string }
+  /** What changed in the family's Home Assistant, and whether that is being heard (lib/ha/live). In memory too. */
+  | { kind: "ha"; delta: HaLiveDelta }
+  | { kind: "ha_live"; status: HaLiveStatus }
   | { kind: "resync" }
   | { kind: "down" };
 
@@ -164,6 +168,11 @@ export class RealtimeHub {
     this.broadcast({ kind: "presence", deviceId });
   }
 
+  /** Tell the open streams of one family something the database did not say. */
+  announce(familyId: string, message: HubMessage): void {
+    this.deliver(this.byFamily.get(familyId), message);
+  }
+
   getStatus(): HubStatus {
     return this.status;
   }
@@ -204,11 +213,13 @@ export class RealtimeHub {
     let tables = this.lastChange.get(change.family_id);
     if (!tables) this.lastChange.set(change.family_id, (tables = new Map()));
     tables.set(change.table, this.now());
-    const set = this.byFamily.get(change.family_id);
-    if (!set) return;
-    for (const listener of [...set]) {
+    this.deliver(this.byFamily.get(change.family_id), { kind: "change", change });
+  }
+
+  private deliver(listeners: Set<Listener> | undefined, message: HubMessage): void {
+    for (const listener of [...(listeners ?? [])]) {
       try {
-        listener({ kind: "change", change });
+        listener(message);
       } catch {
         // One broken stream must not starve the others.
       }
@@ -216,15 +227,7 @@ export class RealtimeHub {
   }
 
   private broadcast(message: HubMessage): void {
-    for (const set of this.byFamily.values()) {
-      for (const listener of [...set]) {
-        try {
-          listener(message);
-        } catch {
-          // As above.
-        }
-      }
-    }
+    for (const set of this.byFamily.values()) this.deliver(set, message);
   }
 
   private start(): void {

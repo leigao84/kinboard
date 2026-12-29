@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useSyncExternalStore, type ComponentType } from "react";
+import { openingPinDialog } from "@/components/home-assistant/on-demand";
+import { onDemand, useOnDemand, usePreload } from "@/components/on-demand-part";
 import { useHomeAssistantStatus } from "@/hooks/use-home-assistant";
 import { useIsHandheld } from "@/hooks/use-is-handheld";
 import { usePendingAssistantActions } from "@/hooks/use-assistant-actions";
@@ -47,25 +48,6 @@ const withNavigation = new OnDemandModule(() => import("@/components/with-naviga
   reloadWhenGone: false,
 });
 
-const nothing = () => null;
-
-/** The component once it is loaded; while `wanted`, it is being fetched. */
-function useOnDemand<T>(module: OnDemandModule<T>, wanted: boolean): T | null {
-  const loaded = useSyncExternalStore(module.subscribe, module.get, nothing);
-  const missing = wanted && !loaded;
-  useEffect(() => (missing ? module.need() : undefined), [module, missing]);
-  return loaded;
-}
-
-/** `Waiting` is drawn until the component is loaded; without one, nothing is. */
-export function onDemand<P extends object>(module: OnDemandModule<ComponentType<P>>, Waiting?: ComponentType<P>) {
-  return function OnDemand(props: P) {
-    const Loaded = useOnDemand(module, true);
-    if (Loaded) return <Loaded {...props} />;
-    return Waiting ? <Waiting {...props} /> : null;
-  };
-}
-
 export const Screensaver = onDemand(screensaver);
 export const CameraTakeover = onDemand(cameraTakeover);
 export const EntityDetailSheet = onDemand(entityDetailSheet);
@@ -90,30 +72,6 @@ export function AssistantActionPrompt() {
   return pending + notices > 0 ? <AssistantPrompt /> : null;
 }
 
-function whenIdle(run: () => void): () => void {
-  // Safari has no requestIdleCallback.
-  if (typeof window.requestIdleCallback !== "function") {
-    const id = setTimeout(run, 2_000);
-    return () => clearTimeout(id);
-  }
-  const id = window.requestIdleCallback(run, { timeout: 5_000 });
-  return () => window.cancelIdleCallback(id);
-}
-
-export function usePreload(module: OnDemandModule<unknown>, wanted: boolean) {
-  useEffect(() => {
-    if (!wanted) return;
-    let stop: (() => void) | undefined;
-    const cancel = whenIdle(() => {
-      stop = module.preload();
-    });
-    return () => {
-      cancel();
-      stop?.();
-    };
-  }, [module, wanted]);
-}
-
 /**
  * Brings the parts above into memory once the page is up and idle, so they
  * appear at once, without a network, and on a screen whose build has since
@@ -130,5 +88,6 @@ export function OnDemandPreload() {
   usePreload(navNote, joined);
   usePreload(screensaver, joined && (!handheld || !!device?.is_kiosk));
   usePreload(entityDetailSheet, joined && !!homeAssistant?.url);
+  usePreload(openingPinDialog, joined && !!homeAssistant?.url);
   return null;
 }

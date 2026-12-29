@@ -341,11 +341,25 @@ export async function requireUnlockOrPin(
 ): Promise<NextResponse | null> {
   const locked = await requireSettingsUnlock(session, deps.hasPin, deps.now);
   if (!locked) return null;
-  if (typeof pin !== "string" || !PIN_FORMAT.test(pin)) return locked;
-  const result = await (deps.verify ?? ((f, p) => verifySettingsPin(f, p)))(session.familyId, pin);
+  return requirePin(session.familyId, pin, deps.verify);
+}
+
+/**
+ * The PIN with the request itself, every time: a settings unlock does not
+ * count. For what a shared screen must not do on an unlock left over from
+ * somebody's visit to Settings, such as opening the front door
+ * (lib/ha/opening-guard.ts). The answers are requireUnlockOrPin's.
+ */
+export async function requirePin(
+  familyId: string,
+  pin: unknown,
+  verify: (familyId: string, pin: string) => Promise<"valid" | "invalid" | "rate_limited"> = (f, p) => verifySettingsPin(f, p),
+): Promise<NextResponse | null> {
+  if (typeof pin !== "string" || !PIN_FORMAT.test(pin)) return NextResponse.json({ error: "pin_required" }, { status: 403 });
+  const result = await verify(familyId, pin);
   if (result === "valid") return null;
   if (result === "rate_limited") {
-    return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: pinRetryAfter(session.familyId, 429) });
+    return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: pinRetryAfter(familyId, 429) });
   }
   return NextResponse.json({ error: "pin_wrong" }, { status: 403 });
 }

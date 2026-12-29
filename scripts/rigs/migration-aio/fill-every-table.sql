@@ -101,6 +101,9 @@ BEGIN
   INSERT INTO push_subscriptions (device_id, family_id, endpoint, p256dh_key, auth_key, user_agent, is_active)
     VALUES (dev, fam, 'https://push.example.invalid/mig-fill/' || dev, 'BMigFillDummyP256dhKey', 'MigFillAuth', 'rig', true) ON CONFLICT DO NOTHING;
   INSERT INTO camera_takeovers (family_id, camera_id, device_ids, ends_at) VALUES (fam, 'doorbell', ARRAY[dev], now() + interval '4 minutes') ON CONFLICT DO NOTHING;
+  IF to_regclass('public.home_assistant_contact') IS NOT NULL THEN  -- from 161 on
+    INSERT INTO home_assistant_contact (family_id, reached_at) VALUES (fam, now() - interval '2 hours') ON CONFLICT DO NOTHING;
+  END IF;
   INSERT INTO bring_removals (family_id, bring_item_id, bring_list_id) VALUES (fam, 'bring-mig-fill', 'list-1');
   -- integration_secrets: the plain JSON the server keeps credentials in.
   INSERT INTO integration_secrets (family_id, key, value) VALUES (fam, 'immich', '{"api_key":"mig-fill-immich-dummy"}'),

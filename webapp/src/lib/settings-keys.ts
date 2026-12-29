@@ -81,6 +81,10 @@ export const SETTINGS_KEYS = {
   // The same banner for a burglar alarm that has been set off, with a switch
   // of its own. On when absent, like the one above.
   haBurglarAlerts: "ha_burglar_alerts",
+  // Per family, JSON boolean: a screen asks for the settings PIN before it
+  // unlocks, disarms or opens a garage door or gate (lib/ha/opening-guard.ts).
+  // Off when absent. Behind the PIN itself, and only with one set.
+  haPinToOpen: "ha_pin_to_open",
   googleCalendar: "google_calendar",
   // #625: the Google Contacts birthday sync. The family's choice, and how the
   // last run went (written by the sync only). Both through /api/google/contacts.

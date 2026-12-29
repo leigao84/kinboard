@@ -167,7 +167,8 @@ test("the headers that matter are there, by shape", () => {
 
 test("the browser keeps one client per page, as @supabase/ssr did", () => {
   const g = globalThis as { window?: unknown };
-  const had = "window" in g;
+  // Whatever an earlier spec in this process left there.
+  const left = Object.getOwnPropertyDescriptor(g, "window");
   g.window = { location: { origin: "http://kinboard.test" }, document: {} };
   // No anon key anywhere: the browser client needs none (step 3).
   const savedKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -176,9 +177,13 @@ test("the browser keeps one client per page, as @supabase/ssr did", () => {
     const a = createClient();
     expect(createClient()).toBe(a);
   } finally {
-    if (!had) delete g.window;
+    delete g.window;
     if (savedKey !== undefined) process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = savedKey;
   }
   // No window (a server render of a client component): a fresh one each time.
-  expect(createClient()).not.toBe(createClient());
+  try {
+    expect(createClient()).not.toBe(createClient());
+  } finally {
+    if (left) Object.defineProperty(g, "window", left);
+  }
 });

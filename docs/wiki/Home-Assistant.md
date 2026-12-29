@@ -127,12 +127,46 @@ A fourth, **Plug the car in**, is off until you switch it on too: from an evenin
 
 Settings → Home Assistant → **Disconnect**. All configured dashboards, rooms, and the energy config stay in the database (so you can reconnect later without redoing the work).
 
+## Live connection, and when it is gone
+
+> **New in 1.55.** Earlier versions read Home Assistant every few seconds.
+
+While a screen is open, the server keeps one connection per family to Home Assistant and passes on what changed, so a light switched elsewhere or a smoke alarm is on every screen in about a second. A minute after the last screen has closed, the connection ends. If it breaks, the server reads the states at intervals as before and tries again after 1, 2, 4 seconds and so on, at most a minute apart. A refused token is not tried again until you connect anew.
+
+If Home Assistant does not answer, the pages that show its values, **Settings → Home Assistant** and **Settings → About → Diagnostics** say so, and when it was last reached.
+
+A certificate you signed yourself has to be known to the Tiedenwerk container (`NODE_EXTRA_CA_CERTS`), for this connection as for all others.
+
+## Opening needs the PIN
+
+> **New in 1.55.**
+
+**Settings → Home Assistant → Opening needs the PIN** (off unless you switch it on; the family needs a [settings PIN](Security-and-Threat-Model#the-settings-pin)). With it on, a screen asks for the PIN each time somebody
+
+- unlocks a lock or opens its latch,
+- disarms an alarm panel,
+- opens a garage door, a gate or any other cover, except awnings, blinds, curtains, dampers, shades and shutters. A cover without a type in Home Assistant counts as a gate; give a blind its type there with *Show as*.
+
+Locking, arming, closing and stopping never ask. The server checks it, so it holds for the tiles, the Home menu, favourites and the details alike. Having Settings open on that screen does not replace the PIN.
+
+Scenes, scripts and automations are looked into: one that does any of this asks, one that locks up does not. If Home Assistant does not show what is in a script (a blueprint, or a token without administrator rights for scenes), it asks. So does a command or a step for covers, scenes, scripts or automations that does not name its target: a whole area, a label, "all" or a template. Groups are looked into as well. A step that hands a lock, an alarm panel or such a cover to another integration's service by its entity ID (`zwave_js.set_value` on `lock.front`) asks too, even if it locks: Tiedenwerk cannot tell which way such a service turns. A service that arms an alarm (`alarmo.arm`) does not ask.
+
+**What does not ask**, because Home Assistant does not say what it does:
+
+- a switch or a button that drives a door,
+- a script or an automation that opens in another way than with a lock, alarm or cover command and has no step that itself names the lock, alarm or cover: a shell or REST command, an MQTT message, an integration's own service, or an event something else reacts to. An entity ID that reaches the step through a variable, a script's field, a loop or a template is not seen,
+- a scene of another system, such as a Hue bridge.
+
+If your gate opens that way, the PIN does not protect it. Make it a cover in Home Assistant (a [template cover](https://www.home-assistant.io/integrations/template/#cover) can wrap a command), show that one in Tiedenwerk, and leave the script or button off the screens.
+
+It is for Tiedenwerk's screens. AI assistants ask for the PIN on a screen anyway, unless you trust them ([details](AI-Assistants-Permissions-and-Safety)), and a [Home Assistant dashboard shown as a tab](#home-assistant-dashboards-as-tabs) follows Home Assistant's own rules.
+
 ## Troubleshooting
 
 | Symptom | Likely cause |
 |---|---|
 | **"Connection failed"** | URL or token wrong, or HA's `cors_allowed_origins` rejects the origin (HA defaults are open enough for Tiedenwerk, but tighten and you'll need to add the Tiedenwerk origin). Also check mixed content (Tiedenwerk on HTTPS, HA on plain HTTP — browsers block that) and token revocation — if the HA user was deleted, the token dies with it; Settings → Home Assistant shows a **Reconnect** banner in that case, paste a fresh long-lived token. |
-| **State updates lag by 30s** | Tiedenwerk uses 15 s polling for entities not on its WebSocket subscription list. If you need real-time on a specific sensor, add it to a dashboard card (those subscribe). |
+| **Changes appear late** | While a screen is open, Tiedenwerk keeps one connection to Home Assistant's WebSocket API (`/api/websocket`) and shows changes at once; fast-moving readings are gathered to one update every five seconds. The line under the rooms says *Changes appear at once*. If it says that it refreshes every 10 seconds, that connection does not get through: usually a reverse proxy between the two that does not pass WebSockets. Everything still works, read at intervals. Needs Home Assistant 2022.4 or newer. |
 | **Energy chart is blank** | Sensors not yet configured — visit `/settings/homeassistant/energy` and wire them up. Year needs long-term statistics in Home Assistant: a sensor without a state class has none and shows a gap, and the page says so. |
 | **A door tile says "Not reachable" after every restart** | It should wait for the first answer instead. If it persists, a banner on the room screen says whether Home Assistant refused the token (**Reconnect** in settings) or could not be reached. |
 | **Token works in HA UI but fails here** | Long-lived tokens have a 10-year expiry; not the issue. More likely: URL must match exactly (`https://` vs `http://`, trailing slash, port). |
@@ -196,6 +230,10 @@ one grants is listed under
 A token can be revoked on its own, at any time, without disturbing the others.
 Revoking keeps the row so you can still see what it was and when it was last
 used — which is exactly what you want to know *after* revoking something.
+
+The list says when each token was last used. One that was in use for days on
+end and has then been silent for more than a day is marked, with how long: check that Home
+Assistant still runs and reaches Tiedenwerk. This starts counting with 1.55.
 
 ## What Home Assistant gets
 

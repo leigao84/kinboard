@@ -298,7 +298,8 @@ test.describe("the route", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { entities: Array<{ entity_id: string; attributes: Record<string, unknown> }> };
     expect(body.entities).toHaveLength(odd.length + 1);
-    const text = JSON.stringify(body);
+    // Without fetchedAt: at 17.3 seconds past the minute the time holds a "7.3" too.
+    const text = JSON.stringify(body.entities);
     for (const n of ["52.1", "52.5", "7.3", "13.4"]) expect(text, n).not.toContain(n);
     expect(body.entities.find((e) => e.entity_id === "sensor.ios_geocoded")?.attributes).toEqual({ friendly_name: "iPhone", Locality: "Town" });
     expect(body.entities.find((e) => e.entity_id === "light.kitchen")?.attributes).toEqual({ friendly_name: "Kitchen", brightness: 200 });

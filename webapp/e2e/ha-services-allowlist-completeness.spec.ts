@@ -46,7 +46,7 @@ const ENTITY_TILE = join("components", "home-assistant", "entity-tile.tsx");
 /** Callees that send a descriptor to Home Assistant (via the services route). */
 const SENDERS = new Set(["run", "runMany", "callService", "mutateAsync"]);
 /** Callees that take a descriptor only to look at it. */
-const READERS = new Set(["dangerousAction"]);
+const READERS = new Set(["dangerousAction", "opens"]);
 
 /**
  * Descriptors whose domain is read off an entity id outside the sheet, by the

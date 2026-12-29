@@ -576,7 +576,8 @@ test.describe("confirmations for the long tail — RFC-008 §6", () => {
     // water valve's Open does not ask on the tile either (watched for real in
     // use-entity-action.spec and entity-tile.spec).
     const hook = codeOnly(readFileSync(join(root, "src/hooks/use-entity-action.ts"), "utf8"));
-    expect(hook).toContain("dangerousAction(call, attributes)");
+    expect(hook).toContain("asks(call, attributes)");
+    expect(gate).toContain("pinToOpen(call, callAttributes) || dangerousAction(call, callAttributes) !== undefined");
     expect(hook).toContain("runGuarded(call, via, displayName, attributes)");
   });
 

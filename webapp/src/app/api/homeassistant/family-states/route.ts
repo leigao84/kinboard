@@ -1,40 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMergedSettingOrThrow } from "@/lib/integration-secrets";
-import type { HomeAssistantSettings, HAEntity } from "@/types/home-assistant";
+import type { HomeAssistantSettings } from "@/types/home-assistant";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { HA_TOKEN_REJECTED } from "@/lib/ha-connection";
 import { getSnapshot, type Snapshot } from "@/lib/ha/snapshot";
 import { usedEntityBase, withSafety, UsedEntitiesUnavailable, type UsedEntityBase } from "@/lib/ha/used-entities";
-import type { HaState } from "@/lib/home/ha-client";
 import { HomeUnavailable, HomeUpstreamError } from "@/lib/home/errors";
 import { logApiError } from "@/lib/api-error";
-import { screenAttributes } from "@/lib/ha/strip-placing";
+import { toScreenEntity } from "@/lib/ha/screen-entity";
 
 export const dynamic = "force-dynamic";
-
-/**
- * A state as the screens read it — the states route's mapping. A person, a
- * tracker, a zone or a geo_location keeps its name and nothing else; every
- * other entity loses whatever places it (lib/ha/strip-placing.ts). No
- * coordinates leave the server on a screen's poll.
- */
-function toEntity(state: HaState): HAEntity {
-  const domain = state.entity_id.split(".")[0];
-  const friendlyName = state.attributes.friendly_name;
-  const name =
-    typeof friendlyName === "string" && friendlyName
-      ? friendlyName
-      : (state.entity_id.split(".")[1] ?? "").replace(/_/g, " ");
-  const attributes = screenAttributes(domain, state.attributes) as HAEntity["attributes"];
-  return {
-    entity_id: state.entity_id,
-    domain,
-    name,
-    state: state.state,
-    attributes,
-    last_changed: state.last_changed ?? "",
-  };
-}
 
 /**
  * GET: the states of the entities this family's screens show, out of the
@@ -111,8 +86,8 @@ export async function GET(request: NextRequest) {
   const used = withSafety(base, snapshot.states);
 
   // Filtered into a new list: the snapshot is shared, never changed here.
-  const entities = snapshot.states.filter((s) => used.has(s.entity_id)).map(toEntity);
+  const entities = snapshot.states.filter((s) => used.has(s.entity_id)).map(toScreenEntity);
   entities.sort((a, b) => (a.domain !== b.domain ? a.domain.localeCompare(b.domain) : a.name.localeCompare(b.name)));
 
-  return NextResponse.json({ entities, fetchedAt: new Date(snapshot.fetchedAt).toISOString() });
+  return NextResponse.json({ entities, fetchedAt: new Date(snapshot.fetchedAt).toISOString(), live: snapshot.live });
 }

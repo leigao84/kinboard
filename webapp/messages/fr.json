@@ -36,7 +36,10 @@
     "confirmDeleteGiftBody": "Elle sera retirée de cet anniversaire. Cette action est irréversible.",
     "httpsGuide": "Comment passer en HTTPS",
     "copyFailed": "Copie impossible. Sélectionnez le texte et copiez-le à la main.",
-    "close": "Fermer"
+    "close": "Fermer",
+    "momentToday": "aujourd'hui à {time}",
+    "momentYesterday": "hier à {time}",
+    "momentOn": "le {date} à {time}"
   },
   "components": {
     "back": "Retour",
@@ -2462,7 +2465,7 @@
       "info3": "Supporte : capteurs, interrupteurs, lumières, climatisation, volets et plus encore",
       "info4": "Tableau de bord énergétique avec affichage solaire et batterie",
       "info5": "Pièces : regroupez lumières, interrupteurs et capteurs",
-      "info6": "Mises à jour en temps réel toutes les 15 secondes",
+      "info6": "Les changements dans la maison apparaissent aussitôt sur chaque écran",
       "connectedLabel": "Connecté",
       "resyncButton": "Resynchroniser",
       "savedToast": "Resynchronisé avec Home Assistant",
@@ -2478,7 +2481,14 @@
       "safetyAlertsHint": "Quand un détecteur de fumée, de fuite d'eau, de gaz ou de monoxyde de carbone se déclenche dans Home Assistant, chaque écran se réveille et l'affiche en haut jusqu'à ce que le détecteur revienne au calme. Impossible de le fermer depuis l'écran.",
       "burglarAlertsHeading": "Alarme anti-intrusion",
       "burglarAlertsHint": "Quand une centrale d'alarme se déclenche dans Home Assistant, chaque écran se réveille et l'affiche en haut jusqu'à la fin de l'alarme. Impossible de fermer l'alerte ou de désarmer l'alarme à cet endroit.",
-      "safetyAlertsSaveFailed": "Échec de l'enregistrement. Réessayez."
+      "safetyAlertsSaveFailed": "Échec de l'enregistrement. Réessayez.",
+      "lastReachedLabel": "Joint pour la dernière fois",
+      "pinToOpenHeading": "Ouvrir avec le code PIN",
+      "pinToOpenLabel": "Demander le code PIN",
+      "pinToOpenHint": "Déverrouiller une serrure, désarmer une alarme et ouvrir un garage ou un portail sur un écran demandent à chaque fois le code PIN des paramètres, tout comme les scènes et les scripts qui le font. Verrouiller, armer et fermer ne le demandent jamais.",
+      "pinToOpenLimits": "Un volet dont Home Assistant n'indique pas le type est traité comme un portail ; « Afficher comme » permet d'y indiquer un store. Les interrupteurs et les boutons ne demandent rien, même s'ils actionnent une porte. Un script qui ouvre autrement ne demande rien non plus, par exemple avec une commande shell ou REST, par MQTT ou par un événement.",
+      "pinToOpenNoPin": "Il faut d'abord un code PIN des paramètres.",
+      "pinToOpenSetPin": "Définir un code PIN"
     },
     "homeassistantRooms": {
       "backAria": "Retour",
@@ -3969,7 +3979,7 @@
       "createInvalid": "Donnez au jeton un nom de 100 caractères maximum et au moins une autorisation.",
       "retry": "Réessayer",
       "created": "Créé le {date}",
-      "lastUsed": "dernière utilisation le {date}",
+      "lastUsed": "utilisé pour la dernière fois {when}",
       "neverUsed": "jamais utilisé",
       "revoke": "Révoquer",
       "revokeAria": "Révoquer le jeton {name}",
@@ -4002,7 +4012,10 @@
       "trustFailed": "Cela n’a pas fonctionné. Veuillez réessayer.",
       "trustPinInvalid": "Ce code PIN n’est pas le bon.",
       "trustRateLimited": "Trop d’essais erronés. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
-      "trustPinRequired": "Définissez d’abord un code PIN des paramètres. Sans lui, aucun assistant ne peut être de confiance."
+      "trustPinRequired": "Définissez d’abord un code PIN des paramètres. Sans lui, aucun assistant ne peut être de confiance.",
+      "usedLastHour": "utilisé au cours de la dernière heure",
+      "quietTitle": "Silencieux depuis {days, plural, one {un jour} other {# jours}}",
+      "quietBody": "Avant cela, ce jeton servait régulièrement. Vérifiez que le programme tourne encore et peut joindre Tiedenwerk. Si vous n'en avez plus besoin, révoquez-le."
     },
     "itemIntegrationTokensLabel": "Jetons d'intégration",
     "itemIntegrationTokensDescription": "Permettre à Home Assistant et à d'autres programmes de dialoguer avec Tiedenwerk",
@@ -4745,7 +4758,8 @@
       "creatures_rewards": "récompenses, points, points de tâches, échanger, cadeaux",
       "theme_festivals": "fêtes, Noël, Avent, Saint-Nicolas, Saint-Martin, lanternes, traîneau, Père Noël, décorations, festif, Saint-Sylvestre, feu d'artifice, confettis",
       "navigation_notification-bell": "cloche, notifications, non lues, point, compteur, badge, masquer, barre de navigation",
-      "notifications_overview": "aperçu, liste, consulter, non lues, tout marquer comme lu, cloche, cet appareil"
+      "notifications_overview": "aperçu, liste, consulter, non lues, tout marquer comme lu, cloche, cet appareil",
+      "homeassistant_pin-to-open": "PIN, serrure, porte, déverrouiller, garage, portail, alarme, désarmer"
     }
   },
   "calendar": {
@@ -5867,7 +5881,10 @@
         "many": "{count, plural, one {# alarme terminée} other {# alarmes terminées}}",
         "dismiss": "Fermer"
       }
-    }
+    },
+    "lastReached": "Joint pour la dernière fois {when}.",
+    "liveNote": "Les changements apparaissent aussitôt",
+    "pinToOpen": "{name} demande le code PIN des paramètres."
   },
   "catalogue": {
     "title": "Les objets de la maison",

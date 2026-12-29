@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { AlertTriangle, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HaLastReached } from "@/components/home-assistant/ha-last-reached";
 
 /**
  * Why a page's Home Assistant values are missing or old: it does not answer,
@@ -37,7 +38,10 @@ export function HaPollNotice({
           <AlertTriangle className="size-5 shrink-0 text-destructive" strokeWidth={1.75} aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <p className="font-display text-base font-semibold">{t("tokenRejectedTitle")}</p>
-            <p className="text-sm text-muted-foreground">{t(readOnly ? "tokenRejectedValuesBody" : "tokenRejectedBody")}</p>
+            <p className="text-sm text-muted-foreground">
+              {t(readOnly ? "tokenRejectedValuesBody" : "tokenRejectedBody")}
+              <HaLastReached />
+            </p>
           </div>
         </div>
         <Button variant="outline" className="min-h-11 md:min-h-9 md:shrink-0" asChild>
@@ -56,7 +60,10 @@ export function HaPollNotice({
         <WifiOff className="size-5 shrink-0 text-warning" strokeWidth={1.75} aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="font-display text-base font-semibold">{t("unreachableTitle")}</p>
-          <p className="text-sm text-muted-foreground">{t(readOnly ? "unreachableValuesBody" : "unreachableBody")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t(readOnly ? "unreachableValuesBody" : "unreachableBody")}
+            <HaLastReached />
+          </p>
         </div>
       </div>
       <div className="flex flex-wrap gap-2 md:shrink-0">

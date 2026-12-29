@@ -36,6 +36,8 @@
  * either sensitive here or not allowed; `e2e/home-policy.spec.ts` holds that.
  */
 
+import { isHarmlessCover } from "@/lib/ha/opening";
+
 export type HomeDecision =
   | { ok: true; sensitive: boolean; data: Record<string, unknown> }
   | { ok: false; reason: "not_allowed" | "invalid_data" };
@@ -204,20 +206,6 @@ export const ALLOWED_SERVICES: Readonly<Record<string, Readonly<Record<string, S
     lawn_mower: { start_mowing: always, dock: always, pause: always },
   });
 
-/**
- * The only cover device classes that move without asking. Everything else —
- * garage, gate, door, window (opening one is a way in), an unknown value or
- * none — is sensitive.
- */
-const HARMLESS_COVERS: ReadonlySet<string> = new Set([
-  "awning",
-  "blind",
-  "curtain",
-  "damper",
-  "shade",
-  "shutter",
-]);
-
 function own<T>(record: Readonly<Record<string, T>>, key: string): T | undefined {
   return Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
 }
@@ -235,7 +223,8 @@ function isSensitive(spec: ServiceSpec, deviceClass: string | null): boolean {
   const dc = typeof deviceClass === "string" ? deviceClass.trim().toLowerCase() : null;
   // Default-deny: only an outlet, or a recognised window covering, is harmless.
   if (spec.sensitive === "unless_outlet") return dc !== "outlet";
-  return !(dc !== null && HARMLESS_COVERS.has(dc));
+  // Garage, gate, door, window (opening one is a way in), an unknown value or none: sensitive.
+  return !isHarmlessCover(dc);
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

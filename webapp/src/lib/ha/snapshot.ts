@@ -3,8 +3,10 @@
  * so every reader on the server asks Home Assistant once instead of once
  * each.
  *
- * - On demand only: nothing runs in the background. A snapshot younger than
- *   SNAPSHOT_MAX_AGE_MS is handed out again; an older one is fetched anew.
+ * - While a screen is connected the server listens to Home Assistant
+ *   (lib/ha/live), and the snapshot is what it has heard: nothing is asked.
+ * - Otherwise, and while that connection is down, on demand: a snapshot younger
+ *   than SNAPSHOT_MAX_AGE_MS is handed out again; an older one is fetched anew.
  * - Single flight: callers that arrive while a request is out wait for that
  *   request, and all of them get the same snapshot or the same rejection.
  * - A refused token (401/403) is an answer, cached like one, with
@@ -21,9 +23,12 @@
  * `io` exists for the specs; the server passes nothing.
  */
 
-import { createHash } from "node:crypto";
 import type { HomeAssistantSettings } from "@/types/home-assistant";
 import { HomeUpstreamError } from "@/lib/home/errors";
+import { connectionKey } from "@/lib/ha/connection-key";
+import { haContactLost, noteHaContact } from "@/lib/ha/contact";
+import type { HaLive } from "@/lib/ha/live/live";
+import type { HaLivePosition } from "@/lib/ha/live/messages";
 import {
   HA_STATES_MAX_BYTES,
   haConnection,
@@ -39,6 +44,8 @@ export interface Snapshot {
   states: HaState[];
   fetchedAt: number;
   tokenRejected: boolean;
+  /** Out of the live connection, and where it stood: what a screen's later messages go on from. */
+  live?: HaLivePosition;
 }
 
 export interface SnapshotIo {
@@ -58,6 +65,9 @@ interface Entry {
 
 const g = globalThis as { __tiedenwerkHaSnapshots?: Map<string, Entry> };
 const cache: Map<string, Entry> = (g.__tiedenwerkHaSnapshots ??= new Map());
+
+/** The live connections, if this process has any (lib/ha/live/live.ts); read here, so that only the stream's route loads them. */
+const liveHolder = globalThis as { __tiedenwerkHaLive?: HaLive };
 
 /** `io.settings` in the shape `haConnection` reads; without it `io.loadSettings`, else ha-client's own loader. */
 function connectionIo(io: SnapshotIo): HaIo {
@@ -89,7 +99,7 @@ function fetchTag(doFetch: typeof fetch | undefined): string {
 }
 
 function cacheKey(familyId: string, url: string, token: string, doFetch: typeof fetch | undefined): string {
-  return `${familyId}:${createHash("sha256").update(`${url}\n${token}`).digest("hex").slice(0, 16)}${fetchTag(doFetch)}`;
+  return `${familyId}:${connectionKey(url, token)}${fetchTag(doFetch)}`;
 }
 
 /** Drop every snapshot of this family, whatever connection it was taken with. */
@@ -140,6 +150,11 @@ export async function getSnapshot(familyId: string, io: SnapshotIo = {}): Promis
   // HomeUnavailable when it is not, before any request.
   const { base, token } = await haConnection(familyId, connectionIo(io));
 
+  // Not for a spec's own `fetch`: it is to be asked.
+  const live = io.fetch ? undefined : liveHolder.__tiedenwerkHaLive;
+  const heard = await live?.snapshot(familyId, connectionKey(base.href, token));
+  if (heard) return heard;
+
   const key = cacheKey(familyId, base.href, token, io.fetch);
   let entry = cache.get(key);
   if (!entry) {
@@ -158,7 +173,17 @@ export async function getSnapshot(familyId: string, io: SnapshotIo = {}): Promis
       // Written to this entry only: if it was invalidated meanwhile, the
       // result goes nowhere and the next caller asks again.
       current.snapshot = snapshot;
+      if (!io.fetch && !snapshot.tokenRejected) {
+        noteHaContact(familyId, snapshot.fetchedAt);
+        live?.readingWorked(familyId, connectionKey(base.href, token), true);
+      }
       return snapshot;
+    } catch (err) {
+      if (!io.fetch) {
+        haContactLost(familyId);
+        live?.readingWorked(familyId, connectionKey(base.href, token), false);
+      }
+      throw err;
     } finally {
       current.inflight = undefined;
     }

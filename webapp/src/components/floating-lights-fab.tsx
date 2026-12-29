@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Badge } from "@/components/ui/badge";
 import { useHaRooms } from "@/hooks/use-ha-rooms";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { HaLastReachedLater } from "@/components/home-assistant/on-demand";
 import { iconFor } from "@/components/home-assistant/room-icon";
 import { EntityTile, RunChip } from "@/components/home-assistant/entity-tile";
 import { RoomStatus } from "@/components/home-assistant/room-status";
@@ -289,7 +290,10 @@ export function FloatingLightsFab() {
                     <>
                       <div className="min-w-0 flex-1">
                         <p className="font-display text-base font-semibold">{tHA("tokenRejectedTitle")}</p>
-                        <p className="text-sm text-muted-foreground">{tHA("tokenRejectedBody")}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {tHA("tokenRejectedBody")}
+                          <HaLastReachedLater />
+                        </p>
                       </div>
                       <Button variant="outline" className="min-h-11" asChild>
                         <Link href="/settings/homeassistant" onClick={() => setIsOpen(false)}>
@@ -299,9 +303,16 @@ export function FloatingLightsFab() {
                     </>
                   ) : (
                     <>
-                      <p className="min-w-0 flex-1 font-display text-base font-semibold">
-                        {ha.queries.rooms.isLoadingError ? tHA("roomsUnavailable") : tHA("unreachableTitle")}
-                      </p>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-base font-semibold">
+                          {ha.queries.rooms.isLoadingError ? tHA("roomsUnavailable") : tHA("unreachableTitle")}
+                        </p>
+                        {!ha.queries.rooms.isLoadingError && (
+                          <p className="text-sm text-muted-foreground">
+                            <HaLastReachedLater />
+                          </p>
+                        )}
+                      </div>
                       <Button variant="outline" className="min-h-11" onClick={ha.refetch}>
                         {tHA("unreachableRetry")}
                       </Button>
@@ -325,6 +336,7 @@ export function FloatingLightsFab() {
                         </p>
                         <p className="text-sm text-muted-foreground">
                           {ha.tokenRejected ? tHA("tokenRejectedBody") : tHA("unreachableBody")}
+                          <HaLastReachedLater />
                         </p>
                       </div>
                     </div>

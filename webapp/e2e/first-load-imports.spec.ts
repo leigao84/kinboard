@@ -23,6 +23,7 @@ const NOT_IN_THE_SHELL = [
   "src/components/camera-takeover.tsx",
   "src/components/assistant-action-prompt.tsx",
   "src/components/home-assistant/entity-detail-sheet.tsx",
+  "src/components/home-assistant/opening-pin-dialog.tsx",
   "src/components/shell-extras.tsx",
   // The navigation comes with the pages that show it (components/with-navigation.tsx),
   // and with it every page's icon and the settings search.

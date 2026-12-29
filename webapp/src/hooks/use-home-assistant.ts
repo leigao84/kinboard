@@ -17,6 +17,7 @@ import { requestErrorFrom } from "@/lib/user-error";
 import { useEntitiesQuery } from "./use-ha-states";
 import { toKWh, type PeriodTotals } from "@/plugins/energy/model";
 import { serviceErrorFrom } from "@/lib/ha/service-error";
+import { PinLimitedError, pinWaitMinutes } from "@/lib/sign-in-failures";
 import { useFamilyTimeZone } from "./use-family-time";
 import { familyTodayKey } from "@/lib/family-wall-time";
 import { bucketStarts, dayStartIso, rangeStart, shapeSeries, type SeriesBucket, type SeriesRange } from "@/plugins/energy/series";
@@ -134,6 +135,27 @@ export function useHomeAssistantConnectionCheck(enabled: boolean) {
  */
 export function isHaUnreachable(check: { data?: HAConnectionState; isError: boolean }): boolean {
   return check.isError || check.data === "unreachable";
+}
+
+/**
+ * When the server last had a good answer from Home Assistant, ISO; null when
+ * that is not known (/api/homeassistant/contact). Asks Home Assistant nothing.
+ */
+export function useHaLastReached(enabled = true) {
+  const { family } = useFamilyStore();
+
+  return useQuery({
+    queryKey: ["ha-last-reached", family?.id],
+    queryFn: async (): Promise<string | null> => {
+      const response = await fetch(`/api/homeassistant/contact?family_id=${family!.id}`);
+      if (!response.ok) throw new Error("Failed to fetch the last contact");
+      return ((await response.json()) as { last_reached: string | null }).last_reached;
+    },
+    enabled: enabled && !!family?.id,
+    retry: false,
+    staleTime: 10_000,
+    refetchInterval: 60_000,
+  });
 }
 
 // Hook to test Home Assistant connection before saving
@@ -459,7 +481,8 @@ export function useCallService() {
   const { family } = useFamilyStore();
 
   return useMutation({
-    mutationFn: async (serviceCall: HAServiceCall | HAServiceCallMany) => {
+    // `pin`: for a call that opens something, when the family wants it (lib/ha/opening-guard.ts).
+    mutationFn: async (serviceCall: (HAServiceCall | HAServiceCallMany) & { pin?: string }) => {
       if (!family?.id) throw new Error("No family");
 
       const response = await fetch("/api/homeassistant/services", {
@@ -472,6 +495,8 @@ export function useCallService() {
       });
 
       if (!response.ok) {
+        // Too many wrong PINs, with how long to wait; nothing else here answers 429.
+        if (response.status === 429 && response.headers.has("retry-after")) throw new PinLimitedError(pinWaitMinutes(response));
         throw serviceErrorFrom(await response.json().catch(() => null));
       }
 

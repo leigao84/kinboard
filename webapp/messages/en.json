@@ -36,7 +36,10 @@
     "confirmDeleteGiftBody": "It will be removed from this birthday. This cannot be undone.",
     "httpsGuide": "How to get HTTPS",
     "copyFailed": "Couldn't copy. Select the text and copy it by hand.",
-    "close": "Close"
+    "close": "Close",
+    "momentToday": "today at {time}",
+    "momentYesterday": "yesterday at {time}",
+    "momentOn": "on {date} at {time}"
   },
   "components": {
     "back": "Back",
@@ -2462,7 +2465,7 @@
       "info3": "Supports: sensors, switches, lights, climate, covers and more",
       "info4": "Energy dashboard with solar and battery display",
       "info5": "Rooms: group lights, switches and sensors",
-      "info6": "Real-time updates every 15 seconds",
+      "info6": "Changes in the house appear on every screen at once",
       "connectedLabel": "Connected",
       "resyncButton": "Re-sync",
       "savedToast": "Re-synced with Home Assistant",
@@ -2478,7 +2481,14 @@
       "safetyAlertsHint": "When a smoke, leak, gas or carbon monoxide sensor in Home Assistant goes off, every screen wakes up and shows it at the top until the sensor clears. It can't be dismissed on the screen.",
       "burglarAlertsHeading": "Burglar alarm",
       "burglarAlertsHint": "When an alarm panel in Home Assistant is triggered, every screen wakes up and shows it at the top until the alarm stops. It can't be dismissed or disarmed there.",
-      "safetyAlertsSaveFailed": "Couldn't save. Try again."
+      "safetyAlertsSaveFailed": "Couldn't save. Try again.",
+      "lastReachedLabel": "Last reached",
+      "pinToOpenHeading": "Opening needs the PIN",
+      "pinToOpenLabel": "Ask for the PIN",
+      "pinToOpenHint": "Unlocking a lock, disarming an alarm and opening a garage door or gate on a screen ask for the settings PIN every time. So do scenes and scripts that do it. Locking, arming and closing never ask.",
+      "pinToOpenLimits": "A cover whose kind Home Assistant doesn't state is treated like a gate; set it to a blind there with \"Show as\". Switches and buttons don't ask, even if they move a door. Nor does a script that opens in another way, for example with a shell or REST command, over MQTT or with an event.",
+      "pinToOpenNoPin": "This needs a settings PIN first.",
+      "pinToOpenSetPin": "Set a PIN"
     },
     "homeassistantRooms": {
       "backAria": "Back",
@@ -3969,7 +3979,7 @@
       "createInvalid": "Give the token a name of up to 100 characters and at least one permission.",
       "retry": "Try again",
       "created": "Created {date}",
-      "lastUsed": "last used {date}",
+      "lastUsed": "last used {when}",
       "neverUsed": "never used",
       "revoke": "Revoke",
       "revokeAria": "Revoke the token {name}",
@@ -4002,7 +4012,10 @@
       "trustFailed": "Couldn’t change that. Please try again.",
       "trustPinInvalid": "That PIN isn’t right.",
       "trustRateLimited": "Too many wrong tries. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
-      "trustPinRequired": "Set a settings PIN first. Without one, no assistant can be trusted."
+      "trustPinRequired": "Set a settings PIN first. Without one, no assistant can be trusted.",
+      "usedLastHour": "used within the last hour",
+      "quietTitle": "Silent for {days, plural, one {a day} other {# days}}",
+      "quietBody": "It was in regular use before that. Check that the program is still running and can reach Tiedenwerk. If you no longer need the token, revoke it."
     },
     "itemIntegrationTokensLabel": "Integration tokens",
     "itemIntegrationTokensDescription": "Let Home Assistant and other programs talk to Tiedenwerk",
@@ -4745,7 +4758,8 @@
       "creatures_rewards": "rewards, points, task points, redeem, prizes, treats",
       "theme_festivals": "festivals, Christmas, Advent, St Nicholas, Nikolaus, St Martin, lanterns, sleigh, Santa, decorations, holidays, seasonal, New Year's Eve, fireworks, confetti",
       "navigation_notification-bell": "bell, notifications, unread, dot, count, badge, hide, navigation bar",
-      "notifications_overview": "overview, list, look up, unread, mark all read, bell, this device"
+      "notifications_overview": "overview, list, look up, unread, mark all read, bell, this device",
+      "homeassistant_pin-to-open": "PIN, lock, door, unlock, garage, gate, alarm, disarm, child lock"
     }
   },
   "calendar": {
@@ -5867,7 +5881,10 @@
         "many": "{count, plural, one {# alarm stopped} other {# alarms stopped}}",
         "dismiss": "Dismiss"
       }
-    }
+    },
+    "lastReached": "Last reached {when}.",
+    "liveNote": "Changes appear at once",
+    "pinToOpen": "{name} needs the settings PIN."
   },
   "catalogue": {
     "title": "Things in your house",

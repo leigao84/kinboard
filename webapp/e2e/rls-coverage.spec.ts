@@ -93,6 +93,8 @@ test("every family-scoped table is under row-level security", () => {
   //   reaches it. recipe-image-keep.spec.ts pins those statements.
   // - birthday_contact_tombstones: the same, in migrations/103_birthday_contact_source.sql;
   //   birthday-contact-source-db.spec.ts checks the browser roles get nothing.
+  // - home_assistant_contact: the same, in migrations/161_home_assistant_contact.sql;
+  //   ha-contact-db.spec.ts checks the browser roles get nothing.
   // - ledger_sync_mirror, shopping_sync_items, integration_sync_runs: the
   //   full-state syncs' pairings and audit, in
   //   migrations/107_integration_sync.sql. RLS on with a family policy,
@@ -102,6 +104,7 @@ test("every family-scoped table is under row-level security", () => {
   const coveredElsewhere = new Set([
     "kept_images",
     "birthday_contact_tombstones",
+    "home_assistant_contact",
     "ledger_sync_mirror", "shopping_sync_items", "integration_sync_runs",
     "context_rules", "attention_items",
     "integration_tokens", "integration_clients",

@@ -1,8 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useNow } from "next-intl";
 import { useBrowserValue } from "@/hooks/use-browser-value";
-import { KeyRound, Copy, Check, Ban, Bot, ShieldCheck } from "lucide-react";
+import { useMomentText } from "@/hooks/use-moment-text";
+import { KeyRound, Copy, Check, Ban, Bot, ShieldCheck, Unplug } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -26,6 +28,7 @@ import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { copyText } from "@/lib/clipboard";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { errorMessageKey, requestErrorFrom } from "@/lib/user-error";
+import { TOKEN_RECENT_MS, tokenQuietDays } from "@/lib/token-silence";
 import { PinLimitedError, pinWaitMinutes } from "@/lib/sign-in-failures";
 
 interface TokenRow {
@@ -34,6 +37,7 @@ interface TokenRow {
   scopes: string[] | null;
   created_at: string;
   last_used_at: string | null;
+  steady_since?: string | null;
   expires_at: string | null;
   revoked_at: string | null;
   oauth_client_id: string | null;
@@ -61,6 +65,8 @@ export default function IntegrationsPage() {
   const t = useTranslations("settings.integrations");
   const tConsent = useTranslations("oauthConsent");
   const intlLocale = useIntlLocale();
+  const moment = useMomentText();
+  const now = useNow({ updateInterval: 60_000 }).getTime();
   const qc = useQueryClient();
 
   const [name, setName] = useState("");
@@ -237,6 +243,12 @@ export default function IntegrationsPage() {
   const fmt = (iso: string | null) =>
     iso ? new Date(iso).toLocaleDateString(intlLocale, { dateStyle: "medium" }) : "—";
 
+  /** last_used_at is written once an hour at most, so within that hour the exact time would mislead. */
+  const lastUsed = (at: string | null) => {
+    if (!at) return t("neverUsed");
+    return now - Date.parse(at) < TOKEN_RECENT_MS ? t("usedLastHour") : t("lastUsed", { when: moment(at) });
+  };
+
   return (
     // The shared settings shell. This page used its own wrapper, which had no
     // consistent heading clearance or safe-area padding on a tablet. The
@@ -365,10 +377,11 @@ export default function IntegrationsPage() {
       <div className="space-y-3">
         {(data?.tokens ?? []).map((token) => {
           const revoked = token.revoked_at !== null;
+          const quietDays = tokenQuietDays(token, now);
           return (
             <Card key={token.id} className={`p-4 ${revoked ? "opacity-60" : ""}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-[1_1_16rem]">
                   <p className="font-medium [overflow-wrap:anywhere]">
                     {token.name}
                     {revoked && (
@@ -391,10 +404,17 @@ export default function IntegrationsPage() {
                   <p className="mt-2 text-xs text-muted-foreground">
                     {t("created", { date: fmt(token.created_at) })}
                     {" · "}
-                    {token.last_used_at
-                      ? t("lastUsed", { date: fmt(token.last_used_at) })
-                      : t("neverUsed")}
+                    {lastUsed(token.last_used_at)}
                   </p>
+                  {quietDays > 0 && (
+                    <div data-token-quiet={token.id} className="mt-3 flex items-start gap-3 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5">
+                      <Unplug className="mt-0.5 size-4 shrink-0 text-warning-strong" strokeWidth={1.75} aria-hidden="true" />
+                      <p className="min-w-0 text-sm">
+                        <span className="block font-medium">{t("quietTitle", { days: quietDays })}</span>
+                        <span className="block text-muted-foreground">{t("quietBody")}</span>
+                      </p>
+                    </div>
+                  )}
                   {token.oauth_client_id && !revoked && (
                     <div className="mt-3 flex flex-wrap items-center gap-2" data-assistant-trust={token.id}>
                       <Switch

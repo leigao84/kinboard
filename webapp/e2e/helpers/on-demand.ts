@@ -10,3 +10,11 @@ export function detailSheetAtOnce(): void {
   const { EntityDetailSheet } = require("../../src/components/home-assistant/entity-detail-sheet");
   onDemand.EntityDetailSheet = EntityDetailSheet;
 }
+
+/** The same for Home Assistant's parts: the number pad before something opens, and when it was last reached. */
+export function homeAssistantPartsAtOnce(): void {
+  const onDemand = require("../../src/components/home-assistant/on-demand") as { OpeningPinDialog: unknown; HaLastReachedLater: unknown };
+  const { OpeningPinDialog } = require("../../src/components/home-assistant/opening-pin-dialog");
+  const { HaLastReached } = require("../../src/components/home-assistant/ha-last-reached");
+  Object.assign(onDemand, { OpeningPinDialog, HaLastReachedLater: HaLastReached });
+}

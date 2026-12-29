@@ -36,7 +36,10 @@ import { useCallService } from "@/hooks/use-home-assistant";
 import { dangerousAction, type DangerousAction } from "@/lib/ha-dangerous-actions";
 import { expectedStateOf } from "@/lib/ha/domains";
 import { serviceNeedsCode } from "@/lib/ha/code-needed";
-import { controlFailedCopy } from "@/lib/ha/service-error";
+import { HaServiceError, controlFailedCopy } from "@/lib/ha/service-error";
+import { OpeningPinDialog } from "@/components/home-assistant/on-demand";
+import { usePinToOpen } from "@/hooks/use-pin-to-open";
+import type { PinCheck } from "@/lib/sign-in-failures";
 import type { HAEntity, HAServiceCall, HAServiceCallMany } from "@/types/home-assistant";
 
 /**
@@ -65,6 +68,9 @@ export type RunAction = (
   attributes?: Record<string, unknown>,
 ) => Promise<boolean>;
 
+/** The same call with the settings PIN beside it, which the server takes off again. */
+const withPin = <T extends object>(call: T, pin: string): T & { pin: string } => ({ ...call, pin });
+
 /** The failure toast's sonner id; a second refusal replaces the first instead of stacking under it. */
 export const CONTROL_FAILED_TOAST_ID = "ha-control-failed";
 
@@ -85,11 +91,22 @@ export const CONTROL_FAILED_TOAST_ID = "ha-control-failed";
  * bin's permanent delete and the family delete, so the confirm button is the
  * destructive-coloured one on the far side of the footer and Radix puts focus
  * on Cancel — a stray thumb lands on the harmless half.
+ *
+ * With "Opening needs the PIN" switched on (Settings → Home Assistant), what
+ * opens the house asks for the settings PIN instead of the question. The
+ * server decides (lib/ha/opening-guard.ts); a scene that turns out to open
+ * something is refused there first and asks then. `asksFirst` says whether a
+ * call will wait for either.
  */
 export function useDangerousActionRunner(defaults?: {
   entity?: HAEntity;
   displayName?: string;
-}): { run: RunAction; isPending: boolean; dialog: ReactNode } {
+}): {
+  run: RunAction;
+  isPending: boolean;
+  dialog: ReactNode;
+  asksFirst: (call: HAServiceCall | HAServiceCallMany, attributes?: Record<string, unknown>) => boolean;
+} {
   const t = useTranslations("homeAutomation");
   const { mutateAsync: callService, isPending } = useCallService();
 
@@ -113,6 +130,47 @@ export function useDangerousActionRunner(defaults?: {
   } | null>(null);
   const [pending, setPending] = useState<{ action: DangerousAction; name: string } | null>(null);
 
+  const pinToOpen = usePinToOpen();
+  const pinAsked = useRef<((fired: boolean) => void) | null>(null);
+  const [opening, setOpening] = useState<{
+    call: HAServiceCall | HAServiceCallMany;
+    name: string;
+    attributes?: Record<string, unknown>;
+    n: number;
+  } | null>(null);
+
+  const sayFailed = useCallback(
+    (error: unknown, call: HAServiceCall | HAServiceCallMany, name: string, attributes: Record<string, unknown> | undefined) => {
+      // One id for every refusal: a room's All off sends the lights and the
+      // switches as two calls, and two refusals are one toast, not a stack.
+      // A refusal the server explained says why: a car whose control is off
+      // (and which), or a command no screen may send. So does a lock or an
+      // alarm panel that asks for a code, which is never sent from here.
+      const copy = controlFailedCopy(error, serviceNeedsCode(call.domain, call.service, attributes) ? name : undefined);
+      toast.error(t(copy.key, copy.values), { id: CONTROL_FAILED_TOAST_ID });
+    },
+    [t],
+  );
+
+  /** Puts the number pad up; the call goes out with the PIN, or not at all. */
+  const askPin = useCallback(
+    (call: HAServiceCall | HAServiceCallMany, name: string, attributes: Record<string, unknown> | undefined) => {
+      pinAsked.current?.(false);
+      return new Promise<boolean>((settle) => {
+        pinAsked.current = settle;
+        setOpening((before) => ({ call, name, attributes, n: (before?.n ?? 0) + 1 }));
+      });
+    },
+    [],
+  );
+  const settlePin = useCallback((fired: boolean) => {
+    const settle = pinAsked.current;
+    pinAsked.current = null;
+    setOpening(null);
+    settle?.(fired);
+  }, []);
+  useEffect(() => () => pinAsked.current?.(false), []);
+
   /** Run it for real, say so when Home Assistant refuses, report which it was. */
   const fire = useCallback(
     async (
@@ -125,17 +183,12 @@ export function useDangerousActionRunner(defaults?: {
         await (via ? via() : callService(call));
         return true;
       } catch (error) {
-        // One id for every refusal: a room's All off sends the lights and the
-        // switches as two calls, and two refusals are one toast, not a stack.
-        // A refusal the server explained says why: a car whose control is off
-        // (and which), or a command no screen may send. So does a lock or an
-        // alarm panel that asks for a code, which is never sent from here.
-        const copy = controlFailedCopy(error, serviceNeedsCode(call.domain, call.service, attributes) ? name : undefined);
-        toast.error(t(copy.key, copy.values), { id: CONTROL_FAILED_TOAST_ID });
+        if (error instanceof HaServiceError && error.code === "pin_required") return askPin(call, name, attributes);
+        sayFailed(error, call, name, attributes);
         return false;
       }
     },
-    [callService, t],
+    [askPin, callService, sayFailed],
   );
 
   const fallbackName = defaults?.displayName || defaults?.entity?.name || "";
@@ -151,13 +204,20 @@ export function useDangerousActionRunner(defaults?: {
       const attributes = callAttributes ?? mountAttributes;
       const name =
         displayName || fallbackName || (typeof call.entity_id === "string" ? call.entity_id : "");
+      if (pinToOpen(call, attributes)) return askPin(call, name, attributes);
       if (!action) return fire(call, via, name, attributes);
       return new Promise<boolean>((settle) => {
         asked.current = { action, call, via, name, attributes, settle };
         setPending({ action, name });
       });
     },
-    [fire, fallbackName, mountAttributes],
+    [askPin, fire, fallbackName, mountAttributes, pinToOpen],
+  );
+
+  const asksFirst = useCallback(
+    (call: HAServiceCall | HAServiceCallMany, callAttributes?: Record<string, unknown>) =>
+      pinToOpen(call, callAttributes) || dangerousAction(call, callAttributes) !== undefined,
+    [pinToOpen],
   );
 
   /** Take the pending question, so only one of the two handlers can answer it. */
@@ -172,7 +232,31 @@ export function useDangerousActionRunner(defaults?: {
   // answer that can no longer come. Nothing was sent, so the answer is `false`.
   useEffect(() => () => asked.current?.settle(false), []);
 
-  const dialog = pending ? (
+  /** The same call, whatever a convenience hook would have made of it, with the PIN beside it. */
+  const sendWithPin = async (pin: string): Promise<PinCheck> => {
+    if (!opening) return "unavailable";
+    try {
+      await callService(withPin(opening.call, pin));
+      return "valid";
+    } catch (error) {
+      if (error instanceof HaServiceError && (error.code === "pin_wrong" || error.code === "pin_required")) return "wrong";
+      throw error;
+    }
+  };
+
+  const dialog = opening ? (
+    <OpeningPinDialog
+      key={opening.n}
+      name={opening.name}
+      send={sendWithPin}
+      onDone={() => settlePin(true)}
+      onCancel={() => settlePin(false)}
+      onFailed={(error) => {
+        sayFailed(error, opening.call, opening.name, opening.attributes);
+        settlePin(false);
+      }}
+    />
+  ) : pending ? (
     <ConfirmDestructive
       open
       onOpenChange={(open) => {
@@ -189,7 +273,7 @@ export function useDangerousActionRunner(defaults?: {
     />
   ) : null;
 
-  return { run, isPending, dialog };
+  return { run, isPending, dialog, asksFirst };
 }
 
 /**

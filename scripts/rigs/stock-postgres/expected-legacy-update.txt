@@ -111,6 +111,10 @@
 > ^   FROM people p$
 > ^  WHERE \(\(p\.id = schedule_changes\.person_id\) AND \(p\.family_id = schedule_changes\.family_id\) AND \(p\.deleted_at IS NULL\)\)\)\)\)(\||$)
 
+# 161_home_assistant_contact.sql: when a family's Home Assistant last answered,
+# read and written by the server only (ha-contact-db.spec.ts).
+> ^rls\|public\.home_assistant_contact\|t\|f$
+> ^relacl\|r\|public\.home_assistant_contact\|service_role\|(SELECT|INSERT|UPDATE|DELETE)\|f$
 # 158_calendar_history.sql: the nightly clean-up of what a subscribed calendar
 # keeps for two years, callable by the server only (calendar-history-db.spec.ts).
 > ^procacl\|public\.purge_calendar_history\(\)\|service_role\|EXECUTE\|f\|t$

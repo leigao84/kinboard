@@ -352,7 +352,7 @@ test.describe("the room screen's footer says the real interval", () => {
     const { HA_STATES_POLL_MS } = require("../src/lib/ha-connection") as typeof import("../src/lib/ha-connection");
     expect(POLL_MS).toBe(HA_STATES_POLL_MS);
     expect(read("lib", "home-assistant-optimism.ts")).toContain("export const POLL_MS = HA_STATES_POLL_MS;");
-    expect(read("app", "home-automation", "page.tsx")).toContain('{t("autoRefreshNote", { seconds: POLL_MS / 1000 })}');
+    expect(read("app", "home-automation", "page.tsx")).toContain('{live ? t("liveNote") : t("autoRefreshNote", { seconds: POLL_MS / 1000 })}');
     for (const locale of ["en", "de", "fr", "zh"]) {
       const note = JSON.parse(readFileSync(join(__dirname, "..", "messages", `${locale}.json`), "utf8")).homeAutomation
         .autoRefreshNote as string;

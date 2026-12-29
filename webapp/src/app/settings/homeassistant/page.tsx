@@ -30,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { HomeAssistantUrlHint } from "@/components/settings/home-assistant-url-hint";
+import { PinToOpenCard } from "@/components/settings/pin-to-open-card";
 import { SecretField } from "@/components/settings/secret-field";
 import {
   Dialog,
@@ -42,6 +43,7 @@ import {
   useHomeAssistantConfig,
   useHomeAssistantConnectionCheck,
   isHaUnreachable,
+  useHaLastReached,
   useTestHomeAssistantConnection,
   useSaveHomeAssistantSettings,
   useDisconnectHomeAssistant,
@@ -52,6 +54,7 @@ import { IntegrationStatusBanner } from "@/components/integration-status-banner"
 import Link from "next/link";
 import { errorMessageKey } from "@/lib/user-error";
 import { relockSettings } from "@/lib/pin-session";
+import { useMomentText } from "@/hooks/use-moment-text";
 import { isPinRequiredError } from "@/components/settings/settings-pin-retry";
 
 export default function HomeAssistantSettingsPage() {
@@ -91,6 +94,10 @@ export default function HomeAssistantSettingsPage() {
   // Saved is not the same as answering: a Home Assistant that is off or moved
   // to another address must not show as connected.
   const unreachable = isConnected && isHaUnreachable(connectionCheck);
+
+  const lastReached = useHaLastReached(isConnected).data;
+  const moment = useMomentText();
+  const lastReachedText = lastReached ? `${t("lastReachedLabel")} ${moment(lastReached)}` : null;
 
   /** One switch for the banner on every screen, with what it is for beside it. */
   const alertSwitch = (key: string, saved: unknown, heading: string, hint: string) => (
@@ -217,6 +224,7 @@ export default function HomeAssistantSettingsPage() {
         toast.error(t(result.data === "unauthorized" ? "invalidToken" : "connectionFailed"));
         return;
       }
+      void queryClient.invalidateQueries({ queryKey: ["ha-last-reached", familyId] });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["home-assistant-status", familyId] }, { throwOnError: true }),
         queryClient.refetchQueries({ queryKey: ["home-assistant-config", familyId] }, { throwOnError: true }),
@@ -275,6 +283,7 @@ export default function HomeAssistantSettingsPage() {
             ...(config?.config?.version
               ? [{ label: t("versionLabel"), value: String(config.config.version) }]
               : []),
+            ...(lastReachedText ? [{ label: "", value: lastReachedText }] : []),
           ]}
           onConnect={() => {
             // Reconnecting: the saved URL is filled in once, as the dialog
@@ -289,7 +298,7 @@ export default function HomeAssistantSettingsPage() {
           disconnectDialogTitle={t("disconnectDialogTitle")}
           disconnectDialogDescription={t("disconnectDialogDescription")}
           reauthTitle={t("reauthTitle")}
-          reauthBody={t("reauthBody")}
+          reauthBody={lastReachedText ? `${t("reauthBody")} ${lastReachedText}.` : t("reauthBody")}
           disconnectedTitle={t("statusHeading")}
           disconnectedBody={t("statusNotConnectedSubtitle")}
         />
@@ -500,6 +509,8 @@ export default function HomeAssistantSettingsPage() {
             </div>
           </Card>
         )}
+
+        {isConnected && <PinToOpenCard />}
 
         {/* The live safety banner on every screen: the detectors, and the burglar alarm, each with its own switch */}
         {isConnected && (

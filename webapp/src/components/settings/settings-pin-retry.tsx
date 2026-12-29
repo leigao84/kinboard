@@ -165,7 +165,8 @@ export function useSettingsPinPrompt(description?: string): {
   return { withPin, pinSet: status?.set, pinPrompt };
 }
 
-function SettingsPinDialog({
+/** The dialog itself, for a caller that keeps its own prompt state. */
+export function SettingsPinDialog({
   open,
   submit,
   description,

@@ -9,6 +9,8 @@ import {
   isHaTokenRejected,
   statesFailure,
 } from "@/lib/ha-connection";
+import { withChanges, type HaSnapshot } from "@/lib/ha/live-states";
+import { useRealtimeStatusStore } from "@/stores/realtime-status-store";
 import { useHomeAssistantStatus } from "./use-home-assistant";
 
 /**
@@ -28,14 +30,19 @@ import { useHomeAssistantStatus } from "./use-home-assistant";
  * the fastest interval among the observers on screen: the media player's
  * device on screen asks every 3 s while it is shown, everything else reads
  * along at HA_STATES_POLL_MS (lib/ha-connection.ts).
+ *
+ * That is while the server has to ask Home Assistant itself. While it listens
+ * to it instead (lib/ha/live), the changes arrive over the family's stream
+ * (hooks/use-realtime.ts) and the poll is a slow check behind them.
  */
 export { HA_STATES_POLL_MS };
 
-/** The family's answer, as it sits in the cache. */
-interface HaSnapshot {
-  byId: Map<string, HAEntity>;
-  fetchedAt: string;
-}
+/**
+ * The rate while the server hears Home Assistant itself and passes every
+ * change on (lib/ha/live-states.ts): a slow check behind that, answered from
+ * the server's memory. A faster reader keeps this one too.
+ */
+export const HA_STATES_LIVE_POLL_MS = 60_000;
 
 export interface HaStates extends HaSnapshot {
   /** Home Assistant refused the saved token; reconnecting is the fix. */
@@ -76,11 +83,14 @@ async function requestHaStates(familyId: string): Promise<HaSnapshot> {
     if (failure === "token_rejected") throw new HaTokenRejectedError();
     throw new Error("Failed to fetch entity states");
   }
-  const body = (await response.json()) as { entities?: HAEntity[]; fetchedAt?: string };
-  return {
+  const body = (await response.json()) as { entities?: HAEntity[]; fetchedAt?: string; live?: HaSnapshot["live"] };
+  const snapshot: HaSnapshot = {
     byId: new Map((body.entities ?? []).map((e) => [e.entity_id, e])),
     fetchedAt: body.fetchedAt ?? "",
+    ...(body.live ? { live: body.live } : {}),
   };
+  // What changed while the answer was on its way.
+  return withChanges(snapshot) ?? snapshot;
 }
 
 /**
@@ -97,6 +107,7 @@ function useHaStatesQuery<T>(
   const familyId = family?.id;
   const { data: settings } = useHomeAssistantStatus();
   const connected = isHaConnected(settings);
+  const live = useRealtimeStatusStore((s) => s.haLive && s.status === "connected");
 
   return useQuery({
     queryKey: ["ha-states", familyId],
@@ -104,16 +115,17 @@ function useHaStatesQuery<T>(
     select,
     enabled: !!familyId && connected && enabled,
     retry: false,
-    staleTime: HA_STATES_POLL_MS,
+    staleTime: live ? HA_STATES_LIVE_POLL_MS : HA_STATES_POLL_MS,
     // A refused token stops the polling: asking again with the same token
     // gets the same answer, and Home Assistant counts every refusal towards
     // banning the address that keeps sending it. A retry, reconnecting
     // (which invalidates this query) or the window regaining focus starts it
     // again.
     //
-    // `intervalMs` is this observer's own rate; the shared query is asked at
+    // While changes come by themselves every reader is content with the slow
+    // check. Otherwise `intervalMs` is this observer's own rate; the shared query is asked at
     // the fastest rate among its mounted observers, still once per tick.
-    refetchInterval: (query) => (isHaTokenRejected(query.state.error) ? false : intervalMs),
+    refetchInterval: (query) => (isHaTokenRejected(query.state.error) ? false : live ? Math.max(intervalMs, HA_STATES_LIVE_POLL_MS) : intervalMs),
     refetchIntervalInBackground: false,
   });
 }

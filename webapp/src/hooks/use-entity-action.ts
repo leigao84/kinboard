@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useDangerousActionRunner } from "@/components/home-assistant/dangerous-action-gate";
-import { dangerousAction } from "@/lib/ha-dangerous-actions";
 import { confirmedStateOf } from "@/lib/ha/domains";
 import { OPTIMISTIC_SETTLE_MS } from "@/lib/home-assistant-optimism";
 import type { HAEntity, HAServiceCall, HAServiceCallMany } from "@/types/home-assistant";
@@ -148,7 +147,7 @@ export function useEntityAction(states: ReadonlyMap<string, HAEntity>): EntityAc
    * `run` below goes through it, which is why no tile calls a hook directly
    * any more.
    */
-  const { run: runGuarded, dialog } = useDangerousActionRunner();
+  const { run: runGuarded, dialog, asksFirst: asks } = useDangerousActionRunner();
 
   /**
    * Drive one control.
@@ -193,7 +192,7 @@ export function useEntityAction(states: ReadonlyMap<string, HAEntity>): EntityAc
       // water valve does not), here and in the gate alike; an entity the poll
       // does not carry has none, and then the row asks.
       const attributes = polled?.attributes;
-      const asksFirst = dangerousAction(call, attributes) !== undefined;
+      const asksFirst = asks(call, attributes);
       const end = confirmedStateOf(call);
       const guess = () => {
         const alreadyThere = end !== null && end === seen.state;
@@ -212,7 +211,7 @@ export function useEntityAction(states: ReadonlyMap<string, HAEntity>): EntityAc
       // Whether it went out: the run button's tick waits for this.
       return fired;
     },
-    [expectState, forget, runGuarded, states]
+    [asks, expectState, forget, runGuarded, states]
   );
 
   /**
@@ -233,7 +232,7 @@ export function useEntityAction(states: ReadonlyMap<string, HAEntity>): EntityAc
       call: HAServiceCallMany,
       displayName: string
     ): Promise<boolean> => {
-      const asksFirst = dangerousAction(call) !== undefined;
+      const asksFirst = asks(call);
       // Read before the call, as in `run`: what each guess is measured against.
       const seen = entityIds.map((id) => {
         const polled = states.get(id);
@@ -247,7 +246,7 @@ export function useEntityAction(states: ReadonlyMap<string, HAEntity>): EntityAc
       else if (asksFirst) guess();
       return fired;
     },
-    [expectState, forget, runGuarded, states]
+    [asks, expectState, forget, runGuarded, states]
   );
 
   /**

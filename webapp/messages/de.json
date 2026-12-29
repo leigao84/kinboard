@@ -36,7 +36,10 @@
     "confirmDeleteGiftBody": "Sie wird von diesem Geburtstag entfernt. Das lässt sich nicht rückgängig machen.",
     "httpsGuide": "So bekommst du HTTPS",
     "copyFailed": "Kopieren nicht möglich. Markiere den Text und kopiere ihn von Hand.",
-    "close": "Schließen"
+    "close": "Schließen",
+    "momentToday": "heute um {time}",
+    "momentYesterday": "gestern um {time}",
+    "momentOn": "am {date} um {time}"
   },
   "components": {
     "back": "Zurück",
@@ -2462,7 +2465,7 @@
       "info3": "Unterstützt: Sensoren, Schalter, Lichter, Klimaanlagen, Rollläden und mehr",
       "info4": "Energie-Dashboard mit Solar- und Batterieanzeige",
       "info5": "Räume: Gruppiere Lichter, Schalter und Sensoren",
-      "info6": "Echtzeit-Updates alle 15 Sekunden",
+      "info6": "Änderungen im Haus erscheinen sofort auf jedem Bildschirm",
       "connectedLabel": "Verbunden",
       "resyncButton": "Neu synchronisieren",
       "savedToast": "Mit Home Assistant neu synchronisiert",
@@ -2478,7 +2481,14 @@
       "safetyAlertsHint": "Schlägt in Home Assistant ein Rauch-, Wasser-, Gas- oder Kohlenmonoxid-Melder an, wacht jeder Bildschirm auf und zeigt es oben an, bis der Melder wieder ruhig ist. Am Bildschirm lässt es sich nicht wegklicken.",
       "burglarAlertsHeading": "Einbruchalarm",
       "burglarAlertsHint": "Löst eine Alarmanlage in Home Assistant aus, wacht jeder Bildschirm auf und zeigt es oben an, bis der Alarm vorbei ist. Wegklicken lässt es sich dort nicht, und die Anlage lässt sich dort nicht deaktivieren.",
-      "safetyAlertsSaveFailed": "Speichern fehlgeschlagen. Versuch es noch einmal."
+      "safetyAlertsSaveFailed": "Speichern fehlgeschlagen. Versuch es noch einmal.",
+      "lastReachedLabel": "Zuletzt erreicht",
+      "pinToOpenHeading": "Öffnen nur mit PIN",
+      "pinToOpenLabel": "PIN verlangen",
+      "pinToOpenHint": "Wer am Bildschirm ein Schloss aufschließt, eine Alarmanlage ausschaltet oder Garage oder Tor öffnet, gibt jedes Mal die Einstellungs-PIN ein. Das gilt auch für Szenen und Skripte, die das tun. Abschließen, Scharfschalten und Schließen geht immer ohne PIN.",
+      "pinToOpenLimits": "Einen Antrieb, von dem Home Assistant nicht sagt, was er bewegt, behandelt Tiedenwerk wie ein Tor. Mit „Anzeigen als“ machst du ihn dort zum Rollladen. Schalter und Taster fragen nicht, auch wenn sie eine Tür bewegen. Auch ein Skript fragt nicht, wenn es auf einem anderen Weg öffnet, zum Beispiel mit einem Shell- oder REST-Befehl, über MQTT oder mit einem Ereignis.",
+      "pinToOpenNoPin": "Dafür brauchst du zuerst eine Einstellungs-PIN.",
+      "pinToOpenSetPin": "PIN festlegen"
     },
     "homeassistantRooms": {
       "backAria": "Zurück",
@@ -3969,7 +3979,7 @@
       "createInvalid": "Gib dem Token einen Namen mit höchstens 100 Zeichen und mindestens eine Berechtigung.",
       "retry": "Erneut versuchen",
       "created": "Erstellt am {date}",
-      "lastUsed": "zuletzt genutzt am {date}",
+      "lastUsed": "zuletzt genutzt {when}",
       "neverUsed": "nie genutzt",
       "revoke": "Widerrufen",
       "revokeAria": "Token {name} widerrufen",
@@ -4002,7 +4012,10 @@
       "trustFailed": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
       "trustPinInvalid": "Diese PIN stimmt nicht.",
       "trustRateLimited": "Zu viele falsche Versuche. Versuche es in {minutes, plural, one {# Minute} other {# Minuten}} noch einmal.",
-      "trustPinRequired": "Lege zuerst eine Einstellungs-PIN fest. Ohne sie kann keinem Assistenten vertraut werden."
+      "trustPinRequired": "Lege zuerst eine Einstellungs-PIN fest. Ohne sie kann keinem Assistenten vertraut werden.",
+      "usedLastHour": "in der letzten Stunde genutzt",
+      "quietTitle": "Seit {days, plural, one {einem Tag} other {# Tagen}} still",
+      "quietBody": "Vorher war dieses Token regelmäßig im Einsatz. Sieh nach, ob das Programm noch läuft und Tiedenwerk erreicht. Brauchst du es nicht mehr, widerrufe es."
     },
     "itemIntegrationTokensLabel": "Integrations-Tokens",
     "itemIntegrationTokensDescription": "Home Assistant und andere Programme mit Tiedenwerk sprechen lassen",
@@ -4745,7 +4758,8 @@
       "creatures_rewards": "Belohnungen, Punkte, Aufgabenpunkte, einlösen, Preise, Prämien",
       "theme_festivals": "Feste, Weihnachten, Advent, Nikolaus, Sankt Martin, Martinstag, Laternen, Schlitten, Weihnachtsmann, Schmuck, Dekoration, festlich, Silvester, Feuerwerk, Konfetti",
       "navigation_notification-bell": "Glocke, Benachrichtigungen, ungelesen, Punkt, Zahl, Badge, ausblenden, Navigationsleiste",
-      "notifications_overview": "Übersicht, Liste, nachlesen, ungelesen, alle gelesen, Glocke, dieses Gerät"
+      "notifications_overview": "Übersicht, Liste, nachlesen, ungelesen, alle gelesen, Glocke, dieses Gerät",
+      "homeassistant_pin-to-open": "PIN, Schloss, Tür, aufschließen, Garage, Tor, Alarmanlage, Kindersicherung"
     }
   },
   "calendar": {
@@ -5867,7 +5881,10 @@
         "many": "{count, plural, one {# Alarm vorbei} other {# Alarme vorbei}}",
         "dismiss": "Schließen"
       }
-    }
+    },
+    "lastReached": "Zuletzt erreicht {when}.",
+    "liveNote": "Änderungen erscheinen sofort",
+    "pinToOpen": "Für {name} wird die Einstellungs-PIN gebraucht."
   },
   "catalogue": {
     "title": "Dinge im Haus",

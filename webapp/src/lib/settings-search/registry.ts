@@ -364,6 +364,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     { anchor: "dashboard-cards", labelKey: "settings.homeassistant.cardsHeading" },
     { anchor: "tile-run", labelKey: "settings.homeassistant.tileRunHeading" },
     { anchor: "safety-alerts", labelKey: "settings.homeassistant.safetyAlertsHeading" },
+    { anchor: "pin-to-open", labelKey: "settings.homeassistant.pinToOpenHeading" },
     { anchor: "burglar-alerts", labelKey: "settings.homeassistant.burglarAlertsHeading" },
   ]),
   ...sectionsOf(integrations, [

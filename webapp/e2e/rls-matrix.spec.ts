@@ -82,7 +82,7 @@ const INSTANCE_WIDE = new Set(["instance_settings"]);
  * instead of redefining what it expects.
  */
 const SERVER_ONLY = new Set([
-  "birthday_contact_tombstones", "bring_removals", "device_sessions", "family_photos", "instance_settings", "integration_secrets",
+  "birthday_contact_tombstones", "bring_removals", "device_sessions", "family_photos", "home_assistant_contact", "instance_settings", "integration_secrets",
   "integration_sync_runs", "kept_images", "ledger_sync_mirror", "messages", "notification_logs", "oauth_credentials",
   "scheduled_notifications", "shopping_sync_items", "timers",
 ]);

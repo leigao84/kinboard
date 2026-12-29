@@ -12,6 +12,7 @@
 
 import { createAdminClient } from "@/lib/db/server";
 import { shouldRefreshLastUsed } from "@/lib/integration-auth";
+import { steadySinceAfterUse } from "@/lib/token-silence";
 
 export interface StoredToken {
   id: string;
@@ -22,6 +23,8 @@ export interface StoredToken {
   expires_at: string | null;
   revoked_at: string | null;
   last_used_at: string | null;
+  /** In use without a longer break since then (lib/token-silence.ts). */
+  steady_since?: string | null;
   oauth_client_id: string | null;
   resource: string | null;
 }
@@ -56,7 +59,7 @@ export async function findTokenByHash(hash: string): Promise<StoredToken | null>
 
   const { data, error } = await db
     .from("integration_tokens")
-    .select("id, family_id, name, scopes, token_hash, expires_at, revoked_at, last_used_at, oauth_client_id, resource")
+    .select("id, family_id, name, scopes, token_hash, expires_at, revoked_at, last_used_at, steady_since, oauth_client_id, resource")
     .eq("token_hash", hash)
     .maybeSingle();
 
@@ -90,7 +93,7 @@ export async function touchToken(token: StoredToken, now: Date = new Date()): Pr
 
     await db
       .from("integration_tokens")
-      .update({ last_used_at: now.toISOString() })
+      .update({ last_used_at: now.toISOString(), steady_since: steadySinceAfterUse(token, now) })
       .eq("id", token.id);
   } catch {
     // Intentionally swallowed — see above.

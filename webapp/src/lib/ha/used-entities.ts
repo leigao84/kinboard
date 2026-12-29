@@ -200,13 +200,18 @@ export function collectUsedEntityIds(familyId: string, rows: UsedEntityRows, set
   return ids;
 }
 
+/** Whether the family's screens show this entity: one they use, or an alarm of a banner that is on. */
+export function isShown(base: UsedEntityBase, state: SnapshotState): boolean {
+  return base.ids.has(state.entity_id) || (base.safety && isSafetySensor(state)) || (base.burglar && isBurglarAlarm(state));
+}
+
 /** The base set, and the snapshot's safety sensors and burglar alarms, each when the family has its banner on. */
 export function withSafety(base: UsedEntityBase, states: readonly SnapshotState[] | undefined): Set<string> {
   if (!(base.safety || base.burglar) || !states) return base.ids;
   let ids: Set<string> | null = null;
   for (const state of states) {
     if (base.ids.has(state.entity_id)) continue;
-    if (!(base.safety && isSafetySensor(state)) && !(base.burglar && isBurglarAlarm(state))) continue;
+    if (!isShown(base, state)) continue;
     // A copy, made only when there is something to add: the cached set is shared.
     ids ??= new Set(base.ids);
     add(ids, state.entity_id);

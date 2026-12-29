@@ -2,7 +2,7 @@
 
 import { EllipsisVertical } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { onDemand, usePreload } from "@/components/on-demand";
+import { onDemand, usePreload } from "@/components/on-demand-part";
 import { OnDemandModule } from "@/lib/on-demand";
 import type { StoreMenuProps } from "./store-menu";
 

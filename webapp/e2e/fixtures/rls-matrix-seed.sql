@@ -76,6 +76,7 @@ INSERT INTO kept_images (family_id, local_url, source_url) VALUES (:'fam', '/rls
 INSERT INTO birthday_contact_tombstones (family_id, contact_source) VALUES (:'fam', 'people/rls-matrix');
 INSERT INTO bring_removals (family_id, bring_item_id) VALUES (:'fam', 'rls-matrix');
 INSERT INTO integration_secrets (family_id, key) VALUES (:'fam', 'rls-matrix');
+INSERT INTO home_assistant_contact (family_id, reached_at) VALUES (:'fam', now());
 INSERT INTO oauth_credentials (family_id, provider, encrypted_refresh_token) VALUES (:'fam', 'rls-matrix', 'x');
 INSERT INTO tickers (family_id, symbol, asset_type) VALUES (:'fam', 'RLS', 'stock');
 INSERT INTO timers (family_id, duration_seconds) VALUES (:'fam', 60);

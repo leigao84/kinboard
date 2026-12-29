@@ -8,6 +8,9 @@ interface RealtimeStatusState {
   /** The build the server says it runs (lib/build-id.ts); null until it has. */
   serverBuild: string | null;
   setServerBuild: (id: string) => void;
+  /** The server hears Home Assistant's changes as they happen and passes them on (lib/ha/live-states.ts). */
+  haLive: boolean;
+  setHaLive: (live: boolean) => void;
   /** Counts up when the server says this device's sensor saw somebody come or go (hooks/use-presence.ts). */
   presenceChanges: number;
   presenceChanged: () => void;
@@ -18,6 +21,8 @@ export const useRealtimeStatusStore = create<RealtimeStatusState>((set) => ({
   setStatus: (status) => set({ status }),
   serverBuild: null,
   setServerBuild: (serverBuild) => set({ serverBuild }),
+  haLive: false,
+  setHaLive: (haLive) => set({ haLive }),
   presenceChanges: 0,
   presenceChanged: () => set((s) => ({ presenceChanges: s.presenceChanges + 1 })),
 }));

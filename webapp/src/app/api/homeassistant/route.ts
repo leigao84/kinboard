@@ -5,6 +5,7 @@ import { hitLimit } from "@/lib/rate-limit";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { fetchErrorForLog, homeNetworkFetch } from "@/lib/safe-fetch";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
+import { noteHaContact } from "@/lib/ha/contact";
 
 // GET: Test connection and return HA config
 // Every one of these proxies a request to the household's own Home Assistant,
@@ -66,6 +67,7 @@ export async function GET(request: NextRequest) {
     }
 
     const config: HAConfig = await response.json();
+    noteHaContact(familyId);
 
     return NextResponse.json({
       connected: true,

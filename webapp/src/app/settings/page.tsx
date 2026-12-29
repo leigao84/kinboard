@@ -28,7 +28,7 @@ import { useRealtimeStatusStore } from "@/stores/realtime-status-store";
 import { usePushServerConfigured } from "@/hooks/use-push-notifications";
 import { forgetFamily } from "@/lib/forget-family";
 import { useFamilyStore } from "@/stores/family-store";
-import { useKeyboardShortcuts, useSwipeNavigation, useIsOnline, useDeleteDevice, useHomeAssistantStatus, useHomeAssistantConnectionCheck, isHaUnreachable, useGoogleCalendarStatus, useBringSettings, useImmichStatus, isImmichConnected, useUnsplashStatus, useDlnaStatus, useIcloudStatus, useRegenerateJoinCode, useRenameFamily, useCalendars
+import { useKeyboardShortcuts, useSwipeNavigation, useIsOnline, useDeleteDevice, useHomeAssistantStatus, useHomeAssistantConnectionCheck, isHaUnreachable, useHaLastReached, useGoogleCalendarStatus, useBringSettings, useImmichStatus, isImmichConnected, useUnsplashStatus, useDlnaStatus, useIcloudStatus, useRegenerateJoinCode, useRenameFamily, useCalendars
 } from "@/hooks";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVersionCheck } from "@/hooks/use-version-check";
@@ -63,6 +63,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
+import { useMomentText } from "@/hooks/use-moment-text";
 import { WhatsNewDialog } from "@/components/whats-new-dialog";
 import { SettingsSearch } from "@/components/settings/settings-search";
 import { LegacyImageNotice } from "@/components/settings/legacy-image-notice";
@@ -185,6 +186,8 @@ export default function SettingsPage() {
   const haCheck = useHomeAssistantConnectionCheck(haConnected);
   const haNeedsReauth = haConnected && haCheck.data === "unauthorized";
   const haUnreachable = haConnected && isHaUnreachable(haCheck);
+  const haLastReached = useHaLastReached(haConnected && openCategory === "about").data;
+  const moment = useMomentText();
   const googleQuery = useGoogleCalendarStatus();
   const { data: googleStatus } = googleQuery;
   // Any source counts, not just Google. Reported by a tester on discussion
@@ -404,10 +407,13 @@ export default function SettingsPage() {
   // Diagnostics card row: label + colored dot + status text. Reuses the
   // statusDot()/integrationStatus() pattern above rather than a heavier
   // component — this card renders zero new queries, only existing hooks.
-  const diagRow = (label: string, status: React.ReactNode, dot: React.ReactNode) => (
+  const diagRow = (label: string, status: React.ReactNode, dot: React.ReactNode, detail?: string) => (
     <div className="flex items-center justify-between gap-3 py-2.5 border-b border-border/50 last:border-b-0">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="flex items-center gap-2 text-sm font-medium">
+      <span className="min-w-0 text-sm text-muted-foreground">
+        {label}
+        {detail && <span className="block text-xs">{detail}</span>}
+      </span>
+      <span className="flex shrink-0 items-center gap-2 text-sm font-medium">
         {status}
         {dot}
       </span>
@@ -979,7 +985,7 @@ export default function SettingsPage() {
         const photos = integrationStatus(photosConnected, false, false, photoQueries);
         return (
           <>
-            {diagRow(t("itemHomeAssistantLabel"), ha.node, ha.right)}
+            {diagRow(t("itemHomeAssistantLabel"), ha.node, ha.right, haLastReached ? `${t("homeassistant.lastReachedLabel")} ${moment(haLastReached)}` : undefined)}
             {diagRow(t("itemCalendarLabel"), calendars.node, calendars.right)}
             {diagRow(t("itemBringLabel"), bring.node, bring.right)}
             {diagRow(t("itemPhotosLabel"), photos.node, photos.right)}

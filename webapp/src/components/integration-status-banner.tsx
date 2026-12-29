@@ -174,7 +174,7 @@ export function IntegrationStatusBanner({
           )}
           {unreachable && <p className="mt-0.5 text-sm text-muted-foreground">{unreachable.body}</p>}
           {metaRows.length > 0 && (
-            <p className="mt-0.5 text-sm text-success-strong">
+            <p className={cn("mt-0.5 text-sm", unreachable ? "text-muted-foreground" : "text-success-strong")}>
               {metaRows
                 .map((m) => (m.label ? `${m.label} ${m.value}` : m.value))
                 .join(" · ")}

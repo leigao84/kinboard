@@ -5,6 +5,9 @@ import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { isEntityIdList, isHaIdentifier } from "@/lib/ha-ids";
 import { invalidateSnapshot } from "@/lib/ha/snapshot";
 import { checkVehicleCommand } from "@/lib/vehicles/control-guard";
+import { refuseOpening } from "@/lib/ha/opening-guard";
+import { homeAssistantBase } from "@/lib/integration-energy";
+import { noteHaContact } from "@/lib/ha/contact";
 import { screenMayCall, screenMayPlayMedia } from "@/lib/ha/allowed-services";
 
 // POST: Call a Home Assistant service
@@ -84,7 +87,8 @@ export async function POST(request: NextRequest) {
   let sentFor: string | null = null;
   try {
     const body = await request.json();
-    const { family_id, domain, service, entity_id, service_data } = body as HAServiceCall & { family_id: string };
+    // The PIN is for the check below: it is not part of the call and goes nowhere else.
+    const { family_id, domain, service, entity_id, service_data, pin } = body as HAServiceCall & { family_id: string; pin?: unknown };
 
     if (!family_id) {
       return NextResponse.json(
@@ -164,6 +168,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // "Opening needs the PIN", if the family has switched it on.
+    const base = homeAssistantBase(haSettings.url);
+    const connection = base && { base, token: haSettings.access_token };
+    const locked = await refuseOpening(auth.session, { domain, service, service_data: payload }, pin, connection);
+    if (locked) return locked;
+
     // Call Home Assistant service
     sentFor = family_id;
     const response = await fetch(
@@ -191,6 +201,7 @@ export async function POST(request: NextRequest) {
     // The call changed something: the family's snapshot of the states no
     // longer says so, and the screen that made the call polls next.
     invalidateSnapshot(family_id);
+    noteHaContact(family_id);
 
     // Service calls return the new states of affected entities
     const result = await response.json();

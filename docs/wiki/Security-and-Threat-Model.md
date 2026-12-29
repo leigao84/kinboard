@@ -183,6 +183,8 @@ As of v1.4.0, the PIN is checked and stored **server-side**: the value lives in 
 
 Connecting, changing or removing the accounts behind Settings (Google, CalDAV, Bring!, Home Assistant and the rest) and creating or showing the calendar feed link are refused by the server until the PIN has been entered on that device. Without a PIN set, nothing is asked.
 
+A family can also have the PIN asked for before a screen unlocks a lock, disarms an alarm or opens a garage door or gate: [Opening needs the PIN](Home-Assistant#opening-needs-the-pin). It is off by default, and the PIN is then needed each time, whether or not Settings is unlocked.
+
 Entering the PIN opens Settings on that screen only. It locks again when you leave Settings for another page, after 10 minutes without a tap, a key or the mouse wheel, or when the tab is closed; moving between settings pages does not ask again. When it locks over an open page, the PIN screen covers that page and what you had typed is still there after the PIN. A [wall screen](People-and-Devices#wall-screen-toggle) does not get that far: after the same 10 minutes without a touch it goes back to Home, which leaves Settings and locks it, and a form that was not saved is lost. The server keeps its own record for that device: it runs out 15 minutes after the PIN was entered or Settings was last used, only a record that is still running can be extended, and changing the PIN ends it on every other device. The routes that change protected settings check that record rather than what the browser says. If it runs out while a page is still open, the next such change brings the PIN screen back.
 
 ## The desktop app

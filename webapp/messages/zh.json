@@ -36,7 +36,10 @@
     "confirmDeleteGiftBody": "它将从这个生日中移除。此操作无法撤销。",
     "httpsGuide": "如何启用 HTTPS",
     "copyFailed": "无法复制。请手动选择文本并复制。",
-    "close": "关闭"
+    "close": "关闭",
+    "momentToday": "今天 {time}",
+    "momentYesterday": "昨天 {time}",
+    "momentOn": "{date} {time}"
   },
   "components": {
     "back": "返回",
@@ -2462,7 +2465,7 @@
       "info3": "支持：传感器、开关、灯、空调、窗帘等",
       "info4": "带太阳能和电池显示的能源仪表盘",
       "info5": "房间：将灯、开关和传感器分组",
-      "info6": "每 15 秒实时更新",
+      "info6": "家中的变化会立即显示在每个屏幕上",
       "connectedLabel": "已连接",
       "resyncButton": "重新同步",
       "savedToast": "已与 Home Assistant 重新同步",
@@ -2478,7 +2481,14 @@
       "safetyAlertsHint": "当 Home Assistant 中的烟雾、漏水、燃气或一氧化碳传感器触发时，每块屏幕都会唤醒并在顶部显示，直到传感器恢复正常。无法在屏幕上关闭。",
       "burglarAlertsHeading": "防盗警报",
       "burglarAlertsHint": "当 Home Assistant 中的警报面板被触发时，每块屏幕都会唤醒并在顶部显示，直到警报结束。在那里无法关闭提示，也无法撤防。",
-      "safetyAlertsSaveFailed": "无法保存。请重试。"
+      "safetyAlertsSaveFailed": "无法保存。请重试。",
+      "lastReachedLabel": "上次连接成功",
+      "pinToOpenHeading": "打开需要 PIN",
+      "pinToOpenLabel": "要求输入 PIN",
+      "pinToOpenHint": "在屏幕上开锁、解除警报、打开车库门或大门时，每次都需要输入设置 PIN。包含这些操作的场景和脚本也一样。上锁、布防和关闭从不需要 PIN。",
+      "pinToOpenLimits": "Home Assistant 未说明类型的遮盖设备会按大门处理；可在那里用“显示为”将其设为卷帘。开关和按钮不会询问，即使它们控制的是门。通过其他方式开门的脚本也不会询问，例如使用 Shell 或 REST 命令、MQTT 或事件。",
+      "pinToOpenNoPin": "请先设置“设置 PIN”。",
+      "pinToOpenSetPin": "设置 PIN"
     },
     "homeassistantRooms": {
       "backAria": "返回",
@@ -3969,7 +3979,7 @@
       "createInvalid": "请为令牌填写不超过 100 个字符的名称，并至少选择一项权限。",
       "retry": "重试",
       "created": "创建于 {date}",
-      "lastUsed": "上次使用 {date}",
+      "lastUsed": "上次使用：{when}",
       "neverUsed": "从未使用",
       "revoke": "撤销",
       "revokeAria": "撤销令牌 {name}",
@@ -4002,7 +4012,10 @@
       "trustFailed": "无法更改。请重试。",
       "trustPinInvalid": "这个 PIN 不对。",
       "trustRateLimited": "错误次数过多。请在 {minutes} 分钟后再试。",
-      "trustPinRequired": "先设置一个设置 PIN。没有 PIN，没有助手可以被信任。"
+      "trustPinRequired": "先设置一个设置 PIN。没有 PIN，没有助手可以被信任。",
+      "usedLastHour": "过去一小时内使用过",
+      "quietTitle": "已 {days, plural, other {# 天}}没有动静",
+      "quietBody": "此前该令牌一直在定期使用。请检查该程序是否仍在运行并能连接到 Tiedenwerk。如果不再需要，请将其撤销。"
     },
     "itemIntegrationTokensLabel": "集成令牌",
     "itemIntegrationTokensDescription": "让 Home Assistant 和其他程序与 Tiedenwerk 通信",
@@ -4745,7 +4758,8 @@
       "screensaver_photo-info": "照片信息，拍摄日期，时间，地点，位置，说明，元数据",
       "screensaver_photo-place-names": "地名，照片地点，拍摄位置，GPS，地图服务，OpenStreetMap，Photon，Nominatim，隐私",
       "navigation_notification-bell": "铃铛，通知，未读，圆点，数字，角标，隐藏，导航栏",
-      "notifications_overview": "概览，列表，查看，未读，全部已读，铃铛，此设备"
+      "notifications_overview": "概览，列表，查看，未读，全部已读，铃铛，此设备",
+      "homeassistant_pin-to-open": "PIN，门锁，开锁，车库，大门，警报，撤防，儿童锁"
     }
   },
   "calendar": {
@@ -5867,7 +5881,10 @@
         "many": "{count, plural, other {# 个警报已解除}}",
         "dismiss": "关闭"
       }
-    }
+    },
+    "lastReached": "上次连接成功：{when}。",
+    "liveNote": "变化会立即显示",
+    "pinToOpen": "操作“{name}”需要设置 PIN。"
   },
   "catalogue": {
     "title": "家里的物品",

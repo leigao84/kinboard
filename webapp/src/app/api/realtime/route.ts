@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/require-session";
 import { sessionTokenFrom, verifySession } from "@/lib/session";
 import { getRealtimeHub, type HubMessage } from "@/lib/realtime/hub";
 import { BUILD_ID } from "@/lib/build-id";
+import { getHaLive } from "@/lib/ha/live/live";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +29,10 @@ export const dynamic = "force-dynamic";
  *           in between are lost, so refetch everything
  *   presence  {} — the sensor of the session's own device saw somebody come or
  *           go (api/presence); sent to that device alone
+ *   ha_live {up, link, seq} — whether the server hears Home Assistant's
+ *           changes as they happen (lib/ha/live); on connecting only when it does
+ *   ha      {link, seq, entities, removed, at} — the entities of the family's
+ *           screens that changed, as /api/homeassistant/family-states answers them
  *   down    the server has lost its database connection; changes are not
  *           arriving until the next resync
  *
@@ -40,6 +45,12 @@ export const dynamic = "force-dynamic";
 
 const HEARTBEAT_MS = 25_000;
 const RECHECK_SESSION_MS = 5 * 60_000;
+/**
+ * Messages waiting for a client that no longer reads them (a phone gone to
+ * sleep behind a proxy). Past this the stream ends; the page opens a new one
+ * and reads everything again.
+ */
+const MAX_WAITING = 1_000;
 
 export async function GET(request: NextRequest) {
   const auth = await requireSession(request);
@@ -55,6 +66,7 @@ export async function GET(request: NextRequest) {
       let closed = false;
       const send = (text: string) => {
         if (closed) return;
+        if ((controller.desiredSize ?? 0) < -MAX_WAITING) return cleanup();
         try {
           controller.enqueue(encoder.encode(text));
         } catch {
@@ -68,6 +80,10 @@ export async function GET(request: NextRequest) {
           send(`event: change\ndata: ${JSON.stringify({ table, eventType: op, new: next ?? {}, old: old ?? {} })}\n\n`);
         } else if (message.kind === "presence") {
           if (message.deviceId === deviceId) send("event: presence\ndata: {}\n\n");
+        } else if (message.kind === "ha") {
+          send(`event: ha\ndata: ${JSON.stringify(message.delta)}\n\n`);
+        } else if (message.kind === "ha_live") {
+          send(`event: ha_live\ndata: ${JSON.stringify(message.status)}\n\n`);
         } else {
           send(`event: ${message.kind}\ndata: {}\n\n`);
         }
@@ -75,6 +91,8 @@ export async function GET(request: NextRequest) {
 
       const hub = getRealtimeHub();
       const unsubscribe = hub.subscribe(familyId, onMessage);
+      const homeAssistant = getHaLive();
+      const releaseHomeAssistant = homeAssistant.addScreen(familyId);
 
       // A named event, not an SSE comment: browsers drop comments without
       // telling the page, and the page needs to see the stream is alive.
@@ -94,6 +112,7 @@ export async function GET(request: NextRequest) {
         clearInterval(heartbeat);
         clearInterval(recheck);
         unsubscribe();
+        releaseHomeAssistant();
         request.signal.removeEventListener("abort", cleanup);
         try {
           controller.close();
@@ -109,6 +128,8 @@ export async function GET(request: NextRequest) {
       // Read after subscribing: a change in between arrives as a change.
       const recent = hub.recentChanges(familyId);
       if (recent) send(`event: recent\ndata: ${JSON.stringify(recent)}\n\n`);
+      const listening = homeAssistant.status(familyId);
+      if (listening.up) send(`event: ha_live\ndata: ${JSON.stringify(listening)}\n\n`);
     },
     cancel() {
       cleanup();

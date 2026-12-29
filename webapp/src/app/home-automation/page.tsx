@@ -44,6 +44,7 @@ import { hasEntity, type CatalogueEntityRow } from "@/lib/ha/room-rows";
   the detail sheet's sliders and steppers need the same three exits the tiles
   have, and two copies of the number would drift.
 */
+import { useRealtimeStatusStore } from "@/stores/realtime-status-store";
 import { POLL_MS } from "@/lib/home-assistant-optimism";
 import type { CatalogueItem, Room } from "@/types/database";
 import type { CameraConfig, HAEntity } from "@/types/home-assistant";
@@ -76,6 +77,7 @@ export default function HausautomationPage() {
    * each failure.
    */
   const ha = useHaRooms();
+  const live = useRealtimeStatusStore((s) => s.haLive && s.status === "connected");
   const {
     data: settings,
     isLoading: loadingSettings,
@@ -585,7 +587,7 @@ export default function HausautomationPage() {
 
         {catalogue.length > 0 && isConnected && !statesError && (
           <div className="text-center text-xs text-muted-foreground pt-2">
-            {t("autoRefreshNote", { seconds: POLL_MS / 1000 })}
+            {live ? t("liveNote") : t("autoRefreshNote", { seconds: POLL_MS / 1000 })}
           </div>
         )}
       </div>
