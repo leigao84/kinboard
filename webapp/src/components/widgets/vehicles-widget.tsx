@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Car } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useVehicles } from "@/hooks/use-vehicles";
+import { useScreensaverCovers } from "@/hooks/use-screensaver-covers";
 import { useIsPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { VehicleCompact } from "@/plugins/vehicles/components/vehicle-compact";
 import { PluginDiscoverCard } from "./plugin-discover-card";
@@ -18,13 +19,14 @@ export function VehiclesWidget() {
   const { data: vehicles = [] } = useVehicles();
   const [activeIdx, setActiveIdx] = useState(0);
 
+  const covered = useScreensaverCovers();
   useEffect(() => {
-    if (vehicles.length <= 1) return;
+    if (covered || vehicles.length <= 1) return;
     const id = setInterval(() => {
       setActiveIdx((i) => (i + 1) % vehicles.length);
     }, ROTATE_INTERVAL_MS);
     return () => clearInterval(id);
-  }, [vehicles.length]);
+  }, [covered, vehicles.length]);
 
   if (!enabled) {
     return (

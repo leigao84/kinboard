@@ -4131,7 +4131,12 @@
         "saving": "Speichert…",
         "saved": "Layout gespeichert",
         "unsavedChanges": "Ungespeicherte Änderungen",
-        "stale": "Jemand hat dieses Layout inzwischen geändert – lade neu, um die Änderung zu sehen.",
+        "stale": "Jemand hat dieses Layout inzwischen geändert. Speichere deine Fassung als Kopie, überschreibe die andere, oder lade neu – dann sind deine Änderungen weg.",
+        "staleAgain": "Gerade hat wieder jemand dieses Layout gespeichert. Bitte versuche es noch einmal.",
+        "saveAsCopy": "Als Kopie speichern",
+        "overwrite": "Trotzdem überschreiben",
+        "overwriteTitle": "Die andere Änderung überschreiben?",
+        "overwriteDescription": "Was jemand anderes inzwischen gespeichert hat, wird durch deine Fassung ersetzt. Hast du nur Home oder nur den Bildschirmschoner geändert, bleibt der andere Teil, wie er gespeichert ist.",
         "reload": "Neu laden",
         "gridDisplay": {
           "label": "Raster",
@@ -4275,8 +4280,7 @@
           "photoInfo": "Fotoinformationen"
         },
         "draft": {
-          "restored": "Nicht gespeicherte Änderungen wiederhergestellt.",
-          "lost": "Dieses Layout wurde inzwischen geändert; deine nicht gespeicherten Änderungen konnten nicht wiederhergestellt werden."
+          "restored": "Nicht gespeicherte Änderungen wiederhergestellt."
         },
         "leave": {
           "title": "Ungespeicherte Änderungen",

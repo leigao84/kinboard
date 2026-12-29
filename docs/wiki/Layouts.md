@@ -39,7 +39,7 @@ A **Home | Screensaver** switch at the top picks which face you are arranging. E
 - **Keyboard** — see the table under Tools; Delete removes the selection, Escape deselects.
 - **Reset** puts the built-in arrangement back (undoable until you leave the page); on Home that is today's Home with the cards your family has switched on, in the order this browser shows them; **Save** writes the layout, and the screens using it update within a second or two.
 
-Leaving the editor with unsaved changes, by a link or with Back, asks whether to save them, discard them or stay. Unsaved changes survive the settings PIN locking in the middle of an edit. If someone else saved the same layout meanwhile, Save says so and offers to reload rather than overwrite their work.
+Leaving the editor with unsaved changes, by a link or with Back, asks whether to save them, discard them or stay. Unsaved changes survive the settings PIN locking in the middle of an edit. If someone else saved the same layout meanwhile, Save says so and writes nothing. You then choose: **Save as a copy** makes a new layout with your changes and leaves theirs alone, **Overwrite anyway** replaces theirs after asking once more, **Reload** shows theirs and drops your changes. If you changed only Home or only the screensaver, the other part is taken as they saved it.
 
 ### Tools
 

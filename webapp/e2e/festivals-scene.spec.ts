@@ -24,13 +24,13 @@ test("the weather's own drawing is exactly the code it was before the festivals 
   // to the scene: the same particles, sprites, lightning and heat, line for
   // line (diffed against 6bb59951 when it was split). The hash makes any
   // change to it a deliberate one: update it with the change, not instead of
-  // looking at it. Last changed when its colours came from effectPalette
-  // (the light theme's palette; the dark one draws exactly as before).
+  // looking at it. Last changed when its canvas got a limit on its pixels
+  // (weatherCanvasDensity: up to 1920x1200 it draws exactly as before).
   const source = read("src/components/weather-effects.tsx");
   const body = source.slice(source.indexOf("function weatherLayer("), source.indexOf("  return {\n    resize,"));
   const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
-  expect(lines.length).toBe(254);
-  expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe("5a0eb22a7f6db5046e03c54cb73017b94ff198c8f0a7207b339b2f1f3682c53f");
+  expect(lines.length).toBe(255);
+  expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe("11ae234018b4574ea0786e1121f81a4f11369c0d475c338f200cb2f81de4e10a");
 });
 
 test("one scene: the weather's clock, frame cap and pause drive the visitor too", () => {

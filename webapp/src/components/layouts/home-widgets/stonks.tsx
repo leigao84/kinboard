@@ -6,6 +6,7 @@ import { LineChart } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useTickers } from "@/hooks/use-tickers";
 import { useQuotes } from "@/hooks/use-stonks";
+import { useScreensaverCovers } from "@/hooks/use-screensaver-covers";
 import { useIsPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { ChangeIcon, changeColor, formatPercent, formatPrice } from "@/plugins/stonks/drivers/yahoo-finance";
 import type { HomeWidgetProps } from "./shared";
@@ -32,11 +33,12 @@ export function StonksHomeWidget({ box }: HomeWidgetProps) {
   const { data: tickers = [], isError: tickersFailed, data: tickersLoaded } = useTickers();
   const [activeIdx, setActiveIdx] = useState(0);
 
+  const covered = useScreensaverCovers();
   useEffect(() => {
-    if (tickers.length <= 1) return;
+    if (covered || tickers.length <= 1) return;
     const id = setInterval(() => setActiveIdx((i) => (i + 1) % tickers.length), ROTATE_INTERVAL_MS);
     return () => clearInterval(id);
-  }, [tickers.length]);
+  }, [covered, tickers.length]);
 
   const tk = tickers[activeIdx >= tickers.length ? 0 : activeIdx];
   // The card's query, one symbol at a time, so both share it.

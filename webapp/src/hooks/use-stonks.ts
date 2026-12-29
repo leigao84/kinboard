@@ -1,14 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
+import { useScreensaverCovers } from "./use-screensaver-covers";
 import type { Quote, Candle, SearchResult, Timeframe } from "@/lib/stonks/types";
 
 // Quotes auto-refresh every 30s when the page is visible. Yahoo-side
 // caching in lib/stonks/yahoo.ts is also 30s, so refetch is essentially
-// "give me the freshest cached value" without hammering Yahoo.
+// "give me the freshest cached value" without hammering Yahoo. Under the
+// screensaver nobody sees them: they wait, and are read again when it goes.
 export function useQuotes(symbols: string[]) {
+  const covered = useScreensaverCovers();
   const key = symbols.length > 0 ? symbols.join(",") : null;
   return useQuery({
     queryKey: ["stonks", "quotes", key],
-    enabled: Boolean(key),
+    enabled: Boolean(key) && !covered,
     refetchInterval: 30_000,
     queryFn: async (): Promise<Quote[]> => {
       const r = await fetch(`/api/stonks/quote?symbols=${encodeURIComponent(key!)}`);
@@ -20,9 +23,10 @@ export function useQuotes(symbols: string[]) {
 }
 
 export function useChart(symbol: string | undefined, timeframe: Timeframe) {
+  const covered = useScreensaverCovers();
   return useQuery({
     queryKey: ["stonks", "chart", symbol, timeframe],
-    enabled: Boolean(symbol),
+    enabled: Boolean(symbol) && !covered,
     refetchInterval: 5 * 60_000,
     queryFn: async (): Promise<Candle[]> => {
       const r = await fetch(

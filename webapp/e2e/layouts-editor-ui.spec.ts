@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { postJoin } from "./session";
 import { psql, psqlRow, sqlText } from "./helpers/assistant-connect";
+import { builtInHome } from "../src/lib/layouts/built-in";
 import { gridFor } from "../src/lib/layouts/grid";
+import { homeArea } from "../src/lib/layouts/home-area";
 import { collides, validateItems } from "../src/lib/layouts/validate";
 import type { LayoutItem } from "../src/lib/layouts/types";
 
@@ -1293,14 +1295,27 @@ test("a grid_changed reload whose leave prompt is cancelled leaves the editor an
   await page.context().close();
 });
 
-test("saving over someone else's change shows the reload message", async ({ browser }) => {
-  const page = await openEditor(browser);
-  // Another editor saves first, with the stamp both loaded.
+/** Another editor saves the layout with the stamp both loaded: a larger weather, and its own Home if given. */
+async function saveElsewhere(home?: unknown[]) {
   const current = JSON.parse(psql(`SELECT json_build_object('updated_at', updated_at, 'screensaver', screensaver)::text FROM layouts WHERE id = '${layoutId}'`));
   const theirs = (current.screensaver as LayoutItem[]).map((i) => (i.widget === "weatherNow" ? { ...i, text: "XL" } : i));
-  const other = await api.patch(`/api/layouts/${layoutId}`, { data: { grid: 48, screensaver: theirs, updated_at: current.updated_at } });
+  const other = await api.patch(`/api/layouts/${layoutId}`, { data: { grid: 48, ...(home ? { home } : { screensaver: theirs }), updated_at: current.updated_at } });
   expect(other.status(), await other.text()).toBe(200);
+}
 
+/** The date one step to the right, and where it is then. */
+async function moveDate(page: Page) {
+  const date = page.locator("[data-editor-item=date]");
+  const before = await boxOf(date);
+  await date.click();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await boxOf(date)).x).toBe(before.x + 1);
+  return before.x + 1;
+}
+
+test("saving over someone else's change shows the reload message", async ({ browser }) => {
+  const page = await openEditor(browser);
+  await saveElsewhere();
   await page.locator("[data-editor-item=date]").click();
   await page.keyboard.press("ArrowRight");
   await page.getByTestId("editor-save").click();
@@ -1309,5 +1324,124 @@ test("saving over someone else's change shows the reload message", async ({ brow
   await page.getByTestId("editor-reload").click();
   await expect(page.getByTestId("editor-stale")).toHaveCount(0, { timeout: 15_000 });
   await expect(page.locator("[data-editor-item=weatherNow]")).toHaveAttribute("data-text", "XL");
+  await page.context().close();
+});
+
+test("after someone else's save, one's own version can be kept as a copy", async ({ browser }) => {
+  const page = await openEditor(browser);
+  await saveElsewhere();
+  const theirs = saved();
+  const x = await moveDate(page);
+  await page.getByTestId("editor-save").click();
+  await expect(page.getByTestId("editor-stale")).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("editor-save-copy").click();
+  await page.waitForURL((url) => /\/settings\/layouts\/[0-9a-f-]{36}$/.test(url.pathname) && !url.pathname.endsWith(layoutId), { timeout: 30_000 });
+  const copyId = new URL(page.url()).pathname.split("/").pop()!;
+  await expect.poll(async () => (await boxOf(page.locator("[data-editor-item=date]"))).x, { timeout: 30_000 }).toBe(x);
+  const copy = JSON.parse(psql(`SELECT json_build_object('name', name, 'screensaver', screensaver)::text FROM layouts WHERE id = '${copyId}'`));
+  expect(copy.name).toMatch(/\(copy\)$/);
+  expect((copy.screensaver as LayoutItem[]).find((i) => i.widget === "date")?.x).toBe(x);
+  // The other person's save is as they left it.
+  expect(saved()).toEqual(theirs);
+  // Nothing is left behind of the changes on the old layout.
+  expect(await page.evaluate((id) => sessionStorage.getItem(`tiedenwerk_layout_draft:48:${id}`), layoutId)).toBeNull();
+  await page.context().close();
+});
+
+test("a copy that cannot take the changes is not left behind", async ({ browser }) => {
+  const page = await openEditor(browser);
+  await saveElsewhere();
+  await moveDate(page);
+  await page.getByTestId("editor-save").click();
+  await expect(page.getByTestId("editor-stale")).toBeVisible({ timeout: 15_000 });
+  const count = () => psql(`SELECT count(*) FROM layouts WHERE family_id = '${famId}'`);
+  const before = count();
+  let refused = 0;
+  await page.route("**/api/layouts/*", (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    refused++;
+    return route.fulfill({ status: 500, json: { error: "internal_error" } });
+  });
+  await page.getByTestId("editor-save-copy").click();
+  await expect.poll(() => refused).toBe(1);
+  await expect(page.getByTestId("editor-save-copy")).toBeEnabled({ timeout: 15_000 });
+  expect(count()).toBe(before);
+  await expect(page.getByTestId("layout-editor")).toHaveAttribute("data-dirty", "true");
+  await page.context().close();
+});
+
+test("overwriting replaces what one changed oneself and keeps the other face as the other person saved it", async ({ browser }) => {
+  const page = await openEditor(browser);
+  const area = homeArea(SIZE.width, SIZE.height);
+  const home = builtInHome(area.width, area.height).slice(0, 2);
+  await saveElsewhere(home);
+  const x = await moveDate(page);
+  await page.getByTestId("editor-save").click();
+  await expect(page.getByTestId("editor-stale")).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("editor-overwrite").click();
+  expect(savedItem("date")?.x).not.toBe(x);
+  await page.getByTestId("editor-overwrite-confirm").click();
+  await expect(page.getByTestId("editor-stale")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByTestId("layout-editor")).toHaveAttribute("data-dirty", "false");
+  expect(savedItem("date")?.x).toBe(x);
+  const homeIds = () => (JSON.parse(psql(`SELECT home::text FROM layouts WHERE id = '${layoutId}'`)) as LayoutItem[]).map((i) => i.id);
+  expect(homeIds()).toEqual(home.map((i) => i.id));
+  // The editor shows their Home now, so the next save cannot bring the old one back.
+  await page.getByTestId("editor-surface-home").click();
+  await expect(page.locator("[data-editor-item]")).toHaveCount(home.length);
+  await expect(page.getByTestId("layout-editor")).toHaveAttribute("data-dirty", "false");
+  psql(`UPDATE layouts SET home = '[]' WHERE id = '${layoutId}'`);
+  await page.context().close();
+});
+
+test("unsaved changes kept for the tab come back as a conflict when someone saved meanwhile", async ({ browser }) => {
+  const page = await openEditor(browser);
+  const x = await moveDate(page);
+  await saveElsewhere();
+  page.on("dialog", (d) => void d.accept());
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("editor-draft-notice")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("editor-stale")).toBeVisible();
+  await expect(page.getByTestId("editor-save")).toBeDisabled();
+  await expect.poll(async () => (await boxOf(page.locator("[data-editor-item=date]"))).x).toBe(x);
+  await page.getByTestId("editor-overwrite").click();
+  await page.getByTestId("editor-overwrite-confirm").click();
+  await expect(page.getByTestId("editor-stale")).toHaveCount(0, { timeout: 15_000 });
+  expect(savedItem("date")?.x).toBe(x);
+  await page.context().close();
+});
+
+test("saving on the way out of a conflict names the choices and sends nothing", async ({ browser }) => {
+  const page = await openEditor(browser);
+  await saveElsewhere();
+  const theirs = saved();
+  await moveDate(page);
+  await page.getByTestId("editor-save").click();
+  await expect(page.getByTestId("editor-stale")).toBeVisible({ timeout: 15_000 });
+  let sent = 0;
+  page.on("request", (r) => {
+    if (r.method() !== "GET" && r.url().includes("/api/layouts")) sent++;
+  });
+  const said = page.locator("[data-sonner-toast]").filter({ hasText: "Save your version as a copy" });
+
+  // Leaving by a link.
+  await page.locator('a[href="/"], a[href="/settings"], a[href="/settings/layouts"]').filter({ visible: true }).first().click();
+  await page.getByTestId("leave-save").click();
+  await expect(said).toBeVisible();
+  await expect(page.getByTestId("leave-dialog")).toHaveCount(0);
+  await expect(said).toHaveCount(0, { timeout: 15_000 });
+
+  // Saving first, for a copy in another size.
+  await page.getByTestId("screen-picker").click();
+  await page.getByRole("option", { name: /1920×1080/ }).first().click();
+  await page.getByTestId("editor-copy").click();
+  await page.getByTestId("copy-save").click();
+  await expect(said).toBeVisible();
+
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "just saved this layout again" })).toHaveCount(0);
+  expect(sent).toBe(0);
+  expect(saved()).toEqual(theirs);
+  expect(new URL(page.url()).pathname).toBe(`/settings/layouts/${layoutId}`);
+  await expect(page.getByTestId("layout-editor")).toHaveAttribute("data-dirty", "true");
   await page.context().close();
 });

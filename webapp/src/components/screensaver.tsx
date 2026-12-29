@@ -30,6 +30,7 @@ import { Cake, Calendar, Newspaper, X, ExternalLink, BookOpen, Clock, Pin } from
 import { choosePhotoFit, aspectOf } from "@/lib/photo-fit";
 import { composePhotoInfoLine } from "@/lib/photo-info";
 import { WeatherEffects } from "@/components/weather-effects";
+import { NightClock } from "@/components/night-clock";
 import { ScreensaverWeather } from "@/components/screensaver-weather";
 import { ScreensaverLessons } from "@/components/screensaver-lessons";
 import { ScreensaverTrivia } from "@/components/screensaver-trivia";
@@ -601,20 +602,14 @@ export function Screensaver({ photos, previewLayout = null }: ScreensaverProps) 
   }, [fit, ceiling, totals]);
   const moreLabel = useMoreLabel();
 
-  // Night: no photo, no news, no events, the clock alone and dim, drifting
-  // with the burn-in offsets like everything else here. A touch wakes the
+  // Night: no photo, no news, no events, the clock alone and dim, moving
+  // across the screen against burn-in (NightClock). A touch wakes the
   // screen as always (the screensaver gate listens on the document).
   if (nightNow) {
     return (
       <ScreensaverDataProvider value={screensaverData}>
         <div className="fixed inset-0 z-[100] bg-black screensaver-fade-in" data-testid="screensaver-night">
-          <div className="absolute inset-0 flex items-center justify-center" style={burnInStyle}>
-            <span className="font-display font-light text-white/35 clock-display tracking-tighter leading-none text-[clamp(5rem,18vw,12rem)]">
-              {hours}
-              <span className="mx-1 text-white/20 landscape:lg:mx-2">:</span>
-              {minutes}
-            </span>
-          </div>
+          <NightClock hours={hours} minutes={minutes} />
           {/* Asleep along the bottom, faint (RFC-021 §3.4). */}
           <CreaturesOnIdle dim />
         </div>

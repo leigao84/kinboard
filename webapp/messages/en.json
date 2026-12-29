@@ -4131,7 +4131,12 @@
         "saving": "Saving…",
         "saved": "Layout saved",
         "unsavedChanges": "Unsaved changes",
-        "stale": "Someone changed this layout meanwhile — reload to see it.",
+        "stale": "Someone changed this layout meanwhile. Save your version as a copy, overwrite theirs, or reload, which drops your changes.",
+        "staleAgain": "Someone just saved this layout again. Please try once more.",
+        "saveAsCopy": "Save as a copy",
+        "overwrite": "Overwrite anyway",
+        "overwriteTitle": "Overwrite the other change?",
+        "overwriteDescription": "Your version replaces what someone else saved meanwhile. If you changed only Home or only the screensaver, the other part stays as it is saved.",
         "reload": "Reload",
         "gridDisplay": {
           "label": "Grid",
@@ -4275,8 +4280,7 @@
           "photoInfo": "Photo information"
         },
         "draft": {
-          "restored": "Unsaved changes restored.",
-          "lost": "This layout changed meanwhile; your unsaved changes could not be restored."
+          "restored": "Unsaved changes restored."
         },
         "leave": {
           "title": "Unsaved changes",

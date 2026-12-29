@@ -23,6 +23,7 @@ import {
   normalizeWeatherEffects,
   parsePreview,
   type EffectIntensity,
+  weatherCanvasDensity,
   type EffectPalette,
   type WeatherEffect,
 } from "@/lib/weather-effects";
@@ -489,9 +490,10 @@ function weatherLayer(
   const resize = () => {
     width = window.innerWidth;
     height = window.innerHeight;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const density = weatherCanvasDensity(width, height, dpr);
+    canvas.width = Math.round(width * density);
+    canvas.height = Math.round(height * density);
+    ctx.setTransform(density, 0, 0, density, 0, 0);
   };
   resize();
 

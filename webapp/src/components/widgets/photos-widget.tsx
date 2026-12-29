@@ -8,6 +8,7 @@ import { Images } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { usePhotoLibrary } from "@/hooks/use-photo-library";
+import { useScreensaverCovers } from "@/hooks/use-screensaver-covers";
 import { useIsPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { PluginDiscoverCard } from "./plugin-discover-card";
 import { WidgetLoadFailed } from "@/components/widget-card";
@@ -46,13 +47,14 @@ export function useRotatingPhoto() {
   const isError = state === "error" || state === "asleep" || state === "notFound";
   const [activeIdx, setActiveIdx] = useState(0);
 
+  const covered = useScreensaverCovers();
   useEffect(() => {
-    if (photos.length <= 1) return;
+    if (covered || photos.length <= 1) return;
     const id = setInterval(() => {
       setActiveIdx((i) => (i + 1) % photos.length);
     }, ROTATE_INTERVAL_MS);
     return () => clearInterval(id);
-  }, [photos.length]);
+  }, [covered, photos.length]);
 
   const safeIdx = activeIdx >= photos.length ? 0 : photos.length ? activeIdx : 0;
   const photo = photos[safeIdx];

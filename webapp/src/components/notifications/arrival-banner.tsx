@@ -7,6 +7,7 @@ import { Bell, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useScreenDisplayPolicy } from "@/components/desktop-bridge-provider";
 import { useDeviceNotifications, useMarkNotificationsRead } from "@/hooks/use-device-notifications";
+import { useScreensaverCovers } from "@/hooks/use-screensaver-covers";
 import { useFamilyStore } from "@/stores/family-store";
 import {
   BANNER_SHOW_MS, bannerAllowed, bannerCandidates, isNight, rememberShown, type AreaNotification,
@@ -33,20 +34,6 @@ function writeShown(deviceId: string, ids: string[]) {
   } catch {
     // Storage blocked: a banner may come again after a reload, the lesser harm.
   }
-}
-
-/** Whether the screensaver covers the page (providers.tsx marks <html> with it). */
-function useScreensaverShowing(): boolean {
-  const [showing, setShowing] = useState(false);
-  useEffect(() => {
-    const el = document.documentElement;
-    const read = () => setShowing(el.getAttribute("data-screensaver") === "true");
-    read();
-    const mo = new MutationObserver(read);
-    mo.observe(el, { attributes: true, attributeFilter: ["data-screensaver"] });
-    return () => mo.disconnect();
-  }, []);
-  return showing;
 }
 
 function usePageVisible(): boolean {
@@ -88,7 +75,7 @@ export function NotificationArrivalBanner() {
   const { rows } = useDeviceNotifications();
   const mark = useMarkNotificationsRead();
   const policy = useScreenDisplayPolicy();
-  const screensaver = useScreensaverShowing();
+  const screensaver = useScreensaverCovers();
   const visible = usePageVisible();
   const minute = useMinute();
   const [current, setCurrent] = useState<AreaNotification[] | null>(null);

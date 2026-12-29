@@ -11,6 +11,8 @@ import {
   normalizeWeatherEffects,
   parsePreview,
   storedThreshold,
+  weatherCanvasDensity,
+  WEATHER_CANVAS_PIXELS,
   type WeatherEffectsSettings,
 } from "../src/lib/weather-effects";
 import { WEATHER_POLL_MS } from "../src/lib/weather-age";
@@ -245,5 +247,18 @@ test("every string is there in every language", () => {
   expect(effectsKeys("fr")).toEqual(en);
   for (const lang of ["en", "de", "fr"]) {
     expect(JSON.parse(read(`messages/${lang}.json`)).settingsSearch.keywords.weather_effects, lang).toBeTruthy();
+  }
+});
+
+test("the canvas is as sharp as the screen up to 1920x1200, and never larger than that in all", () => {
+  // Wall screens and laptops at their own pixels: unchanged.
+  for (const [w, h] of [[1920, 1080], [1080, 1920], [1920, 1200], [1280, 800]]) expect(weatherCanvasDensity(w, h, 1)).toBe(1);
+  // A phone keeps its sharpness.
+  expect(weatherCanvasDensity(390, 844, 1.5)).toBe(1.5);
+  // 4K, either way round and scaled: 8.3 million pixels before.
+  for (const [w, h, dpr] of [[3840, 2160, 1], [2160, 3840, 1], [2560, 1440, 1.5]]) {
+    const density = weatherCanvasDensity(w, h, dpr);
+    expect(Math.round(w * density) * Math.round(h * density)).toBeLessThanOrEqual(WEATHER_CANVAS_PIXELS * 1.001);
+    expect(density).toBeGreaterThan(0.5);
   }
 });

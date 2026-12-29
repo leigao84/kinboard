@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { establishSession } from "./session";
 import { createThrowawayFamily, deleteThrowawayFamily, gotoAfterJoin } from "./throwaway-family";
 
 /**
@@ -158,5 +159,16 @@ test.describe("weather effects on Home", () => {
     } finally {
       await deleteThrowawayFamily(page, familyId, familyName);
     }
+  });
+
+  test("on a 4K screen the effects fill it with no more pixels than a 1920x1200 one has", async ({ page }) => {
+    await page.setViewportSize({ width: 3840, height: 2160 });
+    await establishSession(page, FAMILY_CODE, "claude-e2e-weather-4k");
+    await gotoAfterJoin(page, "/?weather-preview=snow");
+    const canvas = overlay(page).locator("canvas").first();
+    await expect(canvas).toBeVisible({ timeout: 60_000 });
+    const size = () => canvas.evaluate((c: HTMLCanvasElement) => ({ pixels: c.width * c.height, box: [c.clientWidth, c.clientHeight] }));
+    await expect.poll(async () => (await size()).box).toEqual([3840, 2160]);
+    expect((await size()).pixels).toBeLessThanOrEqual(1920 * 1200 * 1.001);
   });
 });

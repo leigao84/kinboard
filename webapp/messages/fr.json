@@ -4131,7 +4131,12 @@
         "saving": "Enregistrement…",
         "saved": "Disposition enregistrée",
         "unsavedChanges": "Modifications non enregistrées",
-        "stale": "Quelqu’un a modifié cette disposition entre-temps — rechargez pour voir la modification.",
+        "stale": "Quelqu’un a modifié cette disposition entre-temps. Enregistrez votre version comme copie, écrasez l’autre, ou rechargez : vos modifications seront alors perdues.",
+        "staleAgain": "Quelqu’un vient encore d’enregistrer cette disposition. Veuillez réessayer.",
+        "saveAsCopy": "Enregistrer une copie",
+        "overwrite": "Écraser quand même",
+        "overwriteTitle": "Écraser l’autre modification ?",
+        "overwriteDescription": "Votre version remplace ce que quelqu’un d’autre a enregistré entre-temps. Si vous n’avez modifié que l’accueil ou que l’écran de veille, l’autre partie reste telle qu’elle est enregistrée.",
         "reload": "Recharger",
         "gridDisplay": {
           "label": "Grille",
@@ -4275,8 +4280,7 @@
           "photoInfo": "Informations sur la photo"
         },
         "draft": {
-          "restored": "Modifications non enregistrées restaurées.",
-          "lost": "Cette disposition a été modifiée entre-temps ; vos modifications non enregistrées n’ont pas pu être restaurées."
+          "restored": "Modifications non enregistrées restaurées."
         },
         "leave": {
           "title": "Modifications non enregistrées",

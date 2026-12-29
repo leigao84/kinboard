@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Car, Zap } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useVehicles } from "@/hooks/use-vehicles";
+import { useScreensaverCovers } from "@/hooks/use-screensaver-covers";
 import { useIsPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { formatReading, READING_DIGITS } from "@/plugins/vehicles/entity-read";
 import { batteryTone, BATTERY_TEXT } from "@/plugins/vehicles/readings";
@@ -40,11 +41,12 @@ export function VehiclesHomeWidget({ box }: HomeWidgetProps) {
   const { data: vehicles = [] } = useVehicles();
   const [activeIdx, setActiveIdx] = useState(0);
 
+  const covered = useScreensaverCovers();
   useEffect(() => {
-    if (vehicles.length <= 1) return;
+    if (covered || vehicles.length <= 1) return;
     const id = setInterval(() => setActiveIdx((i) => (i + 1) % vehicles.length), ROTATE_INTERVAL_MS);
     return () => clearInterval(id);
-  }, [vehicles.length]);
+  }, [covered, vehicles.length]);
 
   const v = vehicles[activeIdx >= vehicles.length ? 0 : activeIdx];
   // The car as every view of it reads it (plugins/vehicles/use-vehicle-readings.ts):

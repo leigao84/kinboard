@@ -22,7 +22,7 @@ Tapping anywhere dismisses the screensaver and returns to the dashboard.
 
 **Your own arrangement.** The list above is the built-in screensaver. Under **Settings → Layouts** a family can arrange it themselves: place and size each widget on a grid, pick its text size, and assign the layout to a wall screen or make it the default for portrait or landscape screens. See [Layouts](Layouts).
 
-**At night**, if *Night* is switched on under Settings → Screensaver, all of the above gives way to a dim clock on black during the family's bedtime (set under Settings → Creatures; 20:00 to 06:30 unless changed). No photos are loaded meanwhile. A touch wakes the screen as usual.
+**At night**, if *Night* is switched on under Settings → Screensaver, all of the above gives way to a dim clock on black during the family's bedtime (set under Settings → Creatures; 20:00 to 06:30 unless changed). No photos are loaded meanwhile. Every four minutes the clock fades out and comes back at another place on the screen, so the digits do not burn into the panel. A touch wakes the screen as usual.
 
 ## Photo sources
 

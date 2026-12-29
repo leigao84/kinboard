@@ -46,8 +46,8 @@ test("at night the screensaver draws the clock alone, and stops the photos", () 
   expect(night).toBeLessThan(photo);
   const start = saver.indexOf("if (nightNow) {");
   const branch = saver.slice(start, saver.indexOf("\n  }\n", start));
-  expect(branch).toContain("style={burnInStyle}");
-  expect(branch).toContain("text-white/35");
+  // How it looks and moves: night-clock.tsx, screensaver-pauses-page.spec.ts.
+  expect(branch).toContain("<NightClock hours={hours} minutes={minutes} />");
   expect(branch).not.toMatch(/news|upcomingEvents|FestivalVisitor|currentBlobUrl/);
   const settings = readFileSync("src/app/settings/screensaver/page.tsx", "utf8");
   expect(settings).toContain('updateDisplayOption("night", value)');

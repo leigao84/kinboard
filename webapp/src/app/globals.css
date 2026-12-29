@@ -1124,6 +1124,20 @@ html[data-screensaver] nav {
   display: none !important;
 }
 
+/* A wall screen's page isn't painted under the saver either: it stays laid out,
+   so everything on it is where it was on wake. Only once the saver has faded
+   in (screensaver-fade-in, 1s); it is back at once when the saver goes.
+   Opacity, not visibility: that is inherited, and with animations reduced every
+   element has a 0.01ms transition, so the page would come back one level of
+   nesting per frame. Only on a wall screen, nobody types there. */
+html[data-kiosk] main {
+  transition: none;
+}
+html[data-kiosk][data-screensaver] main {
+  opacity: 0;
+  transition: opacity 0s linear 1.1s;
+}
+
 /* The saver is a fixed overlay, but the document behind it stays
    scrollable, and on a device that is not flagged as a kiosk its
    scrollbar stays visible too (the suppression further up is
