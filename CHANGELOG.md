@@ -17,6 +17,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A lock says "Locked" only when it is.** After a tap the tile and the details read *Locking…* or *Unlocking…* (an alarm panel: *Arming…*) until Home Assistant reports it done. If nothing has changed after about 15 seconds, *Not confirmed* stands beside the state it still has. Until now the tile showed the end result at once.
 - **Opening a camera no longer makes your screen ask a Google server.** Live video used Google's STUN server on every connection, even at home. Now none is asked unless you enter one in the camera's settings; if live video stops starting away from home, that is the field to fill in. go2rtc itself still asks public servers unless you configure it not to: see [Cameras](docs/wiki/Cameras.md).
 - **The smaller camera stream for away from home is set per camera.** If you use the go2rtc streams `hikvision` or `amcrest_hd` by name, add `&away=hikvision_wan` or `&away=amcrest_wan` to that camera's stream URL to keep getting the smaller stream when you are out. The switch was fixed to those two names, which failed for a household without the smaller ones.
+- **Christmas ends on 26 December.** The sleigh, the snow on the cards and the Christmas colours used to stay on Home and the screensaver until 6 January. New Year's Eve still has its confetti and fireworks, and Three Kings' Day stays a festival of its own that a family can tick.
 
 ### Fixed
 

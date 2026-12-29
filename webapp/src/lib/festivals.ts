@@ -561,8 +561,8 @@ const span = (start: string, days: number): FestivalWindow => ({ start, end: add
 /**
  * The windows of `id` that start in `year`, in the family's calendar days.
  * Usually one; an Islamic festival, eleven days earlier each year, falls
- * twice in a Gregorian year about every 33 years. Christmas starts in one
- * year and ends in the next. `country` matters for the per-country days:
+ * twice in a Gregorian year about every 33 years. New Year's Eve starts in
+ * one year and ends in the next. `country` matters for the per-country days:
  * Midsummer (a fixed eve in the Baltics, the Friday between 19 and 25 June in
  * Sweden), the national day, and Mother's and Father's Day.
  */
@@ -570,7 +570,7 @@ export function festivalDates(id: FestivalId, year: number, country?: string | n
   const cc = countryOf(country);
   switch (id) {
     case "christmas":
-      return [{ start: firstAdvent(year), end: iso(year + 1, 1, 6) }];
+      return [{ start: firstAdvent(year), end: iso(year, 12, 26) }];
     case "new-years-eve":
       // The day, and the first half hour of the next: the fireworks are at the family's midnight.
       return [{ start: iso(year, 12, 31), end: iso(year + 1, 1, 1), endsAt: 30, visitorFrom: "midnight" }];
@@ -786,8 +786,7 @@ const inWindow = (w: FestivalWindow, day: string, minutes: number) =>
 /**
  * The festival on at `now` in the family's zone, of those `chosen`, or null.
  *
- * When two overlap (Hanukkah in Advent, St Nicholas in Advent, New Year's Eve
- * in Christmas's last days) the shorter one wins on its own days: it sets the
+ * When two overlap (Hanukkah in Advent, St Nicholas in Advent) the shorter one wins on its own days: it sets the
  * wash, the dressing and the visitor, and the longer one comes back after
  * (RFC-020 §2.4). Two of the same length: the one earlier in FESTIVALS.
  */

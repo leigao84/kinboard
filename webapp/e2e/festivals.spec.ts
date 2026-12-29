@@ -82,12 +82,12 @@ test("Easter: Gregorian and Julian computus, Palm Sunday to Easter Monday", () =
   expect(first("carnival", 2027)).toEqual({ start: "2027-02-03", end: "2027-02-09" });
 });
 
-test("Christmas runs from the first of Advent to Epiphany, across the new year", () => {
+test("Christmas runs from the first of Advent to 26 December", () => {
   expect(firstAdvent(2026)).toBe("2026-11-29");
   expect(firstAdvent(2027)).toBe("2027-11-28");
   expect(firstAdvent(2028)).toBe("2028-12-03");
   expect(firstAdvent(2022)).toBe("2022-11-27");
-  expect(first("christmas", 2026)).toEqual({ start: "2026-11-29", end: "2027-01-06" });
+  expect(first("christmas", 2026)).toEqual({ start: "2026-11-29", end: "2026-12-26" });
 });
 
 test("fixed days and weekday rules", () => {
@@ -182,9 +182,11 @@ test("the family's day, in the family's zone", () => {
   expect(familyClock(late, BERLIN)).toEqual({ day: "2026-11-29", minutes: 30 });
   expect(activeFestival(late, ["christmas"], BERLIN)?.id).toBe("christmas");
   expect(activeFestival(late, ["christmas"], "America/New_York")).toBeNull();
-  // Christmas is still on after New Year, from the window that began the year before.
-  expect(activeFestival(at("2027-01-06T10:00:00Z"), ["christmas"], BERLIN)?.id).toBe("christmas");
-  expect(activeFestival(at("2027-01-07T10:00:00Z"), ["christmas"], BERLIN)).toBeNull();
+  // On until the family's midnight after 26 December: over in Berlin, not yet in New York.
+  expect(activeFestival(at("2026-12-26T22:59:00Z"), ["christmas"], BERLIN)?.id).toBe("christmas");
+  expect(activeFestival(at("2026-12-26T23:00:00Z"), ["christmas"], BERLIN)).toBeNull();
+  expect(activeFestival(at("2026-12-26T23:00:00Z"), ["christmas"], "America/New_York")?.id).toBe("christmas");
+  expect(activeFestival(at("2027-01-06T10:00:00Z"), ["christmas"], BERLIN)).toBeNull();
   expect(activeFestival(at("2026-11-28T10:00:00Z"), ["christmas"], BERLIN)).toBeNull();
 });
 
@@ -221,11 +223,14 @@ test("the shorter festival wins on its own days, and the longer comes back after
   expect(on("2026-12-06T10:00:00Z")).toBe("st-nicholas");
   expect(on("2026-12-07T10:00:00Z")).toBe("hanukkah");
   expect(on("2026-12-13T10:00:00Z")).toBe("christmas");
+  // Christmas ends on the 26th: nothing until New Year's Eve.
+  expect(on("2026-12-26T10:00:00Z")).toBe("christmas");
+  expect(on("2026-12-27T10:00:00Z")).toBeUndefined();
   expect(on("2026-12-31T10:00:00Z")).toBe("new-years-eve");
-  // Past the family's midnight, the fireworks' half hour; then Christmas again.
+  // Past the family's midnight, the fireworks' half hour; then nothing.
   expect(on("2026-12-31T23:20:00Z")).toBe("new-years-eve");
-  expect(on("2026-12-31T23:30:00Z")).toBe("christmas");
-  expect(on("2027-01-01T10:00:00Z")).toBe("christmas");
+  expect(on("2026-12-31T23:30:00Z")).toBeUndefined();
+  expect(on("2027-01-01T10:00:00Z")).toBeUndefined();
   // The Three Kings' parade and presents on 5-6 January, then Orthodox Christmas on the 7th.
   expect(on("2027-01-05T10:00:00Z")).toBe("three-kings");
   expect(on("2027-01-07T10:00:00Z")).toBe("orthodox-christmas");
@@ -456,7 +461,7 @@ test("New Year's Eve: the visitor waits for the family's midnight, set up five m
   // Festivals without one have none.
   expect(activeFestival(at("2026-12-20T08:00:00Z"), ["christmas"], BERLIN)?.visitorIn).toBeNull();
   expect(nye("2026-12-31T23:29:00Z")?.id).toBe("new-years-eve");
-  expect(nye("2026-12-31T23:30:00Z")?.id).toBe("christmas");
+  expect(nye("2026-12-31T23:30:00Z")).toBeNull();
   // The family's midnight, not the display's: in New York it's still the afternoon.
   expect(activeFestival(at("2026-12-31T23:00:00Z"), ["new-years-eve"], "America/New_York")).toMatchObject({ day: "2026-12-31", visitorReady: false });
 });

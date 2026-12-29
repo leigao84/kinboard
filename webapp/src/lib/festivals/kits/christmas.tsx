@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 // The pragma is a no-op for Next; see lib/pocket-money/creatures/skeleton.tsx.
 /**
- * Christmas (RFC-020 §3.3): the first Sunday of Advent to 6 January. The
+ * Christmas (RFC-020 §3.3): the first Sunday of Advent to 26 December. The
  * sleigh with Santa and two galloping reindeer flies over the widgets, snow
  * rests on every card, the creatures wear a Santa hat, and the wash is red
  * from the top and pine green from the bottom.

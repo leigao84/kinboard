@@ -19,7 +19,7 @@ const FAMILY_CODE = process.env.FAMILY_CODE ?? "";
  * A day no festival is on, whatever the family ticks: midday on a June
  * Wednesday. The preview test checks that a preview ends and leaves no
  * festival behind, which the real date cannot promise -- from the first
- * Sunday of Advent to 6 January Christmas is the family's own festival, and
+ * Sunday of Advent to 26 December Christmas is the family's own festival, and
  * the test went red on 29 November 2026. The browser's clock is pinned to it.
  */
 const NO_FESTIVAL_DAY = new Date("2026-06-17T12:00:00Z");

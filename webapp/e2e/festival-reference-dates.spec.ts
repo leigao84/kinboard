@@ -85,8 +85,8 @@ test.describe("the family's day, wherever the family is", () => {
       expect(nye(iso(-6 * 60_000), zone)?.visitorReady).toBe(false);
       // On the stroke: the 1st, now.
       expect(nye(iso(0), zone)).toMatchObject({ id: "new-years-eve", day: "2027-01-01", visitorReady: true, visitorIn: 0 });
-      // Half an hour after, Christmas is back.
-      expect(nye(iso(30 * 60_000), zone)?.id).toBe("christmas");
+      // Half an hour after it is over, and Christmas ended on the 26th.
+      expect(nye(iso(30 * 60_000), zone)).toBeNull();
     });
   }
 

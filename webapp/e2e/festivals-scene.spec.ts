@@ -170,10 +170,10 @@ test("<html data-festival> before first paint, while the festival this device la
     });
     return attrs;
   };
-  const advent = { id: "christmas", stage: null, start: "2026-11-29", end: "2027-01-06" };
+  const advent = { id: "christmas", stage: null, start: "2026-11-29", end: "2026-12-26" };
   expect(run(advent, new Date(2026, 11, 2, 9))).toEqual({ "data-festival": "christmas" });
-  expect(run(advent, new Date(2027, 0, 6, 9))).toEqual({ "data-festival": "christmas" });
-  expect(run(advent, new Date(2027, 0, 7, 9))).toEqual({});
+  expect(run(advent, new Date(2026, 11, 26, 9))).toEqual({ "data-festival": "christmas" });
+  expect(run(advent, new Date(2026, 11, 27, 9))).toEqual({});
   expect(run({ id: "st-nicholas", stage: "eve", start: "2026-12-05", end: "2026-12-06" }, new Date(2026, 11, 5, 18))).toEqual({
     "data-festival": "st-nicholas",
     "data-festival-stage": "eve",
