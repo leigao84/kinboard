@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import { removeObjects } from "@/lib/files/store";
+import { removeScreenCopy } from "@/lib/files/screen-copy";
+import { filesRoot, removeObjects } from "@/lib/files/store";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
 
@@ -81,7 +82,13 @@ export async function DELETE(
   const objects = [row.storage_path, row.thumbnail_path].filter(
     (p: string | null): p is string => !!p,
   );
-  const storageError = await removeObjects(BUCKET, objects).then(() => null, (err: unknown) => err);
+  const removeFiles = async () => {
+    await removeObjects(BUCKET, objects);
+    // After the original, or a screen showing it right now would make it again.
+    const root = filesRoot();
+    if (root) await removeScreenCopy(row.storage_path, root);
+  };
+  const storageError = await removeFiles().then(() => null, (err: unknown) => err);
   if (storageError) {
     console.error("[photos] object removal failed:", storageError);
     return NextResponse.json({ error: "storage_failed" }, { status: 500 });

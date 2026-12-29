@@ -73,12 +73,3 @@ test("the widget tables' cases reach their hooks' keys", () => {
     expect(first?.[1], table).toBe(key);
   }
 });
-
-test("the stream resyncs on every open, the first one included", () => {
-  const hook = read("src", "hooks", "use-realtime.ts");
-  const open = /es\.onopen = \(\) => \{([\s\S]*?)\n {6}\};/.exec(hook);
-  expect(open).not.toBeNull();
-  // Unconditional: no flag gating the first open.
-  expect(open![1]).toMatch(/^\s*resyncRef\.current\(\);\s*$/m);
-  expect(hook).not.toMatch(/openedBefore/);
-});

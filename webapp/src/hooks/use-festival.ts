@@ -127,11 +127,11 @@ function cachedSunset(queryClient: ReturnType<typeof useQueryClient>): number | 
 
 /**
  * Works out the festival once a minute and keeps `<html>` in step. The
- * setting is re-read every minute like the weather effects' (#429), so a
+ * setting is followed live like the weather effects' (#429), so a
  * change on another screen reaches this one by itself.
  */
 export function useFestivalSync() {
-  const { data: stored, isSuccess } = useSetting<unknown>(SETTINGS_KEYS.festivals, DEFAULT_FESTIVAL_SETTINGS, { refetchInterval: 60_000 });
+  const { data: stored, isSuccess } = useSetting<unknown>(SETTINGS_KEYS.festivals, DEFAULT_FESTIVAL_SETTINGS, { backstop: true });
   const settings = useMemo(() => normalizeFestivalSettings(stored), [stored]);
   const { region, isLoading: regionLoading } = useHolidayRegion();
   const timeZone = useFamilyTimeZone();

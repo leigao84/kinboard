@@ -22,6 +22,8 @@ const NOT_IN_THE_SHELL = [
   "src/components/camera-takeover.tsx",
   "src/components/assistant-action-prompt.tsx",
   "src/components/home-assistant/entity-detail-sheet.tsx",
+  // Every country's holiday rules, 35 kB gzipped: for the pages that show dates.
+  "src/lib/holidays/data/holidays.json",
 ];
 
 test.describe("what every page imports", () => {

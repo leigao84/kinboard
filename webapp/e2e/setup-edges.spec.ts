@@ -12,6 +12,7 @@ import type { Device, Family } from "../src/types/database";
 import en from "../messages/en.json";
 import { domRender, type DomRender } from "./helpers/dom-render";
 import { STUB_FAMILY_ID, isStubDbUrl, stubSessionCookie, withStubSession } from "./helpers/stub-session";
+import { settingRows } from "./helpers/setting-rows";
 
 /**
  * The first run and what it leaves behind (#914), rendered against answers
@@ -52,7 +53,6 @@ test.describe("on screen", () => {
     Object.defineProperty(globalThis, "localStorage", { value: dom.window.localStorage, configurable: true });
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input instanceof Request ? input.url : input);
-      const one = (value: unknown) => json(value === undefined ? [] : [{ value }]);
       if (url.startsWith("/api/session/token")) return json({ token: "t", expiresAt: 32503680000, session: "ok" });
       if (init?.method && !["GET", "HEAD"].includes(init.method)) {
         const body = init.body ? JSON.parse(String(init.body)) : null;
@@ -63,7 +63,7 @@ test.describe("on screen", () => {
       }
       asked.push(url);
       if (url.includes("/rest/v1/people")) return json(people);
-      if (url.includes("/rest/v1/settings")) return one(settings[new URL(url, "http://localhost").searchParams.get("key")!.replace("eq.", "")]);
+      if (url.includes("/rest/v1/settings")) return json(settingRows(url, (key) => settings[key]));
       if (url.includes("/rest/v1/")) return json([]);
       if (url.startsWith("/api/settings?")) return json({ value: settings[new URL(url, "http://localhost").searchParams.get("key")!] ?? null });
       if (url.startsWith("/api/setup/state")) return json(state);

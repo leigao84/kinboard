@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { execFileSync } from "child_process";
 import { establishSession } from "./session";
 import { acquireWholeDatabase, dbContainer, releaseWholeDatabase } from "./whole-database";
+import { routeSetting } from "./helpers/route-setting";
 
 /**
  * The holiday widget for a family without a region (RFC-014 §4.2), rendered:
@@ -118,9 +119,9 @@ test("without a region, the widget links to Settings → Holidays", async ({ pag
 test("when the region cannot be read, the widget does not ask for one", async ({ page }) => {
   await establishSession(page, familyCode!, "claude-holiday-widget-error");
   let hits = 0;
-  await page.route(/\/rest\/v1\/settings\?.*key=eq\.holiday_region/, (route) => {
+  await routeSetting(page, "holiday_region", () => {
     hits++;
-    return route.fulfill({ status: 500, contentType: "application/json", body: '{"message":"boom"}' });
+    return "failed";
   });
   await page.goto("/", { waitUntil: "domcontentloaded" });
 

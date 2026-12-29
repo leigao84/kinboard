@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { holidaysByDay } from "../src/lib/calendar-markers";
+import { holidaysByDay } from "../src/lib/holidays/by-day";
 import { SETTINGS_KEYS } from "../src/lib/settings-keys";
 import { codeOnly } from "./source-helpers";
 

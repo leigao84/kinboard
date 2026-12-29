@@ -9,6 +9,7 @@ import type { Timer } from "@/types/database";
 import { timerState } from "@/lib/timer-math";
 import { applyOffset } from "@/lib/server-clock";
 import { alarmRinging, bannerTimers } from "@/lib/timer-alarm";
+import { useLiveBackstop } from "./use-live-backstop";
 import { useServerClockOffset } from "./use-server-clock";
 
 const KEY = "timers";
@@ -32,6 +33,8 @@ function forget(qc: QueryClient, familyId: string | undefined, id: string) {
 
 export function useTimers() {
   const { family } = useFamilyStore();
+  const withTimers = useLiveBackstop(10_000, 60_000);
+  const idle = useLiveBackstop(30_000, 120_000);
   return useQuery({
     queryKey: [KEY, family?.id],
     enabled: Boolean(family?.id),
@@ -41,16 +44,13 @@ export function useTimers() {
       return ((await r.json()) as { timers: Timer[] }).timers;
     },
     /*
-      A backstop for dropped realtime messages, not the primary update path —
-      the realtime subscription is. This stack puts ~22 tables on one channel,
-      and its own e2e coverage documents that channel shedding load under
-      contention ("MessagePerSecondRateLimitReached"). Miss the message that a
-      timer was dismissed and a kiosk — which fires no focus or visibility
+      A backstop, not the primary update path — the change feed is. Miss that
+      a timer was dismissed and a kiosk — which fires no focus or visibility
       events to fall back on — shows an alarm nobody can silence from the
-      table's own screen. 10s while the family actually has timers running or
-      finished; 30s otherwise, so an idle board isn't polling for nothing.
+      table's own screen. More often while the family actually has timers
+      running or finished, and while live updates are down.
     */
-    refetchInterval: (query) => ((query.state.data?.length ?? 0) > 0 ? 10_000 : 30_000),
+    refetchInterval: (query) => ((query.state.data?.length ?? 0) > 0 ? withTimers : idle),
   });
 }
 

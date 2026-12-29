@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { GET, POST, DELETE } from "../src/app/api/presence/route";
 import { hashToken } from "../src/lib/session";
+import { getRealtimeHub } from "../src/lib/realtime/hub";
 
 test("presence state requires a family session to read or clear", async () => {
   const url = "http://localhost/api/presence?device_id=test-device";
@@ -43,7 +44,13 @@ test("the device's own session reports for its own device only; a bearer request
   const priorKey = process.env.TIEDENWERK_SERVICE_ROLE_KEY;
   process.env.PRESENCE_SENSOR_TOKEN = "test-sensor-secret";
   const good = hashToken("GOOD");
+  const asked: string[] = [];
+  const announced: string[] = [];
+  const hub = getRealtimeHub();
+  const { announcePresence } = hub;
+  hub.announcePresence = (deviceId) => void announced.push(deviceId);
   const rest = createServer((req, res) => {
+    asked.push(req.url ?? "");
     const known = req.method === "GET" && req.url?.includes("device_sessions") && req.url.includes(good);
     res.writeHead(200, { "content-type": "application/json" });
     res.end(known
@@ -66,6 +73,16 @@ test("the device's own session reports for its own device only; a bearer request
     // A desktop app signed in before the rename sends the old cookie name (until 2.0).
     expect((await POST(request({ cookie: "kinboard_session=GOOD" }, { presence: true }))).status).toBe(200);
     expect((await POST(request(own, { device_id: OWN, presence: false }))).status).toBe(200);
+    // The screen is told when somebody comes or goes, not at every repeat (#908).
+    expect(announced).toEqual([OWN, OWN]);
+    announced.length = 0;
+    // Asking for its own sensor, a screen costs one look at its session; another device is looked up.
+    asked.length = 0;
+    const read = (id: string) => GET(new NextRequest(`http://localhost/api/presence?device_id=${id}`, { headers: own }));
+    expect(await (await read(OWN)).json()).toMatchObject({ detected: false, stale: false });
+    expect(asked.filter((url) => url.startsWith("/devices"))).toEqual([]);
+    expect((await read(OTHER)).status).toBe(404);
+    expect(asked.filter((url) => url.startsWith("/devices"))).toHaveLength(1);
     // Another device of the family: refused like a bad token.
     expect((await POST(request(own, { device_id: OTHER, presence: true }))).status).toBe(401);
     expect((await POST(request(own, { presence: "yes" }))).status).toBe(400);
@@ -78,6 +95,7 @@ test("the device's own session reports for its own device only; a bearer request
     // And the token path still needs device_id.
     expect((await POST(request({ authorization: "Bearer test-sensor-secret" }, { presence: true }))).status).toBe(400);
   } finally {
+    hub.announcePresence = announcePresence;
     if (prior === undefined) delete process.env.PRESENCE_SENSOR_TOKEN;
     else process.env.PRESENCE_SENSOR_TOKEN = prior;
     if (priorRest === undefined) delete process.env.POSTGREST_URL;

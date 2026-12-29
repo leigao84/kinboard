@@ -47,6 +47,12 @@ function isApiPath(pathname) {
   return API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
+// Not in dev: there the literal token is still in CACHE_NAME, the one cache is
+// never dropped, and a chunk keeps its name when its source changes.
+function isBuildFile(pathname) {
+  return pathname.startsWith('/_next/static/') && !CACHE_NAME.includes('__');
+}
+
 function navigationFallbackFor(url) {
   return url.pathname.startsWith(SHOPPING_SCOPE) ? SHOPPING_SCOPE : '/';
 }
@@ -184,14 +190,17 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) {
-          // Return cached version and update in background
+          // A build file has its content's hash in its name, so the copy is
+          // the file: fetching and storing it again on every page load only
+          // wears out the storage of a wall screen.
+          if (isBuildFile(url.pathname)) return cached;
+          // Anything else keeps its name when it changes: return the cached
+          // version and update in background. Offline, the copy stays.
           fetch(request).then((response) => {
             if (response.ok) {
-              caches.open(CACHE_NAME).then((cache) => {
-                cache.put(request, response);
-              });
+              return caches.open(CACHE_NAME).then((cache) => cache.put(request, response));
             }
-          });
+          }).catch(() => {});
           return cached;
         }
 

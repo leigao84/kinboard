@@ -35,8 +35,20 @@ export interface ChangeEvent {
  */
 export type HubMessage =
   | { kind: "change"; change: ChangeEvent }
+  /** A device's own sensor saw somebody come or go. Kept in memory, so no row change says it. */
+  | { kind: "presence"; deviceId: string }
   | { kind: "resync" }
   | { kind: "down" };
+
+/**
+ * What was announced lately, for a screen that has just connected and read its
+ * data before it did: how far back this knows about, and how long ago each
+ * table last changed. Ages, not times, because the screen has its own clock.
+ */
+export interface RecentChanges {
+  coversMs: number;
+  tables: Record<string, number>;
+}
 
 type Listener = (message: HubMessage) => void;
 
@@ -127,8 +139,30 @@ export class RealtimeHub {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private attempts = 0;
+  /** When the current connection began to listen; null while there is none. */
+  private listeningSince: number | null = null;
+  /** By family and table: when a change was last announced on this connection. */
+  private readonly lastChange = new Map<string, Map<string, number>>();
 
-  constructor(private readonly connect: Connect = connectPostgres) {}
+  constructor(
+    private readonly connect: Connect = connectPostgres,
+    // Never the wall clock: a time sync must not make the past look shorter.
+    private readonly now: () => number = () => performance.now(),
+  ) {}
+
+  /** What this family changed since the connection began to listen, or null while nothing is being heard. */
+  recentChanges(familyId: string): RecentChanges | null {
+    if (this.listeningSince === null) return null;
+    const now = this.now();
+    const tables: Record<string, number> = {};
+    for (const [table, at] of this.lastChange.get(familyId) ?? []) tables[table] = Math.round(now - at);
+    return { coversMs: Math.floor(now - this.listeningSince), tables };
+  }
+
+  /** Tell the open streams that a device's sensor saw somebody come or go; the stream passes it to that device only. */
+  announcePresence(deviceId: string): void {
+    this.broadcast({ kind: "presence", deviceId });
+  }
 
   getStatus(): HubStatus {
     return this.status;
@@ -166,6 +200,10 @@ export class RealtimeHub {
   dispatch(payload: string): void {
     const change = parseChange(payload);
     if (!change) return;
+    // Remembered whether or not anybody is connected: it is for whoever connects next.
+    let tables = this.lastChange.get(change.family_id);
+    if (!tables) this.lastChange.set(change.family_id, (tables = new Map()));
+    tables.set(change.table, this.now());
     const set = this.byFamily.get(change.family_id);
     if (!set) return;
     for (const listener of [...set]) {
@@ -215,6 +253,7 @@ export class RealtimeHub {
       const wasDown = this.status === "down";
       this.connection = connection;
       this.status = "listening";
+      this.listeningSince = this.now();
       this.attempts = 0;
       if (wasDown) {
         console.info("[realtime] listening again; asking every screen to resync");
@@ -248,6 +287,9 @@ export class RealtimeHub {
     this.generation++;
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null;
+    // Whatever changes from here on is not heard, so nothing is known about before either.
+    this.listeningSince = null;
+    this.lastChange.clear();
     const old = this.connection;
     this.connection = null;
     void old?.end().catch(() => {});

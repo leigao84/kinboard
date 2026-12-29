@@ -80,3 +80,8 @@
 # /rpc (recipe-edits-keep-both-db.spec.ts).
 > ^procacl\|public\.save_recipe_edit\(p_recipe_id uuid, p_rev uuid, p_fields jsonb, p_ingredients jsonb, p_tags_add text\[\], p_tags_remove text\[\]\)\|(authenticated|service_role)\|EXECUTE\|f\|f$
 > ^procacl\|public\.(recipes_track_content|recipe_parts_track_content)\(\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|f$
+
+# 144_todo_point_totals.sql: each child's points added up, a view the browser
+# and the server only read. It runs with the reader's rights, so the awards'
+# own policy decides what it adds up (todo-point-totals-db.spec.ts).
+> ^relacl\|v\|public\.todo_point_totals\|(authenticated|service_role)\|SELECT\|f$

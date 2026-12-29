@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { establishSession } from "./session";
+import { routeSetting } from "./helpers/route-setting";
 
 /*
   Settings → Photos says what is wrong with an Immich connection, which album
@@ -15,9 +16,9 @@ const MONTH = new Date().toISOString().slice(0, 7);
 async function open(page: Page, source: string, immich: { url: string } | null) {
   await establishSession(page, code, "claude-photo-settings");
   let hits = 0;
-  await page.route("**/rest/v1/settings?*key=eq.photo_source*", (route) => {
+  await routeSetting(page, "photo_source", () => {
     hits++;
-    return route.fulfill({ json: [{ value: { source } }] });
+    return { value: { source } };
   });
   await page.route("**/api/settings?*key=immich*", (route) => (immich ? route.fulfill({ json: { value: immich } }) : route.fulfill({ status: 404, json: {} })));
   await page.goto("/settings/photos", { waitUntil: "domcontentloaded" });

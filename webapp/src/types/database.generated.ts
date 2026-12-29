@@ -3735,7 +3735,16 @@ export type Database = {
         ]
       }
     }
-    Views: { [_ in never]: never }
+    Views: {
+      todo_point_totals: {
+        Row: {
+          family_id: string | null
+          person_id: string | null
+          points: number | null
+        }
+        Relationships: []
+      }
+    }
     Functions: {
       accrue_pocket_money_interest: {
         Args: {

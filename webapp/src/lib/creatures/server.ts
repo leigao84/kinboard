@@ -74,12 +74,14 @@ export async function moneyAvailableFor(db: Db, familyId: string, personId: stri
 /** Every task point the child has earned, all time. */
 export async function earnedPoints(db: Db, familyId: string, personId: string): Promise<number> {
   const { data, error } = await db
-    .from("todo_point_awards")
+    .from("todo_point_totals")
     .select("points")
     .eq("family_id", familyId)
-    .eq("person_id", personId);
+    .eq("person_id", personId)
+    .maybeSingle();
   if (error) throw new Error(error.message);
-  return ((data ?? []) as Array<{ points: number }>).reduce((sum, r) => sum + (r.points ?? 0), 0);
+  // No award yet, no row.
+  return Number((data as { points: number } | null)?.points ?? 0);
 }
 
 /** The shop items the child owns (point_purchases), in this family. */

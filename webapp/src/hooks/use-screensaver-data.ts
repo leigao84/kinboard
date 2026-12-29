@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useClock } from "@/hooks/use-clock";
-import { useBirthdays, useEvents, useHolidayEntries, usePeople, usePhotoSource, useNews, useEnergyConfig, useHomeAssistantEntityStates, useToday, useWeather } from "@/hooks";
+import { useBirthdays, useEvents, usePeople, usePhotoSource, useNews, useEnergyConfig, useHomeAssistantEntityStates, useToday, useWeather } from "@/hooks";
+import { useHolidayEntries } from "@/hooks/use-holiday-entries";
 import { useScreensaverSettings } from "@/hooks/use-screensaver-settings";
 import { screensaverListCount } from "@/types/screensaver";
 import { nextEventLine } from "@/lib/next-event-line";

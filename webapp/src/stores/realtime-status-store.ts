@@ -8,6 +8,9 @@ interface RealtimeStatusState {
   /** The build the server says it runs (lib/build-id.ts); null until it has. */
   serverBuild: string | null;
   setServerBuild: (id: string) => void;
+  /** Counts up when the server says this device's sensor saw somebody come or go (hooks/use-presence.ts). */
+  presenceChanges: number;
+  presenceChanged: () => void;
 }
 
 export const useRealtimeStatusStore = create<RealtimeStatusState>((set) => ({
@@ -15,4 +18,6 @@ export const useRealtimeStatusStore = create<RealtimeStatusState>((set) => ({
   setStatus: (status) => set({ status }),
   serverBuild: null,
   setServerBuild: (serverBuild) => set({ serverBuild }),
+  presenceChanges: 0,
+  presenceChanged: () => set((s) => ({ presenceChanges: s.presenceChanges + 1 })),
 }));

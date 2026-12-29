@@ -142,6 +142,31 @@ test.describe("realtime hub", () => {
     expect(late).toEqual([{ kind: "down" }, { kind: "resync" }]);
   });
 
+  test("a screen that connects learns which of its family's tables changed lately, and how far back that is known", async () => {
+    let now = 1_000;
+    const { state, connect } = fakeConnect();
+    const hub = new RealtimeHub(connect, () => now);
+    expect(hub.recentChanges(FAMILY_A), "not listening yet: nothing is known").toBeNull();
+    hub.subscribe(FAMILY_B, () => {});
+    await settle();
+
+    now = 5_000;
+    state.notify(change(FAMILY_A)); // nobody of this family is connected
+    state.notify(change(FAMILY_B, "events"));
+    now = 6_000;
+    state.notify(change(FAMILY_A, "settings"));
+    now = 9_000;
+    expect(hub.recentChanges(FAMILY_A)).toEqual({ coversMs: 8_000, tables: { todos: 4_000, settings: 3_000 } });
+
+    // Whatever happens while the connection is gone is unknown, and so is everything before.
+    state.close();
+    expect(hub.recentChanges(FAMILY_A)).toBeNull();
+    now = 20_000;
+    await expect.poll(() => hub.getStatus(), { timeout: 3000 }).toBe("listening");
+    now = 21_000;
+    expect(hub.recentChanges(FAMILY_A)).toEqual({ coversMs: 1_000, tables: {} });
+  });
+
   test("a payload that is not a change is dropped", () => {
     expect(parseChange("not json")).toBeNull();
     expect(parseChange(JSON.stringify({ table: "todos", op: "TRUNCATE", family_id: FAMILY_A }))).toBeNull();

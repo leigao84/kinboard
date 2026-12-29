@@ -7,6 +7,7 @@ import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
 import { getHolidays } from "../src/lib/holidays";
 import { holidayLabel } from "../src/lib/holidays/label";
+import { routeSetting } from "./helpers/route-setting";
 
 /**
  * Holidays in the Events widget, the week overview and the screensaver,
@@ -274,9 +275,9 @@ test("with Holidays switched off, no holiday is listed in the events widget or t
   put("calendar_display", { showHolidays: false, showTasks: false, tasksAsEvents: false });
   try {
     let settingsReads = 0;
-    await page.route(/\/rest\/v1\/settings\?.*key=eq\.calendar_display/, (route) => {
+    await routeSetting(page, "calendar_display", () => {
       settingsReads++;
-      return route.continue();
+      return "stored";
     });
     await open(page, "de", "off", 1440);
     const events = card(page, EVENTS);

@@ -12,6 +12,7 @@ import { useFloorWeather } from "../src/stores/home-weather";
 import type { Family } from "../src/types/database";
 import { domRender, type DomRender } from "./helpers/dom-render";
 import { stubSessionAnswer, stubSessionCookie, withStubSession } from "./helpers/stub-session";
+import { settingRows } from "./helpers/setting-rows";
 
 /**
  * Weather that can no longer be refreshed. Next's data cache answers a failed
@@ -114,8 +115,8 @@ test.describe("on screen", () => {
           high: 16, low: 9, visibility: 10, sunrise: "07:41", sunset: "16:22", timezoneOffset: 0, units: "metric", updatedAt: Date.now() - fastBy - ageMs, ageMs,
         });
       }
-      if (url.includes("weather_location")) return json([{ value: { type: "city", city: "Hamburg" } }]);
-      if (url.includes("weather_effects")) return json([{ value: { enabled: true } }]);
+      const stored: Record<string, unknown> = { weather_location: { type: "city", city: "Hamburg" }, weather_effects: { enabled: true } };
+      if (url.includes("/rest/v1/settings")) return json(settingRows(url, (key) => stored[key]));
       return json([]);
     }) as typeof fetch;
     dom = await domRender();

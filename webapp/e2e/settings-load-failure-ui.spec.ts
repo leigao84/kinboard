@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { establishSession } from "./session";
+import { routeSetting } from "./helpers/route-setting";
 
 /**
  * What a screen shows when a setting cannot be read (#904): that it could not,
@@ -59,9 +60,9 @@ for (const { path, keys, control } of PAGES) {
     let down = true;
     let hits = 0;
     for (const key of keys) {
-      await page.route(`**/rest/v1/settings?*key=eq.${key}*`, (route) => {
+      await routeSetting(page, key, () => {
         hits++;
-        return down ? route.fulfill({ status: 500, json: { message: "down" } }) : route.fulfill({ json: [] });
+        return down ? "failed" : "missing";
       });
     }
     await open(page, `/settings/${path}`);

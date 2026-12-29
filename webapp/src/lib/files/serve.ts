@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { filesRoot, openObject, type Bucket } from "@/lib/files/store";
+import { filesRoot, openObject, type Bucket, type StoredObject } from "@/lib/files/store";
 
 /**
  * The response for one stored object: 200 with the file, 304 when the
@@ -8,23 +8,30 @@ import { filesRoot, openObject, type Bucket } from "@/lib/files/store";
  * Uploaded files are served from our own origin, so they are kept from ever
  * acting as a page: `nosniff` holds the browser to the declared type, and the
  * sandboxing CSP neuters anything that is opened directly anyway.
+ *
+ * `preferred` may name another file to send in the object's place (a smaller
+ * copy); when it has none, the object itself goes out. When it says "later",
+ * the object goes out for a minute only, so that the browser asks again
+ * instead of keeping it under the other file's address.
  */
 export async function serveObject(
   request: NextRequest,
   bucket: Bucket,
   key: string,
   cacheControl: string,
+  preferred?: (key: string, root: string) => Promise<StoredObject | "later" | null>,
 ): Promise<NextResponse> {
   const root = filesRoot();
   if (!root) return NextResponse.json({ error: "storage is not configured" }, { status: 503 });
 
-  const object = await openObject(bucket, key, root);
+  const instead = await preferred?.(key, root);
+  const object = instead && instead !== "later" ? instead : await openObject(bucket, key, root);
   if (!object) return NextResponse.json({ error: "not found" }, { status: 404 });
 
   const etag = `W/"${object.stats.size.toString(16)}-${Math.floor(object.stats.mtimeMs).toString(16)}"`;
   const headers = new Headers({
     "Content-Type": object.contentType,
-    "Cache-Control": cacheControl,
+    "Cache-Control": instead === "later" ? "private, max-age=60" : cacheControl,
     ETag: etag,
     "Last-Modified": object.stats.mtime.toUTCString(),
     "X-Content-Type-Options": "nosniff",

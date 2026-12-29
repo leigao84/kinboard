@@ -2,7 +2,6 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  holidaysByDay,
   isTaskEventId,
   nextTaskOccurrences,
   taskDayKeys,
@@ -10,6 +9,7 @@ import {
   taskOccurrences,
   taskOccurrencesIn,
 } from "../src/lib/calendar-markers";
+import { holidaysByDay } from "../src/lib/holidays/by-day";
 import { isRecurringTaskDue, recurringDueDayKeys, type RecurringFields } from "../src/lib/todo-recurrence";
 import { toLocalDateKey } from "../src/lib/local-date";
 

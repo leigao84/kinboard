@@ -10,6 +10,7 @@ import { useFamilyStore } from "../src/stores/family-store";
 import { CONTROL_FAILED_TOAST_ID } from "../src/components/home-assistant/dangerous-action-gate";
 import { HA_TOKEN_REJECTED } from "../src/lib/ha-connection";
 import type { Vehicle } from "../src/types/database";
+import { settingRows } from "./helpers/setting-rows";
 
 /*
   One card for every car (plugins/vehicles/components/vehicle-card.tsx).
@@ -93,9 +94,7 @@ test.describe("the vehicle card", () => {
         return Response.json({ value: { url: "http://ha.local", access_token: "token" } });
       }
       if (url.pathname.endsWith("/settings") && url.pathname.includes("/rest/")) {
-        const row = currency && url.searchParams.get("key") === "eq.currency" ? { value: currency } : null;
-        const single = (new Headers(init?.headers).get("accept") ?? "").includes("object");
-        return Response.json(single ? row : row ? [row] : []);
+        return Response.json(settingRows(url.href, (key) => (key === "currency" ? currency ?? undefined : undefined)));
       }
       if (url.pathname === "/api/homeassistant/family-states") {
         if (hold) await hold;

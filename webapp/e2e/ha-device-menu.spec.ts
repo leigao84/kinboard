@@ -9,6 +9,7 @@ import { domRender, type DomRender } from "./helpers/dom-render";
 import { detailSheetAtOnce } from "./helpers/on-demand";
 import type { CatalogueItem, Family, Room, Vehicle } from "../src/types/database";
 import type { HAEntity } from "../src/types/home-assistant";
+import { settingRows } from "./helpers/setting-rows";
 
 /*
   The Home screen's device menu (the light-bulb button, components/
@@ -246,9 +247,7 @@ test.describe("the Home screen's device menu", () => {
       }
       // The enabled_plugins setting, read straight from PostgREST (useSetting).
       if (url.includes("/rest/v1/settings")) {
-        const one = new Headers(init?.headers).get("Accept")?.includes("vnd.pgrst.object");
-        const rows = enabledPlugins ? [{ value: enabledPlugins }] : [];
-        return one ? (rows[0] ? json(rows[0]) : json({ code: "PGRST116" }, 406)) : json(rows);
+        return json(settingRows(url, (key) => (key === "enabled_plugins" ? enabledPlugins ?? undefined : undefined)));
       }
       // The family's one poll: every entity its screens use.
       if (url.startsWith("/api/homeassistant/family-states")) {

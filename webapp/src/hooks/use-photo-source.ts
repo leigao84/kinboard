@@ -114,7 +114,7 @@ export function usePhotoSource(): {
         .filter((photo) => !!photo.url)
         .map((photo) => ({
           id: photo.id,
-          url: photo.url!,
+          url: photo.screenUrl ?? photo.url!,
           width: photo.width,
           height: photo.height,
           takenAt: photo.takenAt,

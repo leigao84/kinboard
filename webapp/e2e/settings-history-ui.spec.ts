@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { establishSession } from "./session";
+import { routeSetting } from "./helpers/route-setting";
 
 const code = process.env.FAMILY_CODE;
 test.skip(!code, "Needs a family session");
@@ -9,8 +10,7 @@ test("changing paper updates both previews and preserves the note", async ({ pag
   await establishSession(page, code!, "note-settings");
   const original = { style: "sticky", paper: "yellow", updatedAt: "2026-01-02T03:04:05Z" };
   let saved = original;
-  await page.route("**/rest/v1/settings?*key=eq.family_note*", route =>
-    route.fulfill({ json: [{ value: saved }] }));
+  await routeSetting(page, "family_note", () => ({ value: saved }));
   await page.route("**/api/settings", route => {
     saved = route.request().postDataJSON().value;
     return route.fulfill({ json: { value: saved } });

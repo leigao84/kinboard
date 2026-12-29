@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { establishSession } from "./session";
+import { routeSetting } from "./helpers/route-setting";
 
 const code = process.env.FAMILY_CODE;
 test.skip(!code, "Needs a family on the built-in dashboard");
@@ -7,14 +8,11 @@ test.use({ serviceWorkers: "block" });
 
 test.beforeEach(async ({ page }) => {
   await establishSession(page, code!, "home-widget-content");
-  await page.route("**/rest/v1/settings?*", route => {
-    if (new URL(route.request().url()).searchParams.get("key") !== "eq.widget_visibility") return route.continue();
-    return route.fulfill({ json: [{ value: {
-      upcomingEvents: true, tasks: true, shopping: true, birthday: true,
-      weather: false, schedule: false, weekOverview: false, mealPlan: false,
-      timers: false, media: false, messages: false,
-    } }] });
-  });
+  await routeSetting(page, "widget_visibility", () => ({ value: {
+    upcomingEvents: true, tasks: true, shopping: true, birthday: true,
+    weather: false, schedule: false, weekOverview: false, mealPlan: false,
+    timers: false, media: false, messages: false,
+  } }));
   await page.route(/\/rest\/v1\/(events|people|todos|shopping_items|birthdays)\?/, route => route.fulfill({ json: [] }));
 });
 

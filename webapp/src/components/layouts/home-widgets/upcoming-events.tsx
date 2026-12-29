@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Calendar, ChevronRight } from "lucide-react";
 import { ListBox } from "@/components/layouts/list-box";
 import { useHomeDataContext } from "@/components/layouts/home-data-context";
-import { useHolidayEntries } from "@/hooks";
+import { useHolidayEntries } from "@/hooks/use-holiday-entries";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { eventTaskOccurrences } from "@/lib/task-events";
 import { entryListDay, HOLIDAY_COLOR, keyToDate } from "@/lib/holiday-entries";

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { establishSession } from "./session";
+import { routeSetting } from "./helpers/route-setting";
 
 const code = process.env.FAMILY_CODE;
 test.skip(!code, "Needs a family session");
@@ -7,8 +8,7 @@ test.use({ serviceWorkers: "block", locale: "de-DE", viewport: { width: 320, hei
 
 test("saving reopens an invalid video service without losing other drafts", async ({ page }) => {
   await establishSession(page, code!, "video-settings");
-  await page.route("**/rest/v1/settings?*key=eq.videos_services*", route =>
-    route.fulfill({ json: [] }));
+  await routeSetting(page, "videos_services", () => "missing");
   const writes: unknown[] = [];
   await page.route("**/api/settings", route => {
     writes.push(route.request().postDataJSON());

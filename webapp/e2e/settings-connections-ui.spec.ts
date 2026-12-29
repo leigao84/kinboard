@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { establishSession } from "./session";
+import { routeSetting } from "./helpers/route-setting";
 
 const code = process.env.FAMILY_CODE;
 test.skip(!code, "Needs a family session");
@@ -27,8 +28,7 @@ test("Bring shows the selected list and names each sync switch on a phone", asyn
     credentials: { uuid: "demo", email: "familie@example.org" },
     selectedListId: "demo", autoSync: true, twoWaySync: false, syncCategories: true,
   };
-  await page.route("**/rest/v1/settings?*key=eq.bring_settings*", route =>
-    route.fulfill({ json: [{ value }] }));
+  await routeSetting(page, "bring_settings", () => ({ value }));
   await page.route("**/api/bring/lists?*", route =>
     route.fulfill({ json: [{ id: "demo", name }] }));
   await page.route("**/api/bring/items?*", route =>

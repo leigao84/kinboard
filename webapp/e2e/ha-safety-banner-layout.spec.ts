@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { establishSession } from "./session";
+import { routeSetting } from "./helpers/route-setting";
 
 /*
   The live safety banner in a browser: a smoke detector and a leak sensor that
@@ -328,11 +329,7 @@ test("detectors not watched: a quiet line above the page, phone to wall, and a f
     statesStatus: () => status,
     states: () => STATES.map((s) => ({ ...(s as object), state: "off" })),
   });
-  await page.route(/\/rest\/v1\/settings\?.*key=eq\.screensaver(&|$)/, (route) => {
-    const one = (route.request().headers()["accept"] ?? "").includes("vnd.pgrst.object");
-    const row = { value: { screensaverTimeout: idleAfter } };
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(one ? row : [row]) });
-  });
+  await routeSetting(page, "screensaver", () => ({ value: { screensaverTimeout: idleAfter } }));
   // A timer left over in the family holds the screensaver off.
   await page.route(/\/api\/timers\?/, (route) => route.fulfill({ json: { timers: [] } }));
   // Four minutes without a reading, without waiting them out.

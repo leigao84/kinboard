@@ -177,7 +177,7 @@ function useNotificationClicks() {
 export function useScreenDisplayPolicy(): DisplayPolicy | null {
   const own = useOwnDeviceLayout();
   const saver = useScreensaverSettings();
-  const bedtime = useSetting<unknown>(SETTINGS_KEYS.creatureBedtime, null, { refetchInterval: 60_000 });
+  const bedtime = useSetting<unknown>(SETTINGS_KEYS.creatureBedtime, null, { backstop: true });
   const timeZone = useFamilyTimeZone();
 
   return useMemo((): DisplayPolicy | null => {

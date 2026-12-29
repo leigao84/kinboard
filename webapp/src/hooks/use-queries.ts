@@ -1,6 +1,7 @@
 "use client";
 
 import { useKeepRemoteImages } from "./use-keep-remote-images";
+import { useLiveBackstop } from "./use-live-backstop";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -43,6 +44,7 @@ import { overlapFilter } from "@/lib/all-day";
 import { familyDayKeyOf } from "@/lib/family-wall-time";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { requireSettingRead } from "@/lib/setting-read";
+import { readSettingTogether } from "@/lib/settings-batch";
 import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
 import { isValidTimeZone } from "@/lib/integration-event-input";
 
@@ -2456,8 +2458,7 @@ export function useDeleteNote() {
 // ===================
 
 /** Fetch a single setting row fresh from the DB (bypasses the query cache).
- * Shared by `useSetting`'s queryFn and by feature hooks (e.g. Bring!) that
- * need to merge a partial update onto the *stored* value rather than a
+ * For feature hooks (e.g. Bring!) that need to merge a partial update onto the *stored* value rather than a
  * possibly-cold `queryClient` cache entry. Falls back to `defaultValue`
  * only when no row exists yet. */
 export async function fetchSetting<T>(
@@ -2489,16 +2490,25 @@ export async function fetchSetting<T>(
 export function useSetting<T>(
   key: string,
   defaultValue: T,
-  options: { refetchInterval?: number; gcTime?: number; enabled?: boolean } = {},
+  options: {
+    /** Also ask again now and then, for a wall screen that must not miss a change to it. */
+    backstop?: boolean;
+    gcTime?: number;
+    enabled?: boolean;
+  } = {},
 ) {
   const db = createClient();
   const { family } = useFamilyStore();
+  const backstop = useLiveBackstop(60_000, 5 * 60_000);
 
   return useQuery({
     queryKey: queryKeys.settings(family?.id ?? "", key),
-    queryFn: async () => fetchSetting<T>(db, requireFamilyId(family), key, defaultValue),
+    // The time zone goes ahead of the others, on its own: until it is here a
+    // page draws its events in this device's zone (hooks/use-family-time.ts).
+    queryFn: async () =>
+      (key === SETTINGS_KEYS.timezone ? fetchSetting<T> : readSettingTogether<T>)(db, requireFamilyId(family), key, defaultValue),
     enabled: !!family?.id && (options.enabled ?? true),
-    refetchInterval: options.refetchInterval,
+    refetchInterval: options.backstop ? backstop : undefined,
     ...(options.gcTime !== undefined ? { gcTime: options.gcTime } : {}),
   });
 }

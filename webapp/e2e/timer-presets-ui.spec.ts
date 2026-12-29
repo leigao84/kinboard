@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "child_process";
 import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
+import { routeSetting } from "./helpers/route-setting";
 
 /**
  * Settings → Widgets → Timers → Preset times, against a running stack: a time
@@ -183,10 +184,10 @@ test.describe("while the presets can't be read", () => {
       });
       expect(put.ok()).toBe(true);
       let hits = 0;
-      await page.route(/\/rest\/v1\/settings\?.*key=eq\.timer_widget/, (route) => {
+      await routeSetting(page, "timer_widget", () => {
         hits++;
         // Left unanswered, the read stays loading for the rest of the test.
-        if (how === "failed") return route.fulfill({ status: 500, contentType: "application/json", body: "{}" });
+        return how === "failed" ? "failed" : "silence";
       });
       await page.goto("/", { waitUntil: "domcontentloaded" });
       await page.waitForSelector(".hero-block", { timeout: 20_000 });

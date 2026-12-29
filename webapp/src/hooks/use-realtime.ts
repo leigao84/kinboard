@@ -11,6 +11,7 @@ import { reactToTaskChange } from "@/stores/creature-reactions";
 import type { TickRow } from "@/lib/pocket-money/creature-reactions";
 import { invalidatePocketMoney } from "./use-pocket-money-accounts";
 import { invalidationBatch } from "@/lib/realtime/invalidation-batch";
+import { RECENT_WAIT_MS, changedWhileReading, readingForMs } from "@/lib/realtime/first-open";
 
 /**
  * Live updates: the family's row changes, from the server's change feed.
@@ -211,9 +212,7 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
           batch.invalidateQueries({
             queryKey: queryKeys.todos(family.id),
           });
-          batch.invalidateQueries({
-            queryKey: ["todo-point-awards", family.id],
-          });
+          // Its points are rows of their own, and announced as those.
           batch.invalidateQueries({ queryKey: ["todo-history", family.id] });
           batch.invalidateQueries({ queryKey: ["todo-events", family.id] });
           break;
@@ -283,16 +282,16 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
           });
           break;
         case "settings": {
-          // Invalidate all settings queries
+          const key = ((payload.new as Record<string, unknown>)?.key ?? null) as string | null;
+          // The one setting that changed; all of them when the change does not say which.
           batch.invalidateQueries({
-            queryKey: ["settings", family.id],
+            queryKey: key === null ? ["settings", family.id] : queryKeys.settings(family.id, key),
           });
           // school_holidays has no change feed. The rows a sync writes
           // come with an update to the school_holiday_sync setting in the same
           // transaction, and a new region with its holiday_region row: either
           // one refetches the rows, so open screens follow a sync or a region
           // change. A delete carries no key, so it refetches too.
-          const key = ((payload.new as Record<string, unknown>)?.key ?? null) as string | null;
           if (key === null || key === SETTINGS_KEYS.homeAssistant) {
             // Read under a key of its own (useHomeAssistantStatus), which the
             // states poll and the safety alerts wait for.
@@ -445,14 +444,33 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
     invalidatePocketMoney(batch);
   }, [batch, familyId]);
 
+  /** The first open: only what changed while the page was loading (lib/realtime/first-open.ts). */
+  const catchUp = useCallback((recent: unknown) => {
+    if (!familyId) return;
+    const tables = changedWhileReading(recent, readingForMs(queryClient, familyId));
+    if (!tables) return resync();
+    for (const table of tables) {
+      // Not said which row, so nothing here may depend on one: an UPDATE
+      // without a status counts for every table that looks.
+      handleChange(table as TableName, { eventType: "UPDATE", new: {}, old: {} });
+      if (table === "birthday_gift_ideas") batch.invalidateQueries({ queryKey: ["giftIdeas"] });
+    }
+    // A read that failed while the server was starting gets its second chance here.
+    batch.invalidateQueries({
+      predicate: (query) => query.state.status === "error" && query.queryKey.includes(familyId),
+    });
+  }, [batch, familyId, handleChange, queryClient, resync]);
+
   // The stream is opened once per family, not again whenever the family
   // object or a callback changes identity: the handlers are read through refs.
   const handleChangeRef = useRef(handleChange);
   const resyncRef = useRef(resync);
+  const catchUpRef = useRef(catchUp);
   useEffect(() => {
     handleChangeRef.current = handleChange;
     resyncRef.current = resync;
-  }, [handleChange, resync]);
+    catchUpRef.current = catchUp;
+  }, [handleChange, resync, catchUp]);
 
   const tablesKey = tables.join(",");
 
@@ -465,6 +483,12 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let failures = 0;
     let watchdog: ReturnType<typeof setInterval> | null = null;
+    let openedBefore = false;
+    let waitingForRecent: ReturnType<typeof setTimeout> | null = null;
+    const stopWaiting = () => {
+      if (waitingForRecent) clearTimeout(waitingForRecent);
+      waitingForRecent = null;
+    };
 
     const retryLater = () => {
       const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_MIN_MS * 2 ** failures);
@@ -511,11 +535,36 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
         setStatus("connected");
         // Every open follows a gap, the first one too: whatever changed
         // between the page's first reads and the stream being there was
-        // announced to nobody. The batch never cancels a read still under
-        // way, so a query whose first fetch has not come back is not asked
-        // twice; one that already has data is read once more.
-        resyncRef.current();
+        // announced to nobody. After the first one the server says what that
+        // was (`recent`); without that answer, and after any later gap,
+        // everything is read once more. The batch never cancels a read still
+        // under way, so a query whose first fetch has not come back is not
+        // asked twice.
+        stopWaiting();
+        if (openedBefore) return resyncRef.current();
+        openedBefore = true;
+        waitingForRecent = setTimeout(() => {
+          waitingForRecent = null;
+          resyncRef.current();
+        }, RECENT_WAIT_MS);
       };
+
+      es.addEventListener("recent", (event) => {
+        if (disposed || !waitingForRecent) return;
+        stopWaiting();
+        let recent: unknown = null;
+        try {
+          recent = JSON.parse((event as MessageEvent<string>).data);
+        } catch {
+          // Unreadable: read everything.
+        }
+        catchUpRef.current(recent);
+      });
+
+      // This device's own sensor saw somebody come or go (hooks/use-presence.ts).
+      es.addEventListener("presence", () => {
+        if (!disposed) useRealtimeStatusStore.getState().presenceChanged();
+      });
 
       es.addEventListener("change", (event) => {
         if (disposed) return;
@@ -535,6 +584,7 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
         if (disposed) return;
         heard();
         setStatus("connected");
+        stopWaiting();
         resyncRef.current();
       });
 
@@ -568,6 +618,7 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
       disposed = true;
       if (retryTimer) clearTimeout(retryTimer);
       if (watchdog) clearInterval(watchdog);
+      stopWaiting();
       source?.close();
     };
   }, [family?.id, enabled, tablesKey, setStatus]);

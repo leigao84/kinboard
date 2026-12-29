@@ -2,9 +2,14 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useFamilyStore } from "@/stores/family-store";
+import { useRealtimeStatusStore } from "@/stores/realtime-status-store";
+import { useLiveBackstop } from "./use-live-backstop";
 import type { PresenceState } from "@/types/screensaver";
 
-const DEFAULT_POLL_INTERVAL = 3000; // 3 seconds - balance between responsiveness and CPU usage
+/** Without live updates, polling is the only way to notice somebody walking up. */
+const POLL_MS = 3_000;
+/** With them the server says so at once; this notices a sensor that went quiet, or a change that got lost. */
+const POLL_LIVE_MS = 15_000;
 
 /** No presence sensor on this device (or not yet known). */
 const NO_SENSOR: PresenceState = { detected: false, lastSeen: null, stale: true, isEnabled: false };
@@ -13,8 +18,10 @@ const NO_SENSOR: PresenceState = { detected: false, lastSeen: null, stale: true,
  * Hook to get presence sensor state for the current device
  * Only polls when the device has presence sensor enabled
  */
-export function usePresence(pollInterval = DEFAULT_POLL_INTERVAL): PresenceState {
+export function usePresence(): PresenceState {
   const { device } = useFamilyStore();
+  const pollInterval = useLiveBackstop(POLL_MS, POLL_LIVE_MS);
+  const presenceChanges = useRealtimeStatusStore((s) => s.presenceChanges);
   const [presence, setPresence] = useState<PresenceState>(NO_SENSOR);
 
   const isEnabled = device?.has_presence_sensor ?? false;
@@ -56,7 +63,8 @@ export function usePresence(pollInterval = DEFAULT_POLL_INTERVAL): PresenceState
     const interval = setInterval(fetchPresence, pollInterval);
 
     return () => clearInterval(interval);
-  }, [isEnabled, pollInterval, fetchPresence]);
+    // `presenceChanges`: somebody came or went, so ask now.
+  }, [isEnabled, pollInterval, fetchPresence, presenceChanges]);
 
   return presence;
 }

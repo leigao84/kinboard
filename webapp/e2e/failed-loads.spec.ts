@@ -7,6 +7,7 @@ import type { HomeData } from "../src/hooks/use-home-data";
 import type { Device, Family } from "../src/types/database";
 import en from "../messages/en.json";
 import { domRender, type DomRender } from "./helpers/dom-render";
+import { askedSettings, settingRows } from "./helpers/setting-rows";
 
 /**
  * A read that failed is said as that (#904). Settings pages used to show it as
@@ -221,14 +222,14 @@ test.describe("the photo library", () => {
     await settled(() => !text().startsWith("loading"));
     return text();
   };
-  const source = (id: string) => (url: string) => (url.includes("key=eq.photo_source") ? json([{ value: { source: id } }]) : undefined);
+  const source = (id: string) => (url: string) => (url.includes("/rest/v1/settings") ? json(settingRows(url, (key) => (key === "photo_source" ? { source: id } : undefined))) : undefined);
 
   test("a choice or a connection that could not be read is an error, not 'connect a source'", async () => {
     expect(await state(() => undefined)).toBe("error widget:error");
     await dom.render(null);
     client.clear();
     // The choice (Immich, the default) is read, its connection is not.
-    expect(await state((url) => (url.includes("key=eq.photo_source") ? json([]) : undefined))).toBe("error widget:error");
+    expect(await state((url) => (url.includes("/rest/v1/settings") && askedSettings(url).includes("photo_source") ? json([]) : undefined))).toBe("error widget:error");
   });
 
   test("an iCloud album that is no longer shared says so", async () => {
@@ -279,7 +280,7 @@ function refuseBring() {
   const value = { credentials: { uuid: "u", email: "claude@example.invalid" }, selectedListId: "l", needs_reauth: true };
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
-    if (url.includes("bring_settings")) return json(url.includes("/rest/v1/") ? [{ value }] : { value });
+    if (url.includes("bring_settings")) return json(url.includes("/rest/v1/") ? settingRows(url, (key) => (key === "bring_settings" ? value : undefined)) : { value });
     return before(input, init);
   }) as typeof fetch;
 }

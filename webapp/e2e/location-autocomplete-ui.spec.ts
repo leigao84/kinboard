@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { establishSession } from "./session";
+import { routeSetting } from "./helpers/route-setting";
 
 /**
  * The Location field in the calendar's event dialog: places near the family
@@ -45,8 +46,6 @@ const KAUFLAND = {
   address: { name: "Kaufland", road: "Deverweg", house_number: "39 - 45", city: "Papenburg", postcode: "26871", state: "Niedersachsen", country: "Deutschland", country_code: "de" },
 };
 
-const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
-
 /** Answer Tiedenwerk's place search, record what it was asked, and fail on any geocoder asked directly. */
 async function stubSearch(page: Page, answer: (ask: Record<string, string>) => unknown[]) {
   const asked: Record<string, string>[] = [];
@@ -64,21 +63,8 @@ async function stubSearch(page: Page, answer: (ask: Record<string, string>) => u
 }
 
 /** A family setting, answered on its read (null: never set). */
-async function stubSetting(page: Page, key: string, value: unknown) {
-  await page.route(new RegExp(`/rest/v1/settings\\?.*key=eq\\.${key}`), (route: Route) => {
-    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
-    const wantsObject = (route.request().headers()["accept"] ?? "").includes("pgrst.object");
-    if (value === null) {
-      return wantsObject
-        ? route.fulfill({ status: 406, headers: CORS, contentType: "application/json", body: JSON.stringify({ code: "PGRST116", details: "The result contains 0 rows", hint: null, message: "no rows" }) })
-        : route.fulfill({ json: [], headers: CORS });
-    }
-    const row = { value };
-    return wantsObject
-      ? route.fulfill({ headers: CORS, contentType: "application/vnd.pgrst.object+json", body: JSON.stringify(row) })
-      : route.fulfill({ json: [row], headers: CORS });
-  });
-}
+const stubSetting = (page: Page, key: string, value: unknown) =>
+  routeSetting(page, key, () => (value === null ? "missing" : { value }));
 
 /** Where the family lives (Settings → Holidays). */
 const stubRegion = (page: Page, code: string | null) =>

@@ -1,5 +1,7 @@
 import type { PhotoExif } from "@/lib/photo-exif";
 import { attachPlaceNames } from "@/lib/photo-place";
+import { needsScreenCopy } from "@/lib/files/screen-copy";
+import { SCREEN_PARAM } from "@/lib/files/signed";
 
 /**
  * An uploaded photo's facts — when and where it was taken — between the
@@ -36,6 +38,8 @@ export interface FamilyPhotoRow {
 export interface ClientFamilyPhoto {
   id: string;
   url: string | null;
+  /** The photo in the size a screen shows it (lib/files/screen-copy.ts); `url` where it is no larger than that. */
+  screenUrl: string | null;
   thumbnailUrl: string | null;
   width: number | null;
   height: number | null;
@@ -70,6 +74,7 @@ export function toClientPhotos(
     return {
       id: row.id,
       url,
+      screenUrl: needsScreenCopy(row.width, row.height) ? `${url}&${SCREEN_PARAM}=1` : url,
       // Falls back to the original when the thumbnail failed to store — a
       // heavier image beats a broken one.
       thumbnailUrl: (row.thumbnail_path ? sign(row.thumbnail_path) : null) ?? url,

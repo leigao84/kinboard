@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useFamilyStore } from "@/stores/family-store";
 import { applyOffset } from "@/lib/server-clock";
 import { activeTakeover, takeoverRemainingMs, type CameraTakeoverRow } from "@/lib/camera-takeover";
+import { useLiveBackstop } from "./use-live-backstop";
 import { useServerClockOffset } from "./use-server-clock";
 
 const KEY = "camera-takeover";
@@ -15,14 +16,14 @@ const KEY = "camera-takeover";
  * gate and the overlay from one place, so the two cannot disagree about
  * whether the doorbell still has the wall.
  *
- * Realtime is the primary path. A wall display also checks every 10 seconds,
- * because this stack's realtime server sheds changes when its one channel is
- * busy (see useMessages), and a doorbell that is over in a minute cannot wait
- * for the 30 seconds a message's backstop allows. Anything else relies on
- * realtime alone: it is only ever a target when somebody names it.
+ * Realtime is the primary path. A wall display also checks by itself, more
+ * often than the other backstops because a doorbell is over in a minute:
+ * every 30 seconds, and every 10 while live updates are down. Anything else
+ * relies on realtime alone: it is only ever a target when somebody names it.
  */
 export function useCameraTakeover(): CameraTakeoverRow | null {
   const { family, device } = useFamilyStore();
+  const backstop = useLiveBackstop(10_000, 30_000);
   const { data = null } = useQuery({
     queryKey: [KEY, family?.id],
     enabled: Boolean(family?.id && device?.id),
@@ -31,7 +32,7 @@ export function useCameraTakeover(): CameraTakeoverRow | null {
       if (!r.ok) throw new Error(`camera takeover: ${r.status}`);
       return ((await r.json()) as { takeover: CameraTakeoverRow | null }).takeover;
     },
-    refetchInterval: device?.is_kiosk ? 10_000 : false,
+    refetchInterval: device?.is_kiosk ? backstop : false,
   });
 
   const offset = useServerClockOffset();

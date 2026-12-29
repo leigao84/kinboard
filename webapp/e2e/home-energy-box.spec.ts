@@ -15,6 +15,7 @@ import { DEFAULT_WIDGET_ORDER, DEFAULT_WIDGET_VISIBILITY } from "../src/types/wi
 import { collectUsedEntityIds } from "../src/lib/ha/used-entities";
 import { livePowerEntityIds } from "../src/plugins/energy/live-power";
 import type { EnergyConfig } from "../src/types/home-assistant";
+import { settingRows } from "./helpers/setting-rows";
 
 /*
   Energy on Home (RFC step 7, §6.9): the designed Home's `energy` box, and
@@ -76,7 +77,7 @@ test.describe("the designed Home's energy box", () => {
     enabledPlugins = null;
     requests = [];
     dom = await domRender();
-    globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    globalThis.fetch = (async (input: string) => {
       const url = new URL(String(input), "http://localhost");
       requests.push(url.pathname);
       if (url.pathname === "/api/settings") return Response.json({ value: settings });
@@ -90,9 +91,7 @@ test.describe("the designed Home's energy box", () => {
       }
       // The enabled_plugins setting, read straight from PostgREST (useSetting).
       if (url.pathname.includes("/rest/v1/settings")) {
-        const one = new Headers(init?.headers).get("Accept")?.includes("vnd.pgrst.object");
-        const rows = enabledPlugins ? [{ value: enabledPlugins }] : [];
-        return one ? (rows[0] ? Response.json(rows[0]) : Response.json({ code: "PGRST116" }, { status: 406 })) : Response.json(rows);
+        return Response.json(settingRows(url.href, (key) => (key === "enabled_plugins" ? enabledPlugins ?? undefined : undefined)));
       }
       return new Response("null", { status: 404 });
     }) as typeof fetch;

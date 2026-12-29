@@ -174,7 +174,8 @@ USB-UART adapter (FTDI / CH340)
 presence-sensor.py  (or the desktop app, with its session instead of a token)
     ├──► POST {presence, distance, device_id} with Bearer token → /api/presence
     │       └─► Tiedenwerk webapp stores the latest state in memory
-    │             └─► the kiosk polls the state while the sensor is enabled
+    │             └─► the kiosk is told when somebody comes or goes, and
+    │                 checks now and then while the sensor is enabled
     │
     └──► On no-presence > DISPLAY_OFF_DELAY:
             SendMessage(SC_MONITORPOWER, 2)   (Windows: turn display off)
@@ -184,7 +185,8 @@ presence-sensor.py  (or the desktop app, with its session instead of a token)
 ## Reading the dashboard
 
 Open **Settings → Screensaver → Presence** on the kiosk to check its live
-status. Wave at the sensor; the displayed state updates on the next poll.
+status. Wave at the sensor; the displayed state follows at once (within three
+seconds while live updates are down).
 Presence state resets when the webapp restarts and returns when the sensor
 posts again.
 

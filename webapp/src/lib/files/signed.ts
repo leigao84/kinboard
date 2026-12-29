@@ -23,6 +23,20 @@ function signature(bucket: string, key: string, exp: number, env: Record<string,
   return createHmac("sha256", secret(env)).update(`${bucket}/${key}:${exp}`).digest("hex");
 }
 
+/** On a signed photo URL: the size a screen shows it in, not the original (lib/files/screen-copy.ts). */
+export const SCREEN_PARAM = "screen";
+
+/**
+ * A lifetime of at least `ttlSeconds` that ends on a full multiple of it, so
+ * that the same photo keeps the same URL for that long. With every list
+ * signing anew, a screen's browser never recognised a photo it already had.
+ * A URL lives at most twice as long as asked.
+ */
+export function steadyTtl(ttlSeconds: number, now: number = Date.now()): number {
+  const seconds = Math.floor(now / 1000);
+  return (Math.ceil(seconds / ttlSeconds) + 1) * ttlSeconds - seconds;
+}
+
 export function signedObjectUrl(
   bucket: Bucket,
   key: string,

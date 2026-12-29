@@ -14,11 +14,11 @@ export { useFamilyTimeZone };
 export { useMinuteClock };
 
 /**
- * The family's creature bedtime (Settings -> Creatures), re-read every minute
+ * The family's creature bedtime (Settings -> Creatures), followed live
  * so a change made on another screen reaches a wall display.
  */
 export function useCreatureBedtime(): Bedtime {
-  const { data } = useSetting<unknown>(SETTINGS_KEYS.creatureBedtime, null, { refetchInterval: 60_000 });
+  const { data } = useSetting<unknown>(SETTINGS_KEYS.creatureBedtime, null, { backstop: true });
   return readBedtime(data);
 }
 

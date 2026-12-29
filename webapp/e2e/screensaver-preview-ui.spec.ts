@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { establishSession } from "./session";
+import { routeSetting } from "./helpers/route-setting";
 
 /**
  * Settings → Screensaver → Preview: the screensaver comes up at once on this
@@ -51,14 +52,8 @@ test("the preview shows the screensaver, a news tap keeps it, a key ends it", as
 
 test("on a narrow phone the first headline clears the wake hint and remains readable during photo rotation", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.route("**/rest/v1/settings?*", route => {
-    const key = new URL(route.request().url()).searchParams.get("key");
-    if (key === "eq.photo_source") return route.fulfill({ json: [{ value: { source: "upload" } }] });
-    if (key === "eq.screensaver") {
-      return route.fulfill({ json: [{ value: { showNews: true, photoRotationInterval: 5 } }] });
-    }
-    return route.continue();
-  });
+  await routeSetting(page, "photo_source", () => ({ value: { source: "upload" } }));
+  await routeSetting(page, "screensaver", () => ({ value: { showNews: true, photoRotationInterval: 5 } }));
   await page.route("**/api/photos?*", route => route.fulfill({
     json: {
       photos: ["linen", "moor"].map(id => ({ id, url: `/brand/contours-${id}.svg`, width: 320, height: 240 })),

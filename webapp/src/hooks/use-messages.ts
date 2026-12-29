@@ -6,6 +6,7 @@ import { useFamilyStore } from "@/stores/family-store";
 import type { Message } from "@/types/database";
 import { messageState } from "@/lib/message-state";
 import { applyOffset } from "@/lib/server-clock";
+import { useLiveBackstop } from "./use-live-backstop";
 import { useServerClockOffset } from "./use-server-clock";
 
 const KEY = "messages";
@@ -29,6 +30,8 @@ function forget(qc: QueryClient, familyId: string | undefined, id: string) {
 
 export function useMessages() {
   const { family } = useFamilyStore();
+  const withMessages = useLiveBackstop(10_000, 60_000);
+  const idle = useLiveBackstop(30_000, 120_000);
   return useQuery({
     queryKey: [KEY, family?.id],
     enabled: Boolean(family?.id),
@@ -38,13 +41,11 @@ export function useMessages() {
       return ((await r.json()) as { messages: Message[] }).messages;
     },
     /*
-      A backstop for dropped realtime messages, not the primary path. This stack
-      puts ~23 tables on one channel and its realtime server sheds load once a
-      channel exceeds its per-second budget. Missing the change here is worse
-      than for any other table: it is either a message nobody sees, or one that
-      stays on the wall after somebody dealt with it.
+      A backstop, not the primary path — the change feed is. Missing the change
+      here is worse than for any other table: it is either a message nobody
+      sees, or one that stays on the wall after somebody dealt with it.
     */
-    refetchInterval: (query) => ((query.state.data?.length ?? 0) > 0 ? 10_000 : 30_000),
+    refetchInterval: (query) => ((query.state.data?.length ?? 0) > 0 ? withMessages : idle),
   });
 }
 

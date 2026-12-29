@@ -137,7 +137,7 @@ test("a wall display follows by itself: the clock re-picks the slot, and the wea
   const overlay = codeOnly(read("src/components/weather-effects.tsx"));
   expect(overlay).toContain("const slot = currentSlot(forecast?.hourly, now);");
   expect(overlay).toContain("const timer = window.setInterval(() => setNow(Date.now()), 60_000);");
-  expect(overlay).toContain("useSetting<unknown>(SETTINGS_KEYS.weatherEffects, DEFAULT_WEATHER_EFFECTS, { refetchInterval: 60_000 })");
+  expect(overlay).toContain("useSetting<unknown>(SETTINGS_KEYS.weatherEffects, DEFAULT_WEATHER_EFFECTS, { backstop: true })");
   const hook = codeOnly(read("src/hooks/use-weather.ts"));
   // As often as the server's copies change (lib/weather-provider.ts): 10 and 30 minutes.
   expect(hook).toContain("refetchInterval: (query) => weatherPollMs(query.state.data, Date.now()),");

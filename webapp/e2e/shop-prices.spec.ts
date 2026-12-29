@@ -72,7 +72,7 @@ test("the shop shows the family's prices; Settings -> Creatures edits them", () 
   expect(shop).toContain("const price = (item: ShopItem) => priceOf(item, prices);");
   expect(shop).not.toMatch(/\.cost\b/);
   const hook = codeOnly(read("src/hooks/use-point-rewards.ts"));
-  expect(hook).toContain("useSetting<unknown>(SETTINGS_KEYS.shopPrices, null, { refetchInterval: 60_000 })");
+  expect(hook).toContain("useSetting<unknown>(SETTINGS_KEYS.shopPrices, null, { backstop: true })");
   expect(hook).toContain('const r = await fetch("/api/creatures/shop-prices", {');
   const card = codeOnly(read("src/components/settings/shop-prices-settings.tsx"));
   // No edit before the family's prices are in, nor while one is saving.

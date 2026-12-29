@@ -380,8 +380,8 @@ export { useSaveHolidayRegion } from "./use-holiday-region";
 export type { HolidayRegionState } from "./use-holiday-region";
 export { useTimerPresets, useSaveTimerPresets } from "./use-timer-presets";
 export type { TimerPresetsState } from "./use-timer-presets";
-export { useHolidayEntries } from "./use-holiday-entries";
-export type { HolidayEntriesState } from "./use-holiday-entries";
+// useHolidayEntries is imported from its own file: it brings every country's
+// holiday rules, and this one is on every page.
 export { useSchoolHolidaySync, useUpdateSchoolHolidaySync, useSchoolRegionOptions, schoolSyncKeys } from "./use-school-holiday-sync";
 export type { SchoolSyncStatus, SchoolSyncResult } from "./use-school-holiday-sync";
 

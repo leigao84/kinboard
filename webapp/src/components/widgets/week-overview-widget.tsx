@@ -14,7 +14,8 @@ import {
 } from "date-fns";
 import { getNextBirthday, parseBirthdayDate } from "@/lib/birthday";
 import { useTranslations } from "next-intl";
-import { useTodos, useBirthdays, useSetting, useHolidayEntries } from "@/hooks";
+import { useTodos, useBirthdays, useSetting } from "@/hooks";
+import { useHolidayEntries } from "@/hooks/use-holiday-entries";
 import { useHomeEvents } from "@/hooks/use-home-data";
 import { useToday } from "@/hooks/use-today";
 import { useFamilyDisplayZone } from "@/hooks/use-family-time";

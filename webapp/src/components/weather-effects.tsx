@@ -83,8 +83,8 @@ export function WeatherEffects({
   /** Drawn over a photo (the screensaver's): a dark backdrop, whatever the theme. */
   onPhoto?: boolean;
 } = {}) {
-  // Re-read every minute: a change made on another screen reaches this one.
-  const { data: stored } = useSetting<unknown>(SETTINGS_KEYS.weatherEffects, DEFAULT_WEATHER_EFFECTS, { refetchInterval: 60_000 });
+  // Followed live, with a slow re-read behind it: a change made on another screen reaches this one.
+  const { data: stored } = useSetting<unknown>(SETTINGS_KEYS.weatherEffects, DEFAULT_WEATHER_EFFECTS, { backstop: true });
   const settings = useMemo(() => {
     const s = normalizeWeatherEffects(stored);
     return enabled === undefined ? s : { ...s, enabled };

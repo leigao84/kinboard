@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { de, fr } from "date-fns/locale";
 import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
+import { routeSetting } from "./helpers/route-setting";
 
 /**
  * School holidays on the calendar page, rendered. The calendar drew the
@@ -411,9 +412,9 @@ test("with Holidays switched off, no break is drawn and school holidays are not 
       if (/\/rest\/v1\/school_holidays\b/.test(req.url())) schoolReads++;
     });
     let settingsReads = 0;
-    await page.route(/\/rest\/v1\/settings\?.*key=eq\.calendar_display/, (route) => {
+    await routeSetting(page, "calendar_display", () => {
       settingsReads++;
-      return route.continue();
+      return "stored";
     });
     await open(page, "de", "off", 1280);
     await expect(dayButton(page, "de", "2026-10-27")).toBeVisible({ timeout: 30_000 });

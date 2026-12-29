@@ -195,7 +195,7 @@ test("Settings -> Design -> Festivals: the setting, the search, and every string
   expect(card).toContain("{previewing && <FestivalVisitor key={previewing} />}");
   // Re-read every minute, like the weather effects (#429).
   expect(codeOnly(read("src/hooks/use-festival.ts"))).toContain(
-    "useSetting<unknown>(SETTINGS_KEYS.festivals, DEFAULT_FESTIVAL_SETTINGS, { refetchInterval: 60_000 })",
+    "useSetting<unknown>(SETTINGS_KEYS.festivals, DEFAULT_FESTIVAL_SETTINGS, { backstop: true })",
   );
   const keys = (o: Record<string, unknown>, prefix = ""): string[] =>
     Object.entries(o).flatMap(([k, v]) => (typeof v === "object" && v !== null ? keys(v as Record<string, unknown>, `${prefix}${k}.`) : [`${prefix}${k}`]));

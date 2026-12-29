@@ -421,6 +421,10 @@ what a [rollback](https://github.com/svenger87/tiedenwerk/blob/main/UPGRADING.md
 
 Files are write-once, so this can be `tar`'d while the stack is up.
 
+`storage/files/.screen-copies/` holds the smaller copies of your own photos that
+screens show. They are made again when needed, so a backup can leave the folder
+out (`--exclude=.screen-copies`), and deleting it loses nothing.
+
 **Pictures nothing shows any more.** Each night, after the recycle bin is
 emptied, Tiedenwerk removes a stored picture once no row of any family names it
 (a row in the recycle bin still counts). Not on the night it was let go: a run

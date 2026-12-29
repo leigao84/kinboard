@@ -104,7 +104,6 @@ import {
   useSetting,
   useUpdateSetting,
   useGoogleCalendarStatus,
-  useHolidayEntries,
   useKeyboardShortcuts,
   useSwipeNavigation,
   queryKeys,
@@ -113,13 +112,14 @@ import {
 import { useMediaQuery } from "@/hooks/use-fit-to-width";
 import { matchPersonForEvent } from "@/lib/calendar-person-matcher";
 import { getHolidays, getObservances } from "@/lib/holidays";
+import { holidaysByDay } from "@/lib/holidays/by-day";
+import { useHolidayEntries } from "@/hooks/use-holiday-entries";
 import { holidayLabel } from "@/lib/holidays/label";
 import { CALENDAR_SYNC_PAST_DAYS } from "@/lib/calendar-sync-range";
 import { shortHistoryCalendars } from "@/lib/calendar-short-history";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import {
   DEFAULT_CALENDAR_DISPLAY,
-  holidaysByDay,
   isTaskEventId,
   taskDotsByDay,
   taskOccurrencesIn,

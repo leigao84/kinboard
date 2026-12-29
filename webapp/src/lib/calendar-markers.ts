@@ -1,4 +1,3 @@
-import { getHolidays, getObservances, type Holiday } from "@/lib/holidays";
 import { toLocalDateKey } from "@/lib/local-date";
 import {
   isRecurring,
@@ -195,22 +194,6 @@ export function taskDotsByDay(
         return { color };
       }),
     );
-  }
-  return out;
-}
-
-/** Day key -> the built-in public holiday on it, for every year the range touches, named in `locale`. */
-export function holidaysByDay(region: string, from: Date, to: Date, locale: string = "en"): Map<string, Holiday> {
-  const fromKey = toLocalDateKey(from);
-  const toKey = toLocalDateKey(to);
-  const out = new Map<string, Holiday>();
-  for (let year = from.getFullYear(); year <= to.getFullYear(); year++) {
-    // The observances the countdown lists -- Halloween, Mother's Day -- too,
-    // after the holidays: a holiday wins a day it shares with one.
-    for (const holiday of [...getHolidays(region, year, locale), ...getObservances(region, year, locale)]) {
-      const key = toLocalDateKey(holiday.date);
-      if (key >= fromKey && key <= toKey && !out.has(key)) out.set(key, holiday);
-    }
   }
   return out;
 }

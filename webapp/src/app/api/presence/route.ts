@@ -5,6 +5,7 @@ import { presenceSensorToken, tokensMatch } from "@/lib/api-keys";
 import { hasSessionCookie } from "@/lib/session-cookie";
 import { presenceAuthPath, presenceDeviceForSession } from "@/lib/presence-auth";
 import { PRESENCE_STALE_MS } from "@/lib/idle-state";
+import { getRealtimeHub } from "@/lib/realtime/hub";
 
 // In-memory presence state (per device)
 interface PresenceState {
@@ -19,6 +20,9 @@ const presenceStates = new Map<string, PresenceState>();
 async function familyDevice(request: NextRequest, deviceId: string) {
   const auth = await requireSession(request);
   if (!auth.ok) return { response: auth.response };
+  // A screen asking for its own sensor, all day long: the session names the
+  // device and went with it if it was removed, so there is nothing to look up.
+  if (auth.session.deviceId === deviceId) return { response: null };
   const { data, error } = await createAdminClient().from("devices")
     .select("id").eq("id", deviceId).eq("family_id", auth.session.familyId).maybeSingle();
   if (error) return { response: NextResponse.json({ error: "device lookup failed" }, { status: 500 }) };
@@ -126,11 +130,17 @@ export async function POST(request: NextRequest) {
 }
 
 function record(deviceId: string, presence: boolean, distance: unknown) {
+  const before = presenceStates.get(deviceId);
   presenceStates.set(deviceId, {
     detected: presence,
     lastSeen: Date.now(),
     distance: typeof distance === "number" ? distance : undefined,
   });
+  // Somebody came or went, or the sensor is back after a silence: the screen
+  // asks at once. A repeat of what it already knows waits for its next poll.
+  if (!before || before.detected !== presence || Date.now() - before.lastSeen > PRESENCE_STALE_MS) {
+    getRealtimeHub().announcePresence(deviceId);
+  }
 }
 
 // DELETE: Clear presence state for a device (for testing/debugging)

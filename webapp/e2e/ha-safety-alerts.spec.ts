@@ -25,6 +25,7 @@ import { domRender, type DomRender } from "./helpers/dom-render";
 import { detailSheetAtOnce } from "./helpers/on-demand";
 import type { CatalogueItem, Family, Room } from "../src/types/database";
 import type { HAEntity } from "../src/types/home-assistant";
+import { settingRows } from "./helpers/setting-rows";
 
 /*
   The live safety banner: every smoke, leak, gas and CO binary sensor Home
@@ -333,9 +334,7 @@ test.describe("useSafetyAlerts and the banner", () => {
       }
       // useSetting reads straight from PostgREST.
       if (url.includes("/rest/v1/settings")) {
-        const one = new Headers(init?.headers).get("Accept")?.includes("vnd.pgrst.object");
-        const rows = url.includes("ha_safety_alerts") && safetySetting !== undefined ? [{ value: safetySetting }] : [];
-        return one ? (rows[0] ? json(rows[0]) : json({ code: "PGRST116" }, 406)) : json(rows);
+        return json(settingRows(url, (key) => (key === "ha_safety_alerts" ? safetySetting : undefined)));
       }
       if (url.startsWith("/api/homeassistant/family-states")) {
         familyStates++;

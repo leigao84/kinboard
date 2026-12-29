@@ -24,6 +24,8 @@ export interface FamilyPhoto {
   id: string;
   /** Signed, and good for an hour — see /api/photos. */
   url: string | null;
+  /** In the size a screen shows it; missing from an older server's answer. */
+  screenUrl?: string | null;
   thumbnailUrl: string | null;
   /** Post-rotation, so it is the shape the photo actually renders at. */
   width: number | null;

@@ -196,7 +196,7 @@ test.describe("the PIN was changed on another device: a refused save and the loc
 test.describe("what is said about a photo's position", () => {
   for (const [value, shown] of [[undefined, true], [{ showPhotoInfo: true }, true], [{ showPhotoInfo: false }, false]] as const) {
     test(`screensaver setting ${JSON.stringify(value) ?? "never saved"}: ${shown ? "said" : "nothing"}`, async () => {
-      answer = (path) => json(path.endsWith("/settings") && value ? { value } : null);
+      answer = (path) => json(path.endsWith("/settings") && value ? [{ key: "screensaver", value }] : []);
       const { PhotoPositionNotice } = require("../src/components/photo-position-notice") as typeof import("../src/components/photo-position-notice");
       await mount(createElement(PhotoPositionNotice));
       await until(() => client.getQueriesData({ queryKey: ["settings"] }).some(([, d]) => d !== undefined));

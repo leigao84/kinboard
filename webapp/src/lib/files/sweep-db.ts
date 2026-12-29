@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/db/server";
+import { pruneScreenCopies } from "@/lib/files/screen-copy";
 import { filesRoot } from "@/lib/files/store";
 import { noteDeletedFamily, removalOverride, removeFamilyFiles, sweepStoredFiles, type FamilyFilesResult, type SweepResult } from "@/lib/files/sweep";
 
@@ -22,7 +23,9 @@ export async function sweepFilesNow(): Promise<SweepResult | null> {
   const now = Date.now();
   const { maxRemovals, note } = removalOverride(process.env.FILES_SWEEP_MAX_REMOVALS, now);
   if (note) console.warn(`[file sweep] ${note}`);
-  return sweepStoredFiles({ root, fetchReferences: fetchStoredFileReferences, now, maxRemovals });
+  const swept = await sweepStoredFiles({ root, fetchReferences: fetchStoredFileReferences, now, maxRemovals });
+  await pruneScreenCopies(root);
+  return swept;
 }
 
 /**
@@ -49,5 +52,7 @@ export async function removeDeletedFamilyFiles(familyId: string): Promise<Family
   } catch (err) {
     console.error("[file sweep] could not write down the deleted family for a retry:", err instanceof Error ? err.message : err);
   }
-  return removeFamilyFiles({ root, familyId, fetchReferences: fetchStoredFileReferences });
+  const result = await removeFamilyFiles({ root, familyId, fetchReferences: fetchStoredFileReferences });
+  await pruneScreenCopies(root);
+  return result;
 }

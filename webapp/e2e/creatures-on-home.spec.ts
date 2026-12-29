@@ -400,7 +400,7 @@ test("Home: off unless switched on, gone with animations off, still with reduced
 
 test("the mood hook and settings: one family bedtime, re-read every minute; the switch and times on Settings -> Creatures", () => {
   const hook = codeOnly(read("src/hooks/use-creature-mood.ts"));
-  expect(hook).toContain("useSetting<unknown>(SETTINGS_KEYS.creatureBedtime, null, { refetchInterval: 60_000 })");
+  expect(hook).toContain("useSetting<unknown>(SETTINGS_KEYS.creatureBedtime, null, { backstop: true })");
   expect(hook).toContain("creatureMood({ personId, tasks: tasks ?? [], now: new Date(minute * MINUTE_MS), timeZone, bedtime })");
   const keys = read("src/lib/settings-keys.ts");
   expect(keys).toContain('creatureBedtime: "creature_bedtime",');
@@ -432,7 +432,7 @@ test("every string is there in every language", () => {
 test("the idle screen: the same floor, its own switch, off unless switched on; a tap there doesn't wake the screen", () => {
   const home = codeOnly(read("src/components/creatures-on-home.tsx"));
   expect(read("src/lib/settings-keys.ts")).toContain('creaturesOnIdle: "creatures_on_idle"');
-  expect(home).toContain("useSetting<unknown>(SETTINGS_KEYS.creaturesOnIdle, false, { refetchInterval: 60_000 })");
+  expect(home).toContain("useSetting<unknown>(SETTINGS_KEYS.creaturesOnIdle, false, { backstop: true })");
   expect(home).toContain('return <CreatureFloor kids={kids} still={motion !== "full"} placement="idle" dim={dim} />;');
   // The idle floor runs while the screensaver is up; Home's stops then.
   expect(home).toContain('(placement === "home" && document.documentElement.hasAttribute("data-screensaver"))');

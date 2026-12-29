@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COUNTRIES, daysUntilHoliday, getHolidays, getObservances, nextHolidays } from "../src/lib/holidays";
-import { holidaysByDay } from "../src/lib/calendar-markers";
+import { holidaysByDay } from "../src/lib/holidays/by-day";
 import { DEFAULT_WIDGET_ORDER, DEFAULT_WIDGET_VISIBILITY } from "../src/types/widgets";
 
 /**

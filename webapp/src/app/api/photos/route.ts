@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { getLocale } from "next-intl/server";
-import { signedObjectUrl } from "@/lib/files/signed";
+import { signedObjectUrl, steadyTtl } from "@/lib/files/signed";
 import {
   FAMILY_PHOTO_LIST_COLUMNS,
   placeNamesFor,
@@ -15,9 +15,9 @@ export const dynamic = "force-dynamic";
 const BUCKET = "family-photos" as const;
 
 /**
- * How long a signed photo URL lives.
+ * How long a signed photo URL lives at least.
  *
- * One hour: long enough that a screensaver cycling a library does not
+ * One hour, and two at most (steadyTtl): long enough that a screensaver cycling a library does not
  * re-sign every few minutes, short enough that a URL which leaks out of a
  * browser history or a shared screenshot stops working the same afternoon.
  * That trade is the whole reason the bucket is private (RFC-009 §3.1).
@@ -91,9 +91,10 @@ export async function GET(request: NextRequest) {
   // Names in the language this screen is reading, as the iCloud route does.
   const names = await placeNamesFor(rows, showPhotoInfo, () => getLocale());
 
-  // Signed here, by the server, for an hour: the bucket is private, and the
+  // Signed here, by the server, for an hour or two: the bucket is private, and the
   // page loads these as plain <img> sources (lib/files/signed.ts).
-  const sign = (path: string) => signedObjectUrl(BUCKET, path, SIGNED_URL_TTL_SECONDS);
+  const ttl = steadyTtl(SIGNED_URL_TTL_SECONDS);
+  const sign = (path: string) => signedObjectUrl(BUCKET, path, ttl);
   const photos = toClientPhotos(rows, sign, names);
 
   return NextResponse.json({

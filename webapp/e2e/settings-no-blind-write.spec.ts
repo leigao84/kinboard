@@ -9,6 +9,7 @@ import en from "../messages/en.json";
 import type { Family } from "../src/types/database";
 import { domRender, type DomRender } from "./helpers/dom-render";
 import { SESSION_ROW, STUB_DB_ORIGIN, STUB_FAMILY, routeDbAnswer, rows, stubCookie, installRouteDbStub } from "./helpers/route-db-stub";
+import { settingRows } from "./helpers/setting-rows";
 
 /**
  * A settings row is saved whole, so a save made without having read it
@@ -123,7 +124,7 @@ test.describe("the app", () => {
         puts.push(JSON.parse(String(init.body)));
         return json({});
       }
-      if (url.includes("/rest/v1/settings")) return stored ? json(stored) : json({ message: "down" }, 500);
+      if (url.includes("/rest/v1/settings")) return stored ? json(settingRows(url, () => stored?.[0].value)) : json({ message: "down" }, 500);
       if (url.startsWith("/api/settings?")) return stored ? json(stored[0]) : json({ error: "down" }, 500);
       return json({}, 200);
     }) as typeof fetch;

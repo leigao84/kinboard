@@ -7,7 +7,7 @@ import { getHolidays, getObservances, nextHolidays } from "../src/lib/holidays";
 import { schoolClosures } from "../src/lib/holidays/adapter";
 import { holidayLabel, type HolidayTranslator } from "../src/lib/holidays/label";
 import { publicHolidayEntries } from "../src/lib/holiday-entries";
-import { holidaysByDay } from "../src/lib/calendar-markers";
+import { holidaysByDay } from "../src/lib/holidays/by-day";
 import { toLocalDateKey } from "../src/lib/local-date";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

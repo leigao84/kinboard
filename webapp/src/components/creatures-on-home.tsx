@@ -51,7 +51,7 @@ import type { Creature, Person } from "@/types/database";
  * Nothing they wear changes: the umbrella and the towel are the floor's.
  */
 export function CreaturesOnHome() {
-  const { data: on } = useSetting<unknown>(SETTINGS_KEYS.creaturesOnHome, false, { refetchInterval: 60_000 });
+  const { data: on } = useSetting<unknown>(SETTINGS_KEYS.creaturesOnHome, false, { backstop: true });
   const motion = useMotion();
   const { data: people } = usePeople();
   const { data: creatures } = useCreatures();
@@ -69,7 +69,7 @@ export function CreaturesOnHome() {
  * they sleep there, faint, under the dim clock.
  */
 export function CreaturesOnIdle({ dim = false }: { dim?: boolean }) {
-  const { data: on } = useSetting<unknown>(SETTINGS_KEYS.creaturesOnIdle, false, { refetchInterval: 60_000 });
+  const { data: on } = useSetting<unknown>(SETTINGS_KEYS.creaturesOnIdle, false, { backstop: true });
   const motion = useMotion();
   const { data: people } = usePeople();
   const { data: creatures } = useCreatures();

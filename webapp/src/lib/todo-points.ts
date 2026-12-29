@@ -8,6 +8,7 @@
  * and a child's profile all count it here, so they cannot disagree.
  */
 
+/** An award, or several of one person added up: what they are worth together is all that counts here. */
 export interface PointAward {
   person_id: string;
   points: number;

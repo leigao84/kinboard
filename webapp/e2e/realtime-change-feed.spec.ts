@@ -178,7 +178,7 @@ test("the stream is the session's family's, and the hook reads it", () => {
   const route = codeOnly(read("src", "app", "api", "realtime", "route.ts"));
   expect(route).toMatch(/requireSession\(request\)/);
   expect(route).toMatch(/subscribe\(familyId,/);
-  expect(route).toMatch(/const \{ familyId \} = auth\.session/);
+  expect(route).toMatch(/const \{ familyId, deviceId \} = auth\.session/);
   // Never a family from the request.
   expect(route).not.toMatch(/searchParams|family_id/);
   expect(route).toMatch(/"text\/event-stream/);

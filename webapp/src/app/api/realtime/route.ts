@@ -19,9 +19,15 @@ export const dynamic = "force-dynamic";
  * Events:
  *   build   {id} — the server's build, once, first: a page of another build
  *           is out of date (lib/build-id.ts)
+ *   recent  {coversMs, tables} — once, right after: how long ago each table of
+ *           the family last changed, and how far back the server knows. Lets a
+ *           screen read again only what changed while it was loading. Left out
+ *           while the server itself is not listening
  *   change  {table, eventType, new, old} — the shape use-realtime.ts handles
  *   resync  the server lost its database connection and has it back; changes
  *           in between are lost, so refetch everything
+ *   presence  {} — the sensor of the session's own device saw somebody come or
+ *           go (api/presence); sent to that device alone
  *   down    the server has lost its database connection; changes are not
  *           arriving until the next resync
  *
@@ -38,7 +44,7 @@ const RECHECK_SESSION_MS = 5 * 60_000;
 export async function GET(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
-  const { familyId } = auth.session;
+  const { familyId, deviceId } = auth.session;
   const token = sessionTokenFrom(request.cookies);
 
   const encoder = new TextEncoder();
@@ -60,12 +66,15 @@ export async function GET(request: NextRequest) {
         if (message.kind === "change") {
           const { table, op, new: next, old } = message.change;
           send(`event: change\ndata: ${JSON.stringify({ table, eventType: op, new: next ?? {}, old: old ?? {} })}\n\n`);
+        } else if (message.kind === "presence") {
+          if (message.deviceId === deviceId) send("event: presence\ndata: {}\n\n");
         } else {
           send(`event: ${message.kind}\ndata: {}\n\n`);
         }
       };
 
-      const unsubscribe = getRealtimeHub().subscribe(familyId, onMessage);
+      const hub = getRealtimeHub();
+      const unsubscribe = hub.subscribe(familyId, onMessage);
 
       // A named event, not an SSE comment: browsers drop comments without
       // telling the page, and the page needs to see the stream is alive.
@@ -97,6 +106,9 @@ export async function GET(request: NextRequest) {
       // Tell the browser how long to wait before reconnecting on its own, and
       // flush the headers through any buffering proxy straight away.
       send(`retry: 3000\n: open\n\nevent: build\ndata: ${JSON.stringify({ id: BUILD_ID })}\n\n`);
+      // Read after subscribing: a change in between arrives as a change.
+      const recent = hub.recentChanges(familyId);
+      if (recent) send(`event: recent\ndata: ${JSON.stringify(recent)}\n\n`);
     },
     cancel() {
       cleanup();

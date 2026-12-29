@@ -22,7 +22,7 @@ import { displayTitle, photoLibraryState, type PhotoLibraryState } from "@/lib/p
  */
 export interface LibraryPhoto {
   id: string;
-  /** Full-size, already proxied where the source needs it. */
+  /** Large enough for a full screen, already proxied where the source needs it. */
   url: string;
   /** Smaller rendition when the source offers one; falls back to `url`. */
   thumbnailUrl: string;
@@ -116,7 +116,7 @@ export function usePhotoLibrary({ albumId, first }: { albumId?: string; first?: 
       case "upload":
         return (uploaded.data?.photos ?? []).map((p) => ({
           id: p.id,
-          url: p.url ?? "",
+          url: p.screenUrl ?? p.url ?? "",
           thumbnailUrl: p.thumbnailUrl ?? p.url ?? "",
           // Uploaded photos carry no caption of their own — there is nowhere
           // for one to have come from, and inventing a filename-derived title

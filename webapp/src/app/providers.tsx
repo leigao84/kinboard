@@ -139,7 +139,7 @@ function ScreensaverProvider({ children }: { children: ReactNode }) {
   const { screensaverTimeout, presenceTimeout } = useScreensaverSettings();
   const { device } = useFamilyStore();
   const hasPresenceSensor = device?.has_presence_sensor ?? false;
-  const presence = usePresence(3000);
+  const presence = usePresence();
   const pathname = usePathname();
   // An assistant waiting for someone to allow a door or an alarm (RFC-011
   // §4.3). Not on /join: no session there, and it would poll into 401s.
