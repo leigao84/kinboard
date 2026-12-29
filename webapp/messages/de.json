@@ -3246,7 +3246,8 @@
         "notCalendar": "diese Adresse liefert eine Webseite, keinen Kalender",
         "unreachable": "der Server ist nicht erreichbar",
         "unknown": "der Feed konnte nicht gelesen werden",
-        "notSaved": "einige Termine konnten nicht gespeichert werden"
+        "notSaved": "einige Termine konnten nicht gespeichert werden",
+        "settingsUnread": "die Kalender-Einstellungen konnten nicht gelesen werden, deshalb wurde der Kalender nicht abgefragt; der nächste Abgleich versucht es erneut"
       }
     },
     "localCalendars": {
@@ -3740,6 +3741,7 @@
       "syncSuccessBody": "{succeeded} Kalender synchronisiert{failed, plural, =0 {} one {, # fehlgeschlagen} other {, # fehlgeschlagen}}.",
       "syncErrorTitle": "Synchronisation fehlgeschlagen",
       "notSaved": "Einige Termine konnten nicht gespeichert werden. Neue oder geänderte Termine fehlen womöglich.",
+      "settingsUnread": "Tiedenwerk konnte die Kalender-Einstellungen nicht lesen, deshalb wurde dieser Kalender nicht abgeglichen. Der nächste Abgleich versucht es erneut.",
       "readOnlyBadge": "Nur lesen",
       "holidaysBadge": "Ferien",
       "wasteBadge": "Abfall",
@@ -6155,7 +6157,8 @@
       "ageYears": "{count, plural, one {# Jahr} other {# Jahre}}",
       "isChildAria": "{name} ist ein Kind",
       "alreadyHeading": "Schon in eurer Familie",
-      "alreadyHint": "Ändern kannst du sie unter Einstellungen → Personen."
+      "alreadyHint": "Ändern kannst du sie unter Einstellungen → Personen.",
+      "loadFailed": "Die schon angelegten Personen konnten nicht geladen werden. Versuch es noch einmal, damit niemand doppelt angelegt wird."
     },
     "calendar": {
       "title": "Kalender hinzufügen",

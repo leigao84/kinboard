@@ -45,7 +45,7 @@ import {
 } from "@/hooks";
 import type { DiscoveredCaldavCalendar } from "@/hooks";
 import type { Calendar } from "@/types/database";
-import { EVENTS_NOT_SAVED } from "@/lib/ics-failure";
+import { EVENTS_NOT_SAVED, FAMILY_SETTINGS_UNREADABLE } from "@/lib/ics-failure";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { errorMessageKey, RequestError } from "@/lib/user-error";
 import { CalendarSourceList } from "@/components/settings/calendar-source-list";
@@ -377,7 +377,11 @@ export default function CaldavSettingsPage() {
                   <p className="text-xs text-destructive mt-1 flex items-start gap-1.5">
                     <AlertTriangle className="size-3.5 shrink-0 mt-px" />
                     <span className="min-w-0">
-                      {cal.caldav_last_error === EVENTS_NOT_SAVED ? t("notSaved") : cal.caldav_last_error}
+                      {cal.caldav_last_error === EVENTS_NOT_SAVED
+                        ? t("notSaved")
+                        : cal.caldav_last_error === FAMILY_SETTINGS_UNREADABLE
+                          ? t("settingsUnread")
+                          : cal.caldav_last_error}
                     </span>
                   </p>
                 )}

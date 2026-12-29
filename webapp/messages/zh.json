@@ -3246,7 +3246,8 @@
         "notCalendar": "该地址返回的是网页，不是日历",
         "unreachable": "无法连接服务器",
         "unknown": "无法读取该订阅",
-        "notSaved": "部分活动无法保存"
+        "notSaved": "部分活动无法保存",
+        "settingsUnread": "无法读取日历设置，因此未请求该日历；下次同步时会重试"
       }
     },
     "localCalendars": {
@@ -3740,6 +3741,7 @@
       "syncSuccessBody": "{succeeded} 个日历已同步{failed, plural, =0 {} other {，# 个失败}}。",
       "syncErrorTitle": "同步失败",
       "notSaved": "部分活动无法保存，新增或更改的活动可能未显示。",
+      "settingsUnread": "Tiedenwerk 无法读取日历设置，因此未同步此日历。下次同步时会重试。",
       "readOnlyBadge": "只读",
       "holidaysBadge": "节假日",
       "wasteBadge": "垃圾",
@@ -6155,7 +6157,8 @@
       "ageYears": "{count, plural, one {# 岁} other {# 岁}}",
       "isChildAria": "{name} 是孩子",
       "alreadyHeading": "已在你的家庭中",
-      "alreadyHint": "可在 设置 → 人员 中更改。"
+      "alreadyHint": "可在 设置 → 人员 中更改。",
+      "loadFailed": "无法加载已添加的人员。请重试，以免重复添加。"
     },
     "calendar": {
       "title": "添加日历",

@@ -53,7 +53,9 @@ export function useMarkSetupCompleted() {
       if (current.family && current.family.id === family?.id && !current.family.setup_completed) {
         current.setFamily({ ...current.family, setup_completed: true });
       }
-      qc.invalidateQueries({ queryKey: ["setup-state", family?.id] });
+      // Waited for: the last page lists what is still open, and the state from
+      // the start of the wizard would name steps that were just done.
+      return qc.invalidateQueries({ queryKey: ["setup-state", family?.id] });
     },
   });
 }

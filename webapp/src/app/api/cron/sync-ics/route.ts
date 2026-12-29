@@ -77,7 +77,7 @@ async function run(): Promise<Response> {
       unreadable.add(familyId);
       await db
         .from("calendars")
-        .update({ ics_last_error: "unknown" })
+        .update({ ics_last_error: FAMILY_SETTINGS_UNREADABLE })
         .eq("family_id", familyId)
         .not("ics_url", "is", null);
     }

@@ -6,6 +6,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import en from "../messages/en.json";
 import { domRender, type DomRender } from "./helpers/dom-render";
+import { emptyDatabaseAnswer } from "./helpers/empty-database";
 import { genericHaEnergyDriver } from "../src/plugins/energy/drivers/generic-ha-energy";
 import { HISTORY_END_NOW, useMultiEntityHistory } from "../src/hooks/use-home-assistant";
 import { useFamilyStore } from "../src/stores/family-store";
@@ -81,7 +82,7 @@ test.describe("energy page", () => {
         if (fail.statistics) return Response.json({ error: "down" }, { status: 502 });
         return Response.json({ statistics: { "sensor.import_total": [{ change: 4.2 }] } });
       }
-      return new Response("null", { status: 404 });
+      return emptyDatabaseAnswer(input) ?? new Response("null", { status: 404 });
     }) as typeof fetch;
     useFamilyStore.setState({ family: { id: FAMILY } as never });
   });

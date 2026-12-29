@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Users, Plus, Trash2 } from "lucide-react";
+import { ErrorState } from "@/components/error-state";
 import { WizardHeading } from "@/components/setup/wizard-heading";
 import { WizardProgress } from "@/components/setup/wizard-progress";
 import { WizardStepFooter } from "@/components/setup/wizard-step-footer";
@@ -49,13 +50,15 @@ export default function SetupPeoplePage() {
   const createPerson = useCreatePerson();
   // Who the family has already, from an earlier visit to this step or from
   // Settings: listed, so nobody is added a second time.
-  const { data: people, isLoading } = usePeople();
+  const { data: people, isLoading, isError, refetch } = usePeople();
   const already = people ?? [];
+  // Not known who is there: no row to fill in, or someone is added twice.
+  const notLoaded = isError && !people;
   const [firstDraft] = useState(() => makeDraft(0));
   // Null until something is changed here: one empty row for a family with
   // nobody yet, none for one that has people.
   const [edited, setEdited] = useState<Draft[] | null>(null);
-  const drafts = edited ?? (isLoading || already.length > 0 ? [] : [firstDraft]);
+  const drafts = edited ?? (isLoading || notLoaded || already.length > 0 ? [] : [firstDraft]);
   const setDrafts = (change: (ds: Draft[]) => Draft[]) => setEdited((ds) => change(ds ?? drafts));
   const canRemove = drafts.length > 1 || already.length > 0;
   const [saving, setSaving] = useState(false);
@@ -105,6 +108,10 @@ export default function SetupPeoplePage() {
       <Card>
         <CardContent className="p-4 sm:p-6 md:p-8">
           <WizardHeading icon={Users} title={t("title")} description={t("description")} />
+
+          {notLoaded && (
+            <ErrorState message={t("loadFailed")} onRetry={() => void refetch()} className="mb-4 py-6" />
+          )}
 
           {already.length > 0 && (
             <div className="mb-4" data-testid="setup-people-already">
@@ -192,7 +199,8 @@ export default function SetupPeoplePage() {
           <button
             type="button"
             onClick={addRow}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-primary/40 py-3.5 text-sm font-medium text-primary transition-colors hover:bg-primary/[0.06]"
+            disabled={isLoading || notLoaded}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-primary/40 py-3.5 text-sm font-medium text-primary transition-colors hover:bg-primary/[0.06] disabled:pointer-events-none disabled:opacity-50"
           >
             <Plus className="size-5" strokeWidth={1.75} />
             {t("addAnother")}

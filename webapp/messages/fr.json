@@ -3246,7 +3246,8 @@
         "notCalendar": "cette adresse renvoie une page web, pas un calendrier",
         "unreachable": "le serveur est injoignable",
         "unknown": "le flux n'a pas pu être lu",
-        "notSaved": "certains événements n'ont pas pu être enregistrés"
+        "notSaved": "certains événements n'ont pas pu être enregistrés",
+        "settingsUnread": "les réglages du calendrier n'ont pas pu être lus, le flux n'a donc pas été interrogé ; la prochaine synchronisation réessaiera"
       }
     },
     "localCalendars": {
@@ -3740,6 +3741,7 @@
       "syncSuccessBody": "{succeeded} calendrier(s) synchronisé(s){failed, plural, =0 {} one {, # en échec} other {, # en échec}}.",
       "syncErrorTitle": "Échec de la synchronisation",
       "notSaved": "Certains événements n'ont pas pu être enregistrés. Des événements nouveaux ou modifiés peuvent manquer.",
+      "settingsUnread": "Tiedenwerk n'a pas pu lire les réglages du calendrier, ce calendrier n'a donc pas été synchronisé. La prochaine synchronisation réessaiera.",
       "readOnlyBadge": "Lecture seule",
       "holidaysBadge": "Vacances",
       "wasteBadge": "Déchets",
@@ -6155,7 +6157,8 @@
       "ageYears": "{count, plural, one {# an} other {# ans}}",
       "isChildAria": "{name} est un enfant",
       "alreadyHeading": "Déjà dans votre famille",
-      "alreadyHint": "Modifiez-les dans Paramètres → Personnes."
+      "alreadyHint": "Modifiez-les dans Paramètres → Personnes.",
+      "loadFailed": "Les personnes déjà ajoutées n'ont pas pu être chargées. Réessayez pour n'ajouter personne en double."
     },
     "calendar": {
       "title": "Ajouter un calendrier",

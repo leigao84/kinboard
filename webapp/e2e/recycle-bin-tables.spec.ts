@@ -9,7 +9,8 @@ import { SKIP_WITHOUT_DATABASE, dbContainer } from "./whole-database";
  * The recyclable tables are named in three places that must agree:
  * RECYCLABLE in lib/recycle-bin.ts (what the bin lists and restores), the
  * arrays in migrations/056_soft_delete.sql (the column, the trigger, the
- * policy, the purges), and purge_deleted() as the database holds it.
+ * policy, the purges; the nightly one is 145's now), and purge_deleted() as
+ * the database holds it.
  *
  * A table with a trigger but no RECYCLABLE entry collects deleted rows the bin
  * never shows; an entry without a trigger offers to restore rows that are
@@ -38,8 +39,9 @@ test("purge_deleted() in 056 accepts exactly RECYCLABLE", () => {
   expect(names(m![1])).toEqual(KEYS);
 });
 
-test("purge_expired() in 056 sweeps every RECYCLABLE table", () => {
-  const body = SQL.slice(SQL.indexOf("FUNCTION public.purge_expired()"));
+test("purge_expired() in 145 sweeps every RECYCLABLE table", () => {
+  const sql = readFileSync(resolve(__dirname, "../docker/migrations/145_purge_one_family_at_a_time.sql"), "utf8");
+  const body = sql.slice(sql.indexOf("FUNCTION public.purge_expired()"));
   const loop = body.match(/FOREACH t IN ARRAY ARRAY\[([^\]]*)\]/);
   expect(loop).not.toBeNull();
   const direct = names(loop![1]);

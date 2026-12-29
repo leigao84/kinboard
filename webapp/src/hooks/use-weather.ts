@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useLocale } from "next-intl";
 import { useSetting } from "./use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
@@ -126,17 +127,28 @@ export function useWeatherUnits(): {
   return { system, labels: unitLabels(system), isLoading: query.isLoading, query };
 }
 
+const LOCATION_RETRY_MS = 60_000;
+
 /** Null until the family has chosen one. */
 export function useWeatherLocation() {
-  return useSetting<WeatherLocation | null>(SETTINGS_KEYS.weatherLocation, null);
+  const query = useSetting<WeatherLocation | null>(SETTINGS_KEYS.weatherLocation, null);
+  const { isError, refetch } = query;
+  // Without the location no weather is asked for, so nothing else would try
+  // again on a wall screen nobody touches.
+  useEffect(() => {
+    if (!isError) return;
+    const timer = setInterval(() => void refetch({ cancelRefetch: false }), LOCATION_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [isError, refetch]);
+  return query;
 }
 
 export function useWeather() {
   const locale = useLocale();
-  const { data: location, isLoading: locationLoading } = useWeatherLocation();
+  const { data: location, isLoading: locationLoading, error: locationError, errorUpdateCount } = useWeatherLocation();
   const { system: units, isLoading: unitsLoading } = useWeatherUnits();
 
-  return useQuery({
+  const query = useQuery({
     // `units` is part of the key: switching systems must refetch rather
     // than relabel cached Celsius numbers as Fahrenheit.
     queryKey: ["weather", location, locale, units],
@@ -180,6 +192,15 @@ export function useWeather() {
     refetchInterval: (query) => weatherPollMs(query.state.data, Date.now()),
     retry: retryWeather,
   });
+
+  // The location could not be read: the weather waits for it, and a card that
+  // only saw "pending" kept its placeholder for good. Still so while it is
+  // read again, or the card would swap back and forth every minute.
+  if (location === undefined && errorUpdateCount > 0) {
+    const error = locationError ?? new Error("The weather location could not be read");
+    return { ...query, status: "error", error, isPending: false, isError: true } as UseQueryResult<WeatherData | null>;
+  }
+  return query;
 }
 
 /** `enabled: false` holds the request back, for a caller that may not need it (the weather effects). */

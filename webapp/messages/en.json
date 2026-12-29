@@ -3246,7 +3246,8 @@
         "notCalendar": "that address returns a web page, not a calendar",
         "unreachable": "the server could not be reached",
         "unknown": "the feed could not be read",
-        "notSaved": "some events could not be saved"
+        "notSaved": "some events could not be saved",
+        "settingsUnread": "the calendar settings could not be read, so the feed was not asked; the next sync tries again"
       }
     },
     "localCalendars": {
@@ -3740,6 +3741,7 @@
       "syncSuccessBody": "{succeeded} calendar(s) synced{failed, plural, =0 {} one {, # failed} other {, # failed}}.",
       "syncErrorTitle": "Sync failed",
       "notSaved": "Some events could not be saved. New or changed events may be missing.",
+      "settingsUnread": "Tiedenwerk could not read the calendar settings, so this calendar was not synced. The next sync tries again.",
       "readOnlyBadge": "Read-only",
       "holidaysBadge": "Holidays",
       "wasteBadge": "Waste",
@@ -6155,7 +6157,8 @@
       "ageYears": "{count, plural, one {# year} other {# years}}",
       "isChildAria": "{name} is a child",
       "alreadyHeading": "Already in your family",
-      "alreadyHint": "Change them in Settings → People."
+      "alreadyHint": "Change them in Settings → People.",
+      "loadFailed": "The people you already have could not be loaded. Try again so nobody is added twice."
     },
     "calendar": {
       "title": "Add a calendar",

@@ -7,6 +7,7 @@ import { COVER_FEATURE, MEDIA_PLAYER_FEATURE, VALVE_FEATURE } from "../src/lib/h
 import { useFamilyStore } from "../src/stores/family-store";
 import type { Family } from "../src/types/database";
 import { domRender, type DomRender } from "./helpers/dom-render";
+import { emptyDatabaseAnswer } from "./helpers/empty-database";
 import type { HAEntity, HAServiceCall } from "../src/types/home-assistant";
 
 /*
@@ -617,7 +618,7 @@ test.describe("EntityTile with the real runner", () => {
         posted.push(JSON.parse(String(init?.body)) as HAServiceCall);
         return json({ success: true });
       }
-      return json({ error: "not stubbed" }, 404);
+      return emptyDatabaseAnswer(input) ?? json({ error: "not stubbed" }, 404);
     }) as typeof fetch;
     client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     dom = await domRender();

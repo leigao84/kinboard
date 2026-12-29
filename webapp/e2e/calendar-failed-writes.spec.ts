@@ -320,7 +320,7 @@ for (const source of SOURCES) {
         refuseSetting(key, FAMILY);
         expect(await source.allFamilies(), key).toMatchObject({ succeeded: 1, failed: 1 });
         expect(tables.events.map((e) => e.calendar_id), key).toEqual([otherCal, otherCal]);
-        expect(calendar()[source.errorColumn], "said in the settings").toBeTruthy();
+        expect(calendar()[source.errorColumn], "said in the settings").toBe("settings_unread");
         expect(tables.calendars[1][source.errorColumn]).toBeNull();
       }
       refuse = () => null;

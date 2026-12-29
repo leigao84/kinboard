@@ -19,13 +19,14 @@ export type IcsTestFailure =
 
 /**
  * What `calendars.ics_last_error` holds: a failed read, or a feed that was
- * read but whose events could not all be stored. A CalDAV calendar has the
- * second one in `caldav_last_error`, beside the server's own messages.
+ * read but whose events could not all be stored, or one that was not asked. A
+ * CalDAV calendar has the last two in `caldav_last_error`, beside the server's
+ * own messages.
  */
 export const EVENTS_NOT_SAVED = "not_saved";
 /** A scheduled sync left the family's calendars out: its rules, people or sync range could not be read. */
-export const FAMILY_SETTINGS_UNREADABLE = "The family's calendar settings could not be read";
-export type IcsSyncFailure = IcsTestFailure | typeof EVENTS_NOT_SAVED;
+export const FAMILY_SETTINGS_UNREADABLE = "settings_unread";
+export type IcsSyncFailure = IcsTestFailure | typeof EVENTS_NOT_SAVED | typeof FAMILY_SETTINGS_UNREADABLE;
 
 export function icsFailureReason(err: unknown): IcsTestFailure {
   const name = err instanceof Error ? err.name : "";
@@ -69,6 +70,7 @@ const KEYS: Record<IcsSyncFailure, string> = {
   unreachable: "unreachable",
   unknown: "unknown",
   not_saved: "notSaved",
+  settings_unread: "settingsUnread",
 };
 
 /**

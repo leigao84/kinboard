@@ -8,6 +8,7 @@ import { useFamilyStore } from "../src/stores/family-store";
 import { TONE_TOKEN } from "../src/lib/ha/domains";
 import { CONTROL_FAILED_TOAST_ID } from "../src/components/home-assistant/dangerous-action-gate";
 import { domRender, type DomRender } from "./helpers/dom-render";
+import { emptyDatabaseAnswer } from "./helpers/empty-database";
 import { detailSheetAtOnce } from "./helpers/on-demand";
 import { catchSettles } from "./helpers/settle";
 import type { CatalogueItem, Family, Room } from "../src/types/database";
@@ -216,7 +217,7 @@ test.describe("the detail sheet acts through the surface's runner", () => {
           ? json({ success: true })
           : json({ error: `Service call failed: ${serviceStatus}` }, serviceStatus);
       }
-      return json({ error: "not stubbed" }, 404);
+      return emptyDatabaseAnswer(input) ?? json({ error: "not stubbed" }, 404);
     }) as typeof fetch;
   });
 

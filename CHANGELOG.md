@@ -78,6 +78,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Skipped setup steps stay on Home.** The list disappeared once the wizard was finished, even with steps left out. It now stays until they are done or you hide it, and the last page names them. Families that finished setup before don't get it back.
 - **No more weather from Hamburg by default.** Without a location, the weather card showed Hamburg's weather as if it were yours. It now asks you to choose a location, and a family in Hamburg can save it.
 - **Photo settings speak about the source you chose.** Settings said photos were connected when another source than the selected one was, and the photo page explained Unsplash to families that use something else.
+- **The nightly clean-up goes on for every family.** A task log or recycle bin setting that cannot be used, from a backup file edited by hand for example, stopped the clean-up for all families on the server. Such a value is now limited, and trouble in one family no longer holds up the others.
+- **A weather card without its location says so.** When the saved location could not be read, the card kept its loading placeholder until somebody touched the screen. It now says the weather is not available and tries again every minute.
+- **Setup does not invite you to add people twice.** When the people already there could not be loaded, the step showed an empty row, as for a new family. It now says so, with *Retry*. The last page no longer briefly lists steps you have just done.
+- **A calendar left out of a sync says why in your language.** When the family's calendar settings could not be read, a CalDAV calendar showed an English sentence and an iCalendar feed blamed the feed.
+- **Restored recipes can be edited after going back to the previous version.** Every recipe restored with ingredients or tags counted as just changed, and no device could save it on the previous version for a day. They can now be saved there at once, whether you restore the backup before or after going back.
 
 ### Security
 

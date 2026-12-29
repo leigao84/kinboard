@@ -2783,6 +2783,7 @@ export type Database = {
         Row: {
           content_changed_at: string | null
           content_changed_by: string | null
+          content_inserted_at: string | null
           content_rev: string
           cook_time_minutes: number | null
           created_at: string | null
@@ -2805,6 +2806,7 @@ export type Database = {
         Insert: {
           content_changed_at?: string | null
           content_changed_by?: string | null
+          content_inserted_at?: string | null
           content_rev?: string
           cook_time_minutes?: number | null
           created_at?: string | null
@@ -2827,6 +2829,7 @@ export type Database = {
         Update: {
           content_changed_at?: string | null
           content_changed_by?: string | null
+          content_inserted_at?: string | null
           content_rev?: string
           cook_time_minutes?: number | null
           created_at?: string | null

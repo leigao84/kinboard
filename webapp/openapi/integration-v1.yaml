@@ -390,7 +390,7 @@ paths:
                   expires_at: { type: string, format: date-time }
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "403": { description: "Sensitive, and the family has no settings PIN, so nobody could allow it (`reason: pin_required`). Nothing was done." }
+        "403": { description: "Refused, nothing was done. `reason` says why: `pin_required` (sensitive, and the family has no settings PIN, so nobody could allow it), `vehicle_control_off` (control is switched off for this car; a family member can switch it on in the car's settings) or `not_allowed` (the action is not one an assistant may run)." }
         "404": { description: No such device in this family's catalogue. }
         "409": { $ref: "#/components/responses/KeyConflict" }
         "429": { $ref: "#/components/responses/RateLimited" }
