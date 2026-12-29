@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import en from "../messages/en.json";
+import { RULES } from "../src/lib/attention/rules";
 import { useFamilyStore } from "../src/stores/family-store";
 import { domRender, type DomRender } from "./helpers/dom-render";
 import type { Family } from "../src/types/database";
@@ -139,6 +140,12 @@ test.describe("settings: hints with their own settings", () => {
     expect(Array.from(select("belowPercent").options).map((o) => o.value)).toEqual(
       Array.from({ length: 19 }, (_, i) => String(5 + i * 5)),
     );
+  });
+
+  test("no hint shows its internal id", async () => {
+    await mount();
+    const text = dom.document.body.textContent ?? "";
+    for (const rule of RULES) expect(text).not.toContain(rule.id);
   });
 
   test("switching it on writes enabled: true", async () => {

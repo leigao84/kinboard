@@ -13,7 +13,7 @@ export default function EnergySettingsPage() {
 
   return (
     <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
-      <div className="relative z-10 max-w-3xl mx-auto flex flex-col gap-5 [overflow-wrap:anywhere] [&_h1]:whitespace-normal [&_h1+div]:whitespace-normal max-[400px]:[&_h1]:text-lg">
+      <div className="relative z-10 max-w-3xl mx-auto flex flex-col gap-5 [overflow-wrap:anywhere] [&_h1]:whitespace-normal max-[400px]:[&_h1]:text-lg">
         <PageHeader
           iconSlot={
             <div className="p-2.5 rounded-xl bg-warning/10 shrink-0">

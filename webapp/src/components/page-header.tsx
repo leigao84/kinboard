@@ -91,7 +91,7 @@ export function PageHeader({
             {title}
           </h1>
           {subtitle && (
-            <div className={`truncate ${TYPE.pageSubtitle}`}>{subtitle}</div>
+            <div className={`${TYPE.pageSubtitle} [overflow-wrap:anywhere]`}>{subtitle}</div>
           )}
         </div>
       </div>

@@ -53,6 +53,7 @@ import {
   Dialog,
   DialogContent,
   DialogHeader,
+  DialogDescription,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
@@ -1196,6 +1197,7 @@ export default function SettingsPage() {
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{t("regenerateCode")}</DialogTitle>
+          <DialogDescription>{t("ttlQuestion")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3 py-2">
           {(

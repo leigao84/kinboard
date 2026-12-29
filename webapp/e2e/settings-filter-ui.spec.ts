@@ -7,7 +7,7 @@ test.use({ serviceWorkers: "block", locale: "de-DE", viewport: { width: 320, hei
 
 for (const [route, term, label] of [
   ["plugins", "ENERGIE", "Energie"],
-  ["hints", "plug-in-reminder", "Auto anstecken"],
+  ["hints", "AUTO ANSTECKEN", "Auto anstecken"],
 ]) {
   test(`${route} filters the list without changing any switch`, async ({ page }) => {
     await establishSession(page, code!, `filter-${route}`);

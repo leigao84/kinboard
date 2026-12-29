@@ -247,7 +247,7 @@ export default function ThemeSettingsPage() {
           icon={Palette}
           title={t("title")}
           subtitle={t("subtitle")}
-          className="mb-5 [&_h1]:whitespace-normal [&_h1]:[overflow-wrap:anywhere] [&_h1+div]:whitespace-normal"
+          className="mb-5 [&_h1]:whitespace-normal [&_h1]:[overflow-wrap:anywhere]"
         />
 
         {[themeQuery, fontStyleQuery, fontStyleCjkQuery].some(isUnread) ? (

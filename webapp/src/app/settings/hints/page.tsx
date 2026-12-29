@@ -68,8 +68,8 @@ export default function HintsSettingsPage() {
     rule,
     title: t.has(`rules.${rule.id}.title`) ? t(`rules.${rule.id}.title`) : rule.title,
     description: t.has(`rules.${rule.id}.description`) ? t(`rules.${rule.id}.description`) : rule.description,
-  })).filter(({ rule, title, description }) =>
-    [rule.id, title, description].some(text => text.toLowerCase().includes(term)),
+  })).filter(({ title, description }) =>
+    [title, description].some(text => text.toLowerCase().includes(term)),
   );
 
   const rows = new Map((rules ?? []).map((r) => [r.rule_id, r]));
@@ -105,7 +105,6 @@ export default function HintsSettingsPage() {
                     <div className="min-w-0 [overflow-wrap:anywhere]">
                       <label className="cursor-pointer font-medium" htmlFor={`rule-${rule.id}`}>{title}</label>
                       <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-                      <code className="mt-1 block text-xs text-muted-foreground">{rule.id}</code>
                     </div>
                     <Switch
                       checked={isOn}

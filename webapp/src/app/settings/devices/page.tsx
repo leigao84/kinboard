@@ -192,7 +192,7 @@ export default function DevicesSettingsPage() {
           icon={Monitor}
           title={t("title")}
           subtitle={isLoading ? t("subtitleLoading") : t("subtitleCount", { online: onlineCount, total: totalCount })}
-          className="mb-5 [&_h1]:whitespace-normal [&_h1]:[overflow-wrap:anywhere] [&_h1+div]:whitespace-normal"
+          className="mb-5 [&_h1]:whitespace-normal [&_h1]:[overflow-wrap:anywhere]"
         />
 
         {/* Exit app / Leave fullscreen: only inside the desktop app (RFC-025 §5.4). */}

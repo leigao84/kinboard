@@ -121,7 +121,7 @@ export default function NotificationSettingsPage() {
           icon={Bell}
           title={t("title")}
           subtitle={t("subtitle")}
-          className="mb-5 [&_h1]:whitespace-normal [&_h1]:[overflow-wrap:anywhere] max-[400px]:[&_h1]:text-lg [&_h1+div]:whitespace-normal"
+          className="mb-5 [&_h1]:whitespace-normal [&_h1]:[overflow-wrap:anywhere] max-[400px]:[&_h1]:text-lg"
         />
 
         {/* Server-side push config: VAPID keys missing in .env. Independent

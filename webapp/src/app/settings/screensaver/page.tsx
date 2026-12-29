@@ -238,7 +238,7 @@ export default function ScreensaverSettingsPage() {
           icon={Monitor}
           title={t("title")}
           subtitle={t("subtitle")}
-          className="mb-5 [&_h1]:whitespace-normal [&_h1]:[overflow-wrap:anywhere] max-[400px]:[&_h1]:text-lg [&_h1+div]:whitespace-normal"
+          className="mb-5 [&_h1]:whitespace-normal [&_h1]:[overflow-wrap:anywhere] max-[400px]:[&_h1]:text-lg"
         />
 
         <Card className="mb-4 border-primary/20 bg-primary/5 p-4">

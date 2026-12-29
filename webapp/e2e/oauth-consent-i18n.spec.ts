@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 import en from "../messages/en.json";
 import de from "../messages/de.json";
 import fr from "../messages/fr.json";
+import zh from "../messages/zh.json";
+import { INTEGRATION_SCOPES } from "../src/lib/integration-auth";
 import { MCP_SCOPES } from "../src/lib/oauth/config";
 
 /**
@@ -43,6 +45,15 @@ test("every scope the consent page offers has a label in every language", () => 
       expect(typeof dict[key], `${locale} ${key}`).toBe("string");
     }
   }
+});
+
+// Settings → Integrations offers these, more than the consent page does.
+test("every scope a token made by hand can carry has a label in every language", () => {
+  const missing = Object.entries({ ...LOCALES, zh: zh.oauthConsent as Dict }).flatMap(([locale, dict]) =>
+    INTEGRATION_SCOPES.map((scope) => `scope_${scope.replace(":", "_")}`)
+      .filter((key) => typeof dict[key] !== "string" || !(dict[key] as string).trim())
+      .map((key) => `${locale} ${key}`));
+  expect(missing).toEqual([]);
 });
 
 test("write scopes say they edit and delete, and home control says what waits for the PIN", () => {

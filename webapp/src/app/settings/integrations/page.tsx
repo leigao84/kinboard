@@ -56,6 +56,7 @@ const TRUST_ERRORS: Record<string, string> = {
  */
 export default function IntegrationsPage() {
   const t = useTranslations("settings.integrations");
+  const tConsent = useTranslations("oauthConsent");
   const intlLocale = useIntlLocale();
   const qc = useQueryClient();
 
@@ -200,6 +201,12 @@ export default function IntegrationsPage() {
     onError: () => toast.error(t("assistantsToggleFailed")),
   });
 
+  /** What a permission allows, in the consent page's words; null for one this version has no text for. */
+  const scopeText = (scope: string) => {
+    const key = `scope_${scope.replace(":", "_")}`;
+    return tConsent.has(key) ? tConsent(key) : null;
+  };
+
   const toggleScope = (scope: string) =>
     setScopes((current) =>
       current.includes(scope) ? current.filter((s) => s !== scope) : [...current, scope],
@@ -236,7 +243,7 @@ export default function IntegrationsPage() {
       className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset"
     >
       <div className="relative z-10 mx-auto w-full max-w-3xl">
-      <PageHeader icon={KeyRound} title={t("title")} subtitle={t("subtitle")} className="mb-5 [&_h1]:whitespace-normal [&_h1]:[overflow-wrap:anywhere] [&_h1+div]:whitespace-normal" />
+      <PageHeader icon={KeyRound} title={t("title")} subtitle={t("subtitle")} className="mb-5 [&_h1]:whitespace-normal [&_h1]:[overflow-wrap:anywhere]" />
 
       {/* Shown once. Deliberately not a toast: a toast disappears on its own,
           and this is the only moment the value exists. */}
@@ -320,7 +327,10 @@ export default function IntegrationsPage() {
                   onCheckedChange={() => toggleScope(scope)}
                 />
                 <Label htmlFor={`scope-${scope}`} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center py-2 pr-2 font-normal [overflow-wrap:anywhere]">
-                  <code className="text-xs">{scope}</code>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    {scopeText(scope) && <span className="leading-snug">{scopeText(scope)}</span>}
+                    <code className="text-xs text-muted-foreground">{scope}</code>
+                  </span>
                 </Label>
               </div>
             ))}

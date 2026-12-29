@@ -1,6 +1,6 @@
 /**
- * Names for the preset colour swatches on the calendar and people settings
- * (ICS, CalDAV, people): a swatch is a round button with no text, so a
+ * Names for the preset colour swatches on the calendar settings
+ * (ICS, CalDAV): a swatch is a round button with no text, so a
  * screen reader needs the colour's name. Keys of the `colorNames` catalogue
  * namespace; a colour that is not one of the presets is "custom".
  */

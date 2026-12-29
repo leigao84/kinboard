@@ -29,7 +29,8 @@ const ROOT_EXTRAS = [
 
 /** What each part of the app adds, by its folder in src/app. */
 export const MESSAGE_SCOPES = {
-  settings: ["settings", "settingsSearch", "setup", "games"],
+  // oauthConsent: the token form says what each permission allows in the consent page's words.
+  settings: ["settings", "settingsSearch", "setup", "games", "oauthConsent"],
   setup: ["setup", "settings"],
   games: ["games"],
   oauth: ["oauthConsent"],
