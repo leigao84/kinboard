@@ -9,7 +9,7 @@
  * read again rather than guessed at.
  */
 
-import type { HaLiveDelta, HaLivePosition, HaLiveStatus } from "@/lib/ha/live/messages";
+import type { HaLiveDelta, HaLivePosition } from "@/lib/ha/live/messages";
 import type { HAEntity } from "@/types/home-assistant";
 
 /** The family's answer, as it sits in the query cache. */
@@ -55,7 +55,7 @@ export function forgetDeltas(): void {
   recent = [];
 }
 
-export function parseLive<T extends HaLiveStatus | HaLiveDelta>(data: string): T | null {
+export function parseLive<T extends object>(data: string): T | null {
   try {
     const value = JSON.parse(data) as T | null;
     return value && typeof value === "object" ? value : null;

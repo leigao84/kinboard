@@ -108,13 +108,13 @@ test.describe("tools/list as a directory reviewer sees it", () => {
   test("the hints agree with what the tool does", async () => {
     for (const t of await listedTools()) {
       const a = t.annotations!;
-      const reads = /^(list|get|search)_/.test(t.name);
+      const reads = /^(list|get|search)_/.test(t.name) || ["media_get_players", "media_search", "media_get_queue"].includes(t.name);
       expect(a.readOnlyHint, `${t.name}: read tools and only they are read-only`).toBe(reads);
       if (a.readOnlyHint) {
         expect(a.destructiveHint, t.name).toBe(false);
         expect(a.idempotentHint, t.name).toBe(true);
       }
-      if (/^(delete|remove|update|rename|complete|reopen|stop|control|dismiss|acknowledge|check|uncheck)_/.test(t.name)) {
+      if (/^(media_(play|control|queue|group|transfer)$)/.test(t.name) || /^(delete|remove|update|rename|complete|reopen|stop|control|dismiss|acknowledge|check|uncheck)_/.test(t.name)) {
         expect(a.destructiveHint, `${t.name} changes or removes something`).toBe(true);
       }
       if (/^(create|add|start|send|book|request|restore)_/.test(t.name)) {

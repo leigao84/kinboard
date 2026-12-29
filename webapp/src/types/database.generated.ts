@@ -1737,7 +1737,7 @@ export type Database = {
         Row: {
           config: Json
           created_at: string
-          driver: "home_assistant"
+          driver: "home_assistant" | "music_assistant"
           family_id: string
           id: string
           nickname: string
@@ -1747,7 +1747,7 @@ export type Database = {
         Insert: {
           config?: Json
           created_at?: string
-          driver: "home_assistant"
+          driver: "home_assistant" | "music_assistant"
           family_id: string
           id?: string
           nickname: string
@@ -1757,7 +1757,7 @@ export type Database = {
         Update: {
           config?: Json
           created_at?: string
-          driver?: "home_assistant"
+          driver?: "home_assistant" | "music_assistant"
           family_id?: string
           id?: string
           nickname?: string

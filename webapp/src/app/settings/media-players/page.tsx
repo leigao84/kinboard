@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MusicSettings, PlayerAccess } from "./music-assistant";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Music, Plus } from "lucide-react";
@@ -22,6 +23,11 @@ export default function MediaPlayersSettingsPage() {
   const playersQuery = useMediaPlayers();
   const { data: players = [] } = playersQuery;
   const haStatusQuery = useHomeAssistantStatus();
+  // One tap asks again for both, instead of one error coming up behind the other.
+  const retryBoth = () => {
+    void playersQuery.refetch();
+    if (haStatusQuery.isError) void haStatusQuery.refetch();
+  };
   const { data: haStatus } = haStatusQuery;
   const haConnected = !!haStatus?.url && !!haStatus?.access_token;
   const { data: entities = [] } = useHomeAssistantEntities("media_player", haConnected);
@@ -40,7 +46,7 @@ export default function MediaPlayersSettingsPage() {
         <PageHeader icon={Music} title={t("settingsTitle")} subtitle={t("settingsDescription")} />
 
         <Card className="p-3 sm:p-5">
-          <SettingsLoadGate queries={[playersQuery, haStatusQuery]}>
+          <SettingsLoadGate queries={[{ ...playersQuery, refetch: retryBoth }]}>
             <ul className="mb-5 flex flex-col gap-3 empty:hidden">
               {players.map((p) => (
                 <li
@@ -49,6 +55,7 @@ export default function MediaPlayersSettingsPage() {
                 >
                   <Music className="size-9 shrink-0 rounded-xl bg-primary/10 p-2 text-primary" aria-hidden="true" />
                   <span id={`player-name-${p.id}`} className="min-w-0 flex-1 basis-32 font-semibold">{p.nickname}</span>
+                  {p.driver === "music_assistant" && <PlayerAccess player={p} />}
                   <ConfirmDestructive
                     title={t("removeDialogTitle")}
                     description={t("confirmRemove", { name: p.nickname })}
@@ -82,43 +89,47 @@ export default function MediaPlayersSettingsPage() {
               </div>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <select
-                className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm"
-                aria-label={t("pickEntity")}
-                disabled={save.isPending}
-                value={picked}
-                onChange={(e) => setPicked(e.target.value)}
-              >
-                <option value="">{t("pickEntity")}</option>
-                {available.map((e) => (
-                  <option key={e.entity_id} value={e.entity_id}>
-                    {String(e.attributes?.friendly_name ?? e.entity_id)}
-                  </option>
-                ))}
-              </select>
-              <Button
-                className="h-auto min-h-11 whitespace-normal"
-                disabled={!picked || save.isPending}
-                onClick={() => {
-                  const entity = entities.find((e) => e.entity_id === picked);
-                  save.mutate({
-                    driver: "home_assistant",
-                    nickname: String(entity?.attributes?.friendly_name ?? picked),
-                    position: players.length,
-                    config: { entity_id: picked },
-                  }, {
-                    onSuccess: () => setPicked(""),
-                    onError: () => toast.error(t("commandFailed")),
-                  });
-                }}
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                {t("addPlayer")}
-              </Button>
-            </div>
+            <h2 className="mb-2 font-semibold">Home Assistant</h2>
+            <SettingsLoadGate queries={[haStatusQuery]}>
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <select
+                  className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm"
+                  aria-label={t("pickEntity")}
+                  disabled={save.isPending}
+                  value={picked}
+                  onChange={(e) => setPicked(e.target.value)}
+                >
+                  <option value="">{t("pickEntity")}</option>
+                  {available.map((e) => (
+                    <option key={e.entity_id} value={e.entity_id}>
+                      {String(e.attributes?.friendly_name ?? e.entity_id)}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  className="h-auto min-h-11 whitespace-normal"
+                  disabled={!picked || save.isPending}
+                  onClick={() => {
+                    const entity = entities.find((e) => e.entity_id === picked);
+                    save.mutate({
+                      driver: "home_assistant",
+                      nickname: String(entity?.attributes?.friendly_name ?? picked),
+                      position: players.length,
+                      config: { entity_id: picked },
+                    }, {
+                      onSuccess: () => setPicked(""),
+                      onError: () => toast.error(t("commandFailed")),
+                    });
+                  }}
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  {t("addPlayer")}
+                </Button>
+              </div>
+            </SettingsLoadGate>
           </SettingsLoadGate>
         </Card>
+        <MusicSettings players={players} />
       </div>
     </main>
   );

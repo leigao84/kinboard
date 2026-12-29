@@ -66,7 +66,7 @@ const DYNAMIC_DOMAINS: Record<string, { method: string; domains: readonly string
 };
 
 /** Server code: not the screens. The assistant's own list is lib/home/policy.ts. */
-const SKIP = [join("app", "api") + sep, join("lib", "home") + sep, join("lib", "mcp") + sep];
+const SKIP = [join("app", "api") + sep, join("lib", "home") + sep, join("lib", "mcp") + sep, join("plugins", "media", "server") + sep];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

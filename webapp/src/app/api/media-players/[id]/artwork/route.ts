@@ -1,3 +1,5 @@
+import { configured, nativeView } from "@/plugins/media/server/service";
+import { artworkTarget } from "@/plugins/media/server/native";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -73,6 +75,28 @@ export async function GET(
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
+  const rows = await configured(familyId);
+  const player = rows.find(row => row.id === id);
+  if (!player) return NextResponse.json({ error: "not found" }, { status: 404 });
+  if (player.driver === "music_assistant") {
+    try {
+      const { socket, devices } = await nativeView(familyId, rows, false);
+      const speaker = devices.find(d => d.row.id === id)?.p;
+      if (!speaker) throw new Error();
+      const target = artworkTarget(socket, familyId, id, speaker, src);
+      const upstream = await fetch(target, { redirect: "error", signal: AbortSignal.timeout(3500) });
+      const image = upstream.ok && await artworkBody(upstream);
+      if (!image) throw new Error();
+      return new NextResponse(image.body, { headers: {
+        "Content-Type": image.type, "Cache-Control": "private, max-age=60", "X-Content-Type-Options": "nosniff",
+      } });
+    } catch {
+      return NextResponse.json({ error: "artwork unavailable" }, { status: 502 });
+    }
+  }
+
+  if (player.driver !== "home_assistant") return NextResponse.json({ error: "not found" }, { status: 404 });
+
   // access_token is a secret field (see integration-secrets.ts SECRET_FIELDS)
   // stored out of the settings row and merged back in here — a plain
   // `settings` select would only ever see the redacted sentinel.
@@ -100,6 +124,7 @@ export async function GET(
 
   try {
     const upstream = await fetch(target.toString(), {
+      redirect: "error",
       headers: { Authorization: `Bearer ${ha.access_token}` },
       signal: AbortSignal.timeout(5_000),
     });

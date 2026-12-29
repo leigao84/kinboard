@@ -1,3 +1,5 @@
+import { operate } from "@/plugins/media/server/service";
+import { browse } from "@/plugins/media/server/protocol";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
@@ -52,13 +54,27 @@ export async function GET(
   const { data: playerRow } = await db
     .from("media_players")
     .select("driver, config")
+    .eq("family_id", familyId)
     .eq("id", id)
     .maybeSingle();
   const player = playerRow as Pick<MediaPlayer, "driver" | "config"> | null;
 
+  if (player?.driver === "music_assistant") {
+    const qs = request.nextUrl.searchParams;
+    const parsed = browse.safeParse({
+      kind: "browse", category: qs.get("category") ?? undefined,
+      favorite: qs.get("favorite") === "true", query: qs.get("query") ?? undefined,
+      offset: Number(qs.get("offset") ?? 0),
+    });
+    if (!parsed.success) return NextResponse.json({ error: "invalid request" }, { status: 400 });
+    try {
+      const result = await operate(familyId, id, parsed.data);
+      return NextResponse.json(result.body, { status: result.status });
+    } catch {
+      return NextResponse.json({ error: "browse failed" }, { status: 502 });
+    }
+  }
   if (!player || player.driver !== "home_assistant") {
-    // Browsing is per-driver. Only the HA driver exists today; a native
-    // driver (RFC-003 M2) would answer here with its own tree.
     return NextResponse.json({ error: "browsing not supported for this player" }, { status: 400 });
   }
 

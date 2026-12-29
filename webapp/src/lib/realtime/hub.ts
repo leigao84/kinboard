@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import type { HaLiveDelta, HaLiveStatus } from "@/lib/ha/live/messages";
+import type { MediaLivePush } from "@/plugins/media/types";
 
 /**
  * The change feed's server half: one LISTEN connection per server process,
@@ -41,6 +42,9 @@ export type HubMessage =
   /** What changed in the family's Home Assistant, and whether that is being heard (lib/ha/live). In memory too. */
   | { kind: "ha"; delta: HaLiveDelta }
   | { kind: "ha_live"; status: HaLiveStatus }
+  /** The same for the family's Music Assistant (plugins/media/server/live.ts). */
+  | { kind: "media"; push: MediaLivePush }
+  | { kind: "media_live"; up: boolean }
   | { kind: "resync" }
   | { kind: "down" };
 

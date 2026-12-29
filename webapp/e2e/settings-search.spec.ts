@@ -347,6 +347,7 @@ test.describe("guards", () => {
     "app/settings/homeassistant/dashboards/page.tsx": { count: 3, why: "the help box, the list of tabs and the form that adds one, all on the page's own entry" },
     "app/settings/homeassistant/rooms/page.tsx": { count: 2, why: "one heading per room, and a one-off notice" },
     "app/settings/integrations/page.tsx": { count: 1, why: "the new token's secret, shown once after creating it" },
+    "app/settings/media-players/page.tsx": { count: 1, why: "the source the device picker below it reads, on the page's own entry" },
     "app/settings/news/page.tsx": { count: 1, why: "one heading per catalogue language" },
     "app/settings/notifications/page.tsx": { count: 1, why: "the help box" },
     "app/settings/photos/page.tsx": { count: 1, why: "the help box" },

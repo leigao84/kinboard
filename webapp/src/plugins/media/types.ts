@@ -18,6 +18,7 @@ export type Capability =
   | "mute"
   | "sources"
   | "browse"
+  | "search" | "favorites" | "queue" | "group" | "transfer" | "ungroup" | "stop"
   | "playUrl";
 
 export type MediaStatus = "playing" | "paused" | "idle" | "off" | "unavailable";
@@ -40,6 +41,21 @@ export interface MediaPlayerState {
   source?: string;
   sourceList?: string[];
   capabilities: Capability[];
+  /** The name of the room it stands in. */
+  room?: string;
+  /** Grouped with a player the family did not add, so the group cannot be changed from here. */
+  partialGroup?: boolean;
+  targets?: { id: string; name: string; group: boolean; transfer: boolean }[];
+}
+
+/** One Music Assistant player as GET /api/media-players/states answers it. */
+export type MediaPlayerReading = MediaPlayerState & { id: string; name: string; driver: string };
+
+/** The family's players after a change, sent over GET /api/realtime. */
+export interface MediaLivePush {
+  players: MediaPlayerReading[];
+  /** The players whose queue has changed. */
+  queues: string[];
 }
 
 /**
@@ -67,6 +83,8 @@ export interface BrowseNode {
 /** The commands a driver may be asked to perform. */
 export type MediaCommand =
   | { kind: "power"; on: boolean }
+  | { kind: "stop" | "ungroup" }
+  | { kind: "group" | "transfer"; target: string }
   | { kind: "playPause" }
   | { kind: "next" }
   | { kind: "previous" }

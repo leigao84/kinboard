@@ -412,6 +412,14 @@ See [Troubleshooting](AI-Assistants-Troubleshooting#energy-today-looks-wrong-or-
 
 | Tool | What it does | Permission | Notes |
 |---|---|---|---|
+| `media_get_players` | Shared players, capabilities and compatible targets | `home:read` | Reads |
+| `media_search` | Music Assistant search, library and favorites | `home:read` | Reads |
+| `media_get_queue` | The current queue entry and up to 99 after it | `home:read` | Reads |
+| `media_play` | Replace a queue and start a search result | `home:control` | Changes playback |
+| `media_control` | Playback, power, mute, seek and volume | `home:control` | Changes playback |
+| `media_group` | Join a compatible speaker or leave a group | `home:control` | Changes grouping |
+| `media_transfer` | Move a queue to another player | `home:control` | Changes playback |
+| `media_queue` | Add, move or remove an item, or clear a queue | `home:control` | Changes the queue |
 | `list_home_devices` | The devices in the family's catalogue, with their name, room, state and the actions each is allowed, each marked sensitive or not | `home:read` | Reads. Devices outside the catalogue are not visible |
 | `get_device_state` | One catalogue device's state and allowed actions | `home:read` | Reads. A device outside the catalogue is reported as not found |
 | `control_device` | Run an allowed action on a catalogue device: turn a light on and dim it, set a thermostat, pause the music, close a blind | `home:control` | Changes, outside Tiedenwerk: it acts on the real home and can't be undone. Most actions run immediately; a sensitive one (a lock, an alarm, a garage door, a scene, a script…) waits for a family member to allow it with the settings PIN. At most 2 waiting and 5 per 10 minutes per connection |
@@ -455,11 +463,11 @@ See [Vehicles](Vehicles).
 | `meals:write` | `add_meal`, `remove_meal`, `restore_meal`, `create_recipe`, `update_recipe` |
 | `announcements:write` | `send_message`, `acknowledge_message` |
 | `energy:read` | `get_solar_production`, `get_energy_status` |
-| `home:read` | `list_home_devices`, `get_device_state` |
-| `home:control` | `control_device`, `get_action_status` |
+| `home:read` | `list_home_devices`, `get_device_state`, `media_get_players`, `media_search`, `media_get_queue` |
+| `home:control` | `control_device`, `get_action_status`, `media_play`, `media_control`, `media_group`, `media_transfer`, `media_queue` |
 | `vehicles:read` | `list_vehicles` |
 | `timers:write` | `start_timer`, `stop_timer` |
 | `birthdays:write` | `add_birthday`, `update_birthday`, `delete_birthday`, `restore_birthday` |
 | `pocket_money:write` | `book_pocket_money`, `get_action_status`, `request_reward`, `decide_reward_request` |
 
-63 tools in all.
+78 tools in all.

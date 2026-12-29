@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | M1 implemented: the Home Assistant driver, shipped in 1.9.0 (#248, power #258). Of M3, the Home Assistant library browsing shipped in 1.9.0 too (#259). The rest, M2's native drivers (UPnP renderer, Frontier Silicon, manual add, dedup grouping) and M3's Frontier Silicon nav lists, is won't do (owner, 2026-12-03) |
+| **Status** | M1 implemented: the Home Assistant driver, shipped in 1.9.0 (#248, power #258). Of M3, the Home Assistant library browsing shipped in 1.9.0 too (#259). The rest, M2's native drivers (UPnP renderer, Frontier Silicon, manual add, dedup grouping) and M3's Frontier Silicon nav lists, is won't do (owner, 2026-12-03). Music Assistant is the exception: a direct driver with its library, queue, grouping and transfer is wanted (owner, 2026-12-29) and in 1.55 |
 | **Date** | 2026-09-07 |
 | **Target release** | unscheduled |
 | **Depends on** | the plugin contract (`src/plugins/types.ts`), the Home Assistant integration |
@@ -133,6 +133,14 @@ Position is never the reason to poll: it is interpolated from
 This is adequate for a household with a handful of players and would not be for
 dozens. If that ever bites, the fix is HA's WebSocket state stream (§5.1) rather
 than a faster poll — the same connection browsing needs.
+
+**Music Assistant is not polled at these rates.** While a screen is connected,
+the server keeps one connection per family open, gathers Music Assistant's
+events, reads the players once and sends them over `GET /api/realtime`
+(`plugins/media/server/live.ts`). The screens then ask every 60s as a check
+behind that. The rates above, and 20s while no player is reachable, apply when
+that connection or the stream is down. Home Assistant's players follow its own
+live connection (`lib/ha/live`).
 
 ### 2.4 Capabilities are state, not configuration
 
@@ -356,8 +364,8 @@ Two browser-level guards, run under **WebKit as well as Chromium**:
 
 - The discovery sidecar (§4, tier 2) — after the plugin works.
 - Chromecast, Echo, Apple native support (§6).
-- Multi-room grouping. It needs a room concept Kinboard does not have, and the
-  chosen widget behaviour (one device at a time) does not require one.
+- Multi-room grouping for Home Assistant players. (Music Assistant players can
+  be grouped since December 2026: that server keeps the groups.)
 - Starting playback from the dashboard (decision 4).
 
 ## 11. Delivery order
@@ -376,6 +384,12 @@ which is the thing M1 cannot prove on its own.
 
 **M3 — browsing.** The HA WebSocket client (§5.1), the uniform tree, the browse
 UI, and the Frontier Silicon nav lists. The largest and most cuttable piece.
+
+**Music Assistant** (added in December 2026). A driver that talks to the household's
+own Music Assistant server, beside Home Assistant's players, so that search, the
+queue, speaker groups and moving the music do not get lost on the way through
+Home Assistant. It does not reopen M2: other devices are still reached through one
+of these two servers.
 
 Each gets its own plan. M1 is the one to write first.
 

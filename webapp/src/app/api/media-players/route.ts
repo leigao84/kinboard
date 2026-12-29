@@ -1,3 +1,5 @@
+import { requireSettingsUnlock } from "@/lib/settings-pin";
+import { validConfig } from "@/plugins/media/server/config";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
@@ -7,11 +9,6 @@ import { invalidateUsedEntities } from "@/lib/ha/used-entities";
 import { familyIdFrom } from "@/lib/family-scope";
 
 export const dynamic = "force-dynamic";
-
-// Mirrors the DB CHECK constraint in migrations/023_media_players.sql. Kept in
-// sync by hand — Postgres has no ADD CONSTRAINT IF NOT EXISTS for CHECKs, so
-// a new driver already means editing that migration; add it here too.
-const VALID_DRIVERS = new Set(["home_assistant"]);
 
 // GET /api/media-players?family_id=X
 export async function GET(request: NextRequest) {
@@ -59,8 +56,10 @@ export async function POST(request: NextRequest) {
       { status: 400 },
     );
   }
-  if (!VALID_DRIVERS.has(body.driver)) {
-    return NextResponse.json({ error: `unknown driver: ${body.driver}` }, { status: 400 });
+  const locked = await requireSettingsUnlock(auth.session);
+  if (locked) return locked;
+  if (!(await validConfig(familyId, body.driver, body.config))) {
+    return NextResponse.json({ error: "invalid player" }, { status: 400 });
   }
 
   const db = createAdminClient();
@@ -76,6 +75,10 @@ export async function POST(request: NextRequest) {
     .select()
     .single();
 
+  // Two screens in Settings at once: the other one was faster.
+  if (error?.code === "23505") {
+    return NextResponse.json({ error: "player already added" }, { status: 409 });
+  }
   if (error) {
     await logApiError("media-players POST", error);
     return apiError("could not add the media player", "internal_error");

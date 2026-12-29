@@ -27,7 +27,7 @@ test.beforeEach(() => {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url.startsWith(`${STUB_DB_ORIGIN}/`) && new URL(url).pathname.endsWith("/media_players")) {
-      return new Response(JSON.stringify([{ id: PLAYER }]), { headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify([{ id: PLAYER, family_id: STUB_FAMILY, driver: "home_assistant" }]), { headers: { "content-type": "application/json" } });
     }
     const db = routeDbAnswer(input, init);
     if (db) return db;

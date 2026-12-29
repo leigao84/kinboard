@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ListMusic, Music, Pause, Play, Power, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Artwork } from "@/components/media/artwork";
 import { artworkSrc } from "@/components/media/artwork-src";
-import { MediaBrowseSheet } from "@/components/media/browse-sheet";
+import { MediaBrowseSheet } from "@/components/media/on-demand";
 import { interpolatedPosition } from "@/components/media/progress";
 import { useNowPlaying } from "@/components/widgets/media-player-widget";
 import { useMediaCommand } from "@/hooks/use-media-player-state";
@@ -134,14 +135,13 @@ function Player({
         </div>
       )}
       <div className="flex min-w-0 shrink-0 items-center gap-[0.5em]">
-        {step.artwork &&
-          (artwork ? (
-            <img src={artwork} alt="" className="size-[3.2em] shrink-0 rounded-lg object-cover" />
-          ) : (
+        {step.artwork && (
+          <Artwork src={artwork} className="size-[3.2em] shrink-0 rounded-lg object-cover">
             <span className="flex size-[3.2em] shrink-0 items-center justify-center rounded-lg bg-muted">
               <Music className="size-[1.4em] text-muted-foreground" aria-hidden="true" />
             </span>
-          ))}
+          </Artwork>
+        )}
         <div className="min-w-0 flex-1 leading-tight">
           {step.lines >= 2 && <p className="truncate home-meta text-muted-foreground">{player.nickname}</p>}
           <p className="truncate font-medium">{subtitle}</p>
@@ -177,7 +177,7 @@ function Player({
         </div>
       )}
       {failed && <p className="shrink-0 home-meta text-destructive">{t("commandFailed")}</p>}
-      {can("browse") && (
+      {(can("browse") || browseOpen) && (
         // A sheet over the whole screen, not inside the box (RFC-022 §3.3).
         <MediaBrowseSheet
           player={player}

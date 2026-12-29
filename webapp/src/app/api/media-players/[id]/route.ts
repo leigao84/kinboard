@@ -1,3 +1,5 @@
+import { requireSettingsUnlock } from "@/lib/settings-pin";
+import { validConfig } from "@/plugins/media/server/config";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError, logApiError } from "@/lib/api-error";
 import { createAdminClient } from "@/lib/db/server";
@@ -27,6 +29,8 @@ export async function PATCH(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
+  const locked = await requireSettingsUnlock(auth.session);
+  if (locked) return locked;
   const db = createAdminClient();
   if (!(await rowInFamily(db, "media_players", id, familyId))) {
     // Same 404 for "not yours" as for "doesn't exist", so ids can't be
@@ -37,7 +41,13 @@ export async function PATCH(
   const updates: MediaPlayerUpdate = {};
   if (body.nickname !== undefined) updates.nickname = body.nickname;
   if (body.position !== undefined) updates.position = body.position;
-  if (body.config !== undefined) updates.config = body.config;
+  if (body.config !== undefined) {
+    const { data: row } = await db.from("media_players").select("driver, config").eq("family_id", familyId).eq("id", id).maybeSingle();
+    if (!row || !(await validConfig(familyId, row.driver, body.config, row.config))) {
+      return NextResponse.json({ error: "invalid player" }, { status: 400 });
+    }
+    updates.config = body.config;
+  }
 
   const { data, error } = await db
     .from("media_players")
@@ -47,6 +57,9 @@ export async function PATCH(
     .select()
     .single();
 
+  if (error?.code === "23505") {
+    return NextResponse.json({ error: "player already added" }, { status: 409 });
+  }
   if (error) {
     await logApiError("media-players/[id] PATCH", error);
     return apiError("could not save the media player", "internal_error");
@@ -71,6 +84,8 @@ export async function DELETE(
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
+  const locked = await requireSettingsUnlock(auth.session);
+  if (locked) return locked;
   const db = createAdminClient();
   if (!(await rowInFamily(db, "media_players", id, familyId))) {
     return NextResponse.json({ error: "not found" }, { status: 404 });

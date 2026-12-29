@@ -56,7 +56,7 @@ export default function MediaPage() {
             {players.every(p => states[p.id]?.status === "unavailable") && (
               <Card className="flex flex-wrap items-center justify-between gap-3 p-4" role="status">
                 <p>{t("offlinePlayers")}</p>
-                <Button asChild variant="outline" className="min-h-11 rounded-xl"><Link href="/settings/homeassistant">{t("checkConnection")}</Link></Button>
+                <Button asChild variant="outline" className="min-h-11 rounded-xl"><Link href={players.some(p => p.driver === "music_assistant") ? "/settings/media-players" : "/settings/homeassistant"}>{t("checkConnection")}</Link></Button>
               </Card>
             )}
             <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">

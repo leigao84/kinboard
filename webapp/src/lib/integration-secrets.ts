@@ -13,6 +13,7 @@ export const SECRET_SENTINEL = "__secret_stored__";
 // Setting key → dotted paths (within the setting's JSON value) that must
 // never reach the browser. Secrets rows store the SAME nested shape.
 export const SECRET_FIELDS: Record<string, string[]> = {
+  [SETTINGS_KEYS.musicAssistant]: ["url", "token"],
   [SETTINGS_KEYS.homeAssistant]: ["access_token"],
   [SETTINGS_KEYS.immich]: ["api_key"],
   [SETTINGS_KEYS.unsplash]: ["access_key"],

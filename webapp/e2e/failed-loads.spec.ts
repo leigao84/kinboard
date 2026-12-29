@@ -58,7 +58,7 @@ test.beforeEach(async () => {
     if (url.startsWith("/api/bring/lists")) return json([]);
     if (url.startsWith("/api/weather")) return json({ configured: false });
     // Each list route names its list after itself.
-    return json({ rooms: [], items: [], catalogue: [], messages: [], players: [], vehicles: [], tickers: [], accounts: [], requests: [], zone: "UTC" });
+    return json({ rooms: [], items: [], catalogue: [], messages: [], players: [], vehicles: [], tickers: [], accounts: [], requests: [], zone: "UTC", url: "" });
   }) as typeof fetch;
   environmentManager.setIsServer(() => false);
   client = new AppQueryClient(() => undefined, () => saveFailures++);

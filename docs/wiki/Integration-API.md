@@ -50,8 +50,8 @@ another: a token that may add tasks can't read them unless you tick
 | `announcements:write` | Send a message to every screen and phone; show a camera on the wall |
 | `energy:read` | Read the energy sensors chosen in Settings |
 | `vehicles:read` | Read the cars' charge and range |
-| `home:read` | List the smart-home devices in your catalogue and their state |
-| `home:control` | Control those devices. Locks, alarms, garage doors, scenes, scripts and switches wait until someone confirms with the settings PIN |
+| `home:read` | List the smart-home devices in your catalogue, shared media players, music library and queues |
+| `home:control` | Control those devices and shared players, including groups and queues. Locks, alarms, garage doors, scenes, scripts and switches wait until someone confirms with the settings PIN |
 | `pocket_money:read` | Read pocket money and nothing else |
 | `pocket_money:write` | Ask for a booking or a reward, which a parent confirms |
 | `pocket_money:manage` | Book pocket money **at once, with nobody confirming** |
@@ -191,6 +191,8 @@ it.
 | `GET /info` | `family:read` | Identify the instance and the token |
 | `GET /family/summary` | `family:read` | Everything the sensors need, in one call |
 | `GET /energy/current` | `energy:read` | Read every sensor selected in Tiedenwerk's energy settings |
+| `GET /media` | `home:read` | List shared players or read a Music Assistant library or queue |
+| `POST /media` | `home:control` | Control playback, edit a queue, group speakers or transfer playback |
 | `GET /home/devices` | `home:read` | List the Home Assistant devices in the family's catalogue |
 | `GET /home/devices/{entity}` | `home:read` | Read one catalogue device |
 | `POST /home/devices/{entity}/actions` | `home:control` | Run an allowed action on a catalogue device |

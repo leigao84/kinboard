@@ -2354,6 +2354,11 @@ test.describe("idempotency_key", () => {
   const PERSON = "4f1c2b8e-9a3d-4e2f-8b7a-1c2d3e4f5a6b";
   const KEY = "9b2e4c1a-0d3f-4a5b-8c6d-7e8f9a0b1c2d";
   const ARGS: Record<string, Record<string, unknown>> = {
+    media_control: { player_id: PERSON, command: { kind: "play" } },
+    media_play: { player_id: PERSON, item: "track" },
+    media_queue: { player_id: PERSON, command: { kind: "clear" } },
+    media_group: { player_id: PERSON, command: { kind: "ungroup" } },
+    media_transfer: { player_id: PERSON, target: KEY },
     create_calendar_event: { calendar_id: PERSON, title: "Dentist", all_day: true, start_date: "2026-12-30", end_date: "2026-12-30" },
     create_task: { title: "Bins" },
     create_tasks: { tasks: [{ title: "Bins" }] },
@@ -2409,4 +2414,15 @@ test.describe("idempotency_key", () => {
     await tool(server, "get_action_status").handler({ request_id: PERSON });
     expect(calls).toEqual([{ path: `/actions/${PERSON}`, params: { id: PERSON } }]);
   });
+});
+
+test("media tools keep read and control scopes separate", async () => {
+  for (const [name, scope] of Object.entries(TOOL_SCOPES)) {
+    if (!name.startsWith("media_")) continue;
+    const { server, calls } = buildServer([scope === "home:read" ? "home:control" : "home:read"]);
+    const result = await tool(server, name).handler({});
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain(scope);
+    expect(calls).toEqual([]);
+  }
 });

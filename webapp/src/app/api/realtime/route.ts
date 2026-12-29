@@ -4,6 +4,7 @@ import { sessionTokenFrom, verifySession } from "@/lib/session";
 import { getRealtimeHub, type HubMessage } from "@/lib/realtime/hub";
 import { BUILD_ID } from "@/lib/build-id";
 import { getHaLive } from "@/lib/ha/live/live";
+import { getMusicLive } from "@/plugins/media/server/live";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,11 @@ export const dynamic = "force-dynamic";
  *           changes as they happen (lib/ha/live); on connecting only when it does
  *   ha      {link, seq, entities, removed, at} — the entities of the family's
  *           screens that changed, as /api/homeassistant/family-states answers them
+ *   media_live {up} — whether the server hears Music Assistant's changes as
+ *           they happen (plugins/media/server/live.ts); on connecting only when it does
+ *   media   {players, queues} — the family's players of Music Assistant after a
+ *           change, as /api/media-players/states answers them, and the ids of those
+ *           whose queue changed; on connecting as they are now
  *   down    the server has lost its database connection; changes are not
  *           arriving until the next resync
  *
@@ -85,6 +91,10 @@ export async function GET(request: NextRequest) {
           send(`event: ha\ndata: ${JSON.stringify(message.delta)}\n\n`);
         } else if (message.kind === "ha_live") {
           send(`event: ha_live\ndata: ${JSON.stringify(message.status)}\n\n`);
+        } else if (message.kind === "media") {
+          send(`event: media\ndata: ${JSON.stringify(message.push)}\n\n`);
+        } else if (message.kind === "media_live") {
+          send(`event: media_live\ndata: ${JSON.stringify({ up: message.up })}\n\n`);
         } else {
           send(`event: ${message.kind}\ndata: {}\n\n`);
         }
@@ -94,6 +104,8 @@ export async function GET(request: NextRequest) {
       const unsubscribe = hub.subscribe(familyId, onMessage);
       const homeAssistant = getHaLive();
       const releaseHomeAssistant = homeAssistant.addScreen(familyId);
+      const music = getMusicLive();
+      const releaseMusic = music.addScreen(familyId);
 
       // A named event, not an SSE comment: browsers drop comments without
       // telling the page, and the page needs to see the stream is alive.
@@ -114,6 +126,7 @@ export async function GET(request: NextRequest) {
         clearInterval(recheck);
         unsubscribe();
         releaseHomeAssistant();
+        releaseMusic();
         request.signal.removeEventListener("abort", cleanup);
         try {
           controller.close();
@@ -131,6 +144,11 @@ export async function GET(request: NextRequest) {
       if (recent) send(`event: recent\ndata: ${JSON.stringify(recent)}\n\n`);
       const listening = homeAssistant.status(familyId);
       if (listening.up) send(`event: ha_live\ndata: ${JSON.stringify(listening)}\n\n`);
+      const players = music.players(familyId);
+      if (players) {
+        onMessage({ kind: "media_live", up: true });
+        onMessage({ kind: "media", push: { players, queues: [] } });
+      }
     },
     cancel() {
       cleanup();

@@ -51,6 +51,7 @@ const usesEntities = (key: unknown): boolean => typeof key === "string" && USED_
 // SECRET_FIELDS, so a PUT here would upsert the PIN and a DELETE would
 // remove it — straight past the server-side settings unlock /api/pin checks.
 const DEDICATED_ROUTE_KEYS: Record<string, string> = {
+  [SETTINGS_KEYS.musicAssistant]: "/api/media-players/music-assistant",
   [SETTINGS_KEYS.settingsPin]: "/api/pin",
   // Needs the settings unlock too, and turning it off revokes assistants.
   [SETTINGS_KEYS.assistantsEnabled]: "/api/assistants",

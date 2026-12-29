@@ -72,6 +72,7 @@ export const BLOCKING_CHROMIUM: readonly string[] = [
   "todo-turns-ui.spec.ts", "camera-takeover-grants.spec.ts", "route-transition-layout.spec.ts", "page-change-ui.spec.ts",
   "page-memory-ui.spec.ts", "press-and-wait-ui.spec.ts", "saved-in-place-ui.spec.ts",
   "forget-family-ui.spec.ts", "message-theme-ui.spec.ts", "empty-states-ui.spec.ts",
+  "music-assistant-push-live.spec.ts",
   "calendar-day-tap-layout.spec.ts", "holiday-widgets-ui.spec.ts", "timetable-holidays-ui.spec.ts",
   "schedule-page-holidays-ui.spec.ts", "calendar-school-holidays-ui.spec.ts", "time-zone-ui.spec.ts",
   "settings-search-ui.spec.ts", "timer-pause-ui.spec.ts", "timer-presets-ui.spec.ts", "waste-words-ui.spec.ts", "task-points-pin-ui.spec.ts", "timer-alarm-ui.spec.ts",
@@ -188,6 +189,7 @@ export const WEBKIT: readonly string[] = [
   "camera-mjpeg-end-ui.spec.ts", "calendar-drag-ui.spec.ts", "day-card-ui.spec.ts", "page-change-ui.spec.ts",
   "page-memory-ui.spec.ts", "press-and-wait-ui.spec.ts", "saved-in-place-ui.spec.ts",
   "forget-family-ui.spec.ts", "message-theme-ui.spec.ts", "empty-states-ui.spec.ts",
+  "music-assistant-push-live.spec.ts",
 ];
 
 /**

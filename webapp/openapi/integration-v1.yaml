@@ -227,6 +227,92 @@ paths:
         "500": { $ref: "#/components/responses/InternalError" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /media:
+    get:
+      tags: [home]
+      summary: List shared players or read a Music Assistant library or queue
+      description: |
+        With no arguments returns players and their live capabilities. To browse,
+        send both parameters. An operation is JSON such as {"kind":"queue"} or
+        {"kind":"browse","category":"albums","favorite":true,"offset":0}.
+        A query searches providers instead of listing a category. Item IDs returned
+        by browse are scoped to this family's configured Music Assistant connection.
+        A queue is read from the current item on: items carry queue_item_id, name,
+        artist, current and locked (cannot be moved or removed).
+      x-required-scope: home:read
+      parameters:
+        - { name: player_id, in: query, schema: { type: string, format: uuid } }
+        - { name: operation, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Players, browse nodes or queue items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  players: { type: array, items: { type: object } }
+                  nodes: { type: array, items: { type: object } }
+                  more: { type: boolean }
+                  items: { type: array, items: { type: object } }
+                  remaining: { type: integer, description: Queue items after the ones listed }
+        "400": { description: Invalid media request }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: Player or action unavailable }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "502": { description: Media service unavailable }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      tags: [home]
+      summary: Control playback, edit a queue, group speakers or transfer playback
+      description: |
+        Uses a configured player UUID. A group or transfer target is another permitted
+        player UUID. Group adds target to the leader. Ungroup acts on a member.
+        playMedia replaces the queue with contentId from browse (contentType music).
+        add uses item from browse. move and remove take a queue_item_id as item.
+      x-required-scope: home:control
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [player_id, operation]
+              additionalProperties: false
+              properties:
+                player_id: { type: string, format: uuid }
+                operation:
+                  type: object
+                  required: [kind]
+                  additionalProperties: false
+                  properties:
+                    kind: { enum: [play, pause, playPause, stop, next, previous, power, setVolume, setMuted, seek, playMedia, clear, add, move, remove, group, ungroup, transfer] }
+                    target: { type: string, format: uuid }
+                    volume: { type: number, minimum: 0, maximum: 1 }
+                    muted: { type: boolean }
+                    on: { type: boolean }
+                    position: { type: number, minimum: 0, maximum: 86400 }
+                    item: { type: string }
+                    shift: { type: integer, minimum: -100, maximum: 100 }
+                    contentId: { type: string }
+                    contentType: { type: string }
+      responses:
+        "200": { description: Action accepted by the driver }
+        "400": { description: Invalid command or missing idempotency key }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: Player or action unavailable }
+        "409": { description: Idempotency key conflict }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "502": { description: Sent but not confirmed. The answer is kept for its Idempotency-Key. }
+        "503": { description: Not reachable (code unavailable). Nothing was sent and the Idempotency-Key can be used again. }
+
   /home/devices:
     get:
       tags: [home]
