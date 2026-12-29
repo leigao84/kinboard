@@ -101,7 +101,7 @@ export function AttentionWidget() {
 
               <div className="flex flex-wrap items-center gap-2 pl-8">
                 {RULE_LINKS[item.rule_id] && (
-                  <Button size="sm" variant="outline" className="h-9" asChild>
+                  <Button size="sm" variant="outline" className="min-h-11" asChild>
                     <Link href={RULE_LINKS[item.rule_id]}>{t("choose")}</Link>
                   </Button>
                 )}
@@ -109,7 +109,7 @@ export function AttentionWidget() {
                 <Button
                   size="sm"
                   variant="default"
-                  className="h-9"
+                  className="min-h-11"
                   onClick={() => acknowledge.mutate(item.id)}
                 >
                   <Check className="mr-1 size-4" /> {t("ok")}
@@ -117,7 +117,7 @@ export function AttentionWidget() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-9"
+                  className="min-h-11"
                   onClick={() => snooze.mutate({ id: item.id, minutes: SNOOZE_MINUTES })}
                 >
                   <Clock className="mr-1 size-4" /> {t("later")}
@@ -125,7 +125,7 @@ export function AttentionWidget() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-9"
+                  className="min-h-11"
                   onClick={() => setExplaining(isExplaining ? null : item.id)}
                   aria-expanded={isExplaining}
                 >
@@ -134,7 +134,7 @@ export function AttentionWidget() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-muted-foreground h-9"
+                  className="text-muted-foreground hit-44 min-h-11 min-w-11"
                   onClick={() => dismiss.mutate(item.id)}
                 >
                   <X className="size-4" />
@@ -160,7 +160,7 @@ export function AttentionWidget() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="mt-3 h-9"
+                    className="mt-3 min-h-11"
                     onClick={() => {
                       setRuleEnabled.mutate({ ruleId: item.rule_id, enabled: false });
                       setExplaining(null);

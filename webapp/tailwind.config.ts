@@ -109,6 +109,7 @@ const config: Config = {
   				grid: 'hsl(var(--energy-grid))',
   				consumption: 'hsl(var(--energy-consumption))'
   			},
+  			'primary-strong': 'hsl(var(--primary-strong))',
   			'warning-strong': 'hsl(var(--warning-strong))',
   			'info-strong': 'hsl(var(--info-strong))',
   			'success-strong': 'hsl(var(--success-strong))',

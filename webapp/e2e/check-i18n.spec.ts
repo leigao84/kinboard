@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { IntlMessageFormat } from "intl-messageformat";
 
 /**
  * scripts/check-i18n.mjs, the translation checker CI's "i18n bundles" job
@@ -199,6 +200,41 @@ test("the desktop app must speak every registry language, with English's placeho
   const noChinese = check(undefined, { desktop: (src) => src.replace(/\n {4}zh: \{/, "\n    zz: {") });
   expect(noChinese.code).toBe(1);
   expect(noChinese.out).toContain("desktop/ui/i18n.js zh: the registry lists this language, the desktop app has no strings for it");
+});
+
+test("a count in front of a word that changes with it needs a plural", () => {
+  const r = check((c) => {
+    (c.de.weekOverviewWidget as Record<string, string>).weekEvents = "{count} Termine";
+    (c.fr.notes as Record<string, string>).subtitlePinned = "{count, plural, one {# épinglée} other {# épinglée(s)}}";
+  });
+  expect(r.code).toBe(1);
+  expect(r.out).toContain('de.json weekOverviewWidget.weekEvents: {count} stands before "Termine" outside a plural');
+  expect(r.out).toContain('fr.json notes.subtitlePinned: "(s)" is not a plural');
+  expect(r.out).toContain("2 problem(s)");
+});
+
+test("one entry reads as one, in every language with a singular", () => {
+  const say = (code: string, key: string, values: Record<string, string | number>) => {
+    const catalog = JSON.parse(readFileSync(join(WEBAPP, "messages", `${code}.json`), "utf8"));
+    const message = key.split(".").reduce((o, k) => o[k], catalog);
+    return new IntlMessageFormat(message, code).format(values);
+  };
+  expect(["en", "de", "fr"].map((l) => say(l, "weekOverviewWidget.weekEvents", { count: 1 }))).toEqual(["1 event", "1 Termin", "1 événement"]);
+  expect(["en", "de", "fr"].map((l) => say(l, "weekOverviewWidget.weekEvents", { count: 3 }))).toEqual(["3 events", "3 Termine", "3 événements"]);
+  expect(["en", "de", "fr"].map((l) => say(l, "calendar.repeatSummaryEvery.weekly", { count: 1 }))).toEqual(["Repeats every week", "Wiederholt sich jede Woche", "Se répète toutes les semaines"]);
+  expect(say("fr", "birthdayWidget.turnsAgeToday", { name: "Lou", age: 1 })).toBe("Lou a 1 an aujourd’hui");
+  expect(say("fr", "setup.checklist.progress", { done: 2, total: 5 })).toBe("2 étapes sur 5 terminées");
+});
+
+test("German never says Sie to the family", () => {
+  const r = check((c) => {
+    settings(c.de).screensaver.panelTextColorDescription = "Bis Sie eine wählen, folgt sie der Feldfarbe." as never;
+    // The start of a sentence can be "she" or "they".
+    settings(c.de).screensaver.panelOpacityDescription = "Eine Kreatur. Sie wächst. Ihr könnt sie sehen: Sie schläft." as never;
+  });
+  expect(r.code).toBe(1);
+  expect(r.out).toContain('de.json settings.screensaver.panelTextColorDescription: "Sie" addresses the reader formally');
+  expect(r.out).toContain("1 problem(s)");
 });
 
 test("a repository file a text names is there", () => {

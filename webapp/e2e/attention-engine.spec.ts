@@ -117,6 +117,22 @@ test.describe("determinism", () => {
   });
 });
 
+test("a hint counts one minute and one day as one", () => {
+  const event = { id: "e1", title: "Physio", startAt: at("2026-08-10T06:01:00+02:00"), endAt: at("2026-08-10T07:00:00+02:00"), allDay: false, location: "Praxis", personId: null, personName: null };
+  const items = evaluate(
+    signals({
+      now: at("2026-08-10T06:00:00+02:00"),
+      events: [event, { ...event, id: "e2", location: null }],
+      birthdays: [{ id: "b1", name: "Nora", date: at("2026-08-11T00:00:00+02:00"), daysUntil: 1 }],
+    }),
+    RULES,
+    { ruleState: { "birthday-soon": { enabled: true, config: { daysAhead: 1 } } } },
+  );
+  const of = (rule: string) => items.filter((i) => i.ruleId === rule);
+  expect(of("leave-soon").map((i) => i.detail).sort()).toEqual(["In 1 minute, at Praxis.", "In 1 minute."]);
+  expect(of("birthday-soon")[0].title).toBe("Nora has a birthday in 1 day");
+});
+
 test.describe("a family can turn a rule off", () => {
   test("a disabled rule produces nothing", () => {
     const input = signals({

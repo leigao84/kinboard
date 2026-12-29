@@ -29,6 +29,7 @@ const JOIN_CODE = "CLAUDETOUCH";
 const DEVICE = "claude-touch";
 const HOLIDAY = "claude-Herbstferien";
 const BIRTHDAY = "claude-Oma";
+const HINT = "claude-touch hint";
 /** The day the pages show: current_date is UTC's, which is yesterday between midnight in Berlin and midnight UTC. */
 const TODAY = `public.family_today('${FAMILY}')`;
 
@@ -52,6 +53,8 @@ test.beforeAll(() => {
     INSERT INTO settings (family_id, key, value) VALUES ('${FAMILY}', 'festivals', '{"enabled": false, "chosen": null}'::jsonb);
     INSERT INTO settings (family_id, key, value) VALUES ('${FAMILY}', 'widget_visibility', '{"notes": true}'::jsonb);
     INSERT INTO school_holidays (family_id, name, starts_on, ends_on) VALUES ('${FAMILY}', '${HOLIDAY}', ${TODAY} + 30, ${TODAY} + 40);
+    INSERT INTO attention_items (family_id, rule_id, item_key, title, detail, evidence)
+      VALUES ('${FAMILY}', 'claude-touch', 'claude-touch', '${HINT}', 'claude-touch detail', '{"why": "claude-touch"}');
     INSERT INTO notes (family_id, content) VALUES ('${FAMILY}', 'claude-touch note');
     INSERT INTO birthdays (family_id, name, date) VALUES ('${FAMILY}', '${BIRTHDAY}', ${TODAY} + 3 - interval '70 years');
     WITH plan AS (
@@ -163,6 +166,17 @@ for (const screen of [
       await open(page, "/birthdays", row);
       expect(await opacityOf(row)).toBeGreaterThanOrEqual(0.5);
       expect(await missedCorners(row)).toEqual([]);
+    });
+
+    test("every button of a hint on Home answers a finger", async ({ page }) => {
+      const hint = page.getByText(HINT, { exact: true }).locator("xpath=ancestor::div[contains(@class, 'flex-col')][1]");
+      await open(page, "/", hint);
+      const button = (name: string) => hint.getByRole("button", { name, exact: true });
+      for (const name of ["OK", "Later", "Why?", "Dismiss"]) expect(await missedCorners(button(name)), name).toEqual([]);
+      await button("Why?").tap();
+      const off = hint.getByRole("button", { name: "Stop showing this hint" });
+      await expect(off).toBeVisible();
+      expect(await missedCorners(off)).toEqual([]);
     });
 
     test("the Home notes card's buttons answer a finger", async ({ page }) => {

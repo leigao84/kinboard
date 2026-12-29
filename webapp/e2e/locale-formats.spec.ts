@@ -117,6 +117,8 @@ test.describe("what a family reads", () => {
     expect(formatDay(xmas, "fr-FR", "dayMonthLong")).toBe("25 décembre");
     expect(formatDay(xmas, "zh-CN", "dayMonth")).toBe("12月25日");
     expect(formatDay(new Date(2026, 0, 5, 12), "de-AT", "dayMonthLong")).toBe("5. Jänner");
+    // The calendar's month heading: "MMMM yyyy" read "十二月 2026" in Chinese.
+    expect(["de-DE", "en-US", "fr-FR", "zh-CN"].map((l) => formatDay(xmas, l, "monthYear"))).toEqual(["Dezember 2026", "December 2026", "décembre 2026", "2026年12月"]);
     // The end of a break and the next school day keep German's comma-less form.
     const wed = new Date(2026, 9, 7, 12);
     expect(formatDay(wed, "de-DE", "weekdayDayMonthCompact")).toBe(format(wed, "EEE d. MMM", { locale: DATE_FNS_LOCALES.de }));
@@ -160,8 +162,8 @@ test.describe("nothing formats by the browser or by a fixed language any more", 
   });
 
   test("no date-fns pattern fixes the German day-then-month order for every language", () => {
-    // "d. MMM" read "25. Dec" in English and "25. 12月" in Chinese; formatDay() replaces it.
-    const offenders = files.filter(({ src }) => /"(EEEE?,? )?d\. MMMM?( yyyy)?"/.test(src)).map((f) => f.path);
+    // "d. MMM" read "25. Dec" in English and "25. 12月" in Chinese, "MMMM yyyy" "十二月 2026"; formatDay() replaces them.
+    const offenders = files.filter(({ src }) => /"(?:(EEEE?,? )?d\. MMMM?( yyyy)?|MMMM? yyyy)"/.test(src)).map((f) => f.path);
     expect(offenders).toEqual([]);
   });
 

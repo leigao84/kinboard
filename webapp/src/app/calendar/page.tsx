@@ -29,7 +29,6 @@ import {
   startOfDay,
   endOfDay,
   parseISO,
-  format,
 } from "date-fns";
 import { navigateCalendarDate } from "@/lib/calendar-navigation";
 import { useTranslations, useLocale } from "next-intl";
@@ -50,7 +49,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useIntlLocale, useDateFnsLocale } from "@/hooks/use-intl-locale";
+import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { BOTTOM_SHEET, SHEET_ACTIONS, SHEET_HEADING } from "@/components/ui/sheet-placement";
@@ -238,7 +237,6 @@ export default function CalendarPage() {
   const tHolidays = useTranslations("holidays");
   const locale = useLocale();
   const intlLocale = useIntlLocale();
-  const dateLocale = useDateFnsLocale();
 
   // The family's clock (#700): every date and time on this page is the
   // family's wall time, whatever this device's own zone.
@@ -995,7 +993,7 @@ export default function CalendarPage() {
   // Format subtitle based on view
   const getSubtitle = () => {
     if (view === "month") {
-      return format(currentDate, "MMMM yyyy", { locale: dateLocale });
+      return formatDay(currentDate, intlLocale, "monthYear");
     } else {
       const weekStart = startOfWeek(currentDate, { weekStartsOn });
       const weekEnd = endOfWeek(currentDate, { weekStartsOn });

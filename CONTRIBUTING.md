@@ -258,6 +258,14 @@ yours), and `<link>…</link>` wraps a link. Write the plural forms your languag
 needs: German and French need `one` and `other`, Chinese only `other`, Polish
 `one`, `few` and `many`. "Tiedenwerk" is a name and stays untranslated.
 
+How a language speaks to the reader:
+
+- **German** says *du* (and *ihr* for the whole family), never *Sie*.
+- **French** says *tu* on the pages a child uses for itself (`pocketMoney.*`,
+  `rewardsPage.*`, `shop.*`) and in pushes to a child, and *vous* everywhere
+  else, `settings.*` included. The settings area is *Paramètres*, as in
+  "Paramètres → Thème"; a single setting is *un réglage*.
+
 ### Adding a language
 
 1. Add an entry to `LOCALES` in `webapp/src/i18n/locales.ts`:
@@ -286,7 +294,8 @@ Run these in `webapp/`:
 - `npm run i18n:check` is the check CI runs: valid JSON, no keys that English
   doesn't have, no empty values, every message valid ICU, the same
   `{placeholders}` and `<tags>` as English, every plural with `other` and the
-  forms the language needs, maintained languages complete, and the desktop
+  forms the language needs, no `{count}` in front of a word that changes with
+  the number, no "(s)", no *Sie* in German, maintained languages complete, and the desktop
   app's strings in step. Community languages report their coverage instead of
   failing on a missing key.
 

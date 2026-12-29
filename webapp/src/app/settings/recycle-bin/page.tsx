@@ -172,7 +172,7 @@ export default function RecycleBinPage() {
                   <div className="flex items-center justify-end gap-2 border-t border-border/50 pt-3 sm:max-w-[50%] sm:border-0 sm:pt-0">
                     <Button
                       variant="outline"
-                      className="h-auto min-h-11 min-w-0 flex-1 gap-2 whitespace-normal bg-primary/5 px-2 text-primary sm:flex-none"
+                      className="h-auto min-h-11 min-w-0 flex-1 gap-2 whitespace-normal px-2 sm:flex-none"
                       disabled={busy === item.id}
                       onClick={() => void run(item, "restore")}
                     >

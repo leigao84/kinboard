@@ -17,6 +17,8 @@
  *   placeholder and tag names match en             fail         fail
  *   every plural has `other`                        fail         fail
  *   plural categories the language needs           fail         report
+ *   {count} before a word, "(s)" for a plural      fail         report
+ *   Sie/Ihr as an address in German                fail
  *   a catalog file with no registry entry, or a
  *   registry entry with no catalog                 fail         fail
  *
@@ -26,6 +28,10 @@
  * required, because ICU falls back to `other` there and the sentence still
  * reads right. An exact selector covers its number: `=1 {…}` covers `one` in
  * a language where `one` is only 1.
+ *
+ * Two checks on the wording itself: a `{count}` in front of a word needs a
+ * plural ("1 Termine" otherwise; UNINFLECTED lists the words that stay the
+ * same), and "(s)" is not one. German is written with du, never Sie.
  *
  * It also checks the desktop app's own dictionary (desktop/ui/i18n.js): the
  * same languages as the registry, each with exactly English's keys and
@@ -130,6 +136,50 @@ export const EXTRA_ARGUMENTS = {
   "settings.layouts.delete.devicesDefault": ["count"],
 };
 
+/** Words that read the same after 1 and after 5, so `{count}` may stand in front of them as it is. */
+export const UNINFLECTED = {
+  en: ["min", "more", "in", "of", "to", "pinned", "done", "added", "not", "failed", "selected", "active", "available", "unread", "earned", "open"],
+  de: ["Min", "weitere", "in", "von", "zu", "angeheftet", "Erledigte", "hinzugefügt", "nicht", "fehlgeschlagen", "ausgewählt", "aktiv", "verfügbar", "ungelesen", "insgesamt", "offen", "abgelegt", "Zeichen"],
+  fr: ["min", "de", "en", "dans", "sur", "à"],
+};
+
+/** Messages with another key for one, picked where they are used: they are never read with 1. */
+const ONE_HAS_ITS_OWN_KEY = /Many(Title)?$/;
+
+/** The word a bare `{count}` stands in front of although the word changes with the number, or null. */
+export function countWithoutPlural(locale, message) {
+  if (neededCategories(locale).size < 2) return null; // Chinese: one form for every number
+  const same = new Set(UNINFLECTED[locale] ?? []);
+  const walk = (nodes) => {
+    for (const [i, node] of nodes.entries()) {
+      if (node.type === TYPE.argument && node.value === "count") {
+        const next = nodes[i + 1];
+        const word = next?.type === TYPE.literal ? /^\s+(\p{L}+)/u.exec(next.value)?.[1] : undefined;
+        if (word && !same.has(word)) return word;
+      }
+      const inner = node.type === TYPE.tag ? [node.children] : node.options ? Object.values(node.options).map((o) => o.value) : [];
+      for (const children of inner) {
+        const word = walk(children);
+        if (word) return word;
+      }
+    }
+    return null;
+  };
+  return walk(parse(message));
+}
+
+/** "modification(s)": a plural written by hand, in a message that gets a number. */
+const HAND_MADE_PLURAL = /(?<!http)(?<=\p{L})\((?:s|e|es|x|n|en)\)/u;
+
+/**
+ * The formal address in a German text, or null. "Sie" and "Ihr" at the start
+ * of a sentence can be "she", "they" or the plural "ihr", so only one inside
+ * a sentence counts; "Ihnen" and "Ihren" are looked for the same way.
+ */
+export function formalAddress(text) {
+  return /(?<![.!?:…]["“”»)]?\s+)(?<=\S\s+)\b(?:Sie|Ihnen|Ihr(?:e[mnrs]?)?)\b/u.exec(text)?.[0] ?? null;
+}
+
 const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
 const list = (set) => [...set].sort().join(", ") || "none";
 
@@ -170,6 +220,16 @@ export function checkCatalogs(catalogs, registry) {
     }
   }
 
+  /** The wording checks, for one message that parses. */
+  const wording = (code, key, value, names, fatal) => {
+    const word = ONE_HAS_ITS_OWN_KEY.test(key) ? null : countWithoutPlural(code, value);
+    if (word) report(code, key, `{count} stands before "${word}" outside a plural, so it reads wrong for 1 (a word that never changes goes into UNINFLECTED)`, fatal);
+    if (names.size && HAND_MADE_PLURAL.test(value)) report(code, key, `"${HAND_MADE_PLURAL.exec(value)[0]}" is not a plural: use {n, plural, …}`, fatal);
+    const formal = code === "de" ? formalAddress(value) : null;
+    if (formal) report(code, key, `"${formal}" addresses the reader formally; German texts say du`, fatal);
+  };
+  for (const [key, { names }] of source) wording("en", key, en.get(key), names, true);
+
   const coverage = [];
   for (const [code, catalog] of Object.entries(catalogs)) {
     if (code === "en") continue;
@@ -188,6 +248,7 @@ export function checkCatalogs(catalogs, registry) {
         continue;
       }
       translated++;
+      wording(code, key, value, mine.names, maintained);
       const theirs = source.get(key);
       if (!theirs) continue; // English itself is broken here, reported above
       const allowed = new Set([...theirs.names, ...(EXTRA_ARGUMENTS[key] ?? [])]);

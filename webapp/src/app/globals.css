@@ -137,6 +137,10 @@ body[data-font-style-cjk="zcool-kuaile"] {
 
     /* primary = current month accent (June default). Overridden by .theme-* */
     --primary: 192 75% 33%;
+    /* The accent as text on its own tint (outline buttons) or on the page:
+       clears 4.5:1 there in every palette, hover included. Like the status
+       -strong tokens below (e2e/palette-tint.spec.ts). */
+    --primary-strong: 192 75% 26%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 38 46% 91%;
@@ -276,6 +280,7 @@ body[data-font-style-cjk="zcool-kuaile"] {
     --popover-foreground: 38 42% 91%;
 
     --primary: 190 62% 56%;
+    --primary-strong: 190 62% 56%;
     --primary-foreground: 160 30% 10%;
 
     --secondary: 32 24% 18%;
@@ -336,41 +341,41 @@ body[data-font-style-cjk="zcool-kuaile"] {
 
   /* ===== Monthly Themes — rotate ONE hue across primary/month/ring ===== */
   /* January — Frost-Blau */
-  .theme-january{ --primary:210 70% 45%; --month-primary:210 70% 45%; --month-accent:210 70% 45%; --ring:210 70% 45%; }
-  .dark.theme-january{ --primary:205 75% 62%; --month-primary:205 75% 62%; --month-accent:205 75% 62%; --ring:205 75% 62%; }
+  .theme-january{ --primary:210 70% 45%; --primary-strong:210 70% 36%; --month-primary:210 70% 45%; --month-accent:210 70% 45%; --ring:210 70% 45%; }
+  .dark.theme-january{ --primary:205 75% 62%; --primary-strong:205 75% 62%; --month-primary:205 75% 62%; --month-accent:205 75% 62%; --ring:205 75% 62%; }
   /* February — Rosé */
-  .theme-february{ --primary:338 55% 48%; --month-primary:338 55% 48%; --month-accent:338 55% 48%; --ring:338 55% 48%; }
-  .dark.theme-february{ --primary:338 65% 65%; --month-primary:338 65% 65%; --month-accent:338 65% 65%; --ring:338 65% 65%; }
+  .theme-february{ --primary:338 55% 48%; --primary-strong:338 55% 40%; --month-primary:338 55% 48%; --month-accent:338 55% 48%; --ring:338 55% 48%; }
+  .dark.theme-february{ --primary:338 65% 65%; --primary-strong:338 65% 69%; --month-primary:338 65% 65%; --month-accent:338 65% 65%; --ring:338 65% 65%; }
   /* March — Frühlingsgrün */
-  .theme-march{ --primary:145 50% 36%; --month-primary:145 50% 36%; --month-accent:145 50% 36%; --ring:145 50% 36%; }
-  .dark.theme-march{ --primary:150 50% 55%; --month-primary:150 50% 55%; --month-accent:150 50% 55%; --ring:150 50% 55%; }
+  .theme-march{ --primary:145 50% 35%; --primary-strong:145 50% 27%; --month-primary:145 50% 35%; --month-accent:145 50% 35%; --ring:145 50% 35%; }
+  .dark.theme-march{ --primary:150 50% 55%; --primary-strong:150 50% 55%; --month-primary:150 50% 55%; --month-accent:150 50% 55%; --ring:150 50% 55%; }
   /* April — Kirschblüte */
-  .theme-april{ --primary:348 58% 52%; --month-primary:348 58% 52%; --month-accent:348 58% 52%; --ring:348 58% 52%; }
-  .dark.theme-april{ --primary:348 70% 70%; --month-primary:348 70% 70%; --month-accent:348 70% 70%; --ring:348 70% 70%; }
+  .theme-april{ --primary:348 58% 52%; --primary-strong:348 58% 41%; --month-primary:348 58% 52%; --month-accent:348 58% 52%; --ring:348 58% 52%; }
+  .dark.theme-april{ --primary:348 70% 70%; --primary-strong:348 70% 71%; --month-primary:348 70% 70%; --month-accent:348 70% 70%; --ring:348 70% 70%; }
   /* May — Flieder */
-  .theme-may{ --primary:272 42% 52%; --month-primary:272 42% 52%; --month-accent:272 42% 52%; --ring:272 42% 52%; }
-  .dark.theme-may{ --primary:272 55% 68%; --month-primary:272 55% 68%; --month-accent:272 55% 68%; --ring:272 55% 68%; }
+  .theme-may{ --primary:272 42% 52%; --primary-strong:272 42% 45%; --month-primary:272 42% 52%; --month-accent:272 42% 52%; --ring:272 42% 52%; }
+  .dark.theme-may{ --primary:272 55% 68%; --primary-strong:272 55% 71%; --month-primary:272 55% 68%; --month-accent:272 55% 68%; --ring:272 55% 68%; }
   /* June — Ozean */
-  .theme-june{ --primary:192 75% 33%; --month-primary:192 75% 33%; --month-accent:192 75% 33%; --ring:192 75% 33%; }
-  .dark.theme-june{ --primary:190 62% 56%; --month-primary:190 62% 56%; --month-accent:190 62% 56%; --ring:190 62% 56%; }
+  .theme-june{ --primary:192 75% 33%; --primary-strong:192 75% 26%; --month-primary:192 75% 33%; --month-accent:192 75% 33%; --ring:192 75% 33%; }
+  .dark.theme-june{ --primary:190 62% 56%; --primary-strong:190 62% 56%; --month-primary:190 62% 56%; --month-accent:190 62% 56%; --ring:190 62% 56%; }
   /* July — Sonnenblume */
-  .theme-july{ --primary:45 78% 36%; --month-primary:45 78% 36%; --month-accent:45 78% 36%; --ring:45 78% 36%; }
-  .dark.theme-july{ --primary:45 82% 60%; --month-primary:45 82% 60%; --month-accent:45 82% 60%; --ring:45 82% 60%; }
+  .theme-july{ --primary:45 78% 32%; --primary-strong:45 78% 25%; --month-primary:45 78% 32%; --month-accent:45 78% 32%; --ring:45 78% 32%; }
+  .dark.theme-july{ --primary:45 82% 60%; --primary-strong:45 82% 60%; --month-primary:45 82% 60%; --month-accent:45 82% 60%; --ring:45 82% 60%; }
   /* August — Koralle */
-  .theme-august{ --primary:18 68% 47%; --month-primary:18 68% 47%; --month-accent:18 68% 47%; --ring:18 68% 47%; }
-  .dark.theme-august{ --primary:20 80% 64%; --month-primary:20 80% 64%; --month-accent:20 80% 64%; --ring:20 80% 64%; }
+  .theme-august{ --primary:18 68% 45%; --primary-strong:18 68% 35%; --month-primary:18 68% 45%; --month-accent:18 68% 45%; --ring:18 68% 45%; }
+  .dark.theme-august{ --primary:20 80% 64%; --primary-strong:20 80% 64%; --month-primary:20 80% 64%; --month-accent:20 80% 64%; --ring:20 80% 64%; }
   /* September — Bernstein */
-  .theme-september{ --primary:36 72% 42%; --month-primary:36 72% 42%; --month-accent:36 72% 42%; --ring:36 72% 42%; }
-  .dark.theme-september{ --primary:38 85% 58%; --month-primary:38 85% 58%; --month-accent:38 85% 58%; --ring:38 85% 58%; }
+  .theme-september{ --primary:36 72% 36%; --primary-strong:36 72% 28%; --month-primary:36 72% 36%; --month-accent:36 72% 36%; --ring:36 72% 36%; }
+  .dark.theme-september{ --primary:38 85% 58%; --primary-strong:38 85% 58%; --month-primary:38 85% 58%; --month-accent:38 85% 58%; --ring:38 85% 58%; }
   /* October — Kürbis */
-  .theme-october{ --primary:24 66% 45%; --month-primary:24 66% 45%; --month-accent:24 66% 45%; --ring:24 66% 45%; }
-  .dark.theme-october{ --primary:26 78% 58%; --month-primary:26 78% 58%; --month-accent:26 78% 58%; --ring:26 78% 58%; }
+  .theme-october{ --primary:24 66% 43%; --primary-strong:24 66% 33%; --month-primary:24 66% 43%; --month-accent:24 66% 43%; --ring:24 66% 43%; }
+  .dark.theme-october{ --primary:26 78% 58%; --primary-strong:26 78% 58%; --month-primary:26 78% 58%; --month-accent:26 78% 58%; --ring:26 78% 58%; }
   /* November — Burgund */
-  .theme-november{ --primary:355 54% 45%; --month-primary:355 54% 45%; --month-accent:355 54% 45%; --ring:355 54% 45%; }
-  .dark.theme-november{ --primary:355 64% 64%; --month-primary:355 64% 64%; --month-accent:355 64% 64%; --ring:355 64% 64%; }
+  .theme-november{ --primary:355 54% 45%; --primary-strong:355 54% 41%; --month-primary:355 54% 45%; --month-accent:355 54% 45%; --ring:355 54% 45%; }
+  .dark.theme-november{ --primary:355 64% 64%; --primary-strong:355 64% 70%; --month-primary:355 64% 64%; --month-accent:355 64% 64%; --ring:355 64% 64%; }
   /* December — Tanne */
-  .theme-december{ --primary:158 46% 32%; --month-primary:158 46% 32%; --month-accent:158 46% 32%; --ring:158 46% 32%; }
-  .dark.theme-december{ --primary:158 48% 52%; --month-primary:158 48% 52%; --month-accent:158 48% 52%; --ring:158 48% 52%; }
+  .theme-december{ --primary:158 46% 32%; --primary-strong:158 46% 27%; --month-primary:158 46% 32%; --month-accent:158 46% 32%; --ring:158 46% 32%; }
+  .dark.theme-december{ --primary:158 48% 52%; --primary-strong:158 48% 52%; --month-primary:158 48% 52%; --month-accent:158 48% 52%; --ring:158 48% 52%; }
 
   /* ── Neutral palettes ──────────────────────────────────────────────
      Override ONLY the neutral tokens; the accent (--primary), month
@@ -460,7 +465,7 @@ body[data-font-style-cjk="zcool-kuaile"] {
     --background:45 33.3% 95.3%; --foreground:165 4.4% 17.6%;
     --card:0 0% 100%; --card-foreground:165 4.4% 17.6%;
     --popover:0 0% 100%; --popover-foreground:165 4.4% 17.6%;
-    --primary:171 42.6% 21.2%; --primary-foreground:45 33.3% 95.3%;
+    --primary:171 42.6% 21.2%; --primary-strong:171 42.6% 21.2%; --primary-foreground:45 33.3% 95.3%;
     --secondary:39 27% 87.6%; --secondary-foreground:165 4.4% 17.6%;
     --muted:39 27% 87.6%; --muted-foreground:152 8.4% 35.1%; --label-foreground:152 8.4% 35.1%;
     --accent:39 27% 87.6%; --accent-foreground:165 4.4% 17.6%;
@@ -474,7 +479,7 @@ body[data-font-style-cjk="zcool-kuaile"] {
     --background:162 21.3% 12%; --foreground:45 33.3% 95.3%;
     --card:158 18.6% 16.9%; --card-foreground:45 33.3% 95.3%;
     --popover:158 18.6% 16.9%; --popover-foreground:45 33.3% 95.3%;
-    --primary:136 18.6% 71.6%; --primary-foreground:162 21.3% 12%;
+    --primary:136 18.6% 71.6%; --primary-strong:136 18.6% 71.6%; --primary-foreground:162 21.3% 12%;
     --secondary:153 16.1% 24.3%; --secondary-foreground:45 33.3% 95.3%;
     --muted:153 16.1% 24.3%; --muted-foreground:143 12.9% 75.7%; --label-foreground:143 12.9% 75.7%;
     --accent:153 16.1% 24.3%; --accent-foreground:45 33.3% 95.3%;

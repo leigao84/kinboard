@@ -19,9 +19,9 @@ const buttonVariants = cva(
         // 210, so it is gone rather than redefined; Badge keeps its own
         // `secondary`, which is a genuinely different treatment.
         outline:
-          "border border-primary text-primary bg-primary/[0.08] hover:bg-primary/[0.14] active:scale-[0.98]",
+          "border border-primary text-primary-strong bg-primary/[0.08] hover:bg-primary/[0.14] active:scale-[0.98]",
         ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "text-primary-strong underline-offset-4 hover:underline",
       },
       size: {
         default: "h-11 px-4 py-2",

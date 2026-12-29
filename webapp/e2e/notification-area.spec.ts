@@ -174,7 +174,7 @@ test.describe("where it shows", () => {
       const other = JSON.parse(read("messages", `${lang}.json`)).notificationArea as Record<string, string>;
       expect(Object.keys(other).sort(), lang).toEqual(Object.keys(en).sort());
       for (const [k, v] of Object.entries(en)) {
-        const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+        const vars = (s: string) => [...new Set([...s.matchAll(/\{(\w+)[,}]/g)].map((m) => m[1]))].sort();
         expect(vars(other[k]), `${lang}.${k}`).toEqual(vars(v));
       }
     }

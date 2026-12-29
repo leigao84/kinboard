@@ -41,7 +41,7 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
             className
           )}
         >
-          {checked && <Check className="h-[15px] w-[15px] text-white" strokeWidth={3} />}
+          {checked && <Check className="h-[15px] w-[15px] text-primary-foreground" strokeWidth={3} />}
         </div>
       </label>
     );

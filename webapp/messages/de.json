@@ -60,7 +60,7 @@
       "offlineMessage": "Offline – Änderungen werden lokal gespeichert",
       "unreachableMessage": "Server nicht erreichbar – Änderungen werden lokal gespeichert",
       "discard": "Verwerfen",
-      "syncing": "Synchronisiere {count} Änderungen…",
+      "syncing": "{count, plural, one {Synchronisiere # Änderung…} other {Synchronisiere # Änderungen…}}",
       "pending": "{count, plural, one {# Änderung wartet auf Synchronisation} other {# Änderungen warten auf Synchronisation}}",
       "syncNow": "Jetzt synchronisieren",
       "failed": "{count, plural, one {# Änderung konnte nicht synchronisiert werden} other {# Änderungen konnten nicht synchronisiert werden}}",
@@ -1196,7 +1196,7 @@
     "cook": {
       "start": "Kochen",
       "resume": "Weiterkochen",
-      "progress": "{done} von {total} Schritten",
+      "progress": "{done} von {total, plural, one {# Schritt} other {# Schritten}}",
       "exit": "Kochansicht schließen (Häkchen bleiben)",
       "finish": "Fertig",
       "finished": "Guten Appetit!",
@@ -1782,7 +1782,7 @@
       "previewDescription": "Ihn mit den hier gesetzten Optionen sofort auf diesem Bildschirm zeigen. Er bleibt bis zur nächsten Berührung.",
       "previewButton": "Ansehen",
       "panelOpacityLabel": "Deckkraft der Felder",
-      "panelOpacityDescription": "Wie deckend die dunklen Felder des Bildschirmschoners — Wetter, Termine und Nachrichten — über Ihren Fotos liegen.",
+      "panelOpacityDescription": "Wie deckend die dunklen Felder des Bildschirmschoners — Wetter, Termine und Nachrichten — über deinen Fotos liegen.",
       "panelColorLabel": "Feldfarbe",
       "panelColorDescription": "Die Farbe der Felder des Bildschirmschoners — Wetter, Termine und Nachrichten.",
       "panelColor": {
@@ -1793,7 +1793,7 @@
         "white": "Weiß"
       },
       "panelTextColorLabel": "Textfarbe der Felder",
-      "panelTextColorDescription": "Die Farbe der Schrift auf den Feldern. Bis Sie eine wählen, folgt sie der Feldfarbe — weiß auf dunklen Feldern, schwarz auf hellen.",
+      "panelTextColorDescription": "Die Farbe der Schrift auf den Feldern. Bis du eine wählst, folgt sie der Feldfarbe — weiß auf dunklen Feldern, schwarz auf hellen.",
       "panelTextColor": {
         "white": "Weiß",
         "black": "Schwarz"
@@ -1807,7 +1807,7 @@
       "triviaLanguageDescription": "Die Sprache der Fragen auf der Bildschirmschoner-Karte und im Trivia-Spiel. Automatisch folgt der Sprache des Boards; für eine Sprache ohne Fragenbank werden die englischen Fragen verwendet",
       "triviaLanguageAuto": "Automatisch",
       "quotesLanguageLabel": "Sprache der Zitate",
-      "quotesLanguageDescription": "Die Sprachen der Zitate auf der Bildschirmschoner-Karte. Kreuzen Sie die Sprachen an, aus denen gezogen wird; bei mehreren kommen die Zitate abwechselnd in diesen Sprachen. Für jede Sprache des Boards gibt es eine Zitatebank",
+      "quotesLanguageDescription": "Die Sprachen der Zitate auf der Bildschirmschoner-Karte. Kreuze die Sprachen an, aus denen gezogen wird; bei mehreren kommen die Zitate abwechselnd in diesen Sprachen. Für jede Sprache des Boards gibt es eine Zitatebank",
       "quotesLanguageHint": "Keines angekreuzt ist Automatisch: die Zitate folgen der Sprache des Boards.",
       "showPhotoInfoLabel": "Fotoinformationen",
       "showPhotoInfoDescription": "Unter jedem Foto der Tag, an dem es aufgenommen wurde, und der Ort, sofern die Quelle sie kennt, sowie seine Bildunterschrift. Für den Ortsnamen werden bei eigenen Fotos und iCloud-Fotos die Aufnahmeorte (auf etwa 100 m gerundet) an Kartendienste außerhalb deines Zuhauses geschickt: Photon von komoot und Nominatim von OpenStreetMap, sofern dieser Server keine eigenen nutzt. Ausgeschaltet wird nichts gesendet.",
@@ -2555,8 +2555,8 @@
       "albumLabel": "Album für Bildschirmschoner",
       "albumPlaceholder": "Album auswählen...",
       "albumAuto": "Automatisch (Monatsalbum)",
-      "albumPhotosCount": "{count} Fotos",
-      "currentMonthAlbumHint": "Aktuelles Monatsalbum: {name} ({count} Fotos)",
+      "albumPhotosCount": "{count, plural, one {# Foto} other {# Fotos}}",
+      "currentMonthAlbumHint": "Aktuelles Monatsalbum: {name} ({count, plural, one {# Foto} other {# Fotos}})",
       "noMonthAlbumHint": "Für diesen Monat wurde kein Album gefunden, der Bildschirmschoner zeigt also keine Immich-Fotos. Nenne eines „{wallpaper}“ oder „{month}“, oder wähle hier ein Album aus.",
       "albumsRefreshButton": "Alben aktualisieren",
       "immichDisconnectButton": "Trennen",
@@ -2586,7 +2586,7 @@
       "immichConnectSubmit": "Verbinden",
       "albumsHeading": "Verfügbare Alben",
       "albumsCountBadge": "{count, plural, one {# Album} other {# Alben}}",
-      "albumsMore": "+{count} weitere Alben verfügbar",
+      "albumsMore": "{count, plural, one {+# weiteres Album} other {+# weitere Alben}} verfügbar",
       "unsplashConnectionTitle": "Unsplash-Verbindung",
       "unsplashApiKeyConfigured": "API Key konfiguriert",
       "unsplashNotConnected": "Nicht verbunden",
@@ -2641,7 +2641,7 @@
         "currentFolderRoot": "Zeigt Fotos aus dem Server-Stammverzeichnis",
         "folderHeading": "Ordner auswählen",
         "rootCrumb": "Server-Stamm",
-        "photosHere": "{count} Fotos in diesem Ordner",
+        "photosHere": "{count, plural, one {# Foto} other {# Fotos}} in diesem Ordner",
         "useFolder": "Diesen Ordner verwenden",
         "folderInUse": "Ausgewählt",
         "folderChosen": "Zeigt jetzt „{folder}“",
@@ -2660,9 +2660,9 @@
         "connecting": "Wird geprüft…",
         "errorNotIcloud": "Das sieht nicht nach einem iCloud-Link für geteilte Alben aus.",
         "errorUnreachable": "Album konnte nicht gelesen werden. Prüfe, ob „Öffentliche Website“ noch aktiv ist.",
-        "connected": "Mit „{album}“ verbunden — {count} Fotos",
+        "connected": "Mit „{album}“ verbunden — {count, plural, one {# Foto} other {# Fotos}}",
         "connectedMany": "Mit „{album}“ verbunden — mehr als {count} Fotos",
-        "photoCount": "{count} Fotos in diesem Album",
+        "photoCount": "{count, plural, one {# Foto} other {# Fotos}} in diesem Album",
         "disconnectButton": "Trennen",
         "disconnectTitle": "Dieses Album trennen?",
         "disconnectBody": "Der Bildschirmschoner zeigt dann keine Fotos mehr daraus. In iCloud wird nichts verändert.",
@@ -2679,7 +2679,7 @@
         "addButton": "Fotos hinzufügen",
         "loading": "Bibliothek wird geladen…",
         "empty": "Noch keine Fotos. Füge welche hinzu, dann erscheinen sie auf dem Bildschirmschoner.",
-        "summary": "{count} Fotos · {size}",
+        "summary": "{count, plural, one {# Foto} other {# Fotos}} · {size}",
         "deleteAria": "Dieses Foto löschen",
         "deleteFailed": "Foto konnte nicht gelöscht werden",
         "deleteConfirmTitle": "Dieses Foto löschen?",
@@ -2732,7 +2732,7 @@
       "ruleAddFailedToast": "Regel konnte nicht gespeichert werden.",
       "ruleDeleteFailedToast": "Regel konnte nicht gelöscht werden.",
       "syncedToastTitle": "Synchronisiert!",
-      "syncedToastDescription": "{created} neue, {updated} aktualisierte, {deleted} gelöschte Termine.",
+      "syncedToastDescription": "{created, plural, one {# neuer} other {# neue}}, {updated, plural, one {# aktualisierter} other {# aktualisierte}}, {deleted, plural, one {# gelöschter Termin} other {# gelöschte Termine}}.",
       "syncFailedToastTitle": "Fehler",
       "syncFailedToastDescription": "Synchronisation fehlgeschlagen.",
       "syncPartialToastTitle": "Nicht alle Kalender wurden synchronisiert",
@@ -3212,7 +3212,7 @@
       "isWasteLabel": "Müllabfuhr-Kalender",
       "testButton": "Feed testen",
       "testingLabel": "Teste…",
-      "testSuccess": "{count} Termine gefunden",
+      "testSuccess": "{count, plural, one {# Termin} other {# Termine}} gefunden",
       "testNoEvents": "Feed erreichbar, aber keine Termine im Zeitfenster",
       "testFailed": "Feed-Fehler: {error}",
       "saveButton": "Speichern",
@@ -3225,7 +3225,7 @@
       "syncing": "Synchronisiere…",
       "syncSuccessTitle": "Sync abgeschlossen",
       "syncPartialTitle": "Nicht alle Feeds wurden synchronisiert",
-      "syncSuccessBody": "{succeeded} Feed(s) synchronisiert{failed, plural, =0 {} one {, # fehlgeschlagen} other {, # fehlgeschlagen}}.",
+      "syncSuccessBody": "{succeeded, plural, one {# Feed} other {# Feeds}} synchronisiert{failed, plural, =0 {} one {, # fehlgeschlagen} other {, # fehlgeschlagen}}.",
       "syncErrorTitle": "Sync fehlgeschlagen",
       "syncProblem": "Letzte Synchronisation fehlgeschlagen: {reason}.",
       "holidaysBadge": "Feiertage",
@@ -3520,7 +3520,7 @@
       "aprLabel": "Jährlicher Zinssatz",
       "aprSummaryLabel": "{pct} % Zinsen",
       "aprHighWarning": "Hoher Zinssatz — bitte prüfen, ob das beabsichtigt ist.",
-      "allowancePerInterval": "{amount} alle {days} Tage",
+      "allowancePerInterval": "{amount} {days, plural, one {jeden Tag} other {alle # Tage}}",
       "allowancePerMonth": "{amount} jeden Monat",
       "nextAllowanceSummary": "nächste {date} ({days, plural, =0 {heute} =1 {morgen} other {in # Tagen}})",
       "groupInterest": "Zinsen",
@@ -3765,7 +3765,7 @@
       "retentionHeading": "Gelöschtes aufbewahren für",
       "retentionBody": "So lange bleiben gelöschte Einträge hier, danach sind sie endgültig weg. Was schon im Papierkorb liegt und älter ist, wird bei der nächsten nächtlichen Aufräumrunde entfernt.",
       "keepForever": "Für immer",
-      "days": "{count} Tage",
+      "days": "{count, plural, one {# Tag} other {# Tage}}",
       "retentionSaved": "Gespeichert",
       "retentionFailed": "Aufbewahrungsdauer konnte nicht gespeichert werden",
       "restore": "Wiederherstellen",
@@ -3939,7 +3939,7 @@
       "retentionBody": "Ältere Einträge werden bei der nächtlichen Bereinigung entfernt. Wie jeder Tag ausgegangen ist, zeigt der Kalender so oder so.",
       "keepForever": "Für immer",
       "oneYear": "Ein Jahr",
-      "days": "{count} Tage",
+      "days": "{count, plural, one {# Tag} other {# Tage}}",
       "retentionSaved": "Gespeichert",
       "retentionFailed": "Aufbewahrungsdauer konnte nicht gespeichert werden",
       "loadFailed": "Das Protokoll konnte nicht geladen werden.",
@@ -4020,7 +4020,7 @@
       "adjustmentsLabel": "Von Hand dazugegeben und abgezogen",
       "adjustmentsEmpty": "Noch nichts.",
       "adjustTakeBack": "Rückgängig",
-      "adjustTakeBackAria": "Diese Änderung um {count} Punkte rückgängig machen",
+      "adjustTakeBackAria": "Diese Änderung um {count, plural, one {# Punkt} other {# Punkte}} rückgängig machen",
       "adjustTakenBack": "Rückgängig gemacht",
       "homeLabel": "Kreaturen auf der Startseite",
       "homeHint": "Die Kreaturen der Kinder laufen unten über die Startseite, ruhen sich aus, hüpfen und spielen miteinander. Tippe eine an, dann hüpft sie. Die Animationen-Einstellung jedes Bildschirms (Einstellungen → Design) kann sie stillhalten oder ausblenden.",
@@ -4701,10 +4701,10 @@
       "yearly": "Jahre"
     },
     "repeatSummaryEvery": {
-      "daily": "Wiederholt sich alle {count} Tage",
-      "weekly": "Wiederholt sich alle {count} Wochen",
-      "monthly": "Wiederholt sich alle {count} Monate",
-      "yearly": "Wiederholt sich alle {count} Jahre"
+      "daily": "Wiederholt sich {count, plural, one {jeden Tag} other {alle # Tage}}",
+      "weekly": "Wiederholt sich {count, plural, one {jede Woche} other {alle # Wochen}}",
+      "monthly": "Wiederholt sich {count, plural, one {jeden Monat} other {alle # Monate}}",
+      "yearly": "Wiederholt sich {count, plural, one {jedes Jahr} other {alle # Jahre}}"
     },
     "repeatSummary": {
       "daily": "Wiederholt sich täglich",
@@ -6024,7 +6024,7 @@
     "loadingAria": "Wochenübersicht wird geladen",
     "title": "Wochenübersicht",
     "errorMessage": "Fehler beim Laden",
-    "weekEvents": "{count} Termine",
+    "weekEvents": "{count, plural, one {# Termin} other {# Termine}}",
     "today": "Heute",
     "dayAria": "{date} – {count, plural, one {# Eintrag} other {# Einträge}}",
     "legendEvents": "Termine",
@@ -6185,7 +6185,7 @@
       "urlHint": "Funktioniert mit iCloud-Familienfreigabe, Googles geheimer iCal-Adresse und den meisten CalDAV-Anbietern.",
       "testButton": "Feed testen",
       "testingLabel": "Wird getestet…",
-      "testSuccess": "{count} Termine gefunden",
+      "testSuccess": "{count, plural, one {# Termin} other {# Termine}} gefunden",
       "testNoEvents": "Erreichbar, aber keine anstehenden Termine",
       "testFailed": "Fehlgeschlagen: {error}",
       "saveError": "Kalender konnte nicht gespeichert werden. Prüfe die URL und versuche es erneut."
@@ -6816,14 +6816,14 @@
     "hints": {
       "leave-soon": {
         "title": "{what}",
-        "detail": "In {minutes} Minuten.",
+        "detail": "In {minutes, plural, one {# Minute} other {# Minuten}}.",
         "at": {
           "title": "{what}",
-          "detail": "In {minutes} Minuten, in {location}."
+          "detail": "In {minutes, plural, one {# Minute} other {# Minuten}}, in {location}."
         },
         "plain": {
           "title": "{what}",
-          "detail": "In {minutes} Minuten."
+          "detail": "In {minutes, plural, one {# Minute} other {# Minuten}}."
         }
       },
       "pack-the-school-bag": {
@@ -6846,7 +6846,7 @@
         "title": "{name} hat heute Geburtstag"
       },
       "birthday-soon": {
-        "title": "{name} hat in {days} Tagen Geburtstag",
+        "title": "{name} hat in {days, plural, one {# Tag} other {# Tagen}} Geburtstag",
         "detail": "Zeit, ein Geschenk zu besorgen."
       },
       "nothing-planned-for-dinner": {
@@ -7067,7 +7067,7 @@
       "easy": "Leicht",
       "medium": "Mittel",
       "hard": "Schwer",
-      "anyCategory": "Alle Kategorien ({count} Fragen)",
+      "anyCategory": "Alle Kategorien ({count, plural, one {# Frage} other {# Fragen}})",
       "start": "Start — 10 Fragen",
       "question": "Frage",
       "score": "Punkte",

@@ -47,7 +47,7 @@ test("icons only puts the whole wall bar in one row and keeps every entry named"
   if (entries <= 18) expect(overflowAfter).toBeLessThanOrEqual(1);
 
   // The "Settings icon only" switch is implied while icons only is on.
-  const settingsIcon = page.getByRole("switch", { name: /Einstellungen nur als Zahnrad|Settings icon only|Réglages : icône seule/ });
+  const settingsIcon = page.getByRole("switch", { name: /Einstellungen nur als Zahnrad|Settings icon only|Paramètres : icône seule/ });
   await expect(settingsIcon).toBeChecked();
   await expect(settingsIcon).toBeDisabled();
 

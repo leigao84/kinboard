@@ -69,9 +69,7 @@ const leaveSoon: Rule = {
           // acknowledgement would be lost every sixty seconds.
           key: `leave-soon:${e.id}`,
           title: e.personName ? `${e.personName}: ${e.title}` : e.title,
-          detail: e.location
-            ? `In ${minutes} minutes, at ${e.location}.`
-            : `In ${minutes} minutes.`,
+          detail: `In ${minutes} ${minutes === 1 ? "minute" : "minutes"}${e.location ? `, at ${e.location}` : ""}.`,
           messageKey: e.location ? "leave-soon.at" : "leave-soon.plain",
           params: {
             what: e.personName ? `${e.personName}: ${e.title}` : e.title,
@@ -254,7 +252,7 @@ const birthdaySoon: Rule = {
         // Keyed on the birthday and the day it falls, so it is raised once per
         // year rather than once per evaluation.
         key: `birthday-soon:${b.id}:${localDay(b.date, signals.timeZone)}`,
-        title: `${b.name} has a birthday in ${ahead} days`,
+        title: `${b.name} has a birthday in ${ahead} ${ahead === 1 ? "day" : "days"}`,
         detail: "Time to sort a present.",
         messageKey: "birthday-soon",
         params: { name: b.name, days: ahead },

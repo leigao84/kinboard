@@ -60,7 +60,7 @@
       "offlineMessage": "Offline — changes are saved locally",
       "unreachableMessage": "Server out of reach — changes are saved locally",
       "discard": "Discard",
-      "syncing": "Syncing {count} changes…",
+      "syncing": "{count, plural, one {Syncing # change…} other {Syncing # changes…}}",
       "pending": "{count, plural, one {# change waiting to sync} other {# changes waiting to sync}}",
       "syncNow": "Sync now",
       "failed": "{count, plural, one {# change could not sync} other {# changes could not sync}}",
@@ -1196,7 +1196,7 @@
     "cook": {
       "start": "Cook",
       "resume": "Keep cooking",
-      "progress": "{done} of {total} steps",
+      "progress": "{done} of {total, plural, one {# step} other {# steps}}",
       "exit": "Close cooking view (ticks are kept)",
       "finish": "Done",
       "finished": "Enjoy your meal!",
@@ -2555,8 +2555,8 @@
       "albumLabel": "Album for screensaver",
       "albumPlaceholder": "Select album…",
       "albumAuto": "Automatic (monthly album)",
-      "albumPhotosCount": "{count} photos",
-      "currentMonthAlbumHint": "Current month album: {name} ({count} photos)",
+      "albumPhotosCount": "{count, plural, one {# photo} other {# photos}}",
+      "currentMonthAlbumHint": "Current month album: {name} ({count, plural, one {# photo} other {# photos}})",
       "noMonthAlbumHint": "No album for this month found, so the screensaver shows no Immich photos. Name one “{wallpaper}” or “{month}”, or pick an album here.",
       "albumsRefreshButton": "Refresh albums",
       "immichDisconnectButton": "Disconnect",
@@ -2586,7 +2586,7 @@
       "immichConnectSubmit": "Connect",
       "albumsHeading": "Available albums",
       "albumsCountBadge": "{count, plural, one {# album} other {# albums}}",
-      "albumsMore": "+{count} more albums available",
+      "albumsMore": "{count, plural, one {+# more album} other {+# more albums}} available",
       "unsplashConnectionTitle": "Unsplash connection",
       "unsplashApiKeyConfigured": "API key configured",
       "unsplashNotConnected": "Not connected",
@@ -2641,7 +2641,7 @@
         "currentFolderRoot": "Showing photos from the server root",
         "folderHeading": "Choose a folder",
         "rootCrumb": "Server root",
-        "photosHere": "{count} photos in this folder",
+        "photosHere": "{count, plural, one {# photo} other {# photos}} in this folder",
         "useFolder": "Use this folder",
         "folderInUse": "In use",
         "folderChosen": "Now showing “{folder}”",
@@ -2660,9 +2660,9 @@
         "connecting": "Checking…",
         "errorNotIcloud": "That doesn’t look like an iCloud shared album link.",
         "errorUnreachable": "Could not read that album. Check that “Public Website” is still switched on.",
-        "connected": "Connected to “{album}” — {count} photos",
+        "connected": "Connected to “{album}” — {count, plural, one {# photo} other {# photos}}",
         "connectedMany": "Connected to “{album}” — more than {count} photos",
-        "photoCount": "{count} photos in this album",
+        "photoCount": "{count, plural, one {# photo} other {# photos}} in this album",
         "disconnectButton": "Disconnect",
         "disconnectTitle": "Disconnect this album?",
         "disconnectBody": "The screensaver stops showing its photos. Nothing in iCloud is changed.",
@@ -2679,7 +2679,7 @@
         "addButton": "Add photos",
         "loading": "Loading your library…",
         "empty": "No photos yet. Add some and they'll show on the screensaver.",
-        "summary": "{count} photos · {size}",
+        "summary": "{count, plural, one {# photo} other {# photos}} · {size}",
         "deleteAria": "Delete this photo",
         "deleteFailed": "Couldn't delete that photo",
         "deleteConfirmTitle": "Delete this photo?",
@@ -2732,7 +2732,7 @@
       "ruleAddFailedToast": "Rule could not be saved.",
       "ruleDeleteFailedToast": "Rule could not be deleted.",
       "syncedToastTitle": "Synced!",
-      "syncedToastDescription": "{created} new, {updated} updated, {deleted} deleted events.",
+      "syncedToastDescription": "{created} new, {updated} updated, {deleted, plural, one {# deleted event} other {# deleted events}}.",
       "syncFailedToastTitle": "Error",
       "syncFailedToastDescription": "Synchronization failed.",
       "syncPartialToastTitle": "Not every calendar was synced",
@@ -3212,7 +3212,7 @@
       "isWasteLabel": "Waste collection calendar",
       "testButton": "Test feed",
       "testingLabel": "Testing…",
-      "testSuccess": "{count} events found",
+      "testSuccess": "{count, plural, one {# event} other {# events}} found",
       "testNoEvents": "Feed reachable but no events in window",
       "testFailed": "Feed error: {error}",
       "saveButton": "Save",
@@ -3225,7 +3225,7 @@
       "syncing": "Syncing…",
       "syncSuccessTitle": "Sync complete",
       "syncPartialTitle": "Not every feed was synced",
-      "syncSuccessBody": "{succeeded} feed(s) synced{failed, plural, =0 {} one {, # failed} other {, # failed}}.",
+      "syncSuccessBody": "{succeeded, plural, one {# feed} other {# feeds}} synced{failed, plural, =0 {} one {, # failed} other {, # failed}}.",
       "syncErrorTitle": "Sync failed",
       "syncProblem": "Last sync failed: {reason}.",
       "holidaysBadge": "Holidays",
@@ -3520,7 +3520,7 @@
       "aprLabel": "Annual interest rate",
       "aprSummaryLabel": "{pct}% interest",
       "aprHighWarning": "High interest rate — double-check this is intentional.",
-      "allowancePerInterval": "{amount} every {days} days",
+      "allowancePerInterval": "{amount} every {days, plural, one {day} other {# days}}",
       "allowancePerMonth": "{amount} every month",
       "nextAllowanceSummary": "next {date} ({days, plural, =0 {today} =1 {tomorrow} other {in # days}})",
       "groupInterest": "Interest",
@@ -3738,7 +3738,7 @@
       "syncing": "Syncing…",
       "syncSuccessTitle": "Sync complete",
       "syncPartialTitle": "Not every calendar was synced",
-      "syncSuccessBody": "{succeeded} calendar(s) synced{failed, plural, =0 {} one {, # failed} other {, # failed}}.",
+      "syncSuccessBody": "{succeeded, plural, one {# calendar} other {# calendars}} synced{failed, plural, =0 {} one {, # failed} other {, # failed}}.",
       "syncErrorTitle": "Sync failed",
       "notSaved": "Some events could not be saved. New or changed events may be missing.",
       "settingsUnread": "Tiedenwerk could not read the calendar settings, so this calendar was not synced. The next sync tries again.",
@@ -3765,7 +3765,7 @@
       "retentionHeading": "Keep deleted items for",
       "retentionBody": "Deleted items stay here for this long, then go for good. Anything already in the bin is removed on the next nightly clean-up once it is older than the window.",
       "keepForever": "Forever",
-      "days": "{count} days",
+      "days": "{count, plural, one {# day} other {# days}}",
       "retentionSaved": "Saved",
       "retentionFailed": "Could not save the retention window",
       "restore": "Restore",
@@ -3939,7 +3939,7 @@
       "retentionBody": "Entries older than this are removed in the nightly clean-up. The calendar keeps how each day ended either way.",
       "keepForever": "For good",
       "oneYear": "A year",
-      "days": "{count} days",
+      "days": "{count, plural, one {# day} other {# days}}",
       "retentionSaved": "Saved",
       "retentionFailed": "Could not save how long the log is kept",
       "loadFailed": "Could not load the task log.",
@@ -4020,7 +4020,7 @@
       "adjustmentsLabel": "Added and removed by hand",
       "adjustmentsEmpty": "None yet.",
       "adjustTakeBack": "Undo",
-      "adjustTakeBackAria": "Undo this change of {count} points",
+      "adjustTakeBackAria": "Undo this change of {count, plural, one {# point} other {# points}}",
       "adjustTakenBack": "Undone",
       "homeLabel": "Creatures on Home",
       "homeHint": "The children's creatures walk along the bottom of the Home screen, rest, hop and play with each other. Tap one and it hops. Each screen's Animations setting (Settings → Theme) can keep them still or hide them.",
@@ -4701,10 +4701,10 @@
       "yearly": "years"
     },
     "repeatSummaryEvery": {
-      "daily": "Repeats every {count} days",
-      "weekly": "Repeats every {count} weeks",
-      "monthly": "Repeats every {count} months",
-      "yearly": "Repeats every {count} years"
+      "daily": "Repeats every {count, plural, one {day} other {# days}}",
+      "weekly": "Repeats every {count, plural, one {week} other {# weeks}}",
+      "monthly": "Repeats every {count, plural, one {month} other {# months}}",
+      "yearly": "Repeats every {count, plural, one {year} other {# years}}"
     },
     "repeatSummary": {
       "daily": "Repeats daily",
@@ -6024,7 +6024,7 @@
     "loadingAria": "Loading week overview",
     "title": "Week overview",
     "errorMessage": "Failed to load",
-    "weekEvents": "{count} events",
+    "weekEvents": "{count, plural, one {# event} other {# events}}",
     "today": "Today",
     "dayAria": "{date} – {count, plural, one {# entry} other {# entries}}",
     "legendEvents": "Events",
@@ -6185,7 +6185,7 @@
       "urlHint": "Works with iCloud Family Sharing, Google's secret iCal address, and most CalDAV providers.",
       "testButton": "Test feed",
       "testingLabel": "Testing…",
-      "testSuccess": "{count} events found",
+      "testSuccess": "{count, plural, one {# event} other {# events}} found",
       "testNoEvents": "Reachable, but no upcoming events",
       "testFailed": "Failed: {error}",
       "saveError": "Couldn't save the calendar. Check the URL and try again."
@@ -6816,14 +6816,14 @@
     "hints": {
       "leave-soon": {
         "title": "{what}",
-        "detail": "In {minutes} minutes.",
+        "detail": "In {minutes, plural, one {# minute} other {# minutes}}.",
         "at": {
           "title": "{what}",
-          "detail": "In {minutes} minutes, at {location}."
+          "detail": "In {minutes, plural, one {# minute} other {# minutes}}, at {location}."
         },
         "plain": {
           "title": "{what}",
-          "detail": "In {minutes} minutes."
+          "detail": "In {minutes, plural, one {# minute} other {# minutes}}."
         }
       },
       "pack-the-school-bag": {
@@ -6846,7 +6846,7 @@
         "title": "{name} has a birthday today"
       },
       "birthday-soon": {
-        "title": "{name} has a birthday in {days} days",
+        "title": "{name} has a birthday in {days, plural, one {# day} other {# days}}",
         "detail": "Time to sort a present."
       },
       "nothing-planned-for-dinner": {
@@ -7067,7 +7067,7 @@
       "easy": "Easy",
       "medium": "Medium",
       "hard": "Hard",
-      "anyCategory": "Any category ({count} questions)",
+      "anyCategory": "Any category ({count, plural, one {# question} other {# questions}})",
       "start": "Start — 10 questions",
       "question": "Question",
       "score": "Score",
@@ -7196,7 +7196,7 @@
     "withdraw": "Withdraw",
     "waiting": "Waiting for someone to see this",
     "sendFailed": "Could not send that",
-    "remaining": "{count} characters left",
+    "remaining": "{count, plural, one {# character} other {# characters}} left",
     "empty": "Nothing to pass on",
     "close": "Close",
     "alreadySeen": "Somebody has already seen this",
