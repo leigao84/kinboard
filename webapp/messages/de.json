@@ -1532,6 +1532,8 @@
     "diagnosticsStatusNotConfigured": "Nicht konfiguriert",
     "widgets": {
       "title": "Widgets",
+      "dayCardLabel": "Tageskarte auf Home",
+      "dayCardDescription": "Zeigt über den anderen Karten, was zur Tageszeit passt: früh Schulbeginn, Packliste und Müllabfuhr, nachmittags, was noch kommt, abends das Essen und der nächste Morgen. Ausgeschaltet steht wieder die Heute-Leiste unter der Uhr.",
       "compactHomeLabel": "Kompaktes Home-Layout",
       "compactHomeDescription": "Uhr links, Personen rechts auf Hochkantbildschirmen. Gilt nur für dieses Gerät.",
       "reorderHint": "Zum Sortieren ziehen oder die Pfeiltasten ↑ und ↓ verwenden. Die Reihenfolge gilt nur auf diesem Gerät.",
@@ -4430,6 +4432,7 @@
           "date": "Datum und Woche",
           "greeting": "Begrüßung",
           "familyMembers": "Familienmitglieder",
+          "dayCard": "Tageskarte",
           "todayStrip": "Heute-Leiste",
           "weather": "Wetter",
           "upcomingEvents": "Termine",
@@ -4618,6 +4621,7 @@
       "holidays_school-holidays": "Ferien, Schulferien, Sommerferien, Herbstferien, Osterferien, Weihnachtsferien, schulfrei, freie Tage, Ferien eintragen, Brückentag",
       "recycle-bin_retention": "Aufbewahrung, aufbewahren, wie lange, Tage, leeren, endgültig löschen",
       "task-log_retention": "Aufbewahrung, aufbewahren, wie lange, Tage, Verlauf",
+      "widgets_day-card": "Tageszeit, Morgen, Früh, Nachmittag, Abend, Heute-Leiste, Tagesübersicht, Schulbeginn, Startseite",
       "widgets_compact-home": "kompakt, Layout, Anordnung, kleiner Bildschirm, Startseite",
       "navigation_nav-icons-only": "nur Symbole, Icons, Symbolleiste, Beschriftung, Namen, untere Leiste, Navigationsleiste, kompakt, eine Zeile, scrollen",
       "theme_monthly-theme": "Monatsthema, Jahreszeiten, Saison, Weihnachten, Halloween, Ostern, Deko",
@@ -6016,6 +6020,64 @@
     "tooltipYearLabel": "Jahr {year}",
     "tooltipWeekFull": "Kalenderwoche {number}",
     "tooltipDateAria": "Details für {date} anzeigen"
+  },
+  "dayCard": {
+    "tabsLabel": "Tageszeit wählen",
+    "tabs": {
+      "morning": "Früh",
+      "afternoon": "Nachmittag",
+      "evening": "Abend"
+    },
+    "titles": {
+      "beforeSchool": "Bevor es losgeht",
+      "thisMorning": "Heute Vormittag",
+      "wholeDay": "Heute",
+      "tomorrowMorning": "Morgen früh",
+      "tomorrow": "Morgen",
+      "today": "Heute noch",
+      "tomorrowAfternoon": "Morgen Nachmittag",
+      "evening": "Heute Abend und morgen früh"
+    },
+    "school": "Schule",
+    "schoolTomorrow": "Schule morgen",
+    "pack": "Einpacken: {items}",
+    "later": "{name} ab {time}",
+    "dinner": "Abendessen",
+    "cookingTime": "Dauert {time}",
+    "forDinner": "zum Abendessen",
+    "inMinutes": "{count, plural, one {in # Minute} other {in # Minuten}}",
+    "tomorrow": "morgen",
+    "tomorrowAt": "Morgen {time}",
+    "allDay": "ganztägig",
+    "waste": {
+      "today": "{count, plural, one {wird heute geholt} other {werden heute geholt}}",
+      "tonight": "heute Abend rausstellen",
+      "tomorrow": "{count, plural, one {wird morgen geholt} other {werden morgen geholt}}"
+    },
+    "rainFrom": "Ab {time}",
+    "rainNow": "Jetzt",
+    "rainLikely": "Regen wahrscheinlich",
+    "temperatures": "Morgen {min}° bis {max}°",
+    "sky": {
+      "rain": "Regen wahrscheinlich",
+      "snow": "Schnee wahrscheinlich",
+      "dry": "trocken"
+    },
+    "todos": "{count, plural, one {# Aufgabe} other {# Aufgaben}}",
+    "todosOpen": "{count, plural, one {ist noch offen} other {sind noch offen}}",
+    "noAppointments": "Keine Termine",
+    "empty": "Gerade steht nichts an.",
+    "emptyTomorrow": "Für morgen steht nichts an.",
+    "notLoaded": "Nicht geladen: {sources}",
+    "sources": {
+      "events": "Termine",
+      "people": "Familienmitglieder",
+      "schedule": "Stundenplan",
+      "schoolHolidays": "schulfreie Tage",
+      "todos": "Aufgaben",
+      "meals": "Essensplan",
+      "weather": "Wetter"
+    }
   },
   "todayStrip": {
     "ariaLabel": "Tagesübersicht",

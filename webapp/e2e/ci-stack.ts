@@ -69,7 +69,9 @@ export const BLOCKING_CHROMIUM: readonly string[] = [
   "pocket-money-live.spec.ts", "event-search-live.spec.ts", "holiday-region-ui.spec.ts", "holiday-widget-ui.spec.ts",
   "school-sync-ui.spec.ts", "school-holiday-sync-db.spec.ts", "school-holidays-grants.spec.ts",
   "todo-turns-db.spec.ts", "todo-done-by-db.spec.ts", "point-adjustments-db.spec.ts", "family-delete-db.spec.ts",
-  "todo-turns-ui.spec.ts", "camera-takeover-grants.spec.ts", "route-transition-layout.spec.ts",
+  "todo-turns-ui.spec.ts", "camera-takeover-grants.spec.ts", "route-transition-layout.spec.ts", "page-change-ui.spec.ts",
+  "page-memory-ui.spec.ts", "press-and-wait-ui.spec.ts", "saved-in-place-ui.spec.ts",
+  "forget-family-ui.spec.ts", "message-theme-ui.spec.ts", "empty-states-ui.spec.ts",
   "calendar-day-tap-layout.spec.ts", "holiday-widgets-ui.spec.ts", "timetable-holidays-ui.spec.ts",
   "schedule-page-holidays-ui.spec.ts", "calendar-school-holidays-ui.spec.ts", "time-zone-ui.spec.ts",
   "settings-search-ui.spec.ts", "timer-pause-ui.spec.ts", "timer-presets-ui.spec.ts", "timer-alarm-ui.spec.ts",
@@ -101,7 +103,7 @@ export const BLOCKING_CHROMIUM: readonly string[] = [
   // sheets measured against each other, the nav and the alarm banner (#876).
   "notification-overlaps.spec.ts", "page-edges-layout.spec.ts",
   // The same: nothing on the built-in Home moves once it can be seen (#912).
-  "home-steady-ui.spec.ts",
+  "home-steady-ui.spec.ts", "day-card-ui.spec.ts",
   // Not layout, but the engines' own way with an MJPEG stream that stops.
   "camera-mjpeg-end-ui.spec.ts",
   // Names, labels, titles and contrast on the main pages. Blocking from the
@@ -183,7 +185,9 @@ export const WEBKIT: readonly string[] = [
   "pwa-no-service-worker.spec.ts", "phone-top-and-fields.spec.ts", "nav-overview-ui.spec.ts", "home-automation-layout-wall.spec.ts",
   "vehicles-layout.spec.ts", "energy-layout.spec.ts", "ha-safety-banner-layout.spec.ts",
   "notification-overlaps.spec.ts", "page-edges-layout.spec.ts", "home-steady-ui.spec.ts",
-  "camera-mjpeg-end-ui.spec.ts", "calendar-drag-ui.spec.ts",
+  "camera-mjpeg-end-ui.spec.ts", "calendar-drag-ui.spec.ts", "day-card-ui.spec.ts", "page-change-ui.spec.ts",
+  "page-memory-ui.spec.ts", "press-and-wait-ui.spec.ts", "saved-in-place-ui.spec.ts",
+  "forget-family-ui.spec.ts", "message-theme-ui.spec.ts", "empty-states-ui.spec.ts",
 ];
 
 /**

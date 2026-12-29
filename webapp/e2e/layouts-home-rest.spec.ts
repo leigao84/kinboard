@@ -6,7 +6,7 @@ import { personIdOf } from "../src/components/layouts/home-widgets/rest-shared";
 /**
  * The "rest" group of Home widgets in a box (RFC-022 step 4, §3.1): week
  * overview, schedule, vehicles, energy, stonks, pocket money, creatures, photos,
- * timers, media and the event countdown. Source guards: one component per widget in REST_WIDGETS,
+ * timers, media, the event countdown and the day card. Source guards: one component per widget in REST_WIDGETS,
  * the fixed kinds fit by dropping detail (useShrinkStep), the pocket-money
  * value grows through useFitToBox, touch targets are 48px, the widgets read
  * Home's shared data from the context where it has it, and each reuses its
@@ -31,9 +31,10 @@ const FILES: Record<string, string> = {
   photos: "photos",
   timers: "timers",
   media: "media",
+  dayCard: "day-card",
 };
 
-test("REST_WIDGETS has exactly the eleven keys, one file each", () => {
+test("REST_WIDGETS has exactly the twelve keys, one file each", () => {
   const src = code(`${DIR}/rest.ts`);
   const body = src.slice(src.indexOf("REST_WIDGETS"));
   const keys = [...body.matchAll(/^\s+(\w+): \w+HomeWidget,$/gm)].map((m) => m[1]);
@@ -91,7 +92,7 @@ test("touch targets are at least 48px, not scaled with the text", () => {
 });
 
 test("shared data comes from Home's context, never a second request", () => {
-  for (const file of ["week-overview", "schedule", "pocket-money", "creatures", "event-countdown"]) {
+  for (const file of ["week-overview", "schedule", "pocket-money", "creatures", "event-countdown", "day-card"]) {
     const src = code(`${DIR}/${file}.tsx`);
     expect(src, file).toContain("useHomeDataContext()");
     expect(src, file).not.toMatch(/\buse(HomeData|HomeEvents|Events|People|Todos|Birthdays)\(/);
@@ -136,7 +137,7 @@ test("no clock of their own beyond the cards': rotation as on the card, a playhe
   // The cards' own eight-second rotation, and the media playhead the player card ticks too.
   expect(intervals).toEqual({
     "week-overview": 0, schedule: 0, vehicles: 1, stonks: 1, "pocket-money": 0,
-    creatures: 0, photos: 0, timers: 0, media: 1, "event-countdown": 0, energy: 0,
+    creatures: 0, photos: 0, timers: 0, media: 1, "event-countdown": 0, energy: 0, "day-card": 0,
   });
   expect(code(`${DIR}/media.tsx`)).toContain('const ticking = step.progress && state.status === "playing" && state.duration !== undefined;');
 });

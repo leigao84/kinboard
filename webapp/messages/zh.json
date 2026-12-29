@@ -1532,6 +1532,8 @@
     "diagnosticsStatusNotConfigured": "未配置",
     "widgets": {
       "title": "小组件",
+      "dayCardLabel": "主页上的今日卡片",
+      "dayCardDescription": "在其他卡片上方显示当前时段要紧的事：早上是上学时间、要带的东西和垃圾收运，下午是接下来的安排，晚上是晚餐和第二天早上。关闭后，时钟下方会重新显示今日栏。",
       "compactHomeLabel": "紧凑主页布局",
       "compactHomeDescription": "在竖屏上，时钟在左，人物在右。仅适用于此设备。",
       "reorderHint": "拖动或使用 ↑ 和 ↓ 方向键调整顺序。顺序仅适用于此设备。",
@@ -4430,6 +4432,7 @@
           "date": "日期和周数",
           "greeting": "问候语",
           "familyMembers": "家庭成员",
+          "dayCard": "今日卡片",
           "todayStrip": "今日一览",
           "weather": "天气",
           "upcomingEvents": "活动",
@@ -4614,6 +4617,7 @@
       "holidays_school-holidays": "学校假期，暑假，寒假，学期日期，学期休息，休息日，添加假期",
       "recycle-bin_retention": "保留，保存多久，天数，清空，清除",
       "task-log_retention": "保留，保存多久，天数，历史",
+      "widgets_day-card": "时段, 早上, 下午, 晚上, 今日栏, 今日概览, 上学, 主页",
       "widgets_compact-home": "紧凑，布局，小屏幕，密集，主页",
       "navigation_nav-icons-only": "仅图标，符号，标签，名称，底部栏，导航栏，紧凑，一行，滚动",
       "theme_monthly-theme": "每月主题，季节，圣诞节，万圣节，复活节，装饰",
@@ -6016,6 +6020,64 @@
     "tooltipYearLabel": "{year} 年",
     "tooltipWeekFull": "日历周 {number}",
     "tooltipDateAria": "显示 {date} 的详情"
+  },
+  "dayCard": {
+    "tabsLabel": "选择时段",
+    "tabs": {
+      "morning": "早上",
+      "afternoon": "下午",
+      "evening": "晚上"
+    },
+    "titles": {
+      "beforeSchool": "出门之前",
+      "thisMorning": "今天上午",
+      "wholeDay": "今天",
+      "tomorrowMorning": "明天早上",
+      "tomorrow": "明天",
+      "today": "今天接下来",
+      "tomorrowAfternoon": "明天下午",
+      "evening": "今晚和明早"
+    },
+    "school": "上学",
+    "schoolTomorrow": "明天上学",
+    "pack": "要带：{items}",
+    "later": "{name} {time} 开始",
+    "dinner": "晚餐",
+    "cookingTime": "需要 {time}",
+    "forDinner": "晚餐",
+    "inMinutes": "{count, plural, other {# 分钟后}}",
+    "tomorrow": "明天",
+    "tomorrowAt": "明天 {time}",
+    "allDay": "全天",
+    "waste": {
+      "today": "{count, plural, other {今天收运}}",
+      "tonight": "今晚拿出去",
+      "tomorrow": "{count, plural, other {明天收运}}"
+    },
+    "rainFrom": "{time} 起",
+    "rainNow": "现在",
+    "rainLikely": "可能下雨",
+    "temperatures": "明天 {min}° 至 {max}°",
+    "sky": {
+      "rain": "可能下雨",
+      "snow": "可能下雪",
+      "dry": "无雨"
+    },
+    "todos": "{count, plural, other {# 项任务}}",
+    "todosOpen": "{count, plural, other {尚未完成}}",
+    "noAppointments": "没有日程",
+    "empty": "目前没有安排。",
+    "emptyTomorrow": "明天没有安排。",
+    "notLoaded": "未能加载：{sources}",
+    "sources": {
+      "events": "日程",
+      "people": "家庭成员",
+      "schedule": "课程表",
+      "schoolHolidays": "不上学的日子",
+      "todos": "任务",
+      "meals": "膳食计划",
+      "weather": "天气"
+    }
   },
   "todayStrip": {
     "ariaLabel": "今日摘要",

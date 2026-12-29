@@ -305,7 +305,7 @@ async function stubEnergy(page: Page, readings: () => Record<string, string> = (
  * arrangement of its own, without its last-resort shrink (CapFit).
  */
 const HEAD = ["date", "greeting", "familyMembers"];
-const FIXED = ["weather", "weekOverview", "schedule", "vehicles", "energy", "stonks", "pocketMoney", "creatures", "photos", "timers", "media"];
+const FIXED = ["weather", "weekOverview", "schedule", "vehicles", "energy", "stonks", "pocketMoney", "creatures", "photos", "timers", "media", "dayCard"];
 for (const text of ["S", "M", "XL"] as const) {
   test(`the clock block and the fixed cards are whole at their minimum, text ${text}, on every screen`, async ({ page, browserName }) => {
     test.setTimeout(900_000);

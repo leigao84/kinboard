@@ -1532,6 +1532,8 @@
     "diagnosticsStatusNotConfigured": "Non configuré",
     "widgets": {
       "title": "Widgets",
+      "dayCardLabel": "Carte du jour sur l’accueil",
+      "dayCardDescription": "Affiche au-dessus des autres cartes ce qui compte au moment de la journée : le matin l’heure de l’école, les affaires à prendre et les poubelles, l’après-midi ce qui reste à venir, le soir le dîner et le lendemain matin. Désactivée, la barre du jour revient sous l’horloge.",
       "compactHomeLabel": "Accueil compact",
       "compactHomeDescription": "Horloge à gauche, personnes à droite sur les écrans verticaux. Uniquement sur cet appareil.",
       "reorderHint": "Faites glisser ou utilisez les flèches ↑ et ↓ pour réorganiser. L’ordre s’applique uniquement à cet appareil.",
@@ -4430,6 +4432,7 @@
           "date": "Date et semaine",
           "greeting": "Salutation",
           "familyMembers": "Membres de la famille",
+          "dayCard": "Carte du jour",
           "todayStrip": "Bandeau du jour",
           "weather": "Météo",
           "upcomingEvents": "Événements",
@@ -4618,6 +4621,7 @@
       "holidays_school-holidays": "vacances, vacances scolaires, vacances d'été, congés, jours sans école, ajouter des vacances",
       "recycle-bin_retention": "conservation, garder, combien de temps, jours, vider",
       "task-log_retention": "conservation, garder, combien de temps, jours, historique",
+      "widgets_day-card": "moment de la journée, matin, après-midi, soir, barre du jour, aperçu du jour, école, accueil",
       "widgets_compact-home": "compact, disposition, petit écran, accueil",
       "navigation_nav-icons-only": "icônes seules, symboles, libellés, noms, barre du bas, barre de navigation, compact, une ligne, défilement",
       "theme_monthly-theme": "thème mensuel, saisons, Noël, Halloween, Pâques, décoration",
@@ -6016,6 +6020,64 @@
     "tooltipYearLabel": "Année {year}",
     "tooltipWeekFull": "Semaine calendaire {number}",
     "tooltipDateAria": "Afficher les détails pour {date}"
+  },
+  "dayCard": {
+    "tabsLabel": "Choisir le moment de la journée",
+    "tabs": {
+      "morning": "Matin",
+      "afternoon": "Après-midi",
+      "evening": "Soir"
+    },
+    "titles": {
+      "beforeSchool": "Avant de partir",
+      "thisMorning": "Ce matin",
+      "wholeDay": "Aujourd’hui",
+      "tomorrowMorning": "Demain matin",
+      "tomorrow": "Demain",
+      "today": "Encore aujourd’hui",
+      "tomorrowAfternoon": "Demain après-midi",
+      "evening": "Ce soir et demain matin"
+    },
+    "school": "École",
+    "schoolTomorrow": "École demain",
+    "pack": "À emporter : {items}",
+    "later": "{name} à {time}",
+    "dinner": "Dîner",
+    "cookingTime": "Prend {time}",
+    "forDinner": "pour le dîner",
+    "inMinutes": "{count, plural, one {dans # minute} other {dans # minutes}}",
+    "tomorrow": "demain",
+    "tomorrowAt": "Demain {time}",
+    "allDay": "toute la journée",
+    "waste": {
+      "today": "{count, plural, one {collecte aujourd’hui} other {collectes aujourd’hui}}",
+      "tonight": "à sortir ce soir",
+      "tomorrow": "{count, plural, one {collecte demain} other {collectes demain}}"
+    },
+    "rainFrom": "Dès {time}",
+    "rainNow": "Maintenant",
+    "rainLikely": "pluie probable",
+    "temperatures": "Demain {min}° à {max}°",
+    "sky": {
+      "rain": "pluie probable",
+      "snow": "neige probable",
+      "dry": "temps sec"
+    },
+    "todos": "{count, plural, one {# tâche} other {# tâches}}",
+    "todosOpen": "{count, plural, one {encore à faire} other {encore à faire}}",
+    "noAppointments": "Aucun rendez-vous",
+    "empty": "Rien de prévu pour le moment.",
+    "emptyTomorrow": "Rien de prévu pour demain.",
+    "notLoaded": "Non chargé : {sources}",
+    "sources": {
+      "events": "événements",
+      "people": "membres de la famille",
+      "schedule": "emploi du temps",
+      "schoolHolidays": "jours sans école",
+      "todos": "tâches",
+      "meals": "planning des repas",
+      "weather": "météo"
+    }
   },
   "todayStrip": {
     "ariaLabel": "Résumé du jour",

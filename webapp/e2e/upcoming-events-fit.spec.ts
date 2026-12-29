@@ -34,6 +34,8 @@ test.beforeAll(() => {
   purge(`name LIKE '${P}%' AND created_at < now() - interval '10 minutes'`);
   code = `EF${randomBytes(4).toString("hex").toUpperCase()}`;
   famId = psqlRow(`INSERT INTO families (name, join_code, setup_completed) VALUES ('${P}family', '${code}', true) RETURNING id`);
+  // The day card above names the same events; this is about the Events widget's own.
+  psql(`INSERT INTO settings (family_id, key, value) VALUES ('${famId}', 'day_card', '{"show": false}')`);
   const cal = psqlRow(`INSERT INTO calendars (family_id, name) VALUES ('${famId}', '${P}calendar') RETURNING id`);
   // Four events on four days from tomorrow: three listed, each under its own day, one on "more".
   for (let day = 1; day <= 4; day++) {

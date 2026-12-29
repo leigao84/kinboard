@@ -222,6 +222,12 @@ export const HOME_WIDGETS: Record<HomeWidgetKey, HomeWidgetSpec> = {
   calendar: home("fixed", card(26, 24), { w: 24, h: 24 }),
   // This screen's notifications (RFC-026 §5.2): a title, two lines of text and the time, as a note.
   notifications: home("list", list(4.1, 1, 0.8), { w: 12, h: 12 }),
+  // What matters at this time of day (components/day-card.tsx). At its minimum the title and the two
+  // large items (4.7em) side by side; taller, the tabs, three short lines and the line under each item. Dropped full width.
+  dayCard: home("fixed", (em, head = em) => ({
+    w: 18 * em + 2 * PAD * (frame(em, head) - em),
+    h: 2 * PAD * frame(em, head) + 2 + headerRow(em, frame(em, head)) + 4.7 * em,
+  }), { w: 48, h: 12 }),
 };
 
 /** The catalogue of a surface. */

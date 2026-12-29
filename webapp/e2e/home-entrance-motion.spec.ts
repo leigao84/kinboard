@@ -68,7 +68,7 @@ async function displacementOnHome(page: Page, motion: "reduced" | "auto", settle
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".festival-grid > :not(button)").first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText("Loading today")).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.locator("[data-testid=day-card-body]:not([aria-busy])")).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(settle);
   return page.evaluate(() => {
     const e = (window as unknown as { __entrance: { max: number; cards: number; worst: string; stop: boolean } }).__entrance;

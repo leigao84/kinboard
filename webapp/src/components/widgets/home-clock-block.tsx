@@ -18,6 +18,8 @@ interface HomeClockBlockProps {
   showSeconds: boolean;
   /** The family's pinned note, stood to the left of the clock (classic Home only). */
   note?: ReactNode;
+  /** Today's strip under the members; false while the day card shows the day. */
+  strip?: boolean;
 }
 
 // On a landscape wall the note reserves its actual width, capped at 38%.
@@ -27,7 +29,7 @@ const NOTE_SLOT =
   "landscape:lg:mb-0 landscape:lg:w-fit landscape:lg:max-w-[min(38%,46rem)] " +
   "landscape:lg:shrink-0 landscape:lg:pt-14 landscape:lg:pb-6";
 
-export function HomeClockBlock({ layout, showSeconds, note }: HomeClockBlockProps) {
+export function HomeClockBlock({ layout, showSeconds, note, strip = true }: HomeClockBlockProps) {
   const t = useTranslations("dashboard");
   const entrance = useEntrance({ y: 8, duration: 0.22 });
   const compact = layout === "compact";
@@ -68,9 +70,13 @@ export function HomeClockBlock({ layout, showSeconds, note }: HomeClockBlockProp
           <div className={compact ? "" : "mt-6 w-full lg:mt-10"}>
             <FamilyMembers className={compact ? "flex-wrap" : ""} />
           </div>
-          <div className="mt-4 mb-4 w-full lg:mb-6">
-            <TodayStrip />
-          </div>
+          {strip ? (
+            <div className="mt-4 mb-4 w-full lg:mb-6">
+              <TodayStrip />
+            </div>
+          ) : (
+            <div aria-hidden="true" className="h-6 lg:h-8" />
+          )}
         </div>
       </div>
       {beside && <div className={NOTE_SLOT}>{note}</div>}

@@ -138,6 +138,7 @@ const WIDGET_NEEDS: Record<string, Partial<Omit<HomeDataNeeds, "eventDays">>> = 
   creatures: { people: true },
   todayStrip: { events: true, people: true },
   familyMembers: { events: true, todos: true, people: true },
+  dayCard: { events: true, todos: true, people: true },
 };
 
 /**

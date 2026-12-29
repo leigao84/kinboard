@@ -11,25 +11,29 @@ The home screen at `/` — the page that's on the kitchen wall ~99% of the time.
 The dashboard is a **monthly-themed clock + widget grid** designed to glance at, not interact with. From top to bottom:
 
 1. **Logo + nav drawer trigger** (top corner)
-2. **Today strip** — one row summarizing today: birthdays, event count, pending todos, waste pickups, next holiday
-3. **Clock** — large centered, time + day + date + family-members avatars (with status)
+2. **Clock** — large centered, time + day + date + family-members avatars (with status)
+3. **Day card** — what matters at this time of day, across the whole width
 4. **Widget grid** — the configurable section, see below
 
 The clock follows the [monthly theme](Themes) color. Date format follows the active locale.
 
-## Today strip
+## Day card
 
-A single horizontal row that summarizes today at a glance:
+One card at a fixed place above the others. Its content changes with the time of day on the family's clock (Settings → Language); its size and the cards around it do not.
 
-| Element | When shown |
-|---|---|
-| 🎂 Birthday name(s) | If anyone has a birthday today |
-| 📅 N events | Count of today's events |
-| ✓ N tasks | Count of pending todos due today or earlier |
-| 🗑 Waste type | If a tracked waste calendar pickup is today |
-| ⭐ Next holiday | If a holiday is within 14 days |
+| When | Large | Short lines, up to three |
+|---|---|---|
+| **Morning**, 4:00 to 11:00 | When school starts for each child and what to pack, else the first appointments | More appointments, the bin collected today, rain on the way, open tasks |
+| **Afternoon**, 11:00 to 17:00 | The next two appointments, "in 50 minutes" when one is close | Open tasks, dinner, the bin to put out this evening, rain |
+| **Evening**, 17:00 to 21:00 | Tonight's appointment or dinner (until 20:00), and the start of tomorrow | The bin to put out, tomorrow's first appointment, open tasks |
+| **Late evening and night** | The next morning, drawn quieter | The bin collected tomorrow, tomorrow's temperatures |
 
-Each badge tap-deep-links into the relevant page. Hidden when empty (no clutter).
+- **Tabs.** *Morning*, *Afternoon* and *Evening* show another part of the day; one that is over today shows tomorrow's. A minute after the last touch the card is back at the present.
+- **Tap** an appointment, school, a dish, the bins or the tasks to open them.
+- **Whole-day appointments**, and trips of several days that are under way, are large when there is nothing else to show large. Otherwise the first one is on the first short line, and any others come after the more urgent lines.
+- **What it reads.** School comes from the [timetable](Schedule) of people marked as a child, minus weekends, holidays and school breaks; what to pack from the packing list there; dinner from the meal plan; the bins from the same entries as the waste collection card. Open tasks are those due today or overdue. If something could not be loaded, the card names it.
+
+It is on by default on every screen that has no layout of its own. **Settings → Widgets → Day card on Home** switches it off for the whole family; the today strip, a row under the clock with today's remaining appointments, is then back. On a [designed Home](Layouts#home) it is a widget you place yourself.
 
 ## Widget grid
 

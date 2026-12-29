@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { routeSetting } from "./helpers/route-setting";
 import { establishSession } from "./session";
 
 const code = process.env.FAMILY_CODE;
@@ -46,6 +47,8 @@ test("long appointments fit the agenda and the day strip discloses complete link
     calendar: { color: "#125854", is_holidays: false, is_waste_collection: false },
   }));
   await page.route("**/rest/v1/events?**", (route) => route.fulfill({ json: events }));
+  // The strip stands in the clock block while the day card is switched off.
+  await routeSetting(page, "day_card", () => ({ value: { show: false } }));
   await page.goto("/");
   const agenda = page.locator('.festival-grid [data-radix-scroll-area-viewport]').filter({ hasText: "LongTitle" }).first();
   await expect(agenda).toBeVisible();

@@ -339,7 +339,7 @@ test.describe("festivals on Home", () => {
         await gotoAfterJoin(page, "/?festival-preview=christmas");
         await expect(page.locator("html")).toHaveAttribute("data-festival", "christmas", { timeout: 30_000 });
         await expect(page.locator(".festival-grid > div").first()).toBeVisible({ timeout: 30_000 });
-        await expect(page.getByText("Loading today")).toHaveCount(0, { timeout: 30_000 });
+        await expect(page.locator("[data-testid=day-card-body]:not([aria-busy])")).toBeVisible({ timeout: 30_000 });
         await page.waitForTimeout(1_500);
         await cardsAtRest(page);
         // The full-bleed card, beside the family's own; then a frame for the page to measure it.
@@ -391,7 +391,7 @@ test.describe("festivals on Home", () => {
             await expect(page.locator("html")).toHaveAttribute("data-festival", id, { timeout: 30_000 });
             await expect(page.locator(".festival-grid > div").first()).toBeVisible({ timeout: 30_000 });
             // The cards' content, loaded: the empty states and their buttons are what sit nearest the edges.
-            await expect(page.getByText("Loading today")).toHaveCount(0, { timeout: 30_000 });
+            await expect(page.locator("[data-testid=day-card-body]:not([aria-busy])")).toBeVisible({ timeout: 30_000 });
             await page.waitForTimeout(1_500);
             await cardsAtRest(page);
             const { pieces, hits } = await dressingOverContent(page);

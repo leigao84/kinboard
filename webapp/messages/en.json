@@ -1532,6 +1532,8 @@
     "diagnosticsStatusNotConfigured": "Not configured",
     "widgets": {
       "title": "Widgets",
+      "dayCardLabel": "Day card on Home",
+      "dayCardDescription": "Shows what fits the time of day above the other cards: when school starts, what to pack and which bins go in the morning, what is still to come in the afternoon, dinner and the next morning in the evening. Switched off, the today strip is back under the clock.",
       "compactHomeLabel": "Compact home layout",
       "compactHomeDescription": "Clock on the left, people on the right on portrait screens. Applies to this device only.",
       "reorderHint": "Drag or use the ↑ and ↓ arrow keys to reorder. The order applies to this device only.",
@@ -4430,6 +4432,7 @@
           "date": "Date and week",
           "greeting": "Greeting",
           "familyMembers": "Family members",
+          "dayCard": "Day card",
           "todayStrip": "Today strip",
           "weather": "Weather",
           "upcomingEvents": "Events",
@@ -4618,6 +4621,7 @@
       "holidays_school-holidays": "school holidays, vacation, summer holidays, term dates, term break, days off, add holiday",
       "recycle-bin_retention": "retention, keep, how long, days, empty, purge",
       "task-log_retention": "retention, keep, how long, days, history",
+      "widgets_day-card": "time of day, morning, afternoon, evening, today strip, day overview, school start, home screen",
       "widgets_compact-home": "compact, layout, small screen, dense, home screen",
       "navigation_nav-icons-only": "icons only, symbols, labels, names, bottom bar, navigation bar, compact, one row, scrolling",
       "theme_monthly-theme": "monthly theme, seasons, season, Christmas, Halloween, Easter, decoration",
@@ -6016,6 +6020,64 @@
     "tooltipYearLabel": "Year {year}",
     "tooltipWeekFull": "Calendar week {number}",
     "tooltipDateAria": "Show details for {date}"
+  },
+  "dayCard": {
+    "tabsLabel": "Choose the time of day",
+    "tabs": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening"
+    },
+    "titles": {
+      "beforeSchool": "Before you set off",
+      "thisMorning": "This morning",
+      "wholeDay": "Today",
+      "tomorrowMorning": "Tomorrow morning",
+      "tomorrow": "Tomorrow",
+      "today": "Still to come today",
+      "tomorrowAfternoon": "Tomorrow afternoon",
+      "evening": "Tonight and tomorrow morning"
+    },
+    "school": "School",
+    "schoolTomorrow": "School tomorrow",
+    "pack": "Pack: {items}",
+    "later": "{name} from {time}",
+    "dinner": "Dinner",
+    "cookingTime": "Takes {time}",
+    "forDinner": "for dinner",
+    "inMinutes": "{count, plural, one {in # minute} other {in # minutes}}",
+    "tomorrow": "tomorrow",
+    "tomorrowAt": "Tomorrow {time}",
+    "allDay": "all day",
+    "waste": {
+      "today": "{count, plural, one {is collected today} other {are collected today}}",
+      "tonight": "put out this evening",
+      "tomorrow": "{count, plural, one {is collected tomorrow} other {are collected tomorrow}}"
+    },
+    "rainFrom": "From {time}",
+    "rainNow": "Now",
+    "rainLikely": "rain likely",
+    "temperatures": "Tomorrow {min}° to {max}°",
+    "sky": {
+      "rain": "rain likely",
+      "snow": "snow likely",
+      "dry": "dry"
+    },
+    "todos": "{count, plural, one {# task} other {# tasks}}",
+    "todosOpen": "{count, plural, one {is still open} other {are still open}}",
+    "noAppointments": "No appointments",
+    "empty": "Nothing coming up right now.",
+    "emptyTomorrow": "Nothing planned for tomorrow.",
+    "notLoaded": "Not loaded: {sources}",
+    "sources": {
+      "events": "events",
+      "people": "family members",
+      "schedule": "timetable",
+      "schoolHolidays": "days off school",
+      "todos": "tasks",
+      "meals": "meal plan",
+      "weather": "weather"
+    }
   },
   "todayStrip": {
     "ariaLabel": "Today summary",

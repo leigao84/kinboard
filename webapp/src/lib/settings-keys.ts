@@ -41,6 +41,10 @@ export const SETTINGS_KEYS = {
   timerWidget: "timer_widget",
   countdowns: "countdowns",
   taskDisplay: "task_display",
+  // { show }: the card at the top of the built-in Home with what matters at
+  // this time of day (components/widgets/day-card-widget.tsx). On when absent;
+  // off, today's strip is back in the clock block.
+  dayCard: "day_card",
   calendarDisplay: "calendar_display",
   schedulePackItems: "schedule_pack_items",
   schedulePeriods: "schedule_periods",

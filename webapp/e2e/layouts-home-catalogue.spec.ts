@@ -33,8 +33,8 @@ test.describe("Home catalogue", () => {
     for (const k of Object.keys(DEFAULT_WIDGET_VISIBILITY)) expect(Object.hasOwn(HOME_WIDGETS, k), k).toBe(true);
     const block = Object.entries(HOME_WIDGETS).filter(([, s]) => s.clockBlock).map(([k]) => k);
     expect(block.sort()).toEqual(["clock", "date", "familyMembers", "greeting", "todayStrip"]);
-    // The cards, the clock block's five pieces, and the calendar, which only a designed Home places (#612).
-    expect(Object.keys(HOME_WIDGETS)).toHaveLength(DEFAULT_WIDGET_ORDER.length + 6);
+    // The cards, the clock block's five pieces, the calendar, which only a designed Home places (#612), and the day card.
+    expect(Object.keys(HOME_WIDGETS)).toHaveLength(DEFAULT_WIDGET_ORDER.length + 7);
   });
 
   test("kinds follow RFC-022 §3.1 and §3.2", () => {
@@ -45,7 +45,7 @@ test.describe("Home catalogue", () => {
       weekOverview: "fixed", mealPlan: "list", wasteCollection: "list", notes: "list", tasks: "list",
       shopping: "list", vehicles: "fixed", energy: "fixed", stonks: "fixed", pocketMoney: "value", creatures: "fixed",
       photos: "fixed", timers: "fixed", media: "fixed", messages: "list", countdown: "list", eventCountdown: "value", calendar: "fixed",
-      notifications: "list",
+      notifications: "list", dayCard: "fixed",
     });
   });
 

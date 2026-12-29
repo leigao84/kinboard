@@ -139,7 +139,7 @@ export function upcomingSlots<T extends { at?: number }>(slots: readonly T[] | n
 }
 
 /** A forecast slot whose precipitation is rain. */
-const RAIN_SLOT = new Set(["Rain", "Drizzle", "Thunderstorm"]);
+export const RAIN_SLOT: ReadonlySet<string> = new Set(["Rain", "Drizzle", "Thunderstorm"]);
 
 /** The effects the weather calls for, in a fixed order. */
 export function activeEffects(weather: WeatherReading | null | undefined, s: WeatherEffectsSettings, units: UnitSystem): WeatherEffect[] {

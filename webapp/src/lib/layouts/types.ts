@@ -29,7 +29,8 @@ export type SaverWidgetKey =
  * The widgets Home can place: every card of Settings -> Widgets (the keys of
  * `WidgetVisibility`, kept in step by the Record in widgets.ts) plus the
  * clock block taken apart (RFC-022 §3.2), plus `calendar`, the Calendar
- * page's week as a widget, which only a designed Home places (#612). `date`
+ * page's week as a widget, which only a designed Home places (#612), and
+ * `dayCard`, the card the built-in Home has above its others. `date`
  * here is Home's date with its week number, not the screensaver's date line.
  */
 export type HomeWidgetKey =
@@ -61,7 +62,8 @@ export type HomeWidgetKey =
   | "countdown"
   | "eventCountdown"
   | "calendar"
-  | "notifications";
+  | "notifications"
+  | "dayCard";
 
 /** The widget keys of a surface. */
 export type WidgetKeyOf<S extends Surface> = S extends "home" ? HomeWidgetKey : SaverWidgetKey;

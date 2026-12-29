@@ -19,6 +19,10 @@ export interface SchoolBreaksState {
   breaks: SignalSchoolBreak[];
   /** True until the region, the school holidays and the holiday calendars have all been read once. */
   isLoading: boolean;
+  /** One of them has no answer yet, whether it is being asked for, waits for a network or has failed. */
+  unread: boolean;
+  /** One of them could not be read: a day off may look like a school day. */
+  failed: boolean;
 }
 
 /**
@@ -39,15 +43,15 @@ export interface SchoolBreaksState {
 export function useSchoolBreaks(fromKey: string, toKey: string): SchoolBreaksState {
   const locale = useLocale();
   const tHolidays = useTranslations("holidays");
-  const { region, isLoading: loadingRegion } = useHolidayRegion();
+  const { region, isLoading: loadingRegion, isError: regionFailed, query: regionQuery } = useHolidayRegion();
   const displayZone = useFamilyDisplayZone();
-  const { data: schoolRows, isLoading: loadingRows } = useSchoolHolidays({
+  const { data: schoolRows, isLoading: loadingRows, isError: rowsFailed } = useSchoolHolidays({
     refetchInterval: SCHOOL_HOLIDAY_REFRESH_MS,
   });
   // A day either side, as the server pads its window: the bounds are UTC
   // instants, and a holiday-calendar event can start on the neighbouring UTC
   // date. The local day each event covers is what decides.
-  const { data: calendarEvents, isLoading: loadingEvents } = useEvents(
+  const { data: calendarEvents, isLoading: loadingEvents, isError: eventsFailed } = useEvents(
     `${addDays(fromKey, -1)}T00:00:00Z`,
     `${addDays(toKey, 1)}T23:59:59Z`,
     { noSchoolCalendarsOnly: true },
@@ -69,5 +73,11 @@ export function useSchoolBreaks(fromKey: string, toKey: string): SchoolBreaksSta
     );
   }, [region, schoolRows, calendarEvents, locale, tHolidays, fromKey, toKey, displayZone]);
 
-  return { breaks, isLoading: loadingRegion || loadingRows || loadingEvents };
+  const regionUnread = regionQuery.data === undefined;
+  return {
+    breaks,
+    isLoading: loadingRegion || loadingRows || loadingEvents,
+    unread: regionUnread || !schoolRows || !calendarEvents,
+    failed: (regionFailed && regionUnread) || (rowsFailed && !schoolRows) || (eventsFailed && !calendarEvents),
+  };
 }

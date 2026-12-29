@@ -1626,7 +1626,8 @@ body:has([data-toasts-reachable][data-state="open"]) [data-sonner-toast] {
 .palette-tiedenwerk .elev-md {
   box-shadow: 0 3px 12px rgb(var(--shadow-rgb) / .055);
 }
-.palette-tiedenwerk .festival-grid .bg-card.elev-md {
+.palette-tiedenwerk .festival-grid .bg-card.elev-md,
+.palette-tiedenwerk .day-card > div {
   border-color: hsl(var(--primary) / .16);
   border-radius: 1.2rem;
 }

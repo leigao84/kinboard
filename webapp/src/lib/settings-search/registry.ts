@@ -283,6 +283,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   ]),
 
   ...sectionsOf(widgets, [
+    { anchor: "day-card", labelKey: "settings.widgets.dayCardLabel", descriptionKey: "settings.widgets.dayCardDescription" },
     { anchor: "compact-home", labelKey: "settings.widgets.compactHomeLabel", descriptionKey: "settings.widgets.compactHomeDescription" },
   ]),
   ...sectionsOf(navigation, [

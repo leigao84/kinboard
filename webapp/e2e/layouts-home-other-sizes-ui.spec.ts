@@ -207,6 +207,8 @@ test("leaving the editor with unsaved changes asks: stay, discard or save", asyn
 
 test("the line for today is as tall while it loads and on an empty day as with appointments", async ({ browser }) => {
   psql(`UPDATE devices SET is_kiosk = false, layout_id = NULL WHERE id = '${deviceId}'`);
+  // The strip stands there while the day card is switched off (Settings -> Widgets).
+  psql(`INSERT INTO settings (family_id, key, value) VALUES ('${famId}', 'day_card', '{"show": false}') ON CONFLICT (family_id, key) DO UPDATE SET value = EXCLUDED.value`);
   const heights: Record<string, number> = {};
   for (const day of ["full", "empty"]) {
     const page = await open(browser, "about:blank", { width: 1080, height: 1920 });
