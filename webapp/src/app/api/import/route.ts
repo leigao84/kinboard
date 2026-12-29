@@ -30,6 +30,7 @@ import {
   writeRestoredFamily,
   type RestoreTable,
 } from "@/lib/backup/restore-db";
+import { restorableSource } from "@/lib/recipe-image-keep";
 import type { RestoreNotice } from "@/lib/backup/restore-report";
 import { filesRoot, isBucket, placeObject, removeObjects, type Bucket } from "@/lib/files/store";
 import { verifySession } from "@/lib/session";
@@ -304,7 +305,7 @@ const TABLE_SPECS: TableSpec[] = [
 interface ExportPayload {
   format: string;
   version: number;
-  family: { id: string; name: string };
+  family: { id: string; name: string; setupCompleted: boolean };
   data: Record<string, unknown[]>;
   /**
    * Added in export version 2. Absent from version 1 backups, which is
@@ -313,7 +314,7 @@ interface ExportPayload {
   storage?: {
     included: boolean;
     object_count: number;
-    objects: Array<{ table: string; row_id: string; bucket: string; path: string; column?: string }>;
+    objects: Array<{ table: string; row_id: string; bucket: string; path: string; column?: string; source_url?: string }>;
     note: string;
   };
   /** The connections whose credentials the export left out; absent from backups made before it was written. */
@@ -397,7 +398,8 @@ function validatePayload(body: unknown): { payload: ExportPayload } | { error: s
       // Trim: backups from families created before name-trimming shipped can
       // carry trailing whitespace, which would re-arm the delete-confirmation
       // trap the trim fix closed.
-      family: { id: family.id, name: family.name.trim() },
+      // A backup from before it said so is of a family in use: setup is done.
+      family: { id: family.id, name: family.name.trim(), setupCompleted: family.setup_completed !== false },
       data: data as Record<string, unknown[]>,
       // Which uploaded files the backup refers to (and, in an archive,
       // carries). Read as untrusted like everything else: every use checks it.
@@ -727,12 +729,15 @@ export async function POST(request: NextRequest) {
   // under the backup's own family's key is placed: one under any other key
   // (another family's, or none) is left out and counted, so a hand-made
   // archive cannot write into another family's files. Without the file, the
-  // URL is kept as it was, as before.
+  // URL is kept as it was, as before, or goes back to the web address the
+  // picture was kept from (`source_url`, lib/recipe-image-keep.ts). With it,
+  // that address is recorded for the new copy.
   const storageObjects = isRecord(payload.storage) && Array.isArray(payload.storage.objects)
     ? payload.storage.objects.filter(isRecord)
     : [];
   let picturesNotCarried = 0;
   let picturesRefused = 0;
+  const keptSources = new Map<string, string>(); // new local URL -> source
 
   async function carryPictures(): Promise<string | null> {
     const rowsById = new Map<string, Record<string, unknown>>();
@@ -744,9 +749,13 @@ export async function POST(request: NextRequest) {
       for (const object of storageObjects) {
         const { table, row_id: rowId, bucket, path: oldKey } = object;
         if (bucket === PHOTO_BUCKET || typeof bucket !== "string" || typeof oldKey !== "string" || !isBucket(bucket)) continue;
+        const row = rowsById.get(`${table}:${rowId}`);
+        const column = typeof object.column === "string" ? object.column : "image_url";
+        const source = restorableSource(object.source_url);
         const staged = archive?.get(bucket, oldKey);
         if (!staged) {
-          picturesNotCarried++;
+          if (source && row && typeof row[column] === "string") row[column] = source;
+          else picturesNotCarried++;
           continue;
         }
         const newKey = restoredPhotoKey(oldKey, payload.family.id, newFamilyId);
@@ -757,13 +766,12 @@ export async function POST(request: NextRequest) {
         const placed = await placeObject(bucket, newKey, staged);
         if (placed === "placed") placedKeys.push({ bucket, key: newKey });
         filesFromArchive++;
-        const row = rowsById.get(`${table}:${rowId}`);
-        const column = typeof object.column === "string" ? object.column : "image_url";
         if (row && typeof row[column] === "string") {
           row[column] = (row[column] as string).replace(
             /(\/storage\/v1\/object\/public\/)[^/]+\/.+$/,
             (_m, prefix: string) => `${prefix}${bucket}/${encodeURI(newKey)}`,
           );
+          if (source) keptSources.set(row[column] as string, source);
         }
       }
     } catch (err) {
@@ -807,11 +815,15 @@ export async function POST(request: NextRequest) {
     }
     tables.push({ table: tableSpec.table, rows: rowsToInsert });
   }
+  tables.push({
+    table: "kept_images",
+    rows: [...keptSources].map(([local_url, source_url]) => ({ family_id: newFamilyId, local_url, source_url })),
+  });
 
   // ---- Step 3: the family and every row of it, or nothing -----------
   let joinCode: string;
   try {
-    joinCode = await writeRestoredFamily({ id: newFamilyId, name: payload.family.name }, tables);
+    joinCode = await writeRestoredFamily({ ...payload.family, id: newFamilyId }, tables);
   } catch (err) {
     // The connection can break after the database has kept everything but
     // before it could say so. Then the family is there, whole.

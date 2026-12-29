@@ -208,15 +208,18 @@ confirm() {
 state_get() { [[ -f "$STATE" ]] && sed -n "s/^$1=//p" "$STATE" | tail -n 1; return 0; }
 state_set() {
   mkdir -p "$STATE_DIR" && chmod 700 "$STATE_DIR"
-  local tmp="$STATE.tmp.$$" k v
-  { [[ -f "$STATE" ]] && cat "$STATE"; } >"$tmp" 2>/dev/null || : >"$tmp"
+  local tmp="$STATE.tmp.$$" k v now=""
+  [[ ! -f "$STATE" ]] || now="$(cat "$STATE")" || { warn "could not read $STATE"; return 1; }
   while [[ $# -ge 2 ]]; do
     k="$1"; v="${2//$'\n'/ }"; shift 2
-    grep -v "^$k=" "$tmp" >"$tmp.2" || true
-    printf '%s=%s\n' "$k" "$v" >>"$tmp.2"
-    mv "$tmp.2" "$tmp"
+    now="$(printf '%s\n' "$now" | grep -v -e "^$k=" -e '^$' || true)"
+    now="${now:+$now$'\n'}$k=$v"
   done
-  mv "$tmp" "$STATE"
+  # In place only once it is on disk whole: on a full disk the old one stays.
+  if { printf '%s\n' "$now" >"$tmp"; } 2>/dev/null && [[ "$(cat "$tmp")" == "$now" ]] && mv "$tmp" "$STATE"; then return 0; fi
+  rm -f "$tmp"
+  warn "could not write $STATE (is the disk full?); it stays as it was"
+  return 1
 }
 
 PHASES=(starting prepared backup fenced exported stopped go2rtc aio imported final "done")
@@ -1198,7 +1201,9 @@ step_check() {
       say "    through Traefik: not checked (it couldn't be reached from here before the move either); open https://$PROXY_HOST yourself"
     fi
   fi
-  set_phase "done"
+  # The household runs on the new container and every check passed: a phase
+  # that cannot be written is no reason to undo that.
+  set_phase "done" || true
 }
 
 # --- the way back -----------------------------------------------------------------

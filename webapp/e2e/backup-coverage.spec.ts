@@ -20,6 +20,10 @@ import { restoredPhotoKey } from "../src/lib/backup/photo-files";
  *   - the export's tables with the import's (the same list, both ways);
  *   - every table with a family_id with the export, except the allow-list
  *     below, each entry with its reason;
+ *   - the same for every table that hangs off an exported one by a foreign
+ *     key without a family_id of its own, in the app's own schemas too;
+ *   - every column of families with what the export reads and the import
+ *     writes, except its own allow-list;
  *   - every foreign key and uuid[] column of an exported table with the
  *     import's remap lists.
  *
@@ -61,7 +65,20 @@ const NOT_EXPORTED: Record<string, string> = {
   assistant_action_requests: "short-lived requests waiting for a decision",
   attention_items: "worked out from the family's data by the rules",
   school_holidays: "fetched from the source; the restored family is due at once",
-  kept_images: "the export writes the pictures' source addresses instead",
+  kept_images: "a .json holds the pictures' source addresses; a .zip each file with its address, recorded again on restore",
+  // The app's own schemas, which the generated types do not know.
+  "tiedenwerk.desktop_notifications": "waiting for one of this install's devices",
+  "tiedenwerk.todo_rotation_leaves":
+    "where a person now in the bin stood in a chore's rotation; a restored family that takes them out again adds them to the chore itself",
+};
+
+/** Columns of `families` itself that a restore deliberately does not bring back. */
+const FAMILY_COLUMNS_LEFT_OUT: Record<string, string> = {
+  created_at: "in the file for information; the restored family is new here",
+  updated_at: "the restored family is new here",
+  join_code: "a way in; the restored family gets its own",
+  join_code_expires_at: "belongs to the join code",
+  rooms_reconciled_at: "mark of the one-time data step in migration 034, already run on every server that can restore",
 };
 
 /**
@@ -114,6 +131,32 @@ function uuidArrayColumns(tables: Map<string, SchemaTable>): Set<string> {
     }
   }
   return found;
+}
+
+/**
+ * What each table refers to, public tables by their bare name. The generated
+ * types know only `public`; tables in the app's own schemas come from the
+ * migrations.
+ */
+function references(tables: Map<string, SchemaTable>): Map<string, string[]> {
+  const found = new Map([...tables].map(([name, t]) => [name, t.fks.map((fk) => fk.references)]));
+  const dir = join(ROOT, "docker", "migrations");
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+    const sql = readFileSync(join(dir, file), "utf8").replace(/--.*$/gm, "");
+    for (const m of sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?((?:tiedenwerk|kinboard)\.\w+)\s*\(([\s\S]*?)\n\);/gi)) {
+      found.set(m[1], [...m[2].matchAll(/REFERENCES\s+(?:public\.)?([\w.]+)/gi)].map((r) => r[1]));
+    }
+  }
+  return found;
+}
+
+/** The families columns the export selects and the import inserts. */
+function familyColumns(): { exported: string[]; restored: string[] } {
+  const names = (list: string | undefined) => (list ?? "").split(",").map((c) => c.trim()).filter(Boolean);
+  return {
+    exported: names(read("src/app/api/export/route.ts").match(/\.from\("families"\)\s*\.select\("([^"]+)"\)/)?.[1]),
+    restored: names(read("src/lib/backup/restore-db.ts").match(/INSERT INTO public\.families \(([^)]+)\)/)?.[1]),
+  };
 }
 
 interface ImportSpec {
@@ -179,8 +222,29 @@ test.describe("the backup against the schema", () => {
     expect(missing, "family tables neither exported nor allow-listed").toEqual([]);
     // An allow-list entry for a table that is gone, or that is exported after
     // all, is a stale entry.
-    const stale = Object.keys(NOT_EXPORTED).filter((t) => !tables.has(t) || exported.includes(t));
+    const known = references(tables);
+    const stale = Object.keys(NOT_EXPORTED).filter((t) => !known.has(t) || exported.includes(t));
     expect(stale, "stale allow-list entries").toEqual([]);
+  });
+
+  test("every table that hangs off an exported one is in the backup or on the allow-list with its reason", () => {
+    const refs = references(tables);
+    expect(refs.get("tiedenwerk.todo_rotation_leaves"), "the parser reads the migrations").toEqual(["todos", "people"]);
+    // A table on the allow-list is left out with everything that hangs off it.
+    const inBackup = new Set(["families", ...exported]);
+    const missing = [...refs]
+      .filter(([name, to]) => !inBackup.has(name) && !NOT_EXPORTED[name] && to.some((t) => inBackup.has(t)))
+      .map(([name]) => name);
+    expect(missing, "tables of a family neither exported nor allow-listed").toEqual([]);
+  });
+
+  test("every column of the family itself is exported and restored, or on the allow-list with its reason", () => {
+    const { exported: out, restored } = familyColumns();
+    expect(out).toContain("name");
+    const columns = [...tables.get("families")!.columns.keys()];
+    const carried = columns.filter((c) => out.includes(c) && restored.includes(c));
+    expect(columns.filter((c) => !carried.includes(c) && !FAMILY_COLUMNS_LEFT_OUT[c]), "neither carried nor allow-listed").toEqual([]);
+    expect(Object.keys(FAMILY_COLUMNS_LEFT_OUT).filter((c) => !columns.includes(c) || carried.includes(c)), "stale entries").toEqual([]);
   });
 
   test("family_id is rewritten exactly where the table has one", () => {

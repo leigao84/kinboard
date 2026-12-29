@@ -59,6 +59,15 @@ import { familyMatchesSession, requireSession } from "@/lib/require-session";
 /** The columns that hold a URL of an uploaded picture. */
 const IMAGE_COLUMNS = ["image_url", "thumbnail_url", "avatar_url"] as const;
 
+interface StorageObject {
+  table: string;
+  row_id: string;
+  bucket: string;
+  path: string;
+  column: string;
+  source_url?: string;
+}
+
 /**
  * The stored files the family's rows refer to. Only the family's own
  * (lib/backup/archive.ts ownStorageObject): a URL column can name any key,
@@ -68,8 +77,10 @@ const IMAGE_COLUMNS = ["image_url", "thumbnail_url", "avatar_url"] as const;
 function collectStorageObjects(
   familyId: string,
   tables: Record<string, Array<Record<string, unknown>> | null | undefined>,
-): { objects: Array<{ table: string; row_id: string; bucket: string; path: string; column: string }>; foreign: number } {
-  const all: Array<{ table: string; row_id: string; bucket: string; path: string; column: string }> = [];
+  /** Where a picture kept from the web came from, by its address here. */
+  sources: ReadonlyMap<string, string>,
+): { objects: StorageObject[]; foreign: number } {
+  const all: StorageObject[] = [];
 
   for (const [table, rows] of Object.entries(tables)) {
     for (const row of rows ?? []) {
@@ -99,6 +110,7 @@ function collectStorageObjects(
           bucket: match[1],
           path: decodeURI(match[2]),
           column,
+          ...(sources.has(url) ? { source_url: sources.get(url) } : {}),
         });
       }
     }
@@ -140,7 +152,7 @@ export async function GET(request: NextRequest) {
 
     const { data: family, error: familyError } = await db
       .from("families")
-      .select("id, name, created_at")
+      .select("id, name, created_at, setup_completed")
       .eq("id", familyId)
       .maybeSingle();
 
@@ -286,7 +298,7 @@ export async function GET(request: NextRequest) {
     const rooms = await fetchAll(db, (q, from, to) =>
       q.from("rooms").select("*").eq("family_id", familyId).order("id").range(from, to)
     );
-    const catalogue_items = await fetchAll(db, (q, from, to) =>
+    let catalogue_items = await fetchAll(db, (q, from, to) =>
       q.from("catalogue_items").select("*").eq("family_id", familyId).order("id").range(from, to)
     );
     const media_players = await fetchAll(db, (q, from, to) =>
@@ -344,17 +356,21 @@ export async function GET(request: NextRequest) {
     // why. Embedding the binaries would turn a photo library into a
     // multi-hundred-megabyte JSON file, so instead the export states plainly
     // what it references and leaves out.
-    // Pictures that were fetched from the web and kept here go into the
-    // backup under the address they came from (migration 093), as they
-    // always did: the file is not in this JSON, the address works anywhere.
-    const { data: keptRows } = await db.from("kept_images").select("local_url, source_url").eq("family_id", familyId);
-    const keptSources = new Map<string, string>(
-      ((keptRows ?? []) as { local_url: string; source_url: string }[]).map((row) => [row.local_url, row.source_url]),
+    // Pictures that were fetched from the web and kept here go into a JSON
+    // backup under the address they came from (migration 093): the file is
+    // not in it, the address works anywhere. The archive carries the file
+    // like an uploaded one, and the address beside it (`source_url`).
+    const keptRows = await fetchAll(db, (q, from, to) =>
+      q.from("kept_images").select("local_url, source_url").eq("family_id", familyId).order("id").range(from, to)
     );
-    recipes = withSourceAddresses(recipes, keptSources);
-    shopping_items = withSourceAddresses(shopping_items, keptSources);
-    item_catalog = withSourceAddresses(item_catalog, keptSources);
-    pocket_money_goals = withSourceAddresses(pocket_money_goals, keptSources);
+    const keptSources = new Map(keptRows.map((row) => [row.local_url as string, row.source_url as string]));
+    if (!isForArchive(request)) {
+      recipes = withSourceAddresses(recipes, keptSources);
+      shopping_items = withSourceAddresses(shopping_items, keptSources);
+      item_catalog = withSourceAddresses(item_catalog, keptSources);
+      pocket_money_goals = withSourceAddresses(pocket_money_goals, keptSources);
+      catalogue_items = withSourceAddresses(catalogue_items, keptSources);
+    }
 
     const { objects: storageObjects, foreign: foreignObjects } = collectStorageObjects(familyId, {
       people,
@@ -366,7 +382,7 @@ export async function GET(request: NextRequest) {
       shopping_items,
       item_catalog,
       family_photos,
-    });
+    }, keptSources);
 
     const schema = await databaseSchema();
     const exportedAt = new Date().toISOString();

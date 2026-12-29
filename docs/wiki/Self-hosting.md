@@ -323,7 +323,7 @@ The image carries the same check as its own `HEALTHCHECK` (every 30 s, 10 s time
 
 Two options, at different levels:
 
-- **Family backup** — Settings → **Data & safety** → **Download backup**. Downloads everything your family has stored as one `.zip` file: the events, tasks, lists, recipes, notes, settings and the rest as `tiedenwerk-backup.json`, and every uploaded file (the photo library, recipe, vehicle, goal, catalogue, birthday and people pictures) under `files/`, each listed in the JSON with its size and SHA-256. Stored credentials and device data are never in it, but an address is, together with any password or secret inside it: a camera's `rtsp://user:password@…`, a calendar feed's secret link (see [Integration credentials](Security-and-Threat-Model#integration-credentials)). It restores in one step: open Tiedenwerk on a new device, choose **Restore from a backup** and pick the `.zip` (see [Restoring a family backup](#restoring-a-family-backup)). Good before a risky change and for moving one family to another install. The file is as large as your photo library — a few gigabytes is normal.
+- **Family backup** — Settings → **Data & safety** → **Download backup**. Downloads everything your family has stored as one `.zip` file: the events, tasks, lists, recipes, notes, settings and the rest as `tiedenwerk-backup.json`, and every uploaded file (the photo library, recipe, vehicle, goal, catalogue, birthday and people pictures) under `files/`, each listed in the JSON with its size and SHA-256. That includes the pictures the server keeps a copy of from the web; the JSON holds their web address as well, which a restore falls back to if the file is missing. Stored credentials and device data are never in it, but an address is, together with any password or secret inside it: a camera's `rtsp://user:password@…`, a calendar feed's secret link (see [Integration credentials](Security-and-Threat-Model#integration-credentials)). It restores in one step: open Tiedenwerk on a new device, choose **Restore from a backup** and pick the `.zip` (see [Restoring a family backup](#restoring-a-family-backup)). Good before a risky change and for moving one family to another install. The file is as large as your photo library — a few gigabytes is normal.
 - **Full backup (`pg_dump` + the storage directory)** — see below. This is the restorable backup: every family on the instance, all integration credentials, everything. It is **two** things, and the second one is easy to miss: uploaded files — photos your family has added, recipe pictures, vehicle images — are not in the database. They sit on disk under `${DATA_DIR}/storage/`, and a `pg_dump` alone will not bring them back.
 
 ## Restoring a family backup
@@ -732,7 +732,7 @@ A Tiedenwerk on another machine updates the same way, on that machine: the publi
 > before upgrading, which is advice nobody on this overlay can act on — Diun
 > polls every 30 minutes and the upgrade has happened by the time you read
 > anything. So the update dumps the database and archives the storage
-> directory immediately before it recreates anything, verifies both, and
+> directory immediately before it recreates anything, reads both back, and
 > **refuses to upgrade if either cannot be verified**. Backups land in
 > `${DATA_DIR}/backups` as `pre-upgrade-<timestamp>.sql.gz` and
 > `pre-upgrade-<timestamp>-storage.tar.gz`; set `TIEDENWERK_BACKUP_DIR` to put

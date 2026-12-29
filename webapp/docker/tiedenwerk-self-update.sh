@@ -757,12 +757,14 @@ make_backup() {
   dump_part=".pre-upgrade-$stamp.sql.gz.partial"
   files_part=".pre-upgrade-$stamp-storage.tar.gz.partial"
 
-  # Streamed into a container that has the backup directory mounted, because
-  # this one does not.
   BACKUP_OWN="$dump_part"
+  # Streamed into a container that has the backup directory mounted, because
+  # this one does not, and read back there whole: gzip's own exit status is
+  # lost in the pipe, and a network share can keep less than it was given.
+  sql_bytes=$(( $(wc -c < "$tmp_sql") ))
   if ! gzip -c "$tmp_sql" | docker run --rm -i -v "$backup_dir":/out "$helper_image" \
-       sh -c "umask 077; cat > /out/$dump_part" 2>>"$LOG_FILE"; then
-    log "ERROR: could not write the dump to $backup_dir"
+       sh -c "umask 077; cat > /out/$dump_part && gzip -t /out/$dump_part && [ \$(gzip -dc /out/$dump_part | wc -c) -eq $sql_bytes ]" 2>>"$LOG_FILE"; then
+    log "ERROR: could not write the dump to $backup_dir, or it did not read back whole — refusing to upgrade"
     rm -f "$tmp_sql"
     return 1
   fi
@@ -1053,12 +1055,30 @@ state_get() {
   awk -v k="$1" '$1 == k { print $2; exit }' "$STATE_FILE" 2>/dev/null || true
 }
 
+# The state file's lines an awk filter leaves; no file yet is no lines, a file
+# that cannot be read is an error.
+state_lines() {
+  [ ! -f "$STATE_FILE" ] || awk "$@" "$STATE_FILE"
+}
+
+# $1: the state file's new text. It replaces the file only once it is on disk
+# whole: on a full disk the old one stays, with the versions held back in it.
+state_write() {
+  if { [ -z "$1" ] || printf '%s\n' "$1"; } 2>/dev/null > "$STATE_FILE.tmp" \
+     && [ "$(cat "$STATE_FILE.tmp" 2>/dev/null)" = "$1" ] && mv "$STATE_FILE.tmp" "$STATE_FILE"; then
+    return 0
+  fi
+  rm -f "$STATE_FILE.tmp"
+  log "WARN: could not write $STATE_FILE (is the disk full?); it stays as it was"
+  return 1
+}
+
 # $1 key, $2 value: replaces every line for the key; an empty value removes it.
+# Fails when a value could not be kept. One that could not be removed is no
+# reason to end a run.
 state_set() {
-  tmp="$STATE_FILE.tmp"
-  { awk -v k="$1" '$1 != k' "$STATE_FILE" 2>/dev/null || true
-    [ -z "$2" ] || echo "$1 $2"
-  } > "$tmp" && mv "$tmp" "$STATE_FILE"
+  { state_kept="$(state_lines -v k="$1" '$1 != k')" && state_write "$state_kept${2:+${state_kept:+
+}$1 $2}"; } || [ -z "$2" ]
 }
 
 is_held() {
@@ -1077,9 +1097,7 @@ hold_back() {
 # $1: a reference whose held versions no longer matter (a newer image under it
 # came up healthy), or empty for all of them ("Try again" in Settings).
 release_held() {
-  tmp="$STATE_FILE.tmp"
-  { awk -v r="$1" '!($1 == "held" && (r == "" || $3 == r))' "$STATE_FILE" 2>/dev/null || true; } > "$tmp" \
-    && mv "$tmp" "$STATE_FILE"
+  { state_kept="$(state_lines -v r="$1" '!($1 == "held" && (r == "" || $3 == r))')" && state_write "$state_kept"; } || true
 }
 
 # ---------------------------------------------------------------------------
@@ -4526,9 +4544,8 @@ for svc in $RECREATE; do
   digests="$(docker image inspect -f '{{join .RepoDigests " "}}' "$id" 2>/dev/null || true)"
   log "before recreating: $svc runs ${id:-an unreadable image} (${ref:-?}${digests:+; $digests})"
 done
-{ awk '$1 != "previous"' "$STATE_FILE" 2>/dev/null || true
-  printf '%s' "$PREVIOUS" | sed 's/^/previous /'
-} > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE"
+{ state_kept="$(state_lines '$1 != "previous"')" && state_write "$state_kept${PREVIOUS:+${state_kept:+
+}$(printf '%s' "$PREVIOUS" | sed 's/^/previous /')}"; } || true
 
 # 3b. Back up, but only when something is actually about to change, and
 # before `up -d` recreates anything or the webapp's entrypoint runs a

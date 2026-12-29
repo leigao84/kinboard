@@ -17,6 +17,7 @@ import { POST as createFamily } from "../src/app/api/session/create/route";
 import { GET as exportBackup } from "../src/app/api/export/route";
 import { GET as exportArchive } from "../src/app/api/export/archive/route";
 import { POST as importBackup } from "../src/app/api/import/route";
+import { POST as importArchive } from "../src/app/api/import/archive/route";
 import { POST as importPart } from "../src/app/api/import/archive/parts/route";
 
 /**
@@ -303,7 +304,7 @@ if (CHILD_DOCUMENT) {
     const allowed = process.env.TIEDENWERK_ALLOW_NEW_FAMILIES;
     delete process.env.TIEDENWERK_ALLOW_NEW_FAMILIES;
     try {
-      await expect(writeRestoredFamily({ id, name: `${NAME}-second` }, [])).rejects.toBeInstanceOf(FamilyAppearedError);
+      await expect(writeRestoredFamily({ id, name: `${NAME}-second`, setupCompleted: true }, [])).rejects.toBeInstanceOf(FamilyAppearedError);
     } finally {
       process.env.TIEDENWERK_ALLOW_NEW_FAMILIES = allowed;
     }
@@ -338,6 +339,73 @@ if (CHILD_DOCUMENT) {
     expect(status, JSON.stringify(json)).toBe(200);
     expect(json.notices).toEqual([{ kind: "unknown", count: 2 }]);
     expect(json.warnings).toEqual([expect.stringContaining("chore_medals: skipped 2 row(s)")]);
+  });
+
+  test("a family that finished its setup is not sent through it again, one in the middle of it is", async () => {
+    const { setup_completed: _, ...silent } = backup.family;
+    for (const [family, done] of [[{ ...silent, setup_completed: true }, true], [{ ...silent, setup_completed: false }, false], [silent, true]] as const) {
+      const { status, json } = await restore({ ...backup, family }, source.cookie);
+      expect(status, JSON.stringify(json)).toBe(200);
+      const [row] = await sql`SELECT setup_completed FROM public.families WHERE id = ${json.family_id}`;
+      expect(row.setup_completed, JSON.stringify(family.setup_completed)).toBe(done);
+    }
+    await sql`UPDATE public.families SET setup_completed = true WHERE id = ${source.id}`;
+    const again = await exportBackup(req(`/api/export?family_id=${source.id}`, "GET", undefined, source.cookie));
+    expect((await again.json()).family.setup_completed).toBe(true);
+  });
+
+  test("a picture kept from the web is in the .zip as a file, and falls back to its address when the file is gone", async () => {
+    const web = (n: string) => `https://pictures.claude.invalid/${n}.jpg`;
+    const kept = [
+      { bucket: "recipe-images", key: `${source.id}/claude-soup.webp`, from: web("soup") },
+      { bucket: "device-images", key: `${source.id}/claude-lamp.webp`, from: web("lamp") },
+      { bucket: "recipe-images", key: `${source.id}/claude-gone.webp`, from: web("gone") },
+    ] as const;
+    const [soup, lamp, gone] = kept.map(({ bucket, key }) => `/storage/v1/object/public/${bucket}/${key}`);
+    try {
+      for (const { bucket, key, from } of kept.slice(0, 2)) await putObject(bucket, key, Buffer.from(from));
+      for (const { bucket, key, from } of kept) {
+        await sql`INSERT INTO public.kept_images (family_id, local_url, source_url) VALUES (${source.id}, ${`/storage/v1/object/public/${bucket}/${key}`}, ${from})`;
+      }
+      // Two rows share one copy, as the same picture on two recipes does.
+      await sql`INSERT INTO public.recipes (family_id, title, image_url) VALUES
+        (${source.id}, 'claude-soup', ${soup}), (${source.id}, 'claude-soup-again', ${soup}), (${source.id}, 'claude-gone', ${gone})`;
+      await sql`INSERT INTO public.catalogue_items (family_id, kind, entity_id, name, image_url) VALUES (${source.id}, 'ha_entity', 'light.claude', 'claude-lamp', ${lamp})`;
+
+      // The .json holds no files: addresses only, as before.
+      const json = await (await exportBackup(req(`/api/export?family_id=${source.id}`, "GET", undefined, source.cookie))).json();
+      expect(json.data.recipes.map((r: any) => r.image_url).sort()).toEqual([web("gone"), web("soup"), web("soup")]);
+      expect(json.data.catalogue_items.map((r: any) => r.image_url)).toEqual([web("lamp")]);
+      expect(json.storage.objects.filter((o: any) => o.bucket !== "family-photos")).toEqual([]);
+
+      const archive = await exportArchive(req(`/api/export/archive?family_id=${source.id}`, "GET", undefined, source.cookie));
+      const bytes = new Uint8Array(await archive.arrayBuffer());
+      aMinuteLater();
+      const res = await importArchive(req("/api/import/archive", "POST", bytes, source.cookie));
+      const restored = await res.json();
+      if (restored.family_id) made.push(restored.family_id);
+      expect(res.status, JSON.stringify(restored)).toBe(200);
+      expect(restored.notices).toEqual([]);
+
+      const id = restored.family_id as string;
+      const pictures = Object.fromEntries((await sql`SELECT title AS name, image_url FROM public.recipes WHERE family_id = ${id}
+        UNION ALL SELECT name, image_url FROM public.catalogue_items WHERE family_id = ${id}`).map((r) => [r.name, r.image_url]));
+      const here = (url: string) => url.replace(source.id, id);
+      expect(pictures).toEqual({ "claude-soup": here(soup), "claude-soup-again": here(soup), "claude-lamp": here(lamp), "claude-gone": web("gone") });
+      expect(await readFile(join(filesRoot()!, "recipe-images", id, "claude-soup.webp"), "utf8")).toBe(web("soup"));
+      expect(await readFile(join(filesRoot()!, "device-images", id, "claude-lamp.webp"), "utf8")).toBe(web("lamp"));
+      // Known as kept here too: the next .json has the addresses again.
+      const sources = await sql`SELECT local_url, source_url FROM public.kept_images WHERE family_id = ${id} ORDER BY source_url`;
+      expect(sources.map((r) => [r.local_url, r.source_url])).toEqual([[here(lamp), web("lamp")], [here(soup), web("soup")]]);
+    } finally {
+      for (const { bucket } of kept) for (const id of made) await rm(join(filesRoot()!, bucket, id), { recursive: true, force: true });
+      await sql.begin(async (tx) => {
+        await tx`SELECT set_config('kinboard.hard_delete', 'on', true)`;
+        await tx`DELETE FROM public.recipes WHERE family_id = ${source.id}`;
+        await tx`DELETE FROM public.catalogue_items WHERE family_id = ${source.id}`;
+        await tx`DELETE FROM public.kept_images WHERE family_id = ${source.id}`;
+      });
+    }
   });
 
   test("an archive sent in parts restores, a part sent twice and the last one again included", async () => {

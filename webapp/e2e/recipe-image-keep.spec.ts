@@ -6,7 +6,7 @@ import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
 import {
   isRemoteImage, keepRemoteImage, KeepImageError, KEEP_IMAGE_USER_AGENT, KEPT_IMAGE_EDGE, MAX_REMOTE_IMAGE_BYTES, remoteCandidates,
-  withSourceAddresses, type KeepImageDeps,
+  restorableSource, withSourceAddresses, type KeepImageDeps,
 } from "../src/lib/recipe-image-keep";
 
 /**
@@ -201,7 +201,7 @@ test("the route works on the caller's own row only, records the source first, an
   expect(route.slice(record, change)).toContain('throw new KeepImageError("storage", `kept_images:');
 });
 
-test("the export writes source addresses back before it counts stored files", () => {
+test("a .json export writes source addresses back before it counts stored files", () => {
   const route = readFileSync(join(__dirname, "..", "src", "app", "api", "export", "route.ts"), "utf8");
   const back = route.indexOf("recipes = withSourceAddresses(recipes, keptSources);");
   expect(back).toBeGreaterThan(-1);
@@ -209,18 +209,18 @@ test("the export writes source addresses back before it counts stored files", ()
   const calls = [...route.matchAll(/= collectStorageObjects\(/g)].map((m) => m.index!);
   expect(calls).toHaveLength(1);
   expect(calls[0]).toBeGreaterThan(back);
-  for (const table of ["shopping_items", "item_catalog", "pocket_money_goals"]) {
+  for (const table of ["shopping_items", "item_catalog", "pocket_money_goals", "catalogue_items"]) {
     const at = route.indexOf(`${table} = withSourceAddresses(${table}, keptSources);`);
     expect(at, table).toBeGreaterThan(-1);
     expect(calls[0], table).toBeGreaterThan(at);
   }
 });
 
-test("the backup archive packs only what that export listed, so a kept picture travels as its address", () => {
+test("the backup archive packs only what that export listed, a kept picture's file included", () => {
   // Download backup (#698) builds on GET /api/export: it packs the files in
-  // the document's storage.objects, collected after the write-back above, so
-  // a picture kept from the web is in the archive as its web address, not as
-  // the local copy. It must not collect files of its own from the rows.
+  // the document's storage.objects, where that leaves the kept pictures for
+  // an archive (restore-whole-live.spec.ts restores one). It must not collect
+  // files of its own from the rows.
   const archive = readFileSync(join(__dirname, "..", "src", "app", "api", "export", "archive", "route.ts"), "utf8");
   expect(archive).toContain('import { GET as exportDocument } from "../route";');
   const exported = archive.indexOf("await exportDocument(forArchive(request))");
@@ -228,6 +228,13 @@ test("the backup archive packs only what that export listed, so a kept picture t
   expect(exported).toBeGreaterThan(-1);
   expect(packed).toBeGreaterThan(exported);
   expect(archive).not.toMatch(/collectStorageObjects|withSourceAddresses|image_url|kept_images/);
+});
+
+test("a source from a backup is held to what a row's picture address may be", () => {
+  expect(restorableSource("https://example.org/a b.jpg".replace(" ", "%20"))).toBe("https://example.org/a%20b.jpg");
+  for (const bad of [undefined, 7, "", "/storage/v1/object/public/recipe-images/f/1.webp", "javascript:alert(1)", "https://", "https://e.org/\u0000", "https://e.org/a b", `https://e.org/${"a".repeat(5000)}`]) {
+    expect(restorableSource(bad), String(bad).slice(0, 40)).toBeNull();
+  }
 });
 
 test("the table of sources is the server's alone", () => {

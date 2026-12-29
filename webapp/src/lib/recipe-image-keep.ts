@@ -21,6 +21,15 @@ export function isRemoteImage(url: string | null | undefined): url is string {
   return typeof url === "string" && /^https?:\/\//i.test(url.trim());
 }
 
+/**
+ * The address a backup says a kept copy came from, or null for anything that
+ * is not one: it is written back to rows, so it is held to what those hold.
+ */
+export function restorableSource(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 4096 || /[\u0000-\u0020\u007f]/.test(value)) return null;
+  return isRemoteImage(value) && URL.canParse(value) ? value : null;
+}
+
 /** Longest edge kept. The largest place a recipe picture is shown is the detail page's header. */
 export const KEPT_IMAGE_EDGE = 1600;
 /** Refuse to read more than this from the other side. */

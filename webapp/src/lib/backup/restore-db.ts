@@ -105,7 +105,10 @@ async function insertRows(tx: Transaction, alive: () => void, table: string, row
 }
 
 /** Makes the family and every row of it, or nothing. Answers its join code. */
-export async function writeRestoredFamily(family: { id: string; name: string }, tables: RestoreTable[]): Promise<string> {
+export async function writeRestoredFamily(
+  family: { id: string; name: string; setupCompleted: boolean },
+  tables: RestoreTable[],
+): Promise<string> {
   return inTransaction(async (tx, alive) => {
     await tx`SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true),
                     set_config('kinboard.restore', 'on', true),
@@ -125,7 +128,8 @@ export async function writeRestoredFamily(family: { id: string; name: string }, 
         if (attempt > JOIN_CODE_MAX_ATTEMPTS) throw new Error("no free join code found");
         const code = generateJoinCode();
         alive();
-        const made = await tx`INSERT INTO public.families (id, name, join_code) VALUES (${family.id}, ${family.name}, ${code})
+        const made = await tx`INSERT INTO public.families (id, name, join_code, setup_completed)
+                              VALUES (${family.id}, ${family.name}, ${code}, ${family.setupCompleted})
                               ON CONFLICT (join_code) DO NOTHING RETURNING id`;
         if (made.length > 0) joinCode = code;
       }

@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createWriteStream } from "node:fs";
 import { mkdir, readdir, rm, rmdir, statfs } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
-import { once } from "node:events";
 import path from "node:path";
+import { pipeline } from "node:stream/promises";
 import { POST as restoreDocument } from "../route";
 import { createAdminClient } from "@/lib/db/server";
 import { countFamilies, newFamilyRefusal } from "@/lib/family-gate";
@@ -74,6 +74,11 @@ function json(body: unknown, status: number) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+const noSpace = () => json({ error: "not_enough_space", message: "This server does not have enough free disk space for this backup." }, 507);
+
+/** The disk or the folder's quota is full, whatever freeBytes said a moment ago. */
+const isFull = (err: unknown) => ["ENOSPC", "EDQUOT"].includes((err as NodeJS.ErrnoException | null)?.code ?? "");
+
 async function freeBytes(dir: string): Promise<{ free: number; floor: number }> {
   const s = await statfs(dir);
   return { free: s.bavail * s.bsize, floor: MIN_FREE_BYTES };
@@ -127,9 +132,7 @@ export async function POST(request: NextRequest) {
   if (Number.isFinite(declared)) {
     if (declared > MAX_ARCHIVE_BYTES) return json({ error: "The backup archive is larger than this server accepts" }, 413);
     const { free, floor } = await freeBytes(root);
-    if (free - declared < floor) {
-      return json({ error: "not_enough_space", message: "This server does not have enough free disk space for this backup." }, 507);
-    }
+    if (free - declared < floor) return noSpace();
   }
 
   if (lock.running) return json({ error: "restore_running", message: "Another backup is being restored on this server. Try again when it has finished." }, 409);
@@ -163,21 +166,21 @@ export async function POST(request: NextRequest) {
           continue;
         }
         const { free, floor } = await freeBytes(root);
-        if (free - entry.size < floor) {
-          return json({ error: "not_enough_space", message: "This server does not have enough free disk space for this backup." }, 507);
-        }
+        if (free - entry.size < floor) return noSpace();
         const file = path.join(staging, String(staged.size));
         const sha = createHash("sha256");
-        const out = createWriteStream(file, { flags: "wx" });
-        try {
-          for await (const chunk of entry.body) {
-            sha.update(chunk);
-            if (!out.write(chunk)) await once(out, "drain");
-          }
-        } finally {
-          out.end();
-          await once(out, "close");
-        }
+        // pipeline, not write and drain: a write that fails rejects here,
+        // instead of leaving this waiting for an event that never comes.
+        await pipeline(
+          entry.body,
+          async function* (chunks: AsyncIterable<Buffer>) {
+            for await (const chunk of chunks) {
+              sha.update(chunk);
+              yield chunk;
+            }
+          },
+          createWriteStream(file, { flags: "wx" }),
+        );
         staged.set(`${what.bucket}/${what.key}`, { bucket: what.bucket, key: what.key, file, size: entry.size, sha256: sha.digest("hex") });
       }
     } catch (err) {
@@ -211,6 +214,7 @@ export async function POST(request: NextRequest) {
     return await restoreDocument(inner);
   } catch (err) {
     console.error("import/archive: failed:", err);
+    if (isFull(err)) return noSpace();
     return json({ error: err instanceof Error ? err.message : "Restore failed" }, 500);
   } finally {
     // Placed files are links of their own; the staged names can go.

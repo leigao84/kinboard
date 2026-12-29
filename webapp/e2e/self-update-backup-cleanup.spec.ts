@@ -166,6 +166,27 @@ test("each failure in a row waits longer, Settings hears of it, and the backup t
   }
 });
 
+test("a dump that does not read back whole is no backup, damaged or merely short", () => {
+  // What a share that keeps less than it was given leaves: half the bytes, or
+  // (gzip cut off cleanly) a valid archive of the first lines.
+  for (const [what, keeps] of [["half the bytes", "head -c 200"], ["the first lines", "gzip -dc | head -n 5 | gzip -c"]]) {
+    const t = rig();
+    try {
+      const cat = spawnSync("sh", ["-c", "command -v cat"], { encoding: "utf8" }).stdout.trim();
+      writeFileSync(join(t.r.stub, "tools", "cat"), `#!/bin/sh\n[ $# -eq 0 ] || exec ${cat} "$@"\n${keeps}\n`);
+      chmodSync(join(t.r.stub, "tools", "cat"), 0o755);
+      const res = t.r.run(["--tick"]);
+      expect(res.status, what).toBe(1);
+      expect(res.log, what).toContain("did not read back whole");
+      expect(res.log).toContain("ABORTED: no verified backup");
+      expect(res.recreated).toEqual([]);
+      expect(t.list(), what).toEqual(t.before);
+    } finally {
+      t.r.cleanup();
+    }
+  }
+});
+
 test("without room for the uploads nothing is written, and the record says how much is needed", () => {
   const t = rig();
   try {
