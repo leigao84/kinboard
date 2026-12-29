@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { splitSpecs } from "./spec-projects";
-import { BLOCKING_CHROMIUM, BLOCKING_SERIAL, CI_LISTS, FIRST_RUN, NOT_ON_THE_CI_STACK, ON_NEXT_DEV, QUARANTINE, WEBKIT, ciList, quarantinePattern, readsTheStack, shardOf, stackSpecs, type SpecFile } from "./ci-stack";
+import { BLOCKING_CHROMIUM, BLOCKING_SERIAL, CI_LISTS, FIRST_RUN, NOT_ON_THE_CI_STACK, ON_NEXT_DEV, QUARANTINE, WEBKIT, aheadOf, ciList, ciPart, quarantinePattern, readsTheStack, shardOf, stackSpecs, type SpecFile } from "./ci-stack";
 
 /**
  * The stack jobs in .github/workflows/e2e.yml run what e2e/ci-stack.ts works
@@ -135,11 +135,29 @@ test("the runners of a job share its list out: every spec on exactly one, about 
   for (const l of ["chromium", "webkit", "extended"] as const) {
     expect(workflow, l).toContain(`scripts/ci-stack-specs.mjs ${l} \${{ matrix.part }}/${parts})`);
     const seconds = l === "webkit" ? times.webkit : times.chromium;
-    const shares = Array.from({ length: parts }, (_, i) => shardOf(ciList(l, specs), seconds, i + 1, parts));
+    const shares = Array.from({ length: parts }, (_, i) => ciPart(l, specs, times, i + 1, parts));
     expect(shares.flat().sort(), l).toEqual(ciList(l, specs));
-    const took = shares.map((names) => names.reduce((sum, n) => sum + (seconds[n] ?? 0), 0));
+    const took = shares.map((names, i) => names.reduce((sum, n) => sum + (seconds[n] ?? 0), i === 0 ? aheadOf(l, specs, seconds) : 0));
     expect(Math.max(...took) - Math.min(...took), `${l}: ${took.join(", ")} s`).toBeLessThan(120);
   }
+});
+
+test("the first runner gets less of the list for what only it runs besides", () => {
+  const names = Array.from({ length: 30 }, (_, i) => `s${i}.spec.ts`);
+  const seconds = Object.fromEntries(names.map((n) => [n, 10]));
+  const lengths = (ahead: number) => [1, 2, 3].map((part) => shardOf(names, seconds, part, 3, ahead).length);
+  expect(lengths(0)).toEqual([10, 10, 10]);
+  expect(lengths(60)).toEqual([6, 12, 12]);
+
+  // The migration specs in both jobs, and the phone-only ones in the extended one: the workflow's `matrix.part == 1`.
+  const workflow = readFileSync(WORKFLOW, "utf8");
+  expect(workflow).toContain("if: matrix.engine == 'chromium' && matrix.part == 1");
+  expect(workflow).toContain('if [ "${{ matrix.part }}" = 1 ] && mobile=');
+  const times = { "a-migration.spec.ts": 20, "phone.spec.ts": 30 };
+  const file = (name: string, browser: boolean, source: string): SpecFile => ({ name, browser, source, stack: true });
+  const some = [file("a-migration.spec.ts", false, "HAS_STACK"), file("phone.spec.ts", true, ["project", 'name !== "mobile"'].join("."))];
+  expect(aheadOf("extended", some, times)).toBe(2 * (5 + 20 + 5 + 30));
+  expect(aheadOf("webkit", some, times)).toBe(0);
 });
 
 test("a spec that only writes a stack's address into a stand-in is not one that reads the stack", () => {

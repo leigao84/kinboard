@@ -156,9 +156,14 @@ body[data-font-style-cjk="zcool-kuaile"] {
        component needing to know the theme — the old fixed "18% toward black"
        moved dark-mode text toward its own background (audit KB-09).
        34% is the computed minimum to clear 4.5:1 across the palette; 38% ships
-       for headroom on custom colours. */
+       for headroom on custom colours. Colours lighter or darker than the
+       palette's take one of the other three (textAmount there): yellow and
+       lime go further here, navy in the dark theme. */
     --person-text-mix: #000000;
     --person-text-amount: 38%;
+    --person-text-amount-light: 49%;
+    --person-text-amount-lightest: 58%;
+    --person-text-amount-dark: 38%;
 
     /* Device / entity state (audit KB-12).
        The Home Assistant card family reached for raw Tailwind palette classes —
@@ -290,6 +295,9 @@ body[data-font-style-cjk="zcool-kuaile"] {
     /* Calendar pills also sit on top of a tinted weekend or selected day. */
     --person-text-mix: #ffffff;
     --person-text-amount: 46%;
+    --person-text-amount-light: 46%;
+    --person-text-amount-lightest: 46%;
+    --person-text-amount-dark: 58%;
 
     --state-on: 155 41% 55%;
     --state-light: 45 85% 60%;

@@ -12,15 +12,8 @@ import { toast } from "sonner";
 import { WizardHeading } from "@/components/setup/wizard-heading";
 import { WizardProgress } from "@/components/setup/wizard-progress";
 import { WizardStepFooter } from "@/components/setup/wizard-step-footer";
-import {
-  getGoogleAuthUrl,
-  useCreateIcsCalendar,
-  useGoogleCalendars,
-  useGoogleCalendarStatus,
-  useGoogleCalendarSync,
-  useGoogleSetup,
-  useUpdateEnabledCalendars,
-} from "@/hooks";
+import { getGoogleAuthUrl, useGoogleCalendars, useGoogleCalendarStatus, useGoogleCalendarSync, useGoogleSetup, useUpdateEnabledCalendars } from "@/hooks/use-google-calendar";
+import { useCreateIcsCalendar } from "@/hooks/use-queries";
 import { useDraft } from "@/hooks/use-draft";
 import { useFamilyStore } from "@/stores/family-store";
 import { isPinRequired } from "@/lib/pin-session";

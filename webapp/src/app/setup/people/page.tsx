@@ -16,7 +16,7 @@ import { PersonColorPicker } from "@/components/person-color-picker";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PERSON_COLORS } from "@/lib/person-color";
 import { toast } from "sonner";
-import { useCreatePerson, usePeople } from "@/hooks";
+import { useCreatePerson, usePeople } from "@/hooks/use-queries";
 import { safeRandomUUID } from "@/lib/uuid";
 import { personRoleLabel } from "@/lib/person-role";
 import { saveDraftsOnce } from "@/lib/setup-people-save";

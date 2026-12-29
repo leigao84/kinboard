@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { isNoNavPath } from "@/lib/constants";
+import { isNoNavPath } from "@/lib/shell-paths";
 import { RouteTransition } from "@/components/route-transition";
 
 /**

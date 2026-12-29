@@ -8,20 +8,13 @@ import { readFileSync } from "node:fs";
  * any other device the page's scrollbar painted over the photos at the
  * right edge of the saver, and the page could scroll underneath it.
  *
- * The fix is a pair: providers.tsx marks the document with
- * `data-screensaver` while the saver is shown (the same attribute the
- * nav-hiding rule and the home-creature/weather gates read), and
- * globals.css scroll-locks the document under that attribute. These
- * tests pin both halves so neither can quietly disappear.
+ * The document carries `data-screensaver` while the saver is shown (the same
+ * attribute the nav-hiding rule and the home-creature/weather gates read;
+ * shell-extras.spec.ts), and globals.css scroll-locks it under that
+ * attribute, which is checked here.
  */
 
 const css = readFileSync("src/app/globals.css", "utf8");
-const providers = readFileSync("src/app/providers.tsx", "utf8");
-
-test("providers mark the document while the screensaver is shown", () => {
-  expect(providers).toContain('document.documentElement.setAttribute("data-screensaver", "true")');
-  expect(providers).toContain('document.documentElement.removeAttribute("data-screensaver")');
-});
 
 test("the document is scroll-locked while the screensaver is up", () => {
   expect(css).toMatch(

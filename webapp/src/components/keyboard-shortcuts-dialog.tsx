@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useShortcutsHelp } from "@/hooks";
+import { useShortcutsHelp } from "@/hooks/use-keyboard-shortcuts";
 
 export function KeyboardShortcutsDialog() {
   const t = useTranslations("components.shortcuts");

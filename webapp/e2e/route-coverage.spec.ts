@@ -10,31 +10,12 @@ import { basename, join, relative } from "node:path";
  * route that is not even named is not tested at all; the scans over every
  * route (api-route-auth, api-error-shape, …) name none.
  *
- * NOT_NAMED holds the ones there were when this began. It only gets shorter:
- * a new route comes with a spec, and an entry whose route has one, or is
- * gone, has to go too.
+ * NOT_NAMED held the ones there were when this began, and is empty now: a new
+ * route comes with a spec.
  */
 const APP = join(__dirname, "..", "src", "app");
 
-const NOT_NAMED: readonly string[] = [
-  "api/bring/catalog",
-  "api/calendar/sync-caldav",
-  "api/catalog/match",
-  "api/cron/evaluate-attention",
-  "api/cron/google-contacts",
-  "api/cron/sync-bring",
-  "api/cron/sync-caldav",
-  "api/dlna/image",
-  "api/immich/photos",
-  "api/news/providers",
-  "api/notifications/subscription-status",
-  "api/notifications/vapid-key",
-  "api/oauth/metadata/authorization-server",
-  "api/oauth/metadata/protected-resource",
-  "api/pocket-money/catalog/avatars",
-  "api/tickers/reorder",
-  "api/timers/[id]/resume",
-];
+const NOT_NAMED: readonly string[] = [];
 
 function routes(): string[] {
   return readdirSync(join(APP, "api"), { recursive: true, encoding: "utf8" })

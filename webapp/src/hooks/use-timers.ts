@@ -62,8 +62,8 @@ export function useTimers() {
  * repeating in (lib/timer-alarm.ts). A desktop display is held on only for
  * `ringing`: a timer nobody dismissed must not keep a panel lit all night.
  *
- * Exists so `ScreensaverProvider` can hold the screensaver off during an
- * alarm — see the call site in providers.tsx. It needs its own clock: unlike
+ * Exists so `ShellExtras` can hold the screensaver off during an
+ * alarm — see the call site in shell-extras.tsx. It needs its own clock: unlike
  * the widget, nothing else re-renders this hook's caller on a tick, so it
  * runs a 1-second interval of its own, active only while there is a timer
  * that has not yet ended or is still ringing (mirrors `hasRunning` in

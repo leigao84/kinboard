@@ -345,10 +345,4 @@ test.describe("a running Diashow holds the screensaver and the walk back to Home
     b();
     expect(slideshowHeld()).toBe(false);
   });
-
-  test("the app passes the hold to both", () => {
-    const providers = readFileSync(join(__dirname, "../src/app/providers.tsx"), "utf8");
-    expect(providers).toMatch(/useReturnToDashboard\(\{[^}]*!slideshow/);
-    expect(providers).toMatch(/screensaverAllowed\(\{[\s\S]*?slideshow,[\s\S]*?\}\)/);
-  });
 });

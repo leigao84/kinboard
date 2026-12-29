@@ -1,6 +1,6 @@
 /**
  * A hold on the screensaver and on a wall screen's walk back to Home
- * (providers.tsx), for something a person follows without touching the
+ * (shell-extras.tsx), for something a person follows without touching the
  * screen. A count, not a flag, so two holders cannot release each other's.
  */
 export interface ScreenHold {

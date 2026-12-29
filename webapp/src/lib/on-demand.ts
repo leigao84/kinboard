@@ -1,3 +1,4 @@
+import { isOfflineShoppingPath } from "@/lib/shell-paths";
 import { hasUnsavedWork } from "@/lib/unsaved-work";
 import {
   isChunkLoadError,
@@ -24,7 +25,9 @@ import {
  *   keeps trying, sooner when the network comes back. If the server answers
  *   and the chunk still fails, this page is older than the server: it reloads
  *   onto the new build, but never over unfinished work, and only a few times
- *   an hour if that does not help.
+ *   an hour if that does not help. Never in the shopping app: that reload
+ *   empties the caches the list opens from without a network, and on a weak
+ *   line in a shop two misses and one answer are no sign of a new build.
  */
 export interface OnDemandEnv {
   /** Does the server answer right now? A chunk that fails while it does is gone, not unreachable. */
@@ -53,7 +56,10 @@ const browserEnv: OnDemandEnv = {
       return false;
     }
   },
-  mayReload: () => !hasUnsavedWork(document) && staleBundleRetryDelayMs(RELOADS, RELOADS_RESET_MS) !== null,
+  mayReload: () =>
+    !isOfflineShoppingPath(window.location.pathname) &&
+    !hasUnsavedWork(document) &&
+    staleBundleRetryDelayMs(RELOADS, RELOADS_RESET_MS) !== null,
   reload: () => {
     if (recoverFromStaleBundle()) noteStaleBundleRetry(RELOADS_RESET_MS);
   },

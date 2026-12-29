@@ -8,8 +8,8 @@ import { acquireWholeDatabase, dbContainer, releaseWholeDatabase } from "./whole
  * sections, a row has no delete of its own, a chore ticked today keeps its
  * place with a green check and a second tap takes it back, a person and a
  * date can be taken off a task again, delete is in the sheet with its undo,
- * and a failed load says so at once. todos-page-source.spec.ts holds the
- * rules a browser cannot see. Needs FAMILY_CODE and a running stack.
+ * and a failed load says so at once. todo-completion.spec.ts holds the
+ * rules of a tick and of "Delete completed". Needs FAMILY_CODE and a running stack.
  */
 const familyCode = process.env.FAMILY_CODE;
 test.skip(!familyCode, "Set FAMILY_CODE for the local stack");

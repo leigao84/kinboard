@@ -49,7 +49,7 @@ let nextId = 1;
 /**
  * Nothing plays on a hidden page (it would all be waiting when the tab comes
  * back) or under the screensaver, which a reaction must neither wake nor be
- * shown on. providers.tsx marks the screensaver on <html>.
+ * shown on. shell-extras.tsx marks the screensaver on <html>.
  */
 function quiet(): boolean {
   if (typeof document === "undefined") return true;

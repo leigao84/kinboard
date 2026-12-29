@@ -273,10 +273,11 @@ export function ciList(list: CiList, specs: readonly SpecFile[]): string[] {
  *
  * A file without a time (a new one, or one too quick to be listed) counts as
  * NEW_FILE seconds. Which part a file is in changes nothing but the wait.
+ * `ahead` is what part 1 has to do besides, in the same seconds.
  */
-export function shardOf(names: readonly string[], seconds: Readonly<Record<string, number>>, part: number, parts: number): string[] {
+export function shardOf(names: readonly string[], seconds: Readonly<Record<string, number>>, part: number, parts: number, ahead = 0): string[] {
   const cost = (n: string) => seconds[n] ?? NEW_FILE;
-  const all = Array.from({ length: parts }, () => ({ names: [] as string[], total: 0 }));
+  const all = Array.from({ length: parts }, (_, i) => ({ names: [] as string[], total: i === 0 ? ahead : 0 }));
   for (const n of [...names].sort((a, b) => cost(b) - cost(a) || (a < b ? -1 : 1))) {
     const least = all.reduce((a, b) => (b.total < a.total ? b : a));
     least.names.push(n);
@@ -285,6 +286,35 @@ export function shardOf(names: readonly string[], seconds: Readonly<Record<strin
   return all[part - 1].names.sort();
 }
 const NEW_FILE = 2;
+
+/** What the first runner of a list also runs (.github/workflows/e2e.yml), each in a command of its own. */
+const FIRST_PART_ALSO: Partial<Record<CiList, readonly CiList[]>> = {
+  chromium: ["serial"],
+  extended: ["extended-serial", "extended-mobile"],
+};
+/** Starting Playwright once more, before the first test. */
+const START = 5;
+
+/**
+ * The seconds FIRST_PART_ALSO costs part 1. Twice what the files take: they
+ * run on one worker, and a list's own files on two.
+ */
+export function aheadOf(list: CiList, specs: readonly SpecFile[], seconds: Readonly<Record<string, number>>): number {
+  const cost = (also: CiList) => ciList(also, specs).reduce((sum, n) => sum + (seconds[n] ?? 1), START);
+  return 2 * (FIRST_PART_ALSO[list] ?? []).reduce((sum, also) => sum + cost(also), 0);
+}
+
+/** The files `part` of `parts` of a list runs: what scripts/ci-stack-specs.mjs prints. */
+export function ciPart(
+  list: CiList,
+  specs: readonly SpecFile[],
+  times: Readonly<Record<"chromium" | "webkit", Readonly<Record<string, number>>>>,
+  part: number,
+  parts: number,
+): string[] {
+  const seconds = list === "webkit" ? times.webkit : times.chromium;
+  return shardOf(ciList(list, specs), seconds, part, parts, aheadOf(list, specs, seconds));
+}
 
 /** What the classification finds for `job`, as names inside e2e/, sorted. */
 export function stackSpecs(job: StackJob, specs: readonly SpecFile[]): string[] {

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { NEED_RETRY_MS, OnDemandModule, PRELOAD_RETRY_MS, type OnDemandEnv } from "../src/lib/on-demand";
+import { domRender } from "./helpers/dom-render";
 
 /**
  * The screensaver and the other parts of the shell that are fetched after the
@@ -145,4 +146,50 @@ test.describe("code fetched after the first load", () => {
     expect(state.loads).toBe(1);
     expect(listeners.size).toBe(0);
   });
+});
+
+/** In a page, as the app runs it: what a reload costs is the caches the page opens from without a network. */
+test.describe("two misses on a weak line, then the server answers", () => {
+  for (const { path, emptied } of [
+    { path: "/einkaufen", emptied: [] },
+    { path: "/calendar", emptied: ["pages", "scripts"] },
+  ]) {
+    test(`${path}: ${emptied.length ? "the page goes onto the new build" : "the open list and its offline copy stay, and the code still arrives"}`, async () => {
+      const dom = await domRender();
+      const realFetch = globalThis.fetch;
+      const realCaches = Object.getOwnPropertyDescriptor(globalThis, "caches");
+      const deleted: string[] = [];
+      let asked = 0;
+      let loads = 0;
+      globalThis.fetch = (async () => {
+        asked += 1;
+        return new Response("{}");
+      }) as typeof fetch;
+      Object.defineProperty(globalThis, "caches", {
+        configurable: true,
+        value: { keys: async () => ["pages", "scripts"], delete: async (name: string) => deleted.push(name) > 0 },
+      });
+      // Only the wait before the third attempt is shortened.
+      const realTimeout = dom.window.setTimeout.bind(dom.window);
+      dom.window.setTimeout = ((run: () => void, ms?: number) => realTimeout(run, (ms ?? 0) / 50)) as typeof dom.window.setTimeout;
+      dom.window.history.replaceState(null, "", path);
+      const code = new OnDemandModule(async () => {
+        loads += 1;
+        if (loads <= 2) throw chunkError();
+        return "shell extras";
+      });
+      const stop = code.need();
+      try {
+        await expect.poll(() => code.get()).toBe("shell extras");
+        expect(asked, "the server was asked, and answered").toBe(1);
+        expect(deleted).toEqual(emptied);
+      } finally {
+        stop();
+        dom.close();
+        globalThis.fetch = realFetch;
+        if (realCaches) Object.defineProperty(globalThis, "caches", realCaches);
+        else delete (globalThis as { caches?: unknown }).caches;
+      }
+    });
+  }
 });

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { usePWA, useIdleTimeout } from "@/hooks";
+import { usePWA } from "@/hooks/use-pwa";
+import { useIdleTimeout } from "@/hooks/use-idle-timeout";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Download, RefreshCw } from "lucide-react";
@@ -40,8 +41,8 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
   const { isUpdateAvailable, updateServiceWorker, isInstallable, promptInstall } = usePWA();
 
   // Why an idle timer of our own rather than the screensaver's idle state:
-  // PWAProvider sits *above* ScreensaverProvider in the tree (see providers.tsx),
-  // so that state isn't reachable as context — and it wouldn't be enough
+  // that state lives in ShellExtras (components/shell-extras.tsx), beside this
+  // and fetched later, not above it — and it wouldn't be enough
   // anyway, because the screensaver deliberately never activates on phones,
   // on handheld-width screens, or when the family has set the timeout to
   // "off". Those devices still need to leave a stale build behind. This is

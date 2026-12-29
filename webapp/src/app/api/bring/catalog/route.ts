@@ -39,6 +39,10 @@ export async function GET(request: NextRequest) {
     // household's; the fallback used to be de-DE, which handed German article
     // names to anybody whose request lost the parameter.
     const locale = request.nextUrl.searchParams.get("locale") || "en-US";
+    // "de-DE", "gsw-CH": it becomes part of the address below, so nothing else may.
+    if (!/^[a-z]{2,3}(-[A-Z]{2})?$/.test(locale)) {
+      return NextResponse.json({ error: "invalid locale" }, { status: 400 });
+    }
     const catalogUrl = `${BRING_WEB_URL}/locale/catalog.${locale}.json`;
 
     console.log("Fetching Bring catalog from:", catalogUrl);
@@ -48,6 +52,7 @@ export async function GET(request: NextRequest) {
         "Accept": "application/json",
       },
       cache: "no-store", // Disable cache for debugging
+      signal: AbortSignal.timeout(20_000),
     });
 
     console.log("Catalog response status:", response.status);

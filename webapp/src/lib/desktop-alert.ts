@@ -38,7 +38,7 @@ export function helloRetryDelay(attempt: number): number {
 /**
  * Whether the page should hold the display on: a live safety alarm, the all
  * clear after it, or a timer ringing. The one place the reasons are combined,
- * so that one sender (useDesktopAlert, called once in providers.tsx) speaks for
+ * so that one sender (useDesktopAlert, called once in shell-extras.tsx) speaks for
  * all of them: two senders would each say `alert(false)` when their own reason
  * ended and drop the lease while the other was still going.
  */

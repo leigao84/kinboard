@@ -28,7 +28,7 @@ export function a11yFamily(prefix: string): OwnFamily {
   execFileSync("docker", ["exec", "-i", dbContainer(), "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"], {
     input: `
       INSERT INTO settings (family_id, key, value) VALUES (${id}, 'festivals', '{"enabled": false, "chosen": null}');
-      INSERT INTO people (family_id, name, color) VALUES (${id}, 'Alex', '#4A8FD6'), (${id}, 'Mia', '#D98A2B');
+      INSERT INTO people (family_id, name, color, is_child) VALUES (${id}, 'Alex', '#4A8FD6', false), (${id}, 'Mia', '#D98A2B', true);
       INSERT INTO calendars (family_id, person_id, name, color)
         SELECT ${id}, id, 'Family', '#3FA56B' FROM people WHERE family_id = ${id} AND name = 'Alex';
       INSERT INTO events (calendar_id, title, start_at, end_at)
@@ -42,6 +42,31 @@ export function a11yFamily(prefix: string): OwnFamily {
         (${id}, 'Grandma', (${today} + 3) - interval '70 years'), (${id}, 'Ben', (${today} + 90) - interval '9 years');
       INSERT INTO recipes (family_id, title, difficulty, total_time_minutes) VALUES
         (${id}, 'Pancakes', 'einfach', 20), (${id}, 'Lasagne', 'mittel', 90), (${id}, 'Beef Wellington', 'schwer', 180);
+      WITH plan AS (INSERT INTO meal_plans (family_id, week_start) VALUES (${id}, date_trunc('week', ${today})::date) RETURNING id)
+        INSERT INTO meal_plan_entries (meal_plan_id, date, meal_type, note, recipe_id)
+        SELECT id, ${today}, 'lunch', 'Tomato soup', NULL FROM plan
+        UNION ALL SELECT plan.id, ${today}, 'dinner', NULL, recipes.id FROM plan, recipes WHERE family_id = ${id} AND title = 'Pancakes';
+      INSERT INTO notes (family_id, content, pinned, person_id) VALUES
+        (${id}, 'Wifi code is on the fridge', true, NULL),
+        (${id}, 'Return the library books', false, (SELECT id FROM people WHERE family_id = ${id} AND name = 'Mia'));
+      INSERT INTO subjects (family_id, name, color) VALUES (${id}, 'Maths', '#4A8FD6'), (${id}, 'Music', '#F2C94C');
+      INSERT INTO schedules (family_id, person_id, day_of_week, time_slots)
+        SELECT ${id}, p.id, day, '[{"period":1,"start":"08:00","end":"08:45","subject":"Maths","room":"12"},{"period":2,"start":"08:50","end":"09:35","subject":"Music"}]'
+        FROM people p, generate_series(0, 6) day WHERE p.family_id = ${id} AND p.name = 'Mia';
+      WITH account AS (
+        INSERT INTO pocket_money_accounts (family_id, person_id, currency, balance_cents, apr_bps, weekly_allowance_cents, allowance_day_of_week, lifetime_saved_cents)
+        SELECT ${id}, id, 'EUR', 2480, 300, 500, 6, 7300 FROM people WHERE family_id = ${id} AND name = 'Mia' RETURNING id
+      ), booked AS (
+        INSERT INTO pocket_money_transactions (account_id, amount_cents, type, note) SELECT id, 500, 'manual_deposit', 'From Grandma' FROM account
+      ) INSERT INTO pocket_money_goals (account_id, name, target_amount_cents, is_primary) SELECT id, 'Skateboard', 5000, true FROM account;
+      INSERT INTO tickers (family_id, position, symbol, asset_type, nickname) VALUES (${id}, 0, 'ACME', 'stock', 'Acme'), (${id}, 1, 'DOWN', 'stock', NULL);
+      INSERT INTO vehicles (family_id, position, vendor, nickname, config) VALUES
+        (${id}, 0, 'generic-ev', 'Blitz', '{"battery_level":"sensor.blitz_battery","battery_range":"sensor.blitz_range","locked":"binary_sensor.blitz_lock"}'),
+        (${id}, 1, 'generic-ev', 'Zoe', '{"battery_level":"sensor.zoe_battery"}');
+      INSERT INTO settings (family_id, key, value) VALUES
+        (${id}, 'cameras', '{"cameras":[
+          {"id":"door","name":"Front door","stream_type":"mjpeg","stream_url":"http://camera.invalid/door","enabled":true,"position":0,"created_at":"2026-01-01T00:00:00Z"},
+          {"id":"garden","name":"Garden","stream_type":"mjpeg","stream_url":"http://camera.invalid/garden","enabled":true,"position":1,"created_at":"2026-01-01T00:00:00Z"}]}');
     `,
   });
   return family;
@@ -73,6 +98,31 @@ export async function violations(page: Page): Promise<string[]> {
   }, RULES);
 }
 
+/** What the family's cars, cameras and stocks say, from no Home Assistant, camera or market. */
+async function stubDevicesAndMarkets(page: Page) {
+  const state = (id: string, value: string, attributes: Record<string, unknown>) =>
+    ({ entity_id: id, domain: id.split(".")[0], name: id, state: value, attributes, last_changed: "2026-01-01T00:00:00Z" });
+  const charge = { unit_of_measurement: "%", device_class: "battery" };
+  const entities = [
+    state("sensor.blitz_battery", "64", charge),
+    state("sensor.blitz_range", "312", { unit_of_measurement: "km" }),
+    state("binary_sensor.blitz_lock", "off", { device_class: "lock" }),
+    state("sensor.zoe_battery", "12", charge),
+  ];
+  await page.route(/\/api\/settings\?.*key=home_assistant(&|$)/, (route) =>
+    route.fulfill({ json: { value: { url: "http://home-assistant.invalid:8123", access_token: "e2e-not-a-token", dashboards: [] } } }));
+  await page.route(/\/api\/homeassistant\/family-states/, (route) => route.fulfill({ json: { entities, fetchedAt: new Date().toISOString() } }));
+  await page.route(/\/api\/homeassistant\/history/, (route) => route.fulfill({ json: { histories: [] } }));
+  const quote = (symbol: string, price: number, change: number) => ({
+    symbol, shortName: symbol, price, change, changePercent: change, currency: "EUR", marketState: "REGULAR", exchange: null, asOf: "2026-01-01T00:00:00Z",
+  });
+  await page.route(/\/api\/stonks\/quote/, (route) => route.fulfill({ json: { quotes: [quote("ACME", 112.4, 1.8), quote("DOWN", 40.1, -2.6)] } }));
+  await page.route(/\/api\/stonks\/chart/, (route) => route.fulfill({ json: { candles: [] } }));
+  // One dark pixel: a camera's own picture is not what is checked.
+  const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  await page.route(/\/api\/cameras\?/, (route) => route.fulfill({ contentType: "image/png", body: pixel }));
+}
+
 /**
  * The page in one theme, at rest. It is there when `shows`, something of the
  * family's own, is; without it, when it has a heading.
@@ -85,6 +135,7 @@ export async function openForAxe(page: Page, family: OwnFamily, route: string, t
   }, theme);
   // The forecast comes from outside and says something else every hour.
   await page.route("**/api/weather**", (request) => request.fulfill({ status: 503, json: { error: "stubbed" } }));
+  await stubDevicesAndMarkets(page);
   await establishSession(page, family.joinCode, "claude-a11y-pages");
   await page.goto(route, { waitUntil: "domcontentloaded" });
   const main = page.locator("main");

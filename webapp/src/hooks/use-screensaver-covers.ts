@@ -7,7 +7,7 @@ function subscribe(changed: () => void) {
 }
 
 /**
- * Whether the screensaver covers the page (providers.tsx marks <html> with
+ * Whether the screensaver covers the page (shell-extras.tsx marks <html> with
  * it). The page stays mounted underneath, so whatever only changes for
  * someone to look at (a card's rotation, a quote's poll) waits until it is gone.
  */

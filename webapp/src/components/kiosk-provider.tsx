@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { useKioskMode } from "@/hooks";
+import { useKioskMode } from "@/hooks/use-kiosk-mode";
 import { useFamilyStore } from "@/stores/family-store";
 
 /**

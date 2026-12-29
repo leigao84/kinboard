@@ -29,10 +29,8 @@ import { EmptyState } from "@/components/empty-state";
 import type { ShoppingItem } from "@/types/database";
 import { useShoppingEntry } from "@/components/shopping/use-shopping-entry";
 import type { OfflineShoppingItem } from "@/hooks/use-offline-shopping";
-import {
-  useOfflineShopping,
-  useIsStandalone,
-} from "@/hooks";
+import { useOfflineShopping } from "@/hooks/use-offline-shopping";
+import { useIsStandalone } from "@/hooks/use-standalone";
 import Link from "next/link";
 import { OfflineBanner, OfflineIndicator } from "@/components/offline-banner";
 import { CATEGORIES } from "@/lib/shopping-categories";

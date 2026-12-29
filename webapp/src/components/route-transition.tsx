@@ -3,7 +3,8 @@
 import { type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, PresenceContext } from "framer-motion";
-import { useKioskMode, useMotion } from "@/hooks";
+import { useKioskMode } from "@/hooks/use-kiosk-mode";
+import { useMotion } from "@/hooks/use-motion";
 
 export function RouteTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname();

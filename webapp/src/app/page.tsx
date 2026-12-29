@@ -1,5 +1,7 @@
 "use client";
 
+// Home has no layout of its own to bring the navigation bars.
+import "@/components/with-navigation";
 import { useHomeGrid } from "@/hooks/use-home-grid";
 import { Fragment } from "react";
 import { useTranslations } from "next-intl";

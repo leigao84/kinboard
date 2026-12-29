@@ -14,11 +14,7 @@ import { toast } from "sonner";
 import { WizardHeading } from "@/components/setup/wizard-heading";
 import { WizardProgress } from "@/components/setup/wizard-progress";
 import { WizardStepFooter } from "@/components/setup/wizard-step-footer";
-import {
-  useHomeAssistantStatus,
-  useSaveHomeAssistantSettings,
-  useTestHomeAssistantConnection,
-} from "@/hooks";
+import { useHomeAssistantStatus, useSaveHomeAssistantSettings, useTestHomeAssistantConnection } from "@/hooks/use-home-assistant";
 import { errorMessageKey } from "@/lib/user-error";
 
 export default function SetupHomeAssistantPage() {

@@ -13,7 +13,7 @@
 type Messages = Record<string, unknown>;
 
 /** Not in the root layout. */
-const SCOPED = ["settings", "settingsSearch", "setup", "games", "oauthConsent"] as const;
+const SCOPED = ["settings", "settingsSearch", "setup", "games", "oauthConsent", "catalogue", "birthdays"] as const;
 
 /** …except these, which the shell or an everyday page shows. */
 const ROOT_EXTRAS = [
@@ -30,10 +30,11 @@ const ROOT_EXTRAS = [
 /** What each part of the app adds, by its folder in src/app. */
 export const MESSAGE_SCOPES = {
   // oauthConsent: the token form says what each permission allows in the consent page's words.
-  settings: ["settings", "settingsSearch", "setup", "games", "oauthConsent"],
+  settings: ["settings", "settingsSearch", "setup", "games", "oauthConsent", "catalogue"],
   setup: ["setup", "settings"],
   games: ["games"],
   oauth: ["oauthConsent"],
+  birthdays: ["birthdays"],
   photos: ["settings.photos"],
   // Their drivers hold the page and the settings form in one file.
   cameras: ["settings.cameras"],

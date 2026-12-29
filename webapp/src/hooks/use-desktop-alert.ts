@@ -10,7 +10,7 @@ type Send = (active: boolean) => Promise<void>;
  * Holds a wall screen's display on while `active` — whether to hold it,
  * whatever the reason: a live safety alarm, its all clear, a ringing timer
  * (`desktopAlertHeld`, lib/desktop-alert.ts) — through the desktop app's
- * `alert`. Call it ONCE, from providers.tsx, with the combined answer: a
+ * `alert`. Call it ONCE, from shell-extras.tsx, with the combined answer: a
  * second caller would send `alert(false)` when its own reason ended and drop
  * the lease while another reason was still live. In a
  * browser, or in an app without the "alert" capability, it does nothing.

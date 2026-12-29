@@ -19,10 +19,10 @@ export async function POST(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   try {
-    const body = await request.json();
+    const body = ((await request.json().catch(() => null)) ?? {}) as { family_id?: string; items?: unknown };
     const { family_id, items } = body;
 
-    if (!items || !Array.isArray(items) || items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0 || !items.every((item) => typeof item === "string")) {
       return NextResponse.json(
         { error: "Items array is required" },
         { status: 400 }

@@ -27,12 +27,7 @@ import {
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { safeNextPath } from "@/components/auth-guard";
-import {
-  useJoinFamily,
-  useCreateFamilyWithDevice,
-  useFindRecognizedDevice,
-  useQuickRejoin,
-} from "@/hooks";
+import { useJoinFamily, useCreateFamilyWithDevice, useFindRecognizedDevice, useQuickRejoin } from "@/hooks/use-queries";
 import { codeFromHash } from "@/lib/join-link";
 import { postLocale } from "@/lib/locale-client";
 import { LocaleSwitcher } from "@/components/locale-switcher";

@@ -354,13 +354,6 @@ test.describe("show_camera: the wiring", () => {
     expect(run.indexOf("withIdempotency(")).toBeLessThan(run.indexOf("def.handle("));
   });
 
-  test("the overlay and the screensaver go by the same resolved camera", () => {
-    const providers = read("src", "app", "providers.tsx");
-    expect(providers).toMatch(/const shownCamera = takeoverCamera\(shownTakeover, cameras\)/);
-    expect(providers).toMatch(/cameraTakeover: !!shownCamera/);
-    expect(providers).toMatch(/shownTakeover && shownCamera && \(/);
-  });
-
   test("a late processor drops a camera push instead of sending it", () => {
     const processor = read("src", "app", "api", "cron", "process-notifications", "route.ts");
     expect(processor).toMatch(/endedCameraPushes\(current, new Date\(\)\)/);

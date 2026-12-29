@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
 import { ErrorState } from "@/components/error-state";
-import { useSetupState } from "@/hooks";
+import { useSetupState } from "@/hooks/use-setup-state";
 import { useInstanceSetup } from "@/hooks/use-instance-setup";
 import { firstIncompleteStep, installStepsDue, stepHref } from "@/lib/first-run";
 

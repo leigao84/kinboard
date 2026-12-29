@@ -62,4 +62,14 @@ for (const theme of ["light", "dark"] as const) {
     await settled(page);
     expect(await violations(page)).toEqual([]);
   });
+
+  test(`the new-task sheet in ${theme}: every field says what it is`, async ({ page }) => {
+    await openForAxe(page, family, "/todos", theme, "Water the plants");
+    await page.getByRole("button", { name: "New task" }).filter({ visible: true }).first().click();
+    const sheet = page.getByTestId("todo-sheet");
+    await expect(sheet.getByRole("textbox", { name: "Title" })).toBeVisible();
+    await expect(sheet.getByRole("combobox", { name: "Assign to" })).toBeVisible();
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+  });
 }

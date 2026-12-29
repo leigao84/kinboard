@@ -20,7 +20,7 @@ export async function POST(
   if (!auth.ok) return auth.response;
 
   const { id } = await params;
-  const body = (await request.json()) as { family_id?: string };
+  const body = ((await request.json().catch(() => null)) ?? {}) as { family_id?: string };
   const familyId = familyIdFrom(request, body);
   if (!familyId) {
     return NextResponse.json({ error: "family_id required" }, { status: 400 });

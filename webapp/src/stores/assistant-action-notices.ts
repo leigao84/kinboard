@@ -7,7 +7,7 @@ import type { ScreenRequest } from "@/lib/home/action-requests";
  * error that ended the request. Shown until someone closes it.
  *
  * A store rather than the overlay's own state because the screensaver gate
- * (app/providers.tsx) must see it too: a notice nobody has read is not
+ * (components/shell-extras.tsx) must see it too: a notice nobody has read is not
  * covered by a slideshow. `messageKey` is an `assistantActions` key,
  * translated where it is shown.
  */

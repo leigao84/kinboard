@@ -105,8 +105,10 @@ const ALLOWED: { file: string; snippet: string; sizes: string[]; why: string }[]
 function sourceFiles(): string[] {
   const all = new Set<string>();
   const queue: string[] = [];
+  // The navigation a page's layout brings is the shell's, not the page's.
+  const shell = join(SRC, "components/with-navigation.tsx");
   const add = (p: string) => {
-    if (all.has(p)) return;
+    if (all.has(p) || p === shell) return;
     all.add(p);
     queue.push(p);
   };

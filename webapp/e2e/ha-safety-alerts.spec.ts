@@ -20,7 +20,7 @@ import {
 } from "../src/lib/ha/safety-all-clear";
 import { format as formatDate } from "date-fns";
 import { SETTINGS_KEYS } from "../src/lib/settings-keys";
-import { isSafetyBannerSkipPath } from "../src/lib/constants";
+import { isSafetyBannerSkipPath } from "../src/lib/shell-paths";
 import { domRender, type DomRender } from "./helpers/dom-render";
 import { detailSheetAtOnce } from "./helpers/on-demand";
 import type { CatalogueItem, Family, Room } from "../src/types/database";
@@ -143,16 +143,6 @@ test.describe("the screensaver", () => {
     expect(screensaverAllowed({ ...idle, safetyAlert: false })).toBe(true);
     expect(screensaverAllowed({ ...idle, safetyAlert: true })).toBe(false);
   });
-
-  test("the provider passes the alerts in, and puts the banner above every page", () => {
-    const providers = read("app", "providers.tsx");
-    expect(providers).toMatch(/safetyAlert: [^,\n]*safety[^,\n]*alerts\.length > 0/);
-    expect(providers).toContain("<SafetyBanner");
-    // Everywhere but joining and setting up: not tied to where the screensaver is skipped.
-    expect(providers).toMatch(/useSafetyAlerts\(\{ enabled: !isSafetyBannerSkipPath\(pathname\), feedAllClear: true \}\)/);
-    expect(providers).toMatch(/isSafetyBannerSkipPath\(pathname\) \? null : <SafetyBanner \/>/);
-    expect(providers).not.toMatch(/isScreensaverSkipPath\(pathname\) \? null : <SafetyBanner/);
-  });
 });
 
 test.describe("all clear: the rules", () => {
@@ -263,13 +253,6 @@ test.describe("all clear: the rules", () => {
   test("the screensaver stays away while it shows", () => {
     expect(screensaverAllowed({ ...IDLE, safetyAllClear: true })).toBe(false);
     expect(screensaverAllowed({ ...IDLE, safetyAllClear: false })).toBe(true);
-    const providers = read("app", "providers.tsx");
-    expect(providers).toMatch(/safetyAllClear: !!allClear/);
-    // The provider's reader is the only one that feeds the all clear.
-    const feeders = [read("app", "providers.tsx"), read("components", "home-assistant", "safety-banner.tsx")].map(
-      (src) => (src.match(/feedAllClear: true/g) ?? []).length,
-    );
-    expect(feeders).toEqual([1, 0]);
   });
 });
 

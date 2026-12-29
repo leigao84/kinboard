@@ -68,10 +68,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "upstream error" }, { status: 502 });
     }
 
-    const contentType = upstream.headers.get("content-type") ?? "image/jpeg";
+    const contentType = (upstream.headers.get("content-type") ?? "image/jpeg").split(";")[0].trim().toLowerCase();
     // Only images come back. A DLNA server will happily stream a 4 GB film
-    // through the same URL shape, and this route is not that.
-    if (!contentType.startsWith("image/")) {
+    // through the same URL shape, and this route is not that. Nor SVG, as in
+    // /api/immich/image: it is a document that can carry script.
+    if (!contentType.startsWith("image/") || contentType === "image/svg+xml") {
+      await upstream.body.cancel().catch(() => undefined);
       return NextResponse.json({ error: "not an image" }, { status: 415 });
     }
 
@@ -81,6 +83,7 @@ export async function GET(request: NextRequest) {
         // The LAN server is the cache of record; a short private cache keeps
         // a slideshow from re-fetching the same frame on every transition.
         "Cache-Control": "private, max-age=300",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (e) {

@@ -100,7 +100,7 @@ export function useTakeoverMessage(): Message | null {
   // Not `= []`: an inline default is a fresh array literal on every render
   // that `data` is undefined, and the effect below keys off `messages`'
   // identity to know when new data has actually arrived. On a route with no
-  // family yet — this hook now also runs inside `ScreensaverProvider`, which
+  // family yet — this hook now also runs inside `ShellExtras`, which
   // is mounted on every route including the pre-auth `/join` screen — the
   // query is permanently `enabled: false`, `data` never leaves `undefined`,
   // and a fresh `[]` each render made that effect fire every render, forever:

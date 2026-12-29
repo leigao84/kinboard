@@ -32,7 +32,7 @@ import {
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
-import { useCallService } from "@/hooks";
+import { useCallService } from "@/hooks/use-home-assistant";
 import { dangerousAction, type DangerousAction } from "@/lib/ha-dangerous-actions";
 import { expectedStateOf } from "@/lib/ha/domains";
 import { serviceNeedsCode } from "@/lib/ha/code-needed";

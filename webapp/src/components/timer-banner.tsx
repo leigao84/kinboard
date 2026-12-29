@@ -7,7 +7,7 @@ import { Check, Timer as TimerIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useBannerSpace } from "@/hooks/use-banner-space";
 import { useStopTimer, useTimerAlarms } from "@/hooks/use-timers";
-import { isSafetyBannerSkipPath } from "@/lib/constants";
+import { isSafetyBannerSkipPath } from "@/lib/shell-paths";
 
 /** Lines at once; the next one shows when one of these is dismissed. */
 const MAX_LINES = 3;

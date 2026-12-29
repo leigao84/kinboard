@@ -6,7 +6,7 @@ import { CloudSun } from "lucide-react";
 import { useHomeWeather } from "@/hooks/use-home-weather";
 import { NO_WEATHER_LOCATION } from "@/hooks/use-weather";
 import { useFitToBox } from "@/hooks/use-fit-to-box";
-import { WeatherModal } from "@/components/widgets/weather-modal";
+import { WeatherModal } from "@/components/on-demand";
 import { WeatherAsOf, weatherIcon } from "@/components/widgets/weather";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { HomeCard, HomeEmptyLine, useBoxFontSize, useElementSize } from "./frame";

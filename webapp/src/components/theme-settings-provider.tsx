@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { useThemeSettings, useTextScale } from "@/hooks";
+import { useThemeSettings, useTextScale } from "@/hooks/use-theme-settings";
 import { useFontStyle } from "@/hooks/use-font-style";
 import { useFestivalSync } from "@/hooks/use-festival";
 

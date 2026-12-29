@@ -26,7 +26,7 @@ import { fileURLToPath } from "node:url";
 const here = fileURLToPath(new URL(".", import.meta.url));
 const e2e = resolve(here, "..", "e2e");
 const { splitSpecs } = await import(join(e2e, "spec-projects.ts"));
-const { CI_LISTS, ciList, readsTheStack, shardOf } = await import(join(e2e, "ci-stack.ts"));
+const { CI_LISTS, ciPart, readsTheStack } = await import(join(e2e, "ci-stack.ts"));
 
 const [job, ...rest] = process.argv.slice(2);
 const count = rest.includes("--count");
@@ -40,8 +40,8 @@ if (!CI_LISTS.includes(job) || !part || part > parts) {
 const split = splitSpecs(e2e);
 const spec = (file, browser) => ({ name: basename(file), browser, source: readFileSync(file, "utf8"), stack: readsTheStack(file, e2e) });
 const specs = [...split.unit.map((f) => spec(f, false)), ...[...split.browser.keys()].map((f) => spec(f, true))];
-const seconds = JSON.parse(readFileSync(join(e2e, "ci-spec-seconds.json"), "utf8"));
-const names = shardOf(ciList(job, specs), job === "webkit" ? seconds.webkit : seconds.chromium, part, parts);
+const times = JSON.parse(readFileSync(join(e2e, "ci-spec-seconds.json"), "utf8"));
+const names = ciPart(job, specs, times, part, parts);
 if (names.length === 0) {
   console.error(`ci-stack-specs: no specs for ${job}`);
   process.exit(1);

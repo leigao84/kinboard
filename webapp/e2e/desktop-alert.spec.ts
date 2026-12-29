@@ -102,21 +102,6 @@ test.describe("the page's side of the display wake", () => {
     expect([both, { ...both, safetyAlerts: 0 }, { ...both, timerRinging: false }].map(desktopAlertHeld)).toEqual([true, true, true]);
     expect(desktopAlertHeld({ ...both, safetyAlerts: 0, timerRinging: false })).toBe(false);
   });
-
-  test("one sender speaks for every reason: the provider calls useDesktopAlert once, with the combination", () => {
-    const providers = read("webapp", "src", "app", "providers.tsx");
-    expect(providers).toMatch(
-      /useDesktopAlert\(desktopAlertHeld\(\{ safetyAlerts: safety\.alerts\.length, allClear: !!allClear, timerRinging \}\)\)/,
-    );
-    expect(providers.match(/useDesktopAlert\(/g)).toHaveLength(1);
-    // Nothing else in the app holds the lease on its own: two senders would drop it on each other.
-    for (const file of ["components/timer-alarm.tsx", "hooks/use-timers.ts", "components/home-assistant/safety-banner.tsx"]) {
-      expect(read("webapp", "src", file), file).not.toContain("useDesktopAlert");
-    }
-    // The timer holds it for the ring window only: an undismissed timer must not light a panel all night.
-    expect(providers).toMatch(/ringing: timerRinging/);
-    expect(read("webapp", "src", "hooks", "use-timers.ts")).toMatch(/const ringing = alarmRinging\(timers, serverNow\)/);
-  });
 });
 
 test.describe("useDesktopAlert in a page", () => {

@@ -74,7 +74,7 @@ function useSafetyOn(enabled = true): { detectors: boolean; burglar: boolean; an
  * all of them in that answer while their switch is on
  * (lib/ha/used-entities.ts), so there is no request of its own.
  *
- * Mounted for the life of the app (providers.tsx), it keeps that poll going
+ * Mounted for the life of the app (shell-extras.tsx), it keeps that poll going
  * while the screensaver is up: the poll pauses only in a hidden tab, and a
  * wall screen under its screensaver is not hidden.
  *

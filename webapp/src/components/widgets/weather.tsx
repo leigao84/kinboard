@@ -28,7 +28,7 @@ import { useHomeWeather } from "@/hooks/use-home-weather";
 import { NO_WEATHER_LOCATION } from "@/hooks/use-weather";
 import { rainChanceShown } from "@/lib/rain-chance";
 import { useTimeFormat } from "@/hooks/use-time-format";
-import { WeatherModal } from "./weather-modal";
+import { WeatherModal } from "@/components/on-demand";
 import { WidgetCard } from "@/components/widget-card";
 import { weatherIcon } from "@/lib/weather-icon";
 import { compassPoint, windArrowRotation } from "@/lib/wind-direction";

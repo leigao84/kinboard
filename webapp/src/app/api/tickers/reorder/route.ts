@@ -13,8 +13,8 @@ interface ReorderItem {
 
 // POST /api/tickers/reorder  body: { items: [{id, position}, ...] }
 export async function POST(request: NextRequest) {
-  const body = (await request.json()) as { items?: ReorderItem[]; family_id?: string };
-  const items = body.items;
+  const body = (await request.json().catch(() => null)) as { items?: (ReorderItem | null)[]; family_id?: string } | null;
+  const items = body?.items;
   if (!Array.isArray(items) || items.length === 0) {
     return NextResponse.json({ error: "items[] required" }, { status: 400 });
   }
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
   // the service-role client — so a caller who knew a ticker's UUID could
   // reorder another family's watchlist. RLS is off, so the filter here is
   // the only thing standing between the two.
-  const familyId = familyIdFrom(request, body);
+  const familyId = familyIdFrom(request, body ?? {});
   if (!familyId) {
     return NextResponse.json({ error: "family_id required" }, { status: 400 });
   }
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
 
   let updated = 0;
   for (const item of items) {
-    if (!item.id || typeof item.position !== "number") continue;
+    if (!item?.id || !Number.isSafeInteger(item.position)) continue;
     const { error } = await db
       .from("tickers")
       .update({ position: item.position })

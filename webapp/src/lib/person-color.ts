@@ -29,9 +29,38 @@ export function personStrongTint(hex: string, transparentPct = 84): string {
  *
  * The dark theme also needs headroom for overlapping tints. A blue or purple
  * event on a shaded weekend has a lighter background than a plain card.
+ *
+ * The amount is right for the palette below. A subject or a calendar can have
+ * any colour, and yellow or lime stayed too light on a light card, navy too
+ * dark on a dark one: those go further, in the theme that needs it.
  */
 export function personText(hex: string): string {
-  return `color-mix(in srgb, ${hex}, var(--person-text-mix) var(--person-text-amount))`;
+  return `color-mix(in srgb, ${hex}, var(--person-text-mix) var(${textAmount(hex)}))`;
+}
+
+type AmountVariable = "--person-text-amount" | "--person-text-amount-light" | "--person-text-amount-lightest" | "--person-text-amount-dark";
+
+/** Which of the amounts in globals.css a colour needs. */
+function textAmount(hex: string): AmountVariable {
+  const l = /^\s*#?([0-9a-f]{3}|[0-9a-f]{6})\s*$/i.test(hex) ? luminance(channels(hex)) : 0.2;
+  if (l > 0.65) return "--person-text-amount-lightest";
+  if (l > 0.36) return "--person-text-amount-light";
+  return l < 0.15 ? "--person-text-amount-dark" : "--person-text-amount";
+}
+
+function channels(hex: string): number[] {
+  const m = hex.trim().replace("#", "");
+  const full = m.length === 3 ? m.split("").map((c) => c + c).join("") : m;
+  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) || 0);
+}
+
+/** Relative luminance (WCAG 2). */
+function luminance(rgb: number[]): number {
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /**
@@ -43,14 +72,7 @@ export function personText(hex: string): string {
  * Choosing by relative luminance gives at worst 4.91:1 across the palette.
  */
 export function personOn(hex: string): string {
-  const m = hex.trim().replace("#", "");
-  const full = m.length === 3 ? m.split("").map((c) => c + c).join("") : m;
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) || 0);
-  const lin = (v: number) => {
-    const c = v / 255;
-    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  };
-  const L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const L = luminance(channels(hex));
   // contrast against black is (L+0.05)/0.05; against white 1.05/(L+0.05)
   return (L + 0.05) / 0.05 >= 1.05 / (L + 0.05) ? "#000000" : "#ffffff";
 }
