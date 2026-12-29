@@ -22,6 +22,10 @@
  * compose binds go2rtc's HTTP API to loopback.
  */
 
+import { SCHEME } from "@/lib/redact-url";
+
+const SOURCE_PREFIX = new RegExp(`^(?:${SCHEME}:)+(?=${SCHEME}://)`, "i");
+
 /** Read at call time — a module-level constant would freeze the test env. */
 function baseUrl(): string {
   return process.env.GO2RTC_URL || "http://go2rtc:1984";
@@ -49,18 +53,20 @@ export function withRtspCredentials(
   url: string,
   auth?: { username: string; password: string } | null,
 ): string {
-  if (!auth?.username) return url;
+  if (!auth?.username && !auth?.password) return url;
 
+  // `ffmpeg:rtsp://…`: the login belongs into the address behind the prefix.
+  const prefix = SOURCE_PREFIX.exec(url)?.[0] ?? "";
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(url.slice(prefix.length));
     if (parsed.username) return url;
     // Fully percent-encoded. The URL setters leave `%` (and a few others)
     // as they are, so a password like `50%41` reached go2rtc as `50A`;
     // encoded here, go2rtc decodes exactly what was typed, and every log
     // line sees the userinfo in one unambiguous form.
-    parsed.username = encodeUserinfo(auth.username);
+    parsed.username = encodeUserinfo(auth.username ?? "");
     parsed.password = encodeUserinfo(auth.password ?? "");
-    return parsed.toString();
+    return prefix + parsed.toString();
   } catch {
     // Unparseable — hand it to go2rtc as given and let it report the failure.
     return url;

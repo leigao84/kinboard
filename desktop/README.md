@@ -156,6 +156,9 @@ job for every version tag:
   Apple certificate, so Gatekeeper asks once). The macOS job also starts
   the app on the runner's screen against `dev/mock-server.py` (it must
   connect, and refuse wall-screen mode: macOS is a window app);
+- signs the finished packages in a job of its own, the only step that is
+  given the key: it runs the pinned Tauri signer and none of this
+  repository's code. The builds use a throwaway key;
 - checks every signature against the key in `tauri.conf.json`
   (`dev/verify-update-signature.py`), so a wrong secret fails the run
   instead of shipping packages no app accepts;

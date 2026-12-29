@@ -437,9 +437,45 @@ test.describe("desktop.yml: one failed platform doesn't cost the others their up
   const step = (name: string) => job.steps?.find((s) => s.name === name);
 
   test("Linux and Windows are needed, macOS is only waited for, and not for ever", () => {
-    expect(job.needs).toEqual(["version", "linux", "windows", "macos"]);
-    expect(job.if).toBe("${{ !cancelled() && needs.linux.result == 'success' && needs.windows.result == 'success' }}");
+    expect(wf.jobs.sign.needs).toEqual(["version", "linux", "windows", "macos"]);
+    expect(wf.jobs.sign.if).toBe("${{ !cancelled() && needs.linux.result == 'success' && needs.windows.result == 'success' }}");
+    expect(job.needs).toEqual(["version", "linux", "windows", "macos", "sign"]);
+    expect(job.if).toBe("${{ !cancelled() && needs.sign.result == 'success' }}");
     expect((wf.jobs.macos as Job & { "timeout-minutes"?: number })["timeout-minutes"]).toBeLessThanOrEqual(60);
+  });
+
+  test("the signing key reaches one step, in a job without the repository's code", () => {
+    const holders = Object.entries(wf.jobs).flatMap(([name, j]) =>
+      JSON.stringify({ ...j, steps: [] }).includes("secrets.TAURI")
+        ? [name]
+        : (j.steps ?? []).filter((s) => JSON.stringify(s).includes("secrets.TAURI")).map((s) => `${name}: ${s.name}`),
+    );
+    expect(holders).toEqual(["sign: Sign"]);
+    expect(JSON.stringify((wf as { env?: unknown }).env ?? {})).not.toContain("secrets.");
+    expect(wf.jobs.sign.steps?.some((s) => s.uses?.startsWith("actions/checkout"))).toBe(false);
+  });
+
+  test("the signing step signs every update package, for the release's version", () => {
+    const dir = mkdtempSync(join(tmpdir(), "desktop-sign-"));
+    try {
+      const names = ["linux/appimage/A 1.AppImage", "linux/deb/A.deb", "windows/A-setup.exe", "macos/macos/A.app.tar.gz", "macos/dmg/A.dmg"];
+      for (const n of names) {
+        mkdirSync(join(dir, "bundle", n, ".."), { recursive: true });
+        writeFileSync(join(dir, "bundle", n), "x");
+      }
+      const cli = join(dir, "signer/node_modules/@tauri-apps/cli");
+      mkdirSync(cli, { recursive: true });
+      // Reads its input too, as a prompt would: that must not eat the list.
+      writeFileSync(join(cli, "tauri.js"), 'const fs = require("fs"); fs.readFileSync(0); const a = process.argv.slice(2); fs.writeFileSync(a.at(-1) + ".sig", a.slice(0, -1).join(" "));');
+      const run = wf.jobs.sign.steps?.find((s) => s.name === "Sign")?.run ?? "exit 9";
+      const r = spawnSync("bash", ["-e", "-c", run], { cwd: dir, encoding: "utf8", env: { NODE_ENV: "test", PATH: process.env.PATH, VERSION: "1.2.3" } });
+      expect(r.status, r.stderr).toBe(0);
+      const sig = (n: string) => join(dir, "bundle", `${n}.sig`);
+      for (const n of names.slice(0, 4)) expect(readFileSync(sig(n), "utf8")).toBe("signer sign --app-version 1.2.3");
+      expect(existsSync(sig(names[4]))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test("docker.yml holds the release exactly where desktop.yml publishes it", () => {

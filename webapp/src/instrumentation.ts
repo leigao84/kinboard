@@ -3,7 +3,7 @@
  *
  * It stamps every request with its connection's address (lib/peer-stamp.ts),
  * logs once when the server runs behind a pre-1.15 Kong (deprecated, until
- * 2.0), and starts the internal scheduler when KINBOARD_SCHEDULER=internal
+ * 2.0), moves camera passwords out of saved addresses, and starts the internal scheduler when KINBOARD_SCHEDULER=internal
  * (RFC-023 §4.5) and does nothing otherwise. Node runtime only: the
  * scheduler uses timers, child_process and the server's own port.
  *
@@ -28,6 +28,10 @@ export async function register() {
     // until 2.0; such an install is told so once, here (lib/db/legacy-kong.ts).
     const { announceLegacyKong } = await import("./lib/db/legacy-kong");
     announceLegacyKong();
+
+    // Passwords saved inside a camera's address go to the locked table.
+    const { moveStoredCameraLogins } = await import("./lib/camera-login-sweep");
+    void moveStoredCameraLogins();
 
     // Both names, inline: lib/env.ts is not for this file (it loads in edge
     // too). TIEDENWERK_SCHEDULER is the new name, KINBOARD_SCHEDULER the old.

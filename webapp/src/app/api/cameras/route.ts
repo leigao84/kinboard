@@ -9,6 +9,7 @@ import {
   isRtspUrl,
   withRtspCredentials,
 } from "@/lib/go2rtc";
+import { cameraLogin } from "@/lib/camera-login";
 import { redactForLog, redactUrlCredentials } from "@/lib/redact-url";
 import { connectTimeout } from "@/lib/connect-timeout";
 import { createHash } from "crypto";
@@ -173,7 +174,8 @@ export async function GET(request: NextRequest) {
 
   try {
     // Determine URL to fetch
-    const url = type === "stream" ? camera.stream_url : (camera.snapshot_url || camera.stream_url);
+    const from = type !== "stream" && camera.snapshot_url ? "snapshot" : "stream";
+    const url = (from === "snapshot" && camera.snapshot_url) || camera.stream_url;
 
     let response: Response;
 
@@ -198,7 +200,7 @@ export async function GET(request: NextRequest) {
     // goes in the Snapshot URL field and is fetched directly, below.
     if (isRtspUrl(url)) {
       try {
-        response = await fetchSnapshot(withRtspCredentials(url, camera.auth), signal, width);
+        response = await fetchSnapshot(withRtspCredentials(url, cameraLogin(camera, from)), signal, width);
       } catch (err) {
         // Not the camera — go2rtc itself is unreachable. Distinct from a
         // camera that won't answer, and a distinct thing to go and fix.
@@ -255,17 +257,18 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    if (camera.auth) {
-      if (camera.auth.type === "digest") {
+    const login = cameraLogin(camera, from);
+    if (login) {
+      if ((camera.auth?.type ?? "digest") === "digest") {
         response = await fetchWithDigestAuth(
           url,
-          camera.auth.username,
-          camera.auth.password,
+          login.username,
+          login.password,
           signal,
         );
       } else {
         // Basic auth
-        const authHeader = Buffer.from(`${camera.auth.username}:${camera.auth.password}`).toString("base64");
+        const authHeader = Buffer.from(`${login.username}:${login.password}`).toString("base64");
         response = await fetch(url, {
           headers: {
             Authorization: `Basic ${authHeader}`,

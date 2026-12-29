@@ -1,7 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { NextRequest } from "next/server";
 import { familyIdFrom, rowInFamily, accountInFamily } from "../src/lib/family-scope";
+import { GET as goalPictures } from "../src/app/api/pocket-money/goal-image-search/route";
+import { STUB_DB, STUB_FAMILY_ID, stubSessionAnswer, stubSessionCookie, withStubSession } from "./helpers/stub-session";
 
 /**
  * RLS is off. The Security & Threat Model page says so and names the
@@ -166,4 +169,55 @@ test("no dynamic API route uses the admin client without a family filter", () =>
   });
 
   expect(unscoped.map((f) => f.slice(root.length + 1))).toEqual([]);
+});
+
+/** Static routes that read or write with the service role and name no family, and why that is right. */
+const NO_FAMILY_ROUTES: Record<string, string> = {
+  "cron/accrue-interest/route.ts": "behind the cron secret, for every family",
+  "cron/close-task-days/route.ts": "behind the cron secret, for every family",
+  "cron/commit-interest/route.ts": "behind the cron secret, for every family",
+  "cron/extend-event-series/route.ts": "behind the cron secret, for every family",
+  "cron/process-allowance/route.ts": "behind the cron secret, for every family",
+  "cron/purge-domain-events/route.ts": "behind the cron secret, for every family",
+  "cron/purge-recycle-bin/route.ts": "behind the cron secret, for every family",
+  "health/route.ts": "whether the database answers, no family's data",
+  "import/archive/route.ts": "counts the families; /api/import writes the new one",
+  "session/recognize/route.ts": "finds the one device that sends its own id",
+  "setup/status/route.ts": "whether there is any family yet",
+};
+
+test("no static API route uses the admin client without naming a family, unless listed", () => {
+  const root = join(__dirname, "..", "src", "app", "api");
+  const routes = (readdirSync(root, { recursive: true }) as string[]).filter((f) => f.endsWith("route.ts") && !f.includes("["));
+  expect(routes.length).toBeGreaterThan(50);
+  const unscoped = routes.filter((f) => {
+    // Comments out: one saying why there is no family_id is not a filter.
+    const source = readFileSync(join(root, f), "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+    return source.includes("createAdminClient()") && !/family_id|familyId/.test(source);
+  });
+  expect(unscoped.sort()).toEqual(Object.keys(NO_FAMILY_ROUTES).sort());
+});
+
+test.describe("the goal picture search", () => {
+  withStubSession();
+  const realFetch = globalThis.fetch;
+  test.afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  test("asks for shared products and the session's family's own", async () => {
+    let asked: URL | null = null;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input));
+      if (url.origin === STUB_DB && url.pathname.endsWith("/item_catalog")) {
+        asked = url;
+        return Response.json(Array.from({ length: 5 }, (_, i) => ({ name: `Lego ${i}`, image_url: `/p/${i}.jpg`, source: null })));
+      }
+      return stubSessionAnswer(input, init) ?? new Response(null, { status: 404 });
+    }) as typeof fetch;
+    const res = await goalPictures(
+      new NextRequest("http://localhost/api/pocket-money/goal-image-search?q=lego", { headers: { cookie: stubSessionCookie } }),
+    );
+    expect((await res.json()).results).toHaveLength(5);
+    expect(asked!.searchParams.get("or")).toBe(`(family_id.eq.${STUB_FAMILY_ID},family_id.is.null)`);
+  });
 });

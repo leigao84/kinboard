@@ -2,21 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { google } from "@/lib/google-apis";
 import { createAdminClient } from "@/lib/db/server";
 import { splitSecrets, upsertSecrets } from "@/lib/integration-secrets";
-import { familyMatchesSession, requireSession } from "@/lib/require-session";
+import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
-import { googleRedirectUri } from "@/lib/google-redirect";
-import { decodeGoogleState, googleReturnPath } from "@/lib/google-return";
+import { GOOGLE_CALLBACK_PATH, googleRedirectUri } from "@/lib/google-redirect";
+import { GOOGLE_STATE_COOKIE, decodeGoogleState, googleReturnPath } from "@/lib/google-return";
 import { publicOrigin } from "@/lib/oauth/origin";
 import { mergeReconnectedGoogleSettings } from "@/lib/google-calendar-reconcile";
 import { resolveGoogleClient } from "@/lib/api-keys";
 
 // GET: Handle OAuth callback from Google
 //
-// `state` is base64 JSON the caller composed on the way out, not something
-// Google vouches for, so the family named in it is the caller's word. Google
-// returns here as a top-level navigation, which carries the session cookie —
-// so the family the tokens get written against is checked against the device
-// that is actually signed in, not against whatever came back in the URL.
+// Google returns here as a top-level navigation, which carries the session
+// cookie, and the family the tokens are written against is the signed-in
+// device's. The answer counts only in the browser that started the
+// connection: the random value in `state` must be the one /api/google/auth
+// put into this browser's cookie (lib/google-return.ts).
 //
 // Failures redirect rather than returning JSON: this is a page navigation,
 // and the settings screen turns ?error= into a toast. Every redirect goes to
@@ -63,18 +63,12 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (!stateData) {
+  if (!stateData || stateData.nonce !== request.cookies.get(GOOGLE_STATE_COOKIE)?.value) {
     return NextResponse.redirect(
-      new URL("/settings/google?error=invalid_state", publicOrigin(request.headers, request.nextUrl.origin))
+      new URL(`${returnPath}?error=invalid_state`, publicOrigin(request.headers, request.nextUrl.origin))
     );
   }
-  const familyId = stateData.familyId;
-
-  if (!familyMatchesSession(auth.session, familyId)) {
-    return NextResponse.redirect(
-      new URL(`${returnPath}?error=not_authenticated`, publicOrigin(request.headers, request.nextUrl.origin))
-    );
-  }
+  const familyId = auth.session.familyId;
 
   // The same client the Connect started with: the family's own from
   // Settings, else the server's (lib/api-keys.ts).
@@ -187,9 +181,11 @@ export async function GET(request: NextRequest) {
     }
 
     // Success - back to where it started
-    return NextResponse.redirect(
+    const done = NextResponse.redirect(
       new URL(`${returnPath}?success=true`, publicOrigin(request.headers, request.nextUrl.origin))
     );
+    done.cookies.set(GOOGLE_STATE_COOKIE, "", { path: GOOGLE_CALLBACK_PATH, maxAge: 0 });
+    return done;
   } catch (err) {
     console.error("Google OAuth callback error:", err);
     return NextResponse.redirect(

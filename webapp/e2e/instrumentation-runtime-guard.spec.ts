@@ -80,6 +80,8 @@ test.beforeAll(() => {
   // The legacy Kong notice (lib/db/legacy-kong.ts) needs nothing from Node, but sits in the same branch.
   mkdirSync(join(dir, "lib", "db"), { recursive: true });
   writeFileSync(join(dir, "lib", "db", "legacy-kong.js"), "export function announceLegacyKong() { return false; }\n");
+  // The move of camera passwords (lib/camera-login-sweep.ts) likewise.
+  writeFileSync(join(dir, "lib", "camera-login-sweep.js"), "export async function moveStoredCameraLogins() {}\n");
 });
 
 test.afterAll(() => {

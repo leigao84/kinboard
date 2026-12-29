@@ -373,7 +373,7 @@ test.describe("a change empties the family's snapshot", () => {
 
   test("the Home Assistant settings saved or removed", () => {
     const route = read("app", "api", "settings", "route.ts");
-    for (const method of ["export async function PUT(", "export async function DELETE("]) {
+    for (const method of ["async function storeSetting(", "async function removeSetting("]) {
       expect(slice(route, method), method).toMatch(/if \(key === SETTINGS_KEYS\.homeAssistant\) invalidateSnapshot\(family_id\);/);
     }
   });

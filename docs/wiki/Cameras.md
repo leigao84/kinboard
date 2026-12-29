@@ -41,12 +41,18 @@ Open Settings → Cameras → **+ Camera**. For each camera:
 #### RTSP (most IP cameras)
 
 ```
-rtsp://user:pass@192.168.1.100:554/stream1
+rtsp://192.168.1.100:554/stream1
 ```
 
-Paste the URL and that is the whole setup — Tiedenwerk hands it to go2rtc, which connects to the camera and returns frames. You do not need an entry in `go2rtc.yaml` for this; that file is for the named streams described under WebRTC below.
+Paste the URL, enter the camera's user name and password under **Authentication**, and that is the whole setup — Tiedenwerk hands it to go2rtc, which connects to the camera and returns frames. You do not need an entry in `go2rtc.yaml` for this; that file is for the named streams described under WebRTC below.
 
-Credentials can go either in the URL, as above, or in the **Authentication** fields, in which case Tiedenwerk puts them into the URL before passing it on. Prefer the fields: a password in the URL can be read by every screen of the family and is in the [family backup](Security-and-Threat-Model#integration-credentials), one in the fields is not. If the URL already carries them, the fields are left alone — so a password containing `@` or `%` that you have already percent-encoded is not re-encoded.
+If you paste a URL with the login in it (`rtsp://user:pass@…`), saving moves the user name and password into the **Authentication** fields: the password is then kept where no screen can read it and is not in the [family backup](Security-and-Threat-Model#integration-credentials). Cameras saved that way before are changed by themselves when the server starts after the update, and keep working. If the fields already hold another login that the snapshot URL needs, or the two URLs name different hosts, the URL keeps its own login beside the fields. The camera's dialog says so and can remove it, and it goes by itself when you change that URL's scheme, host or port. The login in the fields stays too, but it belongs to the hosts it was entered for: when a URL that signs in with it names another host (you changed the URL, added one, or its own login went), enter the password again before saving. That is also the case when a camera only got a new IP address.
+
+A `/`, `?` or `#` in a password typed into a URL has to be written as `%2F`, `%3F` or `%23`, and an `@` as `%40`. Where it can't be told where the login ends, saving refuses the URL and says so. A URL with a backslash or an invisible control character is refused as well; write a `\` in a password as `%5C`.
+
+Options behind a `#` may be names or numbers, such as `ffmpeg:rtsp://…#video=h264` or `#width=1280`, and `#transport=` may be `tcp`, `udp` or a `ws://` address on the camera's own host. Free ffmpeg arguments behind an `ffmpeg:` address are not saved any more; put them into a named stream in `go2rtc.yaml`. A camera saved with them before keeps playing.
+
+Only a login in front of the address (`user:pass@`) is recognised. One in the query (`?user=…&pwd=…`, or a go2rtc address with a camera's whole URL in `src=`) stays readable for every screen of the family; use the fields or a named stream in `go2rtc.yaml` instead.
 
 **Snapshot URL is optional for RTSP.** It used to be effectively required, because an empty one fell back to the RTSP URL and nothing could open it. Leave it blank unless your camera publishes an HTTP still image you would rather use.
 
@@ -98,7 +104,7 @@ If your camera requires HTTP auth on the snapshot URL or the stream:
 - **Digest** — most modern IP cameras (Hikvision, Amcrest, Dahua). Tiedenwerk's `/api/cameras` proxy handles digest negotiation.
 - **Basic** — older cameras. Less secure but sometimes only option.
 
-Credentials are stored in `settings.cameras[].auth` and only used server-side; the proxy strips them before serving the image to the browser.
+The password is stored apart from the camera, in a table only the server reads, and is used only there.
 
 ## WebRTC + Traefik
 

@@ -536,6 +536,13 @@ export interface CameraConfig {
     password: string;
     type: "basic" | "digest";
   };
+  /**
+   * An address's own login, where `auth` belongs to the other address or
+   * would send this one to another host (lib/camera-login.ts). Written by the
+   * server.
+   */
+  stream_auth?: { username: string; password: string };
+  snapshot_auth?: { username: string; password: string };
   webrtc_config?: {
     stun_server?: string;      // STUN server URL
     turn_server?: string;      // TURN server URL

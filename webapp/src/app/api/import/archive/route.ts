@@ -7,7 +7,7 @@ import path from "node:path";
 import { POST as restoreDocument } from "../route";
 import { createAdminClient } from "@/lib/db/server";
 import { countFamilies, newFamilyRefusal } from "@/lib/family-gate";
-import { clientIp, hitAnonymousLimit, hitLimit } from "@/lib/rate-limit";
+import { clientBucket, hitAnonymousLimit, hitLimit } from "@/lib/rate-limit";
 import { PEER_HEADER } from "@/lib/client-ip";
 import { verifySession } from "@/lib/session";
 import { hasSessionCookie, sessionTokenFrom } from "@/lib/session-cookie";
@@ -93,8 +93,8 @@ export async function POST(request: NextRequest) {
   if (crossOrigin) return json(crossOrigin.body, crossOrigin.status);
 
   // Shares the JSON restore's meter: three attempts a minute from one place.
-  const ip = clientIp(request);
-  const limit = hitAnonymousLimit(`import:ip:${ip}`, 3, 60_000);
+  const bucket = clientBucket(request);
+  const limit = hitAnonymousLimit(`import:ip:${bucket}`, 3, 60_000);
   const globalLimit = hitLimit("global:import", 12, 60_000);
   if (limit.limited || globalLimit.limited) {
     return NextResponse.json(

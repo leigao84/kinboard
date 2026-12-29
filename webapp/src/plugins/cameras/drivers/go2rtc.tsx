@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -54,6 +54,7 @@ import {
 import { useRooms } from "@/hooks/use-rooms-table";
 import { useHomeAssistantEntities, useHomeAssistantStatus } from "@/hooks/use-home-assistant";
 import { EntitySelector } from "@/components/home-assistant/entity-selector";
+import { addressProblem, passwordNeededAgain } from "@/lib/camera-login";
 import { DOORBELL_DOMAINS, doorbellEntityId, takenDoorbells } from "@/lib/camera-takeover";
 import type { CameraConfig, CameraSettings, CameraStreamType, HAEntity } from "@/types/home-assistant";
 
@@ -177,9 +178,12 @@ function Go2rtcConfigForm() {
   const [authType, setAuthType] = useState<"basic" | "digest">("digest");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const passwordInput = useRef<HTMLInputElement>(null);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [doorbellId, setDoorbellId] = useState<string | null>(null);
   const [scanlines, setScanlines] = useState(false);
+  /** Addresses whose own login (`stream_auth`, `snapshot_auth`) goes with this save. */
+  const [removedLogins, setRemovedLogins] = useState<("stream" | "snapshot")[]>([]);
 
   const cameras = settings?.cameras || [];
 
@@ -215,6 +219,7 @@ function Go2rtcConfigForm() {
     setRoomId(null);
     setDoorbellId(null);
     setScanlines(false);
+    setRemovedLogins([]);
     setError("");
     setEditingCamera(null);
   };
@@ -237,6 +242,7 @@ function Go2rtcConfigForm() {
     setRoomId(camera.room_id ?? null);
     setDoorbellId(doorbellEntityId(camera.doorbell_entity_id));
     setScanlines(camera.scanlines === true);
+    setRemovedLogins([]);
     setError("");
     setDialogOpen(true);
   };
@@ -254,6 +260,14 @@ function Go2rtcConfigForm() {
       setError(t("errorCredentialsRequired"));
       return;
     }
+    // The server refuses these too; here the message is in the family's language.
+    const problem =
+      (streamUrl.trim() !== editingCamera?.stream_url && addressProblem(streamUrl.trim())) ||
+      (snapshotUrl.trim() !== (editingCamera?.snapshot_url ?? "") && addressProblem(snapshotUrl.trim()));
+    if (problem) {
+      setError(t(({ ambiguous: "errorAddressAmbiguous", unreadable: "errorAddressUnreadable", option: "errorAddressOption" } as const)[problem]));
+      return;
+    }
     if (doorbellId && takenBells.has(doorbellId)) {
       setError(t("doorbellTaken", { camera: takenBells.get(doorbellId) ?? "" }));
       return;
@@ -262,22 +276,28 @@ function Go2rtcConfigForm() {
     const authConfig = authEnabled
       ? { username: username.trim(), password: password.trim(), type: authType }
       : undefined;
+    const updates = {
+      name: name.trim(),
+      stream_type: streamType,
+      stream_url: streamUrl.trim(),
+      snapshot_url: snapshotUrl.trim() || undefined,
+      auth: authConfig,
+      ...Object.fromEntries(removedLogins.map((name) => [`${name}_auth`, undefined])),
+      room_id: roomId,
+      doorbell_entity_id: doorbellId,
+      scanlines,
+    };
+    // What the field was opened with is the mask of the stored password, not the password.
+    const masked = editingCamera?.auth?.password;
+    if (masked && passwordNeededAgain({ cameras: [{ ...editingCamera, ...updates }] }, { cameras: [editingCamera] }, masked) !== null) {
+      setError(t("errorPasswordAgain"));
+      passwordInput.current?.select();
+      return;
+    }
 
     try {
       if (editingCamera) {
-        await updateCamera.mutateAsync({
-          cameraId: editingCamera.id,
-          updates: {
-            name: name.trim(),
-            stream_type: streamType,
-            stream_url: streamUrl.trim(),
-            snapshot_url: snapshotUrl.trim() || undefined,
-            auth: authConfig,
-            room_id: roomId,
-            doorbell_entity_id: doorbellId,
-            scanlines,
-          },
-        });
+        await updateCamera.mutateAsync({ cameraId: editingCamera.id, updates });
       } else {
         await addCamera.mutateAsync({
           name: name.trim(),
@@ -615,6 +635,7 @@ function Go2rtcConfigForm() {
                   )}
                 </button>
               </div>
+              <OwnLoginHint login={editingCamera?.stream_auth} removed={removedLogins.includes("stream")} onRemove={() => setRemovedLogins((l) => [...l, "stream"])} />
             </div>
 
             <div className="flex flex-col gap-2">
@@ -629,6 +650,7 @@ function Go2rtcConfigForm() {
               <p className="text-xs text-muted-foreground">
                 {t("snapshotUrlHint")}
               </p>
+              <OwnLoginHint login={editingCamera?.snapshot_auth} removed={removedLogins.includes("snapshot")} onRemove={() => setRemovedLogins((l) => [...l, "snapshot"])} />
             </div>
 
             {/* A look, not a feature: off unless someone wants it. */}
@@ -686,6 +708,7 @@ function Go2rtcConfigForm() {
                       <Label htmlFor="password">{t("passwordLabel")}</Label>
                       <Input
                         id="password"
+                        ref={passwordInput}
                         type="password"
                         placeholder="••••••••"
                         value={password}
@@ -699,7 +722,7 @@ function Go2rtcConfigForm() {
 
             {error && (
               <div className="flex items-center gap-2 text-destructive text-sm">
-                <AlertCircle className="size-4" />
+                <AlertCircle className="size-4 shrink-0" />
                 {error}
               </div>
             )}
@@ -724,6 +747,20 @@ function Go2rtcConfigForm() {
           </div>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** Says that an address signs in on its own, not with the fields, and takes that login away. */
+function OwnLoginHint({ login, removed, onRemove }: { login?: { username: string }; removed: boolean; onRemove: () => void }) {
+  const t = useTranslations("settings.cameras");
+  if (!login || removed) return null;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <p className="text-xs text-muted-foreground">{t("ownLoginHint", { username: login.username })}</p>
+      <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" onClick={onRemove}>
+        {t("ownLoginRemove")}
+      </Button>
     </div>
   );
 }

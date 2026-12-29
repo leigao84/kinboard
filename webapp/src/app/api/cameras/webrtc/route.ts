@@ -4,6 +4,7 @@ import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { requireSession } from "@/lib/require-session";
 import { clientAddress, isPublicAddress } from "@/lib/client-ip";
 import { webrtcUrl, withRtspCredentials } from "@/lib/go2rtc";
+import { cameraLogin } from "@/lib/camera-login";
 import { redactForLog, redactUrlCredentials } from "@/lib/redact-url";
 import type { CameraSettings, CameraConfig } from "@/types/home-assistant";
 
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Camera is disabled" }, { status: 403 });
     }
 
-    src = withRtspCredentials(camera.stream_url, camera.auth);
+    src = withRtspCredentials(camera.stream_url, cameraLogin(camera, "stream"));
   } else if (!src) {
     return NextResponse.json(
       { error: "camera_id or src is required" },

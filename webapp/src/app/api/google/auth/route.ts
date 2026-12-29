@@ -1,9 +1,16 @@
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { google } from "@/lib/google-apis";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
-import { googleRedirectUri } from "@/lib/google-redirect";
-import { encodeGoogleState, googleReturnPath, parseGoogleReturn } from "@/lib/google-return";
+import { GOOGLE_CALLBACK_PATH, googleRedirectUri } from "@/lib/google-redirect";
+import {
+  GOOGLE_STATE_COOKIE,
+  GOOGLE_STATE_TTL_S,
+  encodeGoogleState,
+  googleReturnPath,
+  parseGoogleReturn,
+} from "@/lib/google-return";
 import { publicOrigin } from "@/lib/oauth/origin";
 import { resolveGoogleClient } from "@/lib/api-keys";
 import { CONTACTS_SCOPE } from "@/lib/google-contacts";
@@ -16,15 +23,19 @@ const SCOPES = [
 
 // GET: Start OAuth flow - redirect to Google
 //
-// The family_id here is carried through Google and comes back in `state`,
-// where the callback uses it to decide whose account the tokens belong to.
-// Anyone could therefore start a flow naming someone else's family and, with
-// their own Google consent, attach their calendar to that household. It's a
-// top-level navigation from a signed-in device, so the session cookie is
-// present (SameSite=Lax sends it on GET navigations) and can be checked.
+// It's a top-level navigation from a signed-in device, so the session cookie
+// is present (SameSite=Lax sends it on GET navigations); family_id must agree
+// with it. What travels through Google in `state` is a random value this
+// browser also keeps in a cookie, and the callback takes an answer only where
+// the two match (lib/google-return.ts).
 export async function GET(request: NextRequest) {
+  const origin = publicOrigin(request.headers, request.nextUrl.origin);
+  const moved = request.nextUrl.searchParams.get("moved") === "1";
   const auth = await requireSession(request);
-  if (!auth.ok) return auth.response;
+  if (!auth.ok) {
+    // Sent here from the address below: a page, not a JSON body.
+    return moved ? NextResponse.redirect(new URL("/settings/google?error=not_authenticated", origin)) : auth.response;
+  }
 
   // ?from=setup: started in the first-run wizard, and back there afterwards.
   const from = parseGoogleReturn(request.nextUrl.searchParams.get("from"));
@@ -51,7 +62,6 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Get family_id from query params to pass through OAuth state
   const searchParams = request.nextUrl.searchParams;
   const familyId = searchParams.get("family_id");
 
@@ -66,15 +76,28 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
+  // GOOGLE_REDIRECT_URI can name another host than the one this screen uses,
+  // and a cookie set here is not sent there. So the connection starts on that
+  // host, which the browser comes back to anyway. Once only (`moved`): behind
+  // a proxy that hides the host, the two never look the same.
+  const redirectUri = googleRedirectUri(request.headers, request.nextUrl.origin);
+  const callback = URL.canParse(redirectUri) ? new URL(redirectUri) : null;
+  if (callback && callback.hostname !== new URL(origin).hostname && !moved) {
+    const start = new URL(request.nextUrl.pathname, callback.origin);
+    start.search = request.nextUrl.search;
+    start.searchParams.set("moved", "1");
+    return NextResponse.redirect(start);
+  }
+
   const oauth2Client = new google.auth.OAuth2(
     client.clientId,
     client.clientSecret,
     // The same address both ways: Google refuses the token exchange otherwise.
-    googleRedirectUri(request.headers, request.nextUrl.origin),
+    redirectUri,
   );
 
-  // Create state with family_id for callback
-  const state = encodeGoogleState(familyId, from);
+  const nonce = randomUUID();
+  const state = encodeGoogleState(nonce, from);
 
   // Birthdays from Google Contacts (#625) need one scope more. It is asked
   // for only when the family turns that on (Settings sends ?contacts=1), so
@@ -91,5 +114,13 @@ export async function GET(request: NextRequest) {
     prompt: "consent", // Force consent to get refresh token
   });
 
-  return NextResponse.redirect(authUrl);
+  const response = NextResponse.redirect(authUrl);
+  response.cookies.set(GOOGLE_STATE_COOKIE, nonce, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: GOOGLE_CALLBACK_PATH,
+    maxAge: GOOGLE_STATE_TTL_S,
+    secure: origin.startsWith("https://"),
+  });
+  return response;
 }

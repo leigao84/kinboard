@@ -73,14 +73,14 @@ const ENTITIES = [
 ];
 
 /** Serves the cameras and Home Assistant to the page, and records camera saves instead of making them. */
-async function serve(page: Page, { haConnected }: { haConnected: boolean }) {
+async function serve(page: Page, { haConnected, cameras = CAMERAS }: { haConnected: boolean; cameras?: Array<Record<string, unknown>> }) {
   const saves: Array<{ cameras: Array<Record<string, unknown>> }> = [];
   let entityReads = 0;
   await page.route("**/api/settings?*", async (route: Route) => {
     const url = new URL(route.request().url());
     const key = url.searchParams.get("key");
     if (route.request().method() === "GET" && key === "cameras") {
-      return route.fulfill({ json: { key, value: { cameras: CAMERAS } } });
+      return route.fulfill({ json: { key, value: { cameras } } });
     }
     if (route.request().method() === "GET" && key === "home_assistant") {
       return route.fulfill({
@@ -161,6 +161,36 @@ test("the dialog offers only doorbells, greys out the one another camera has, an
     "cam-e2e-door": "binary_sensor.front_door_ding",
     "cam-e2e-garden": "event.garden_gate_bell",
   });
+});
+
+test("an address on another host asks for the password again before anything is saved", async ({ page }, testInfo) => {
+  await establishSession(page, familyCode!, DEVICE(testInfo.project.name));
+  const auth = { username: "admin", password: "__secret_stored__", type: "digest" };
+  const served = await serve(page, { haConnected: false, cameras: [{ ...CAMERAS[1], stream_url: "http://10.0.0.5/live", auth }] });
+  await openEdit(page, "E2E garden");
+  const dialog = page.getByRole("dialog");
+  const save = dialog.getByRole("button", { name: "Save" });
+
+  await dialog.locator("#stream-url").fill("http://10.0.0.77/live");
+  await save.click();
+  const asked = dialog.getByText("Enter the password under Authentication again");
+  await expect(asked).toBeVisible();
+  await asked.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("password-again.png") });
+  await dialog.locator("#stream-url").fill("http://other\\@10.0.0.5/live");
+  await save.click();
+  await expect(dialog.getByText("This address can't be read for certain")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("address-unreadable.png") });
+  expect(served.saves).toHaveLength(0);
+
+  await dialog.locator("#stream-url").fill("http://10.0.0.77/live");
+  await save.click();
+  await expect(asked).toBeVisible();
+  // The field is selected, so typing replaces what stands in for the stored one.
+  await page.keyboard.type("typed");
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(served.saves[0].cameras[0].auth).toEqual({ ...auth, password: "typed" });
 });
 
 test("the camera that has a bell keeps it, and None clears it", async ({ page }, testInfo) => {

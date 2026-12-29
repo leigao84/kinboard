@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/db/server";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { API_KEY_FIELDS } from "@/lib/api-key-status";
+import { forgetMovedLogins, moveCameraLogins } from "@/lib/camera-login";
 import { asJson } from "@/lib/db/json";
 import type { Json } from "@/types/database";
 
@@ -40,6 +41,8 @@ export const SECRET_FIELDS: Record<string, string[]> = {
   // entry carries its own credentials.
   [SETTINGS_KEYS.cameras]: [
     "cameras.*.auth.password",
+    "cameras.*.stream_auth.password",
+    "cameras.*.snapshot_auth.password",
     "cameras.*.webrtc_config.turn_password",
   ],
   // The install keys a family may set in Settings (RFC-023 §4.4,
@@ -74,6 +77,17 @@ export const KEYED_SECRET_LISTS: Record<string, { list: string; id: string }> = 
 };
 
 type JsonObject = Record<string, unknown>;
+
+/**
+ * A secret typed inside another field, moved to the field that is kept
+ * secret: a password in a camera's address (lib/camera-login.ts). Every
+ * function below that splits, masks or merges goes through this, so such a
+ * password is treated like one typed into the password field, also in a row
+ * saved before it was.
+ */
+function secretsInPlace(key: string, value: unknown): unknown {
+  return key === SETTINGS_KEYS.cameras ? moveCameraLogins(value) : value;
+}
 
 /** An id usable as a key in the secrets row: no path separator, nothing an object inherits. */
 function usableId(id: unknown): id is string {
@@ -258,10 +272,11 @@ function deletePath(obj: unknown, path: string): unknown {
  */
 export function splitSecrets(
   key: string,
-  value: unknown
+  given: unknown
 ): { publicValue: Json; secretValue: JsonObject | null } {
   const paths = SECRET_FIELDS[key];
-  if (!paths) return { publicValue: value as Json, secretValue: null };
+  if (!paths) return { publicValue: given as Json, secretValue: null };
+  const value = secretsInPlace(key, given);
 
   const keyed = KEYED_SECRET_LISTS[key];
   let publicValue = value;
@@ -299,11 +314,15 @@ export function splitSecrets(
  */
 export function applySentinels(
   key: string,
-  value: unknown,
+  given: unknown,
   secrets: unknown
 ): unknown {
   const paths = SECRET_FIELDS[key];
-  if (!paths || value === null || value === undefined) return value;
+  if (!paths || given === null || given === undefined) return given;
+  // Where a secret has to move first, it is moved as mergeSecrets does it,
+  // with the stored ones known: a save sends back what is shown here, and
+  // resolveSentinels then finds each at the same place.
+  const value = secretsInPlace(key, given) === given ? given : mergeSecrets(key, given, secrets);
   const byId = keyedSecrets(key, value, secrets);
   let out = value;
   for (const path of paths.flatMap((p) => expandPaths(value, p))) {
@@ -352,11 +371,12 @@ export function applySentinels(
  */
 export function resolveSentinels(
   key: string,
-  value: unknown,
+  given: unknown,
   previous: unknown
 ): unknown {
   const paths = SECRET_FIELDS[key];
-  if (!paths || value === null || value === undefined) return value;
+  if (!paths || given === null || given === undefined) return given;
+  const value = key === SETTINGS_KEYS.cameras ? forgetMovedLogins(given, previous, SECRET_SENTINEL) : given;
 
   // Explicitly unknown: the guard above narrows `value` to `{}`, and
   // deletePath returns unknown, so an inferred type will not hold both.
@@ -408,7 +428,7 @@ export function mergeSecrets(key: string, value: unknown, secrets: unknown): unk
     if (keyed && !isObject(getPath(out, path.split(".").slice(0, -1).join(".")))) continue;
     out = setPath(out, path, stored);
   }
-  return out;
+  return secretsInPlace(key, out);
 }
 
 /** The stored secrets, null when there are none. A failed read throws SettingUnreadableError. */

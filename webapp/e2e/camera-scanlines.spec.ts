@@ -27,7 +27,7 @@ test("the camera form offers the switch, starts it off, reads it back on edit an
   expect(form).toContain("const [scanlines, setScanlines] = useState(false);");
   expect(form).toMatch(/setDoorbellId\(null\);\s*setScanlines\(false\);/);
   expect(form).toContain("setScanlines(camera.scanlines === true);");
-  expect(form).toMatch(/doorbell_entity_id: doorbellId,\s*scanlines,\s*\},/);
+  expect(form).toMatch(/doorbell_entity_id: doorbellId,\s*scanlines,\s*\};/);
   expect(form).toMatch(/doorbell_entity_id: doorbellId,\s*scanlines,\s*enabled: true,/);
   expect(form).toContain('id="camera-scanlines"');
   expect(form).toContain('checked={scanlines}');

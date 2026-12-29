@@ -6,7 +6,7 @@ import { SECRET_FIELDS, splitSecrets } from "@/lib/integration-secrets";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { restoredSyncSetting } from "@/lib/school-sync/reconcile";
 import { withHolidayRegion } from "@/lib/holidays/region";
-import { clientIp, hitLimit, hitAnonymousLimit } from "@/lib/rate-limit";
+import { clientBucket, hitLimit, hitAnonymousLimit } from "@/lib/rate-limit";
 import { generateJoinCode } from "@/lib/join-code";
 import { countFamilies, newFamilyRefusal } from "@/lib/family-gate";
 import { restorableAvatarStyle } from "@/lib/pocket-money/creatures/styles";
@@ -417,8 +417,8 @@ export async function POST(request: NextRequest) {
   // /api/session/create meters family creation. Restoring a backup is
   // something a person does once, twice if the first attempt failed — nobody
   // legitimately does it in a loop.
-  const ip = clientIp(request);
-  const limit = archive ? { limited: false, retryAfterMs: 0 } : hitAnonymousLimit(`import:ip:${ip}`, 3, 60_000);
+  const bucket = clientBucket(request);
+  const limit = archive ? { limited: false, retryAfterMs: 0 } : hitAnonymousLimit(`import:ip:${bucket}`, 3, 60_000);
   const globalLimit = archive ? { limited: false, retryAfterMs: 0 } : hitLimit("global:import", 12, 60_000);
   if (limit.limited || globalLimit.limited) {
     return NextResponse.json(

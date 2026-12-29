@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clientIp, hitAnonymousLimit } from "@/lib/rate-limit";
+import { clientBucket, hitAnonymousLimit, hitLimit } from "@/lib/rate-limit";
 import { publicOrigin } from "@/lib/oauth/origin";
 import { AUTH_REQUEST_TTL_S, OAUTH_REQUEST_COOKIE } from "@/lib/oauth/config";
 import { resolveClient } from "@/lib/oauth/clients";
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   if (!(await assistantsEnabledAnywhere())) {
     return page(404, "AI assistants are not switched on for this Tiedenwerk. Turn them on under Settings → Smart home & connections → Integration tokens, then start the connection again.");
   }
-  if (hitAnonymousLimit(`oauth-authorize:${clientIp(request)}`, 30, 60_000).limited) return page(429, "Too many attempts. Try again in a minute.");
+  if (hitAnonymousLimit(`oauth-authorize:${clientBucket(request)}`, 30, 60_000).limited) return page(429, "Too many attempts. Try again in a minute.");
   const origin = publicOrigin(request.headers, request.nextUrl.origin);
   const q = request.nextUrl.searchParams;
   const clientId = q.get("client_id");
@@ -43,6 +43,9 @@ export async function GET(request: NextRequest) {
   const check = validateAuthorizeQuery(q, origin, client);
   if (check.kind === "page") return page(check.status, check.message);
   if (check.kind === "redirect") return NextResponse.redirect(check.location, 302);
+  // Every valid request is a row for ten minutes, so all clients together are
+  // capped too. Counted only here, where one would be written.
+  if (hitLimit("global:oauth-authorize", 120, 60_000).limited) return page(429, "Too many attempts. Try again in a minute.");
   try {
     const id = await createOAuthStore().createAuthRequest(check.request);
     const response = NextResponse.redirect(`${origin}/oauth/consent/${id}`, 302);

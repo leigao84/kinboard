@@ -30,6 +30,12 @@ name: Desktop app
 # stable tags only: Debian orders 1.50.0-rc.1 after 1.50.0, so an RC .deb
 # would make the stable one look like a downgrade.
 #
+# The key the installed apps trust is given to one step of one job, `sign`,
+# which runs the pinned Tauri signer on the finished packages and nothing of
+# this repository. The builds compile hundreds of crates; they sign with a
+# throwaway key (Tauri makes no update archive without one), and those
+# signatures are not kept.
+#
 # Run by hand (workflow_dispatch) it builds and checks the packages at a
 # 0.x version and publishes nothing.
 
@@ -105,11 +111,12 @@ jobs:
       - name: Build
         working-directory: desktop
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           VERSION: ${{ needs.version.outputs.version }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
+          npx --yes "$TAURI_CLI" signer generate --ci -p "" -w "$RUNNER_TEMP/throwaway.key" > /dev/null
+          TAURI_SIGNING_PRIVATE_KEY=$(cat "$RUNNER_TEMP/throwaway.key")
+          export TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
           bundles=appimage
           [ "$PRERELEASE" = true ] || bundles=deb,appimage
           npx --yes "$TAURI_CLI" build --ci --bundles "$bundles" \
@@ -119,9 +126,7 @@ jobs:
           name: desktop-linux
           path: |
             desktop/src-tauri/target/release/bundle/deb/*.deb
-            desktop/src-tauri/target/release/bundle/deb/*.sig
             desktop/src-tauri/target/release/bundle/appimage/*.AppImage
-            desktop/src-tauri/target/release/bundle/appimage/*.sig
           if-no-files-found: error
           retention-days: 14
 
@@ -145,10 +150,11 @@ jobs:
         working-directory: desktop
         shell: bash
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
+          npx --yes "$TAURI_CLI" signer generate --ci -p "" -w "$RUNNER_TEMP/throwaway.key" > /dev/null
+          TAURI_SIGNING_PRIVATE_KEY=$(cat "$RUNNER_TEMP/throwaway.key")
+          export TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
           npx --yes "$TAURI_CLI" build --ci --bundles nsis \
             --config "{\"version\":\"$VERSION\"}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -156,7 +162,6 @@ jobs:
           name: desktop-windows
           path: |
             desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
-            desktop/src-tauri/target/release/bundle/nsis/*-setup.exe.sig
           if-no-files-found: error
           retention-days: 14
 
@@ -182,12 +187,13 @@ jobs:
       - name: Build
         working-directory: desktop
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           VERSION: ${{ needs.version.outputs.version }}
         # Ad-hoc signed ("-" in tauri.conf.json): no Apple certificate, so
         # Gatekeeper asks once (Desktop-App wiki), but Apple silicon runs it.
         run: |
+          npx --yes "$TAURI_CLI" signer generate --ci -p "" -w "$RUNNER_TEMP/throwaway.key" > /dev/null
+          TAURI_SIGNING_PRIVATE_KEY=$(cat "$RUNNER_TEMP/throwaway.key")
+          export TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
           npx --yes "$TAURI_CLI" build --ci --target universal-apple-darwin --bundles app,dmg \
             --config "{\"version\":\"$VERSION\"}"
       - name: Smoke test on the runner's screen
@@ -295,16 +301,53 @@ jobs:
           name: desktop-macos
           path: |
             desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
-            desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
             desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
           if-no-files-found: error
           retention-days: 14
 
-  publish:
-    name: Attach to the release
+  sign:
+    name: Sign the update packages
     needs: [version, linux, windows, macos]
     # Not without Linux and Windows, but whatever became of macOS.
     if: ${{ !cancelled() && needs.linux.result == 'success' && needs.windows.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # No checkout: nothing here comes from the repository's own code.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: desktop-*
+          path: bundle
+      - name: The signer
+        run: npm install --prefix signer --ignore-scripts --no-audit --no-fund "$TAURI_CLI"
+      - name: Sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VERSION: ${{ needs.version.outputs.version }}
+        # The version goes into the signature: the apps refuse an update
+        # signed for another one (requireSignedVersion).
+        run: |
+          find bundle -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*-setup.exe' -o -name '*.app.tar.gz' \) | sort > packages
+          while read -r file; do
+            node signer/node_modules/@tauri-apps/cli/tauri.js signer sign --app-version "$VERSION" "$file" < /dev/null > /dev/null
+            echo "signed ${file##*/}"
+          done < packages
+      # Named like the packages, so the job below gets both.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-signatures
+          path: bundle/**/*.sig
+          if-no-files-found: error
+          # "Re-run failed jobs" adds macOS later, with its signature.
+          overwrite: true
+          retention-days: 14
+
+  publish:
+    name: Attach to the release
+    needs: [version, linux, windows, macos, sign]
+    # Signed, so with Linux and Windows, and whatever became of macOS.
+    if: ${{ !cancelled() && needs.sign.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write

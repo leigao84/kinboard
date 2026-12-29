@@ -25,11 +25,11 @@ interface ResultRow {
 // where `source` is "catalog" (or whatever the curated row recorded)
 // for catalog hits and "web" for web-search hits.
 //
-// No family_id — the curated catalog is shared and the web search is not
-// family data — so there is nothing to match against the session. The session
-// is still required, because this fans out to an upstream image search and an
-// open endpoint that makes outbound requests on demand is someone else's
-// bandwidth to spend.
+// The catalog holds shared rows (no family_id) and each family's own; the
+// session decides whose own are searched, as in lib/catalog-search.ts. The
+// session is also required because this fans out to an upstream image search,
+// and an open endpoint that makes outbound requests on demand is someone
+// else's bandwidth to spend.
 export async function GET(request: NextRequest) {
   const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
@@ -41,6 +41,7 @@ export async function GET(request: NextRequest) {
   const { data: catalogRows, error } = await db
     .from("item_catalog")
     .select("name, image_url, source")
+    .or(`family_id.eq.${auth.session.familyId},family_id.is.null`)
     .ilike("name", `%${q}%`)
     .not("image_url", "is", null)
     .order("name", { ascending: true })

@@ -29,13 +29,16 @@
 
 const MARK = "***";
 
+/** An address's scheme or a source prefix (`rtsp`, `ffmpeg`), shared with lib/camera-login.ts and lib/go2rtc.ts. */
+export const SCHEME = "[a-z][a-z0-9+.-]*";
+
 /** `://` as written, JSON-escaped, or percent-encoded once or twice. */
 const SEP = String.raw`(?::(?:\\?\/){2}|%(?:25)?3A%(?:25)?2F%(?:25)?2F)`;
-const MARKER = new RegExp(String.raw`[a-z][a-z0-9+.-]*${SEP}`, "gi");
+const MARKER = new RegExp(String.raw`${SCHEME}${SEP}`, "gi");
 /** `@`, also percent-encoded once or twice. */
 const AT = /@|%(?:25)?40/gi;
 /** A `scheme:` chain right before a marker (`ffmpeg:` in `ffmpeg:rtsp://`). */
-const PREFIX_CHAIN = /(?:[a-z][a-z0-9+.-]*(?::|%(?:25)?3A))+$/i;
+const PREFIX_CHAIN = new RegExp(`(?:${SCHEME}(?::|%(?:25)?3A))+$`, "i");
 /** What may stand right before an address that starts a new one. */
 const BOUNDARY_BEFORE = /(?:^|[\s"'`=(\[<>,;|]|%(?:25)?(?:22|27|3D|20|28|2C|3B))$/i;
 /** The end of an authority: a path, query or fragment, as written or encoded. */
