@@ -112,7 +112,7 @@ export default function ShoppingPage() {
   const tScanner = useTranslations("components.barcodeScanner");
 
   const shopping = useOfflineShopping();
-  const { items = [], isLoading, error, refetch, isOnline, isSyncing, createItem, syncNow, failedItems, discardFailed } = shopping;
+  const { items = [], isLoading, error, refetch, isOnline, isSyncing, isAdding, syncNow, failedItems, discardFailed } = shopping;
   const saveToCatalog = useSaveToCatalog();
   const { data: people = [] } = usePeople();
   const { family } = useFamilyStore();
@@ -125,6 +125,7 @@ export default function ShoppingPage() {
     onFailure: (state) => toast.warning(state.kind === "signin" ? t("bring.toastSignIn") : t("bring.toastFailed")),
   });
 
+  const unitWord = (id: string, count: number) => t(`units.${id}`, { count });
   const actions = useShoppingActions({
     shopping,
     changed: bring.changed,
@@ -134,6 +135,10 @@ export default function ShoppingPage() {
       deleteFailed: t("toastDeleteFailed"),
       updateFailed: t("toastUpdateFailed"),
       itemDeleted: t("itemDeleted"),
+      alreadyOnList: (name, amount) => {
+        const now = amount && formatAmount(amount.quantity, amount.unit, intlLocale, unitWord);
+        return now ? t("alreadyOnListNow", { name, amount: now }) : t("alreadyOnList", { name });
+      },
       cleared: (count) => t("toastClearedAll", { count }),
       clearedPartial: (deleted, total) => t("toastClearedPartial", { deleted, total }),
       undo: tCommon("undo"),
@@ -205,7 +210,6 @@ export default function ShoppingPage() {
   const uncheckedItems = totalItems - checkedItems;
   const sheetItem = sheetItemId ? items.find((i) => i.id === sheetItemId) ?? null : null;
 
-  const unitWord = (id: string, count: number) => t(`units.${id}`, { count });
   const amountLine = (item: OfflineShoppingItem) =>
     [formatAmount(item.quantity, item.unit, intlLocale, unitWord), item.notes?.trim()].filter(Boolean).join(" · ");
 
@@ -366,9 +370,9 @@ export default function ShoppingPage() {
                 className="size-11 shrink-0"
                 size="icon"
                 onClick={() => void entry.submit()}
-                disabled={!entry.value.trim() || createItem.isPending}
+                disabled={!entry.value.trim() || isAdding}
               >
-                {createItem.isPending ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-5" />}
+                {isAdding ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-5" />}
               </Button>
             </CardContent>
           </Card>

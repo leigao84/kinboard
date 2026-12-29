@@ -47,13 +47,19 @@ export function shownItemId(op: Pick<OfflineQueueOperation, "id" | "data">): str
 /** The same item's id in the database. Before 1.52 a new item's id was queued as `local_<uuid>`. */
 const rowId = (op: Pick<OfflineQueueOperation, "id" | "data">) => shownItemId(op).replace(/^local_/, "");
 
+/** What an item has to look like still for an edit to be made. */
+export type ItemAsSeen = Pick<ShoppingItem, "name" | "quantity" | "unit" | "notes">;
+
 /**
  * Send one change. `deviceId` marks a new item as added here, so this screen
- * is not told about it.
+ * is not told about it. With `onlyIf` an edit is made only while the item is
+ * open and as it was seen, in one step in the database; otherwise the answer
+ * is "gone". Adding to an amount needs that: two people adding at the same
+ * moment would each write their own sum.
  */
 export async function sendShoppingChange(
   op: Pick<OfflineQueueOperation, "id" | "type" | "familyId" | "data" | "laterChanges">,
-  { timeoutMs, deviceId }: { timeoutMs: number; deviceId?: string },
+  { timeoutMs, deviceId, onlyIf }: { timeoutMs: number; deviceId?: string; onlyIf?: ItemAsSeen },
 ): Promise<SendResult> {
   const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -67,7 +73,7 @@ export async function sendShoppingChange(
     }, timeoutMs);
   });
   try {
-    return await Promise.race([request(op, abort.signal, deviceId), timeout]);
+    return await Promise.race([request(op, abort.signal, deviceId, onlyIf), timeout]);
   } finally {
     clearTimeout(timer);
   }
@@ -77,6 +83,7 @@ async function request(
   op: Parameters<typeof sendShoppingChange>[0],
   signal: AbortSignal,
   deviceId: string | undefined,
+  onlyIf: ItemAsSeen | undefined,
 ): Promise<SendResult> {
   // Without a token the request would run anonymously, where an update or a
   // delete touches no row and still answers "fine".
@@ -87,8 +94,17 @@ async function request(
   const id = rowId(op);
   const failed = ({ status, error }: { status: number; error: { message: string } }): SendResult =>
     isUnanswered(status) ? { kind: "unanswered", error: error.message } : { kind: "refused", error: error.message };
-  const update = (payload: Record<string, unknown>) =>
-    items().update(payload as TableUpdate<"shopping_items">).eq("id", id).select().abortSignal(signal);
+  const update = (payload: Record<string, unknown>) => {
+    let rows = items().update(payload as TableUpdate<"shopping_items">).eq("id", id);
+    if (onlyIf) {
+      rows = rows.eq("name", onlyIf.name).not("checked", "is", true);
+      for (const column of ["quantity", "unit", "notes"] as const) {
+        const seen = onlyIf[column];
+        rows = seen === null ? rows.is(column, null) : rows.eq(column, seen);
+      }
+    }
+    return rows.select().abortSignal(signal);
+  };
 
   if (op.type === "delete") {
     const result = await items().delete().eq("id", id).abortSignal(signal);

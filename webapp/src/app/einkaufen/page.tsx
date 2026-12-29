@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useCallback } from "react";
 import { useBrowserValue } from "@/hooks/use-browser-value";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
@@ -41,6 +41,7 @@ import { readEinkaufenEntry } from "@/lib/einkaufen-entry";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { useBringLink } from "@/components/shopping/use-bring-link";
 import { useShoppingActions } from "@/components/shopping/use-shopping-actions";
+import { useWakeLock } from "@/hooks/use-wake-lock";
 import { usePageTitle } from "@/hooks/use-page-title";
 
 export default function EinkaufenPage() {
@@ -58,7 +59,7 @@ export default function EinkaufenPage() {
 
   // Fetch items with offline support
   const shopping = useOfflineShopping();
-  const { items = [], isLoading, error, refetch, isOnline, isSyncing, createItem, syncNow, failedItems, discardFailed } = shopping;
+  const { items = [], isLoading, error, refetch, isOnline, isSyncing, isAdding, syncNow, failedItems, discardFailed } = shopping;
 
   // The shop app is not a Bring! view and never mentions it, but it syncs as
   // it opens and after each change, like /shopping: what a partner adds in
@@ -88,6 +89,7 @@ export default function EinkaufenPage() {
     }
   }, []);
 
+  const unitWord = (id: string, count: number) => tShopping(`units.${id}`, { count });
   const actions = useShoppingActions({
     shopping,
     changed: bring.changed,
@@ -98,6 +100,10 @@ export default function EinkaufenPage() {
       deleteFailed: t("toastDeleteFailed"),
       updateFailed: t("toastToggleFailed"),
       itemDeleted: t("itemDeleted"),
+      alreadyOnList: (name, amount) => {
+        const now = amount && formatAmount(amount.quantity, amount.unit, intlLocale, unitWord);
+        return now ? tShopping("alreadyOnListNow", { name, amount: now }) : tShopping("alreadyOnList", { name });
+      },
       cleared: (count) => t("toastClearedAll", { count }),
       clearedPartial: () => t("toastClearPartial"),
       undo: tCommon("undo"),
@@ -105,28 +111,7 @@ export default function EinkaufenPage() {
     },
   });
 
-  // Keep screen awake while shopping (if supported)
-  useEffect(() => {
-    let wakeLock: WakeLockSentinel | null = null;
-
-    const requestWakeLock = async () => {
-      if ("wakeLock" in navigator) {
-        try {
-          wakeLock = await navigator.wakeLock.request("screen");
-        } catch (err) {
-          console.log("Wake lock not available:", err);
-        }
-      }
-    };
-
-    requestWakeLock();
-
-    return () => {
-      if (wakeLock) {
-        wakeLock.release();
-      }
-    };
-  }, []);
+  useWakeLock(true);
 
   // Pull-to-refresh handlers
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
@@ -203,7 +188,6 @@ export default function EinkaufenPage() {
   const checkedCount = checkedItems.length;
   const progress = totalItems > 0 ? (checkedCount / totalItems) * 100 : 0;
 
-  const unitWord = (id: string, count: number) => tShopping(`units.${id}`, { count });
   const amountLine = (item: ShoppingItem) =>
     [formatAmount(item.quantity, item.unit, intlLocale, unitWord), item.notes?.trim()].filter(Boolean).join(" · ");
 
@@ -587,11 +571,11 @@ export default function EinkaufenPage() {
             <Button
               size="icon"
               onClick={() => void entry.submit()}
-              disabled={!entry.value.trim() || createItem.isPending}
+              disabled={!entry.value.trim() || isAdding}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 size-11"
               aria-label={t("addItemAria")}
             >
-              {createItem.isPending ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-5" />}
+              {isAdding ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-5" />}
             </Button>
 
             {entry.visible && (

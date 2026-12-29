@@ -47,6 +47,12 @@ const rows = () =>
     .filter(Boolean)
     .sort();
 
+/** The open rows of one item with amount and note: `2 L fettarm`. */
+const amounts = (name: string) =>
+  psql(`SELECT concat_ws(' ', quantity::float, unit, notes) FROM shopping_items WHERE family_id = '${FAMILY}' AND name = '${name}' AND checked IS NOT TRUE`)
+    .split("\n")
+    .sort();
+
 let link: FlakyLink;
 let context: BrowserContext;
 
@@ -354,4 +360,177 @@ test("Home shows the changes that are still waiting, and a tick there waits with
   await expect.poll(rows, { timeout: 90_000 }).toEqual(["Brot|true", "Gouda|false", "Milch|true", "Äpfel|false"]);
   await expect(onHome("Brot")).toHaveCount(0);
   await expect(onHome("Gouda")).toBeVisible();
+});
+
+const typeItem = async (page: Page, text: string) => {
+  const field = page.getByRole("combobox");
+  await field.fill(text);
+  await field.press("Escape");
+  await page.getByRole("button", { name: "Artikel hinzufügen" }).click();
+  await expect(field).toHaveValue("", { timeout: 15_000 });
+};
+
+test("typing an item that is on the list adds its amount to the one there, and that can be undone", async ({ browser }) => {
+  const page = await phone(browser, { serviceWorkers: "block" });
+  await openList(page, { worker: false });
+  const toast = page.locator("[data-sonner-toast]");
+
+  await typeItem(page, "2 L Milch");
+  await expect(toast.filter({ hasText: "Milch steht schon auf der Liste, jetzt 2 L" })).toBeVisible();
+  expect(amounts("Milch")).toEqual(["2 L"]);
+  await typeItem(page, "1 L Milch");
+  await expect(toast.filter({ hasText: "jetzt 3 L" })).toBeVisible();
+  expect(amounts("Milch")).toEqual(["3 L"]);
+  await expect(todo(page, "Milch")).toContainText("3 L");
+  await toast.filter({ hasText: "jetzt 3 L" }).getByRole("button", { name: "Rückgängig" }).click();
+  await expect.poll(() => amounts("Milch")).toEqual(["2 L"]);
+  await expect(todo(page, "Milch")).toContainText("2 L");
+
+  await typeItem(page, "Milch");
+  await expect(toast.filter({ hasText: /Milch steht schon auf der Liste$/ })).toBeVisible();
+  expect(amounts("Milch")).toEqual(["2 L"]);
+
+  // Another note is another thing to buy.
+  await typeItem(page, "1 L Milch (bio)");
+  expect(amounts("Milch")).toEqual(["1 L bio", "2 L"]);
+});
+
+test("an amount typed onto an item that somebody else has just changed, bought or deleted is not lost", async ({ browser }) => {
+  const page = await phone(browser, { serviceWorkers: "block" });
+  await openList(page, { worker: false });
+  // This phone has not heard of the change yet: it keeps getting the old list.
+  let old: { body: string; contentType: string } | null = null;
+  let served = 0;
+  await page.route("**/rest/v1/shopping_items?*", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    if (!old) {
+      const response = await route.fetch();
+      old = { body: await response.text(), contentType: "application/json" };
+    }
+    served++;
+    return route.fulfill(old);
+  });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  psql(`UPDATE shopping_items SET created_at = created_at WHERE family_id = '${FAMILY}'`);
+  await expect.poll(() => served, { timeout: 15_000 }).toBeGreaterThan(0);
+
+  psql(`UPDATE shopping_items SET quantity = 3, unit = 'Stück' WHERE family_id = '${FAMILY}' AND name = 'Milch';
+    UPDATE shopping_items SET checked = true WHERE family_id = '${FAMILY}' AND name = 'Gouda';
+    DELETE FROM shopping_items WHERE family_id = '${FAMILY}' AND name = 'Äpfel';`);
+  await typeItem(page, "2 Milch");
+  await typeItem(page, "Gouda");
+  await typeItem(page, "4 Äpfel");
+  expect(amounts("Milch")).toEqual(["2 Stück", "3 Stück"]);
+  expect(rows().filter((r) => r.startsWith("Gouda"))).toEqual(["Gouda|false", "Gouda|true"]);
+  expect(amounts("Äpfel")).toEqual(["4 Stück"]);
+});
+
+test("without the server an item typed again waits as one of its own", async ({ browser }) => {
+  const page = await phone(browser, { serviceWorkers: "block" });
+  await openList(page, { worker: false });
+  await reception(page, false);
+  await expect(banner(page)).toContainText("Offline");
+  await typeItem(page, "2 Milch");
+  await expect(todo(page, "Milch")).toHaveCount(2);
+  psql(`UPDATE shopping_items SET quantity = 3, unit = 'Stück' WHERE family_id = '${FAMILY}' AND name = 'Milch'`);
+  await reception(page, true);
+  await expect.poll(() => amounts("Milch"), { timeout: 60_000 }).toEqual(["2 Stück", "3 Stück"]);
+});
+
+test("ticks in quick succession stay while an older read of the list is still on its way", async ({ browser }) => {
+  const page = await phone(browser, { serviceWorkers: "block" });
+  await openList(page, { worker: false });
+  let slow = 0;
+  await page.route("**/rest/v1/shopping_items?*", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch(); // read now, delivered late
+    const body = await response.text();
+    slow++;
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    await route.fulfill({ body, contentType: "application/json" }).catch(() => {}); // given up on
+  });
+  await todo(page, "Milch").click();
+  await expect.poll(rows).toContain("Milch|true");
+  await expect.poll(() => slow).toBeGreaterThan(0);
+  await todo(page, "Gouda").click();
+  await expect.poll(rows).toContain("Gouda|true");
+  for (let i = 0; i < 60; i++) {
+    expect(await todo(page, "Milch").count(), `Milch after ${i * 100} ms`).toBe(0);
+    expect(await todo(page, "Gouda").count(), `Gouda after ${i * 100} ms`).toBe(0);
+    await page.waitForTimeout(100);
+  }
+});
+
+/** Three items in the queue, then a slow line on which every one sent is counted. */
+async function fillQueue(page: Page) {
+  const sent: string[] = [];
+  let hold = true;
+  await context.route("**/rest/v1/shopping_items?*", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    if (hold) return route.abort();
+    const body = route.request().postDataJSON();
+    sent.push((Array.isArray(body) ? body[0] : body).name);
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    return route.continue();
+  });
+  for (const name of ["Brot", "Butter", "Honig"]) await add(page, name);
+  return { sent, letGo: () => void (hold = false) };
+}
+const cameBack = (page: Page) => page.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
+
+test("two open tabs send the waiting changes once", async ({ browser }) => {
+  const page = await phone(browser, { serviceWorkers: "block" });
+  await openList(page, { worker: false });
+  const { sent, letGo } = await fillQueue(page);
+  const other = await context.newPage();
+  await open(other);
+  await expect(todo(other, "Honig")).toBeVisible({ timeout: 60_000 });
+  letGo();
+  await Promise.all([cameBack(page), cameBack(other)]);
+  await expect.poll(rows, { timeout: 60_000 }).toEqual(["Brot|false", "Butter|false", "Gouda|false", "Honig|false", "Milch|false", "Äpfel|false"]);
+  await page.waitForTimeout(3_000);
+  expect(sent.sort()).toEqual(["Brot", "Butter", "Honig"]);
+});
+
+test("one tab sends the waiting changes once, also where the browser has no locks", async ({ browser }) => {
+  const page = await phone(browser, { serviceWorkers: "block" });
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "locks", { get: () => undefined, configurable: true }));
+  await openList(page, { worker: false });
+  const { sent, letGo } = await fillQueue(page);
+  letGo();
+  // Coming back to the front asks for the queue to be sent, each time.
+  for (let i = 0; i < 12; i++) {
+    await cameBack(page);
+    await page.waitForTimeout(300);
+  }
+  await expect.poll(rows, { timeout: 60_000 }).toEqual(["Brot|false", "Butter|false", "Gouda|false", "Honig|false", "Milch|false", "Äpfel|false"]);
+  await page.waitForTimeout(3_000);
+  expect(sent.sort()).toEqual(["Brot", "Butter", "Honig"]);
+});
+
+test("the screen is kept on again after another app was in front", async ({ browser }) => {
+  const page = await phone(browser, { serviceWorkers: "block" });
+  await page.addInitScript(() => {
+    const locks: { released: boolean; release: () => Promise<void> }[] = [];
+    Object.assign(window, { e2eLocks: locks });
+    Object.defineProperty(navigator, "wakeLock", {
+      configurable: true,
+      value: {
+        request: async () => {
+          const lock = { released: false, release: async () => void (lock.released = true) };
+          locks.push(lock);
+          return lock;
+        },
+      },
+    });
+  });
+  await openList(page, { worker: false });
+  const held = () =>
+    page.evaluate(() => (window as unknown as { e2eLocks: { released: boolean }[] }).e2eLocks.filter((l) => !l.released).length);
+  await expect.poll(held).toBeGreaterThan(0);
+  // What a browser does when the page is hidden.
+  await page.evaluate(() => (window as unknown as { e2eLocks: { released: boolean }[] }).e2eLocks.forEach((l) => (l.released = true)));
+  expect(await held()).toBe(0);
+  await cameBack(page);
+  await expect.poll(held).toBeGreaterThan(0);
 });

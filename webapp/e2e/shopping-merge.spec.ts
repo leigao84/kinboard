@@ -4,6 +4,7 @@ import {
   formatQuantity,
   mergeQuantities,
   parseQuantityText,
+  planTypedMerge,
   sameItemName,
   MAX_UNIT_LENGTH,
   type OpenShoppingItem,
@@ -229,5 +230,36 @@ test.describe("addShoppingItemFromText with a quantity", () => {
     const out = await addShoppingItemFromText(FAMILY, { text: "salz" }, { search, store: f.store, bring: b.deps });
     expect(out).toMatchObject({ merged: true, bring: "unchanged" });
     expect(b.adds).toEqual([]);
+  });
+});
+
+test.describe("an item typed although it is on the list", () => {
+  const item = (over: Partial<OpenShoppingItem> = {}): OpenShoppingItem => ({ id: "milk", name: "Milch", quantity: 1, unit: "L", notes: null, checked: false, ...over });
+  const typed = (over: Partial<OpenShoppingItem> = {}) => ({ name: "Milch", quantity: 2, unit: "L", notes: null, ...over });
+
+  test("its amount is added, and a different unit is kept beside it", () => {
+    expect(planTypedMerge([item()], typed())?.amount).toEqual({ quantity: 3, unit: "L" });
+    expect(planTypedMerge([item()], typed({ unit: "Packung" }))?.amount).toEqual({ quantity: 1, unit: "L + 2 Packung" });
+    expect(planTypedMerge([item({ quantity: null, unit: null })], typed())?.amount).toEqual({ quantity: 2, unit: "L" });
+  });
+
+  test("without an amount nothing changes", () => {
+    expect(planTypedMerge([item()], typed({ quantity: null, unit: null }))).toMatchObject({ amount: { quantity: 1, unit: "L" } });
+  });
+
+  test("a ticked item, and one with another note, are left alone", () => {
+    expect(planTypedMerge([item({ checked: true })], typed())).toBeNull();
+    expect(planTypedMerge([item({ notes: "laktosefrei" })], typed())).toBeNull();
+    expect(planTypedMerge([item({ notes: "laktosefrei" })], typed({ quantity: null, unit: null }))).toBeNull();
+    expect(planTypedMerge([item()], typed({ notes: "bio" }))).toBeNull();
+    expect(planTypedMerge([item()], typed({ quantity: null, unit: null, notes: "bio" }))).toBeNull();
+    const list = [item({ id: "a", notes: "laktosefrei" }), item({ id: "b", notes: "Bio" })];
+    expect(planTypedMerge(list, typed({ notes: "bio" }))?.item.id).toBe("b");
+  });
+
+  test("an amount the row cannot hold is not merged away", () => {
+    expect(planTypedMerge([item({ quantity: null, unit: "Bund" })], typed())).toBeNull();
+    expect(planTypedMerge([item({ unit: "x".repeat(MAX_UNIT_LENGTH) })], typed({ unit: "Packung" }))).toBeNull();
+    expect(planTypedMerge([item({ quantity: 99_999_999 })], typed())).toBeNull();
   });
 });

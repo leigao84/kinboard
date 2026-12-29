@@ -1256,6 +1256,8 @@
     "toastToggleFailed": "Échec de la mise à jour",
     "toastDeleteFailed": "Échec de la suppression de l'article",
     "itemDeleted": "Article supprimé",
+    "alreadyOnList": "{name} est déjà sur la liste",
+    "alreadyOnListNow": "{name} est déjà sur la liste, maintenant {amount}",
     "toastClearedPartial": "{deleted} sur {total} articles supprimés",
     "toastClearedAll": "{count, plural, one {# article supprimé} other {# articles supprimés}}",
     "toastImageUpdateFailed": "Échec de la mise à jour de l'image",

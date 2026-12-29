@@ -1256,6 +1256,8 @@
     "toastToggleFailed": "更新失败",
     "toastDeleteFailed": "删除条目失败",
     "itemDeleted": "条目已删除",
+    "alreadyOnList": "{name}已在清单上",
+    "alreadyOnListNow": "{name}已在清单上，现在是 {amount}",
     "toastClearedPartial": "已删除 {total} 个条目中的 {deleted} 个",
     "toastClearedAll": "{count, plural, one {# 个条目已删除} other {# 个条目已删除}}",
     "toastImageUpdateFailed": "更新图片失败",

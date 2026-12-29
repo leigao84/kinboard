@@ -66,6 +66,7 @@ The text input at the top is a smart adder:
 - **Quantity prefix** → `2 Milch` adds two milks, `500g Butter` parses the unit
 - **Multiple items at once** → comma-separated: `Brot, Butter, Käse`
 - **From history** → starts a dropdown of recent items as you type; tap to re-add
+- **Already on the list** → the amount is added to the item that is there (`2 Milch` on top of one milk makes three), with an undo. It stays a separate row when the note differs, when somebody has just changed or ticked off the item, for scanned packages, and while the server is out of reach
 
 Items appear instantly for everyone in the family thanks to real-time sync — a mom adding "milk" from her phone while shopping shows up on the kitchen wall in <1 s.
 

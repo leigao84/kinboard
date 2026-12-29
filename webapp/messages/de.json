@@ -1256,6 +1256,8 @@
     "toastToggleFailed": "Änderung fehlgeschlagen",
     "toastDeleteFailed": "Artikel konnte nicht gelöscht werden",
     "itemDeleted": "Artikel gelöscht",
+    "alreadyOnList": "{name} steht schon auf der Liste",
+    "alreadyOnListNow": "{name} steht schon auf der Liste, jetzt {amount}",
     "toastClearedPartial": "{deleted} von {total} Artikeln gelöscht",
     "toastClearedAll": "{count, plural, one {# Artikel gelöscht} other {# Artikel gelöscht}}",
     "toastImageUpdateFailed": "Bild konnte nicht aktualisiert werden",

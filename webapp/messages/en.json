@@ -1256,6 +1256,8 @@
     "toastToggleFailed": "Update failed",
     "toastDeleteFailed": "Failed to delete item",
     "itemDeleted": "Item deleted",
+    "alreadyOnList": "{name} is already on the list",
+    "alreadyOnListNow": "{name} is already on the list, now {amount}",
     "toastClearedPartial": "{deleted} of {total} items deleted",
     "toastClearedAll": "{count, plural, one {# item deleted} other {# items deleted}}",
     "toastImageUpdateFailed": "Failed to update image",

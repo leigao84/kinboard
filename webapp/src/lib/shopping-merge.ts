@@ -231,3 +231,33 @@ export function mergeQuantities(existing: Quantity, added: Quantity): Quantity {
   if ((merged.unit ?? "").length > MAX_UNIT_LENGTH) return fromTerms(toTerms(existing));
   return merged;
 }
+
+const sameNote = (a: string | null | undefined, b: string | null | undefined) =>
+  normaliseItemName(a ?? "") === normaliseItemName(b ?? "");
+
+/**
+ * Where an item somebody typed goes when it is on the list already: the open
+ * item and the amount it has afterwards, or null to add the typed one as an
+ * item of its own.
+ *
+ * Stricter than the merges above, because nothing typed may get lost. The
+ * notes have to be the same: "1 Milch laktosefrei" and "1 Milch" are two
+ * things to buy, and one row of 2 would say something nobody asked for. The
+ * same goes for a bare "Milch". And the sum has to hold both amounts, which it
+ * does not when the unit text is full or the number too big for its column.
+ */
+export function planTypedMerge<T extends OpenShoppingItem>(
+  items: readonly T[],
+  added: Quantity & { name: string; notes?: string | null },
+): { item: T; amount: Quantity } | null {
+  const adds = added.quantity !== null;
+  const item = items.find((i) => i.checked !== true && sameItemName(i.name, added.name) && sameNote(i.notes, added.notes));
+  if (!item) return null;
+  const before: Quantity = { quantity: item.quantity, unit: item.unit };
+  if (!adds) return { item, amount: before };
+  // A unit without a number ("Bund") would be dropped by the sum.
+  if (item.unit && !(Number(item.quantity) > 0)) return null;
+  const amount = mergeQuantities(before, added);
+  const nothingAdded = formatQuantity(amount) === formatQuantity(mergeQuantities(before, { quantity: null, unit: null }));
+  return nothingAdded || Number(amount.quantity) >= 1e8 ? null : { item, amount };
+}
