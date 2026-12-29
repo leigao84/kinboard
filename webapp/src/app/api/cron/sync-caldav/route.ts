@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { syncAllCaldavCalendars } from "@/lib/caldav-sync";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { recordJobRun } from "@/lib/job-runs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,10 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("sync-caldav", () => run());
+}
 
+async function run(): Promise<Response> {
   console.log("[sync-caldav] Starting cross-family CalDAV sync");
 
   try {

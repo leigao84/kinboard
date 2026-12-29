@@ -10,13 +10,14 @@ import { stalePushes as staleTimerPushes, type TimerPushCheck } from "@/lib/time
 import { desktopOutbox } from "@/lib/notifications/desktop-outbox";
 import { databaseInbox, retentionCutoff } from "@/lib/notifications/inbox";
 import type { PushSubscription } from "@/types/database";
-import { clockTime, eligibleFromRead, getPreferenceColumn, subscriptionsForLead, type DevicePreferences } from "@/lib/notifications/delivery";
+import { clockTime, TODO_REMINDER_TAG, eligibleFromRead, getPreferenceColumn, outdatedPushes, subscriptionsForLead, type DevicePreferences } from "@/lib/notifications/delivery";
 import { readFamilyTimeZone } from "@/lib/family-time";
 import { NOTHING_SENT, deliverGroups, type GroupOutcome } from "@/lib/notifications/group-delivery";
 import {
   REWARD_DECIDED, REWARD_REQUESTED, audienceFor, batchKey, filterAudience, rewardPushPayload, type DeviceOwnerRow,
 } from "@/lib/notifications/rewards";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { recordJobRun } from "@/lib/job-runs";
 
 export const dynamic = "force-dynamic";
 
@@ -144,9 +145,10 @@ let lastSweepAt = 0;
  *
  * Thirty days is far outside every scheduler's idempotency lookback — the
  * calendar scheduler matches an existing row on the event's exact start_at
- * (written minutes before the event), and the birthday and meal-prep
- * schedulers only ask whether they already enqueued something *today*. So a
- * deleted row can never cause a duplicate send.
+ * (written minutes before the event), the task and meal-prep schedulers only
+ * ask whether they already enqueued something for *today*, and the birthday
+ * one looks back 28 days at most (lib/birthday.ts LATE_DAYS). So a deleted
+ * row can never cause a duplicate send.
  *
  * Failure is logged and swallowed. Housekeeping must never stop delivery.
  */
@@ -157,8 +159,8 @@ async function sweepOldNotifications(db: ReturnType<typeof createAdminClient>): 
 
   const cutoff = new Date(now - RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
-  // Only processed rows. An unprocessed row older than the cutoff is a
-  // reminder that never went out, which is a bug worth being able to see.
+  // Only processed rows: a due row is always processed within a run or two,
+  // sent or, when it is too old or nobody can be told, retired.
   const { error: queueError } = await db
     .from("scheduled_notifications")
     .delete()
@@ -194,7 +196,10 @@ export async function POST(request: NextRequest) {
   // Validate cron secret
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("process-notifications", () => run());
+}
 
+async function run(): Promise<Response> {
   // This job runs every 30 seconds, which is what makes it the useful
   // heartbeat: the daily jobs would leave /api/health unable to tell "the
   // worker is down" from "it is not 08:00 yet".
@@ -207,14 +212,23 @@ export async function POST(request: NextRequest) {
 
   const db = createAdminClient();
 
-  // Before the VAPID gate on purpose. The triggers that fill the queue fire
-  // whether or not push is set up, so an install that never configured
-  // notifications is exactly the one whose queue would otherwise grow forever
-  // with nothing ever draining it.
   await sweepOldNotifications(db);
 
+  // The triggers that fill the queue fire whether or not push is set up. An
+  // install without it retires what is due, for the sweep above to delete
+  // later: the queue does not grow, and keys added one day do not set off
+  // everything that happened before them. Not a failure of the job.
   if (!isVapidConfigured()) {
-    return NextResponse.json({ error: "Push not configured" }, { status: 503 });
+    const { error } = await db
+      .from("scheduled_notifications")
+      .update({ processed: true })
+      .eq("processed", false)
+      .lte("scheduled_for", new Date().toISOString());
+    if (error) {
+      console.error("[process-notifications] Could not retire the queue:", error);
+      return NextResponse.json({ error: "Failed to retire notifications" }, { status: 500 });
+    }
+    return NextResponse.json({ processed: 0, sent: 0, skipped: "push_not_configured" });
   }
 
   // Fetch all unprocessed notifications scheduled for now or earlier
@@ -237,6 +251,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ processed: 0, sent: 0 });
   }
 
+  // What lay in the queue while the server was down, and is old news now.
+  const outdated = outdatedPushes(allPending, new Date());
+
   // A queued reminder is a snapshot of an event taken up to ten minutes
   // earlier. Nothing rechecked it before sending, so a cancelled appointment
   // still announced itself at the old time, and a rescheduled one announced
@@ -247,7 +264,7 @@ export async function POST(request: NextRequest) {
   // at whichever table related_entity_type names), so there's no cascade to
   // lean on. Check the event is still there, and still starts when this row
   // was written for, right before sending.
-  const { kept: current, stale: staleReminders } = await dropStaleEventReminders(db, allPending);
+  const { kept: current, stale: staleReminders } = await dropStaleEventReminders(db, allPending.filter((n) => !outdated.includes(n.id)));
 
   // A camera push says the camera is live on the screens now. Once the
   // takeover it announces has ended that is no longer true, so a tick that
@@ -259,7 +276,7 @@ export async function POST(request: NextRequest) {
   // timers again and send only what still holds (lib/timers.ts).
   const staleTimers = staleTimerPushes(current, await readTimersFor(db, current));
   const pending = current.filter((n) => !endedCameras.includes(n.id) && !staleTimers.includes(n.id));
-  const stale = [...staleReminders, ...endedCameras, ...staleTimers];
+  const stale = [...staleReminders, ...endedCameras, ...staleTimers, ...outdated];
 
   if (stale.length > 0) {
     // Marked processed rather than deleted: the row is the record that a
@@ -274,6 +291,7 @@ export async function POST(request: NextRequest) {
     } else {
       console.log(
         `[process-notifications] Retired ${staleReminders.length} reminder(s) for events that were deleted or moved` +
+          (outdated.length > 0 ? ` and ${outdated.length} notification(s) that came too late` : "") +
           (endedCameras.length > 0 ? ` and ${endedCameras.length} camera push(es) whose takeover had ended` : "") +
           (staleTimers.length > 0 ? ` and ${staleTimers.length} timer push(es) whose timer was dismissed, paused or moved` : ""),
       );
@@ -533,6 +551,25 @@ function buildNotificationPayload(
       };
     }
 
+    case "todo_reminder": {
+      // Enqueued by /api/cron/todo-reminders, one row per family and day.
+      const n = notifications[0];
+      let titles: string[] = [];
+      try {
+        titles = JSON.parse(n.data?.titles_json ?? "[]");
+      } catch {
+        titles = [];
+      }
+      return {
+        title: t("todoDueTitle", { count: titles.length }),
+        body: titles.length <= 3
+          ? titles.join(", ")
+          : `${titles.slice(0, 3).join(", ")} ${t("moreSuffix", { count: titles.length - 3 })}`,
+        tag: `${TODO_REMINDER_TAG}${n.data?.day ?? n.scheduled_for.slice(0, 10)}`,
+        url: "/todos",
+      };
+    }
+
     case "birthday_reminder": {
       // Enqueued by /api/cron/birthday-reminders, one row per birthday.
       // n.title is the person's name; n.data.days_until is a string
@@ -551,13 +588,15 @@ function buildNotificationPayload(
       }
       // Multiple birthdays land in the same batch (rare, but possible
       // when several people share a notify-days-before offset).
+      // Today's come apart from those ahead (batchKey).
       const names = notifications.map((n) => n.title || (n.data?.name as string | undefined) || "");
+      const today = notifications[0].data?.days_until === "0";
       return {
-        title: t("birthdaysMany", { count: notifications.length }),
+        title: t(today ? "birthdaysTodayMany" : "birthdaysMany", { count: notifications.length }),
         body: names.length <= 3
           ? names.join(", ")
           : `${names.slice(0, 3).join(", ")} ${t("moreSuffix", { count: names.length - 3 })}`,
-        tag: "birthday-reminders",
+        tag: today ? "birthday-reminders-today" : "birthday-reminders",
         url: "/birthdays",
       };
     }

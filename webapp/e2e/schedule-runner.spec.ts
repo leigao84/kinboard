@@ -80,10 +80,10 @@ function rig(startIso: string, auto?: (j: ScheduledJob, n: number) => CallResult
   return { deps, calls, log, advance, freeze, flush, timers, now: () => now };
 }
 
-const started = (log: string[], name: string) => log.filter((l) => l.includes(`[Job "${name}"`) && l.includes("] Started"));
+const started = (log: string[], name: string) => log.filter((l) => l.includes(`[Job "${name}"`) && l.includes("] Finished"));
 
 test.describe("internal scheduler", () => {
-  test("fires on the schedule, in UTC, and logs in ofelia's shape", async () => {
+  test("fires on the schedule, in UTC, and logs one line per run in ofelia's shape", async () => {
     const r = rig("2026-11-26T07:59:00Z", () => ({ status: 200, body: '{"ok":true}' }));
     const s = new Scheduler([job("todo-reminders", "0 0 8 * * *"), job("process-notifications", "@every 30s")], r.deps);
     s.start();
@@ -97,9 +97,7 @@ test.describe("internal scheduler", () => {
     ]);
     const lines = r.log.filter((l) => l.includes('"todo-reminders" (abcdef012345)'));
     expect(lines).toEqual([
-      '2026-11-26T08:00:00.000Z internal-scheduler ▶ NOTICE [Job "todo-reminders" (abcdef012345)] Started - POST /api/cron/todo-reminders',
-      '2026-11-26T08:00:00.000Z internal-scheduler ▶ NOTICE [Job "todo-reminders" (abcdef012345)] StdOut: {"ok":true}',
-      '2026-11-26T08:00:00.000Z internal-scheduler ▶ NOTICE [Job "todo-reminders" (abcdef012345)] Finished in "0ms", failed: false, skipped: false, error: none',
+      '2026-11-26T08:00:00.000Z internal-scheduler ▶ NOTICE [Job "todo-reminders" (abcdef012345)] Finished in "0ms", failed: false, skipped: false, error: none - {"ok":true}',
     ]);
     expect(r.log[0]).toBe(
       '2026-11-26T07:59:00.000Z internal-scheduler ▶ NOTICE New job registered "todo-reminders" - "POST /api/cron/todo-reminders" - "0 0 8 * * *"',
@@ -119,8 +117,9 @@ test.describe("internal scheduler", () => {
     expect(count("sync-ics")).toBe(48);
     expect(count("sync-caldav")).toBe(48);
     expect(count("pocket-money-commit-interest")).toBe(24); // 01:00 … 24:00 (the start instant is not included)
-    expect(count("sync-school-holidays")).toBe(1);
-    for (const n of ["todo-reminders", "birthday-reminders", "meal-prep-reminders", "extend-event-series", "purge-recycle-bin", "purge-domain-events", "pocket-money-accrue-interest"]) {
+    expect(count("sync-school-holidays")).toBe(24);
+    for (const n of ["todo-reminders", "birthday-reminders", "meal-prep-reminders"]) expect(count(n), n).toBe(96);
+    for (const n of ["extend-event-series", "purge-recycle-bin", "purge-domain-events", "pocket-money-accrue-interest"]) {
       expect(count(n), n).toBe(1);
     }
     expect(r.calls.find((c) => c.job === "purge-domain-events")!.at).toBe("2026-11-26T03:45:00.000Z");
@@ -176,9 +175,9 @@ test.describe("internal scheduler", () => {
     const finished = r.log.filter((l) => l.includes('"flaky"') && l.includes("Finished"));
     expect(finished.map((l) => l.replace(/^.*\] /, ""))).toEqual([
       'Finished in "0ms", failed: true, skipped: false, error: connect ECONNREFUSED 127.0.0.1:3000',
-      'Finished in "0ms", failed: true, skipped: false, error: HTTP 500',
-      'Finished in "0ms", failed: true, skipped: false, error: HTTP 401',
-      'Finished in "0ms", failed: false, skipped: false, error: none',
+      'Finished in "0ms", failed: true, skipped: false, error: HTTP 500 - {"error":"Server misconfigured"}',
+      'Finished in "0ms", failed: true, skipped: false, error: HTTP 401 - {"error":"Unauthorized"}',
+      'Finished in "0ms", failed: false, skipped: false, error: none - {}',
     ]);
     expect(finished.slice(0, 3).every((l) => l.includes("▶ ERROR"))).toBe(true);
     expect(started(r.log, "steady").length).toBe(4);
@@ -214,6 +213,21 @@ test.describe("internal scheduler", () => {
     expect(r.calls.filter((c) => c.job === "hourly").length).toBe(2);
   });
 
+  test("after a restart: a daily job whose time passed meanwhile runs once, the others wait for their next time", async () => {
+    const r = rig("2026-11-26T10:20:00Z", () => ({ status: 200, body: "" }));
+    const s = new Scheduler(
+      [job("missed", "0 20 3 * * *"), job("done", "0 30 3 * * *"), job("soon", "0 0 11 * * *"), job("hourly", "0 0 * * * *"), job("often", "@every 24h"), job("new", "0 45 3 * * *")],
+      r.deps,
+    );
+    s.start();
+    const yesterday = Date.parse("2026-11-25T03:20:00Z");
+    const ran = await s.catchUp(new Map([["missed", yesterday], ["done", Date.parse("2026-11-26T03:30:00Z")], ["soon", yesterday], ["hourly", yesterday], ["often", yesterday]]));
+    expect(ran).toEqual(["missed"]);
+    expect(r.calls.map((c) => c.job)).toEqual(["missed"]);
+    // Its next time is as scheduled.
+    expect(new Date(s.schedule()[0].next).toISOString()).toBe("2026-11-27T03:20:00.000Z");
+  });
+
   test("start is idempotent, stop disarms every timer, and a job listed twice is refused", async () => {
     const r = rig("2026-11-26T10:00:00Z", () => ({ status: 200, body: "" }));
     const s = new Scheduler([job("a", "@every 30s"), job("b", "0 0 8 * * *")], r.deps);
@@ -233,7 +247,7 @@ test.describe("internal scheduler", () => {
     const r = rig("2026-11-26T10:00:00Z", () => ({ status: 200, body: `{\n  "x": "${"y".repeat(5000)}"\n}` }));
     const s = new Scheduler([job("big", "@every 1m")], r.deps);
     expect(await s.run("big")).toBe("ok");
-    const out = r.log.find((l) => l.includes("StdOut:"))!;
+    const out = r.log.find((l) => l.includes('"big"') && l.includes("Finished"))!;
     expect(out).not.toContain("\n");
     expect(out).toMatch(/… \(\d+ chars\)$/);
   });

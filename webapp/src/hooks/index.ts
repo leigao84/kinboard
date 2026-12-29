@@ -333,15 +333,6 @@ export {
   type UsePushNotificationsReturn,
 } from "./use-push-notifications";
 
-// Shopping Notification Hooks
-export {
-  useShoppingNotifications,
-  useCreateShoppingItemWithNotification,
-} from "./use-shopping-notifications";
-
-// Todo Notification Hooks
-export { useTodoNotifications } from "./use-todo-notifications";
-
 // Notification Preferences Hooks
 export {
   notificationQueryKeys,

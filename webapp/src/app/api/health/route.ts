@@ -4,6 +4,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { createAdminClient } from "@/lib/db/server";
 import { readHeartbeat } from "@/lib/heartbeat";
+import { readOverdueJobs } from "@/lib/job-runs";
 import { realtimeHealth } from "@/lib/realtime/hub";
 
 export const dynamic = "force-dynamic";
@@ -67,6 +68,13 @@ async function probeWorker(): Promise<boolean | null> {
   return Date.now() - last.getTime() < WORKER_STALE_AFTER_MS;
 }
 
+// Whether every scheduled job has succeeded lately (lib/job-runs.ts). Only
+// yes or no here; which ones is behind a sign-in (/api/jobs).
+async function probeJobs(): Promise<boolean | null> {
+  const overdue = await readOverdueJobs();
+  return overdue === null ? null : overdue.length === 0;
+}
+
 // GET /api/health — unauthenticated liveness probe for the Docker
 // healthcheck. No family/user data in the response.
 //
@@ -100,22 +108,23 @@ export async function GET(request: NextRequest) {
     const deep = await deepHealth();
     return NextResponse.json({ deep }, { status: deep.ok ? 200 : 503 });
   }
-  const [version, dbOk, realtimeOk, workerOk] = await Promise.all([
+  const [version, dbOk, realtimeOk, workerOk, jobsOk] = await Promise.all([
     readCurrentVersion(),
     probeDb(),
     probeRealtime(),
     probeWorker(),
+    probeJobs(),
   ]);
 
   if (!dbOk) {
     return NextResponse.json(
-      { status: "unhealthy", version, db: false, realtime: realtimeOk, worker: workerOk },
+      { status: "unhealthy", version, db: false, realtime: realtimeOk, worker: workerOk, jobs: jobsOk },
       { status: 503 }
     );
   }
 
   // `null` means "could not determine", which is not "broken".
-  const degraded = realtimeOk === false || workerOk === false;
+  const degraded = realtimeOk === false || workerOk === false || jobsOk === false;
 
   return NextResponse.json({
     status: degraded ? "degraded" : "ok",
@@ -123,5 +132,6 @@ export async function GET(request: NextRequest) {
     db: true,
     realtime: realtimeOk,
     worker: workerOk,
+    jobs: jobsOk,
   });
 }

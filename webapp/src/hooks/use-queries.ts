@@ -2148,6 +2148,7 @@ export function useCreateBirthday() {
       date: string;
       person_id?: string | null;
       notify_days_before?: number;
+      notify_on_day?: boolean;
       image_url?: string | null;
     }) => {
        

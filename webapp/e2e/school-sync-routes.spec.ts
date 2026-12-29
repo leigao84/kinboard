@@ -176,7 +176,7 @@ test("the cron route is behind CRON_SECRET, honours the off switch, and only syn
 test("the job is wired like sync-ics, and operators can switch it off", () => {
   expect(read("image/Dockerfile")).toContain("exec /app/cron-call.sh sync-school-holidays' >> /usr/local/bin/sync-school-holidays");
   const compose = read("docker/docker-compose.yml");
-  expect(compose).toContain('ofelia.job-exec.sync-school-holidays.schedule: "@every 24h"');
+  expect(compose).toContain('ofelia.job-exec.sync-school-holidays.schedule: "@every 1h"');
   expect(compose).toContain('ofelia.job-exec.sync-school-holidays.command: "/usr/local/bin/sync-school-holidays"');
   expect(compose).toMatch(/SCHOOL_HOLIDAY_SYNC: \$\{SCHOOL_HOLIDAY_SYNC:-\}/);
   expect(read("docker/ofelia.demo.ini")).toMatch(/\[job-exec "sync-school-holidays"\]\nschedule = @every 10m/);

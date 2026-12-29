@@ -3,6 +3,7 @@ import { apiError, logApiError } from "@/lib/api-error";
 import { runAttentionForAllFamilies } from "@/lib/attention/runner";
 import { recordHeartbeat } from "@/lib/heartbeat";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { recordJobRun } from "@/lib/job-runs";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,10 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("evaluate-attention", () => run());
+}
 
+async function run(): Promise<Response> {
   await recordHeartbeat();
 
   try {

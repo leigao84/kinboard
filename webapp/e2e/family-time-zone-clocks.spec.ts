@@ -78,9 +78,6 @@ test.describe("quiet hours are the family's wall clock", () => {
 
   test("every push route applies quiet hours on the family's clock", () => {
     for (const f of [
-      "src/app/api/notifications/send-batch/route.ts",
-      "src/app/api/notifications/send-todo/route.ts",
-      "src/app/api/cron/todo-reminders/route.ts",
       "src/app/api/cron/process-notifications/route.ts",
     ]) {
       const src = readFileSync(f, "utf8");

@@ -203,7 +203,9 @@ services:
       ofelia.job-exec.google-contacts.schedule: "@every 1h"
       ofelia.job-exec.google-contacts.command: "/usr/local/bin/google-contacts"
       ofelia.job-exec.google-contacts.no-overlap: "true"
-      ofelia.job-exec.todo-reminders.schedule: "0 0 8 * * *"
+      # The daily reminders look every quarter of an hour for the families whose
+      # own hour (tasks 08:00, birthdays 07:00, meals 18:00) has just come.
+      ofelia.job-exec.todo-reminders.schedule: "0 0,15,30,45 * * * *"
       ofelia.job-exec.todo-reminders.command: "/usr/local/bin/todo-reminders"
       ofelia.job-exec.todo-reminders.no-overlap: "true"
       # The Heute-Motor. Every five minutes: the rules that care about minutes
@@ -222,10 +224,10 @@ services:
       ofelia.job-exec.extend-event-series.schedule: "0 20 3 * * *"
       ofelia.job-exec.extend-event-series.command: "/usr/local/bin/extend-event-series"
       ofelia.job-exec.extend-event-series.no-overlap: "true"
-      ofelia.job-exec.birthday-reminders.schedule: "0 0 7 * * *"
+      ofelia.job-exec.birthday-reminders.schedule: "0 0,15,30,45 * * * *"
       ofelia.job-exec.birthday-reminders.command: "/usr/local/bin/birthday-reminders"
       ofelia.job-exec.birthday-reminders.no-overlap: "true"
-      ofelia.job-exec.meal-prep-reminders.schedule: "0 0 18 * * *"
+      ofelia.job-exec.meal-prep-reminders.schedule: "0 0,15,30,45 * * * *"
       ofelia.job-exec.meal-prep-reminders.command: "/usr/local/bin/meal-prep-reminders"
       ofelia.job-exec.meal-prep-reminders.no-overlap: "true"
       ofelia.job-exec.sync-ics.schedule: "@every 30m"
@@ -239,10 +241,10 @@ services:
       ofelia.job-exec.sync-bring.schedule: "@every 2m"
       ofelia.job-exec.sync-bring.command: "/usr/local/bin/sync-bring"
       ofelia.job-exec.sync-bring.no-overlap: "true"
-      # RFC-014 §5.2: daily, counted from container start so installs spread
-      # across the day; the route fetches only for families whose last sync is
+      # RFC-014 §5.2: hourly, counted from container start so installs spread
+      # across the hour; the route fetches only for families whose last sync is
       # more than a week old.
-      ofelia.job-exec.sync-school-holidays.schedule: "@every 24h"
+      ofelia.job-exec.sync-school-holidays.schedule: "@every 1h"
       ofelia.job-exec.sync-school-holidays.command: "/usr/local/bin/sync-school-holidays"
       ofelia.job-exec.sync-school-holidays.no-overlap: "true"
       ofelia.job-exec.pocket-money-accrue-interest.schedule: "0 30 0 * * *"

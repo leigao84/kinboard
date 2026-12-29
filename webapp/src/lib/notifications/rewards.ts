@@ -164,12 +164,14 @@ export function audienceFor(type: string, data: Record<string, string> | null | 
  * The processor batches a family's queue by type into one push per batch.
  * Decisions for two children are two pushes to two devices, so their
  * addressee is part of the key. Event reminders go to the devices that chose
- * their lead time, so that is part of theirs.
+ * their lead time, so that is part of theirs. A birthday today is not told in
+ * one push with those still ahead.
  */
 export function batchKey(n: { family_id: string; notification_type: string; data?: Record<string, string> | null }): string {
   const audience = audienceFor(n.notification_type, n.data);
   const lead = n.notification_type === "calendar_reminder" ? n.data?.reminder_minutes : undefined;
-  return `${n.family_id}::${n.notification_type}${audience.kind === "owner" ? `::${audience.personId}` : ""}${lead ? `::${lead}` : ""}`;
+  const today = n.notification_type === "birthday_reminder" && n.data?.days_until === "0";
+  return `${n.family_id}::${n.notification_type}${audience.kind === "owner" ? `::${audience.personId}` : ""}${lead ? `::${lead}` : ""}${today ? "::today" : ""}`;
 }
 
 export interface DeviceOwnerRow { id: string; person_id: string | null; is_kiosk: boolean | null }

@@ -66,6 +66,7 @@
     "image_url",
     "name",
     "notify_days_before",
+    "notify_on_day",
     "person_id",
     "year_known"
   ],
@@ -759,6 +760,8 @@
   ],
   "system_heartbeats": [
     "job",
+    "last_error",
+    "last_ok_at",
     "last_run_at"
   ],
   "tickers": [

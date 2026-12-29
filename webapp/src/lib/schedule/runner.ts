@@ -15,21 +15,22 @@
  * - **A failing route is one failed run.** A non-2xx answer, a refused
  *   connection or a thrown error is logged and the job's next run is
  *   scheduled as usual; nothing propagates out of the timer.
- * - **No catch-up storm.** Nothing is persisted, so after a restart the
- *   schedule simply starts again: fixed times fire at their next slot and
- *   intervals count from the new start — what ofelia does after its
- *   container restarts. While running, a process that was frozen (a paused
+ * - **No catch-up storm.** After a restart the schedule simply starts again:
+ *   fixed times fire at their next slot and intervals count from the new
+ *   start — what ofelia does after its container restarts. Only a daily job
+ *   that missed its time while the server was down is run once (`catchUp`,
+ *   which ofelia has no counterpart for). While running, a process that was frozen (a paused
  *   container, a suspended host) runs each overdue job once on waking and
  *   then resumes its schedule; the slots it slept through are skipped. That
  *   is robfig/cron's behaviour, so ofelia's too.
  *
  * Logs go to stdout in ofelia's shape, tagged `internal-scheduler` where
  * ofelia prints its source file, so `docker logs` reads the same either way
- * and a grep tells which scheduler ran a job:
+ * and a grep tells which scheduler ran a job. One line per run, where ofelia
+ * writes three: there are thousands of runs a day, and a failed one has to be
+ * findable among them.
  *
- *   2026-11-26T08:00:00.003Z internal-scheduler ▶ NOTICE [Job "todo-reminders" (3f9c0a1b2c4d)] Started - POST /api/cron/todo-reminders
- *   2026-11-26T08:00:00.161Z internal-scheduler ▶ NOTICE [Job "todo-reminders" (3f9c0a1b2c4d)] StdOut: {"sent":0}
- *   2026-11-26T08:00:00.161Z internal-scheduler ▶ NOTICE [Job "todo-reminders" (3f9c0a1b2c4d)] Finished in "158ms", failed: false, skipped: false, error: none
+ *   2026-11-26T08:00:00.161Z internal-scheduler ▶ NOTICE [Job "todo-reminders" (3f9c0a1b2c4d)] Finished in "158ms", failed: false, skipped: false, error: none - {"scheduled":0}
  */
 import { nextRun, parseSchedule, type Schedule } from "./cron";
 import type { ScheduledJob } from "./jobs";
@@ -123,6 +124,23 @@ export class Scheduler {
     this.line("NOTICE", `Scheduler started: ${this.entries.length} jobs, fixed times in UTC`);
   }
 
+  /**
+   * Run, once and one after another, the daily (or rarer) jobs whose time
+   * passed while the server was down: due since their last good run, and not
+   * due again within the hour. `lastOk` has a job's last good run in ms; a
+   * job without one is left to its schedule. The jobs it applies to can run
+   * at any time of day. Resolves with the names it ran.
+   */
+  async catchUp(lastOk: ReadonlyMap<string, number>): Promise<string[]> {
+    const now = this.deps.now();
+    const missed = this.entries.filter((e) => {
+      const last = lastOk.get(e.job.name);
+      return e.schedule.kind === "cron" && last !== undefined && nextRun(e.schedule, last, last) <= now && e.next - now > 3_600_000;
+    });
+    for (const e of missed) await this.run(e.job.name);
+    return missed.map((e) => e.job.name);
+  }
+
   stop(): void {
     this.started = false;
     for (const e of this.entries) {
@@ -172,10 +190,10 @@ export class Scheduler {
     }
     e.running = true;
     let error: string | null = null;
+    let answer = "";
     try {
-      this.line("NOTICE", `${tag} Started - POST /api/cron/${e.job.route}`);
       const res = await this.deps.call(e.job);
-      if (res.body) this.line("NOTICE", `${tag} StdOut: ${oneLine(res.body)}`);
+      if (res.body) answer = ` - ${oneLine(res.body)}`;
       if (res.status < 200 || res.status > 299) error = `HTTP ${res.status}`;
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
@@ -185,7 +203,7 @@ export class Scheduler {
     const took = duration(this.deps.now() - started);
     this.line(
       error ? "ERROR" : "NOTICE",
-      `${tag} Finished in "${took}", failed: ${error !== null}, skipped: false, error: ${error ?? "none"}`,
+      `${tag} Finished in "${took}", failed: ${error !== null}, skipped: false, error: ${error ?? "none"}${answer}`,
     );
     return error ? "failed" : "ok";
   }

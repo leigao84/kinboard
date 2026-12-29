@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { recordJobRun } from "@/lib/job-runs";
 import { sweepFilesNow } from "@/lib/files/sweep-db";
 import { sweepReport } from "@/lib/files/sweep";
 import { purgeTechnicalHistory } from "@/lib/technical-history";
@@ -20,7 +21,10 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("purge-recycle-bin", () => run());
+}
 
+async function run(): Promise<Response> {
   const db = createAdminClient();
 
    

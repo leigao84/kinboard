@@ -55,7 +55,7 @@ test.describe("fixed times are UTC, across DST changes", () => {
   });
 
   for (const { zone, from } of DST_DAYS) {
-    test(`todo-reminders fires at 08:00 UTC, 24 h apart, in ${zone} from ${from.slice(0, 10)}`, () => {
+    test(`a job at 08:00 fires at 08:00 UTC, 24 h apart, in ${zone} from ${from.slice(0, 10)}`, () => {
       const got = inZone(zone, () => runs("0 0 8 * * *", from, 3));
       const day = at(from.slice(0, 10) + "T08:00:00Z");
       expect(got).toEqual([1, 2, 3].map((d) => iso(day + d * 86_400_000)));
@@ -76,9 +76,7 @@ test.describe("fixed times are UTC, across DST changes", () => {
   test("today's fixed-time jobs at their UTC times", () => {
     const from = "2026-11-26T00:00:00Z";
     const first = (spec: string) => runs(spec, from, 1)[0];
-    expect(first("0 0 8 * * *")).toBe("2026-11-26T08:00:00.000Z"); // todo-reminders
-    expect(first("0 0 7 * * *")).toBe("2026-11-26T07:00:00.000Z"); // birthday-reminders
-    expect(first("0 0 18 * * *")).toBe("2026-11-26T18:00:00.000Z"); // meal-prep-reminders
+    expect(runs("0 0,15,30,45 * * * *", from, 4).map((t) => t.slice(11, 16))).toEqual(["00:15", "00:30", "00:45", "01:00"]); // the daily reminders
     expect(first("0 20 3 * * *")).toBe("2026-11-26T03:20:00.000Z"); // extend-event-series
     expect(first("0 30 0 * * *")).toBe("2026-11-26T00:30:00.000Z"); // accrue-interest
     expect(first("0 30 3 * * *")).toBe("2026-11-26T03:30:00.000Z"); // purge-recycle-bin

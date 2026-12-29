@@ -165,7 +165,7 @@ test.describe("the parity check catches drift (it is not vacuous)", () => {
     scripts.set("/usr/local/bin/birthday-reminders", "todo-reminders");
     scripts.delete("/usr/local/bin/sync-caldav");
     expect(drift(JOBS, labels, scripts)).toEqual([
-      'todo-reminders: schedule "0 0 8 * * *" in the module, "0 0 9 * * *" in the labels',
+      'todo-reminders: schedule "0 0,15,30,45 * * * *" in the module, "0 0 9 * * *" in the labels',
       'birthday-reminders: /usr/local/bin/birthday-reminders calls "todo-reminders", the module calls "birthday-reminders"',
       "sync-ics: command \"/usr/local/bin/sync-ics\" in the module, \"/usr/local/bin/sync-ical\" in the labels",
       "sync-caldav: the Dockerfile installs no /usr/local/bin/sync-caldav",
@@ -176,7 +176,7 @@ test.describe("the parity check catches drift (it is not vacuous)", () => {
   test("the same schedule spelled differently is not drift", () => {
     const { labels, scripts } = base();
     labels.find((j) => j.name === "google-sync")!.schedule = "@every 900s";
-    labels.find((j) => j.name === "todo-reminders")!.schedule = "0 0 08 * * ?";
+    labels.find((j) => j.name === "todo-reminders")!.schedule = "0 45,30,15,00 * * * ?";
     expect(drift(JOBS, labels, scripts)).toEqual([]);
   });
 

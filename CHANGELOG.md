@@ -6,12 +6,21 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **A birthday reminder on the day itself.** The birthday form offers *On the day*, and *Also on the day* beside a reminder ahead: a week before to buy the present, and again in the morning to call. *Also on the day* is ticked for a new birthday, and off for the birthdays you have.
+- **Scheduled jobs that stop working are noticed.** Every job now records its last run. Settings → About → Diagnostics names the ones that have not succeeded for a while, and `/api/health` reports `"jobs": false` and `degraded` (still with a 200). The internal scheduler writes one log line per run instead of three.
+
 ### Fixed
 
 - **Calendar sync no longer hides events it could not save.** If the database refused an event during an ICS or CalDAV sync, the sync still counted as complete and the event could be missing for a week. It is now tried again at the next runs and shown in Settings; Google calendars with unsaved events are named there as well. If the database cannot read a family's person rules or sync range, that family's calendars wait for the next run instead of losing their people; other families sync as usual.
 - **A calendar feed that stops working says so.** Settings → Calendar → iCalendar feeds shows why the last sync of a feed failed, and the settings index, the calendar page and the diagnostics now agree on which calendars have a problem, a Google sync that failed as a whole included. A household with only ICS or CalDAV calendars is no longer called "not connected" in the diagnostics.
 - **A new sync range takes effect at the next sync.** Raising it from two months to a year could show nothing new for up to a week. After this update every ICS and CalDAV calendar is read in full once.
 - **Undo brings a deleted event back to Google and CalDAV too,** not only to the board.
+- **The daily reminders arrive at your family's own hour.** The task reminder went out at 08:00 UTC for everyone: midnight in Los Angeles, evening in Auckland, and never on a device in its quiet hours. It now comes at 08:00 in the time zone set under Settings → Language, birthdays at 07:00 and tomorrow's meals at 18:00. Each comes once a day at most, also on the day of the update, after a restart or a change of time zone; if the server was down at the hour it follows up to four hours late. (#826)
+- **An appointment entered shortly before it starts is reminded about.** One added less than the reminder time ahead got no push. A birthday entered after its reminder day is now announced the next morning, too.
+- **No pushes about last week after an outage.** New shopping items and tasks that waited longer than an hour, daily reminders older than two and events that have started are dropped instead of sent. On an install without push keys the queue no longer grows, and its job no longer reports an error every 30 seconds.
+- **Jobs missed while the server was off.** School holidays were never refreshed on a server that is restarted once a day. In a one-file install and the all-in-one image, a nightly job whose time passed while the server was down now runs once when it is back.
 - **An interrupted restore no longer leaves half a family behind.** When the server stopped in the middle of restoring a family backup, half a family stayed and every further try answered "This server already has a family". A restore now brings back the whole family or none of it, and you simply start it again.
 - **Restored chores keep whose turn it is.** After restoring a family backup, a chore that goes round started again with the first child, a task every two weeks counted from the day of the restore, and a turn still open was lost. A task whose dates in the backup cannot be right starts afresh, and a single task that fails no longer keeps the server from closing the missed days of everyone else's.
 - **Large backups restore over slow connections.** The upload had to arrive within five minutes. A `.zip` is now sent in small parts, so it may take hours if it has to, goes through a reverse proxy or a Cloudflare Tunnel without extra settings, and carries on after a short drop in the connection. Only an upload that stops for ten minutes, or stays below half a megabit a second for long, is given up, so that it doesn't keep others from restoring.

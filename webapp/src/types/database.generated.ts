@@ -266,6 +266,7 @@ export type Database = {
           image_url: string | null
           name: string
           notify_days_before: number | null
+          notify_on_day: boolean
           person_id: string | null
           year_known: boolean
         }
@@ -280,6 +281,7 @@ export type Database = {
           image_url?: string | null
           name: string
           notify_days_before?: number | null
+          notify_on_day?: boolean
           person_id?: string | null
           year_known?: boolean
         }
@@ -294,6 +296,7 @@ export type Database = {
           image_url?: string | null
           name?: string
           notify_days_before?: number | null
+          notify_on_day?: boolean
           person_id?: string | null
           year_known?: boolean
         }
@@ -3256,14 +3259,20 @@ export type Database = {
       system_heartbeats: {
         Row: {
           job: string
+          last_error: string | null
+          last_ok_at: string | null
           last_run_at: string
         }
         Insert: {
           job: string
+          last_error?: string | null
+          last_ok_at?: string | null
           last_run_at?: string
         }
         Update: {
           job?: string
+          last_error?: string | null
+          last_ok_at?: string | null
           last_run_at?: string
         }
         Relationships: []

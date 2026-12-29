@@ -21,9 +21,9 @@ import type { Birthday, Person } from "@/types/database";
 
 const NOBODY = "none";
 const NONE = String(NO_REMINDER);
-const REMIND = ["1", "3", "7", "14", NONE] as const;
+const REMIND = ["0", "1", "3", "7", "14", NONE] as const;
 const REMIND_KEY: Record<(typeof REMIND)[number], string> = {
-  "1": "remind1Day", "3": "remind3Days", "7": "remind1Week", "14": "remind2Weeks", [NONE]: "remindNone",
+  "0": "remindDays", "1": "remind1Day", "3": "remind3Days", "7": "remind1Week", "14": "remind2Weeks", [NONE]: "remindNone",
 };
 
 /**
@@ -69,7 +69,7 @@ export function BirthdayFormSheet({
   const id = useId();
   const ids = {
     name: `${id}-name`, day: `${id}-day`, month: `${id}-month`, year: `${id}-year`,
-    unknown: `${id}-unknown`, person: `${id}-person`, remind: `${id}-remind`,
+    unknown: `${id}-unknown`, person: `${id}-person`, remind: `${id}-remind`, onDay: `${id}-on-day`,
   };
   const months = useMemo(
     () => Array.from({ length: 12 }, (_, i) => format(new Date(2000, i, 1), "MMMM", { locale: dateLocale })),
@@ -77,7 +77,7 @@ export function BirthdayFormSheet({
   );
 
   const [initial] = useState(() => {
-    if (!editing) return { name: "", day: "", month: "", year: "", yearUnknown: false, person: NOBODY, remind: "7", image: null as string | null };
+    if (!editing) return { name: "", day: "", month: "", year: "", yearUnknown: false, person: NOBODY, remind: "7", onDay: false, image: null as string | null };
     const born = parseBirthdayDate(editing.date);
     // A birthday without a year shows an empty year field, not 2400. A birth
     // this year keeps its year: hasBirthYear won't vouch for an age from it,
@@ -91,6 +91,7 @@ export function BirthdayFormSheet({
       yearUnknown: !yearKnown,
       person: editing.person_id ?? NOBODY,
       remind: String(editing.notify_days_before ?? 7),
+      onDay: editing.notify_on_day,
       image: editing.image_url ?? null,
     };
   });
@@ -101,6 +102,7 @@ export function BirthdayFormSheet({
   const [yearUnknown, setYearUnknown] = useState(initial.yearUnknown);
   const [person, setPerson] = useState(initial.person);
   const [remind, setRemind] = useState(initial.remind);
+  const [onDay, setOnDay] = useState(initial.onDay);
   const [image, setImage] = useState<string | null>(initial.image);
   // Errors show once Speichern was tried, then follow the typing.
   const [tried, setTried] = useState(false);
@@ -128,10 +130,14 @@ export function BirthdayFormSheet({
   const invalid = (field: "name" | "day" | "month" | "year") =>
     shown[field] ? { "aria-invalid": true as const, "aria-describedby": `${ids[field]}-error` } : {};
 
+  // "On the day" as well only means something beside a reminder ahead.
+  const remindsBefore = Number(remind) > 0;
+  const reminder = { notify_days_before: Number(remind), notify_on_day: remindsBefore && onDay };
+
   const save = async () => {
     if (member && editing) {
       try {
-        onSaved((await update.mutateAsync({ id: editing.id, notify_days_before: Number(remind), image_url: image })) as Birthday);
+        onSaved((await update.mutateAsync({ id: editing.id, ...reminder, image_url: image })) as Birthday);
       } catch {
         toast.error(t("saveFailed"));
       }
@@ -143,7 +149,7 @@ export function BirthdayFormSheet({
       name: name.trim(),
       date: check.date,
       person_id: person === NOBODY ? null : person,
-      notify_days_before: Number(remind),
+      ...reminder,
       image_url: image,
     };
     try {
@@ -288,10 +294,18 @@ export function BirthdayFormSheet({
                     <SelectItem value={remind}>{t("remindDays", { count: Number(remind) })}</SelectItem>
                   )}
                   {REMIND.map((d) => (
-                    <SelectItem key={d} value={d}>{t(REMIND_KEY[d])}</SelectItem>
+                    <SelectItem key={d} value={d}>{t(REMIND_KEY[d], { count: Number(d) })}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {remindsBefore && (
+                <div className="flex min-h-11 items-center gap-2">
+                  <Checkbox id={ids.onDay} data-testid="birthday-remind-on-day" checked={onDay} onCheckedChange={(checked) => setOnDay(checked === true)} />
+                  <Label htmlFor={ids.onDay} className="cursor-pointer text-sm font-normal text-muted-foreground">
+                    {t("remindOnDayToo")}
+                  </Label>
+                </div>
+              )}
             </div>
           </div>
 

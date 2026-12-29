@@ -11,18 +11,17 @@ import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import { NextRequest } from "next/server";
 import webpush from "web-push";
 import { POST as birthdayReminders } from "../src/app/api/cron/birthday-reminders/route";
+import { POST as mealPrepReminders } from "../src/app/api/cron/meal-prep-reminders/route";
 import { POST as processNotifications } from "../src/app/api/cron/process-notifications/route";
 import { POST as scheduleEventReminders } from "../src/app/api/cron/schedule-event-reminders/route";
 import { POST as todoReminders } from "../src/app/api/cron/todo-reminders/route";
-import { POST as sendBatch } from "../src/app/api/notifications/send-batch/route";
-import { POST as sendTodo } from "../src/app/api/notifications/send-todo/route";
 import { errorText, logApiError } from "../src/lib/api-error";
 import { evaluate } from "../src/lib/attention/engine";
 import { RULES } from "../src/lib/attention/rules";
 import { runAttentionForFamily } from "../src/lib/attention/runner";
 import { collectSignals, resetSignalCaches } from "../src/lib/attention/signals";
+import { desktopOutbox } from "../src/lib/notifications/desktop-outbox";
 import { sendPushNotification } from "../src/lib/push-sender";
-import { SESSION_COOKIE } from "../src/lib/session";
 
 /**
  * Reminders from the job that queues them to the device that gets them: when
@@ -50,8 +49,8 @@ const valueAt = (row: Row, column: string) => column.split(/\.|->>/).reduce<any>
 
 function matches(row: Row, params: URLSearchParams): boolean {
   for (const [column, filter] of params) {
-    // `or` and the session's token hash are not modelled: no row here depends on them.
-    if (["select", "order", "limit", "on_conflict", "columns", "or", "token_hash"].includes(column) || column.endsWith(".or")) continue;
+    // `or` is not modelled: no row here depends on it.
+    if (["select", "order", "limit", "on_conflict", "columns", "or"].includes(column) || column.endsWith(".or")) continue;
     const value = valueAt(row, column) ?? null;
     const [, not, op, operand] = /^(not\.)?(\w+)\.(.*)$/.exec(filter)!;
     const instant = (v: unknown) => (/^\d{4}-\d\d-\d\dT/.test(String(v)) ? Date.parse(String(v)) : String(v));
@@ -61,6 +60,8 @@ function matches(row: Row, params: URLSearchParams): boolean {
     else if (op === "is") hit = String(value) === operand;
     else if (op === "in") hit = operand.slice(1, -1).split(",").map((v) => v.replace(/^"|"$/g, "")).includes(String(value));
     else if (op === "gte") hit = value !== null && instant(value) >= instant(operand);
+    else if (op === "gt") hit = value !== null && instant(value) > instant(operand);
+    else if (op === "like") hit = String(value).startsWith(operand.replace(/[*%]$/, ""));
     else if (op === "lte") hit = value !== null && instant(value) <= instant(operand);
     else if (op === "lt") hit = value !== null && instant(value) < instant(operand);
     else throw new Error(`stand-in database: no operator ${op}`);
@@ -78,7 +79,10 @@ function answer(url: URL, init?: RequestInit): Response {
   const rows = (tables[table] ??= []);
   if (method === "POST") {
     const body = JSON.parse(String(init?.body));
-    rows.push(...[body].flat().map((r: Row) => ({ id: `row-${nextId++}`, processed: false, ...r })));
+    const key = url.searchParams.get("on_conflict");
+    const known = key && rows.find((r) => r[key] === body[key]);
+    if (known) Object.assign(known, body);
+    else rows.push(...[body].flat().map((r: Row) => ({ id: `row-${nextId++}`, processed: false, created_at: new Date().toISOString(), ...r })));
     return new Response(null, { status: 201 });
   }
   if (method === "PATCH") {
@@ -130,6 +134,8 @@ const ENV: Record<string, string> = {
 };
 const before: Record<string, string | undefined> = {};
 test.beforeAll(() => {
+  // It talks to Postgres itself, not through PostgREST; the sender's clean-up is not what is tested here.
+  desktopOutbox().sweep = async () => {};
   for (const [k, v] of Object.entries(ENV)) {
     before[k] = process.env[k];
     process.env[k] = v;
@@ -191,8 +197,8 @@ async function runFrom(from: string, minutes: number): Promise<string[]> {
 
 test.describe("a birthday reminder and the default quiet hours", () => {
   for (const [timeZone, run, seven] of [
-    ["America/New_York", "2026-12-05T07:00:00Z", "2026-12-05T12:00:15Z"],
-    ["Asia/Tokyo", "2026-12-05T07:00:00Z", "2026-12-05T22:00:15Z"],
+    ["America/New_York", "2026-12-05T12:00:00Z", "2026-12-05T12:00:15Z"],
+    ["Asia/Tokyo", "2026-12-05T22:00:00Z", "2026-12-05T22:00:15Z"],
   ]) {
     test(`queued for 07:00 in ${timeZone}, it reaches a device that is quiet until 07:00`, async () => {
       zone(timeZone);
@@ -209,6 +215,205 @@ test.describe("a birthday reminder and the default quiet hours", () => {
   }
 });
 
+/** One instant's reminder jobs, then the sender: what the scheduler does at a quarter hour. */
+async function quarter(iso: string): Promise<void> {
+  for (const job of [todoReminders, birthdayReminders, mealPrepReminders]) expect((await at(iso, () => job(cron()))).status).toBe(200);
+  await at(new RealDate(RealDate.parse(iso) + 10_000).toISOString(), () => processNotifications(cron()));
+}
+
+/** Runs the quarter hours from `from` up to `to`, `off` skipped; every push as `instant device: title`. */
+async function quarters(from: string, to: string, off: (iso: string) => boolean = () => false): Promise<string[]> {
+  const out: string[] = [];
+  for (let t = RealDate.parse(from); t <= RealDate.parse(to); t += 15 * 60_000) {
+    const iso = new RealDate(t).toISOString();
+    if (off(iso)) continue;
+    const already = (tables.device_notifications ?? []).length;
+    await quarter(iso);
+    for (const n of (tables.device_notifications ?? []).slice(already)) out.push(`${iso.slice(5, 16)} ${n.device_id}: ${n.title}`);
+  }
+  return out;
+}
+
+const task = (due: string, title = "Bins", family = FAMILY) =>
+  void (tables.todos ??= []).push({ id: `t-${title}-${family}`, family_id: family, title, completed: false, due_date: due, recurrence: null, last_completed: null, deleted_at: null, created_at: "2026-12-01T00:00:00Z" });
+const meal = (date: string, note = "Soup", family = FAMILY) =>
+  void (tables.meal_plan_entries ??= []).push({ id: `m-${date}-${family}`, date, meal_type: "dinner", note, created_at: "2026-12-01T10:00:00Z", recipe: null, deleted_at: null, meal_plan: { id: "plan", family_id: family } });
+const birthday = (date: string, days: number | null, more: Row = {}) =>
+  void (tables.birthdays ??= []).push({ id: `b-${date}`, family_id: FAMILY, name: "Oma", date, notify_days_before: days, notify_on_day: false, deleted_at: null, ...more });
+
+test.describe("the daily reminders go out at the family's own hour", () => {
+  test("Los Angeles, Berlin, Auckland and Kathmandu: tasks at 08:00, birthdays at 07:00, meals at 18:00", async () => {
+    const families = { "America/Los_Angeles": "la", "Europe/Berlin": "berlin", "Pacific/Auckland": "auckland", "Asia/Kathmandu": "kathmandu" };
+    Object.entries(families).forEach(([timeZone, id], i) => {
+      const family_id = `c1a0de00-5e55-4000-8000-0000000c200${i}`;
+      tables.settings = [...(tables.settings ?? []), { family_id, key: "timezone", value: timeZone }, { family_id, key: "locale", value: "en" }];
+      device(id);
+      tables.push_subscriptions.at(-1)!.family_id = family_id;
+      task("2026-12-01", "Bins", family_id);
+      for (const d of ["06", "07", "08"]) meal(`2026-12-${d}`, "Soup", family_id);
+      birthday("1950-12-13", 7, { id: `b-${id}`, family_id });
+    });
+    const local = (iso: string, timeZone: string) =>
+      new Intl.DateTimeFormat("en-CA", { timeZone, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new RealDate(`2026-${iso}Z`));
+    // Two and a half days, so every family has its whole 6 December in it.
+    const pushes = await quarters("2026-12-05T06:00:00Z", "2026-12-07T18:00:00Z");
+    for (const [timeZone, id] of Object.entries(families)) {
+      const on6th = pushes
+        .filter((p) => p.includes(` ${id}: `))
+        .map((p) => `${local(p.slice(0, 11), timeZone)} ${p.split(": ")[1]}`)
+        .filter((p) => p.startsWith("12-06"));
+      expect(on6th, id).toEqual(["12-06, 07:00 🎂 Oma", "12-06, 08:00 Task due", "12-06, 18:00 Tomorrow's meals"]);
+    }
+  });
+
+  test("on the days the clocks change", async () => {
+    zone("Europe/Berlin");
+    device("phone");
+    task("2026-10-01");
+    const out = await quarters("2026-10-24T05:00:00Z", "2026-10-25T08:00:00Z");
+    // 08:00 is 06:00 UTC on the 24th and 07:00 UTC from the 25th on.
+    expect(out.map((p) => p.slice(0, 11))).toEqual(["10-24T06:00", "10-25T07:00"]);
+  });
+
+  test("a task added after the hour waits for the next morning", async () => {
+    zone("UTC");
+    device("phone");
+    expect(await quarters("2026-12-05T07:45:00Z", "2026-12-05T08:30:00Z")).toEqual([]);
+    task("2026-12-05");
+    expect((await quarters("2026-12-05T08:45:00Z", "2026-12-06T08:00:00Z")).map((p) => p.slice(0, 11))).toEqual(["12-06T08:00"]);
+  });
+
+  test("the task push names the first three, in the family's language", async () => {
+    zone("UTC");
+    language("en");
+    device("phone");
+    for (const t of ["Bins", "Dog", "Post", "Plants"]) task("2026-12-05", t);
+    await quarters("2026-12-05T08:00:00Z", "2026-12-05T08:00:00Z");
+    expect(sent()).toEqual(["phone: 4 tasks due / Bins, Dog, Post +1 more"]);
+    expect(tables.device_notifications[0]).toMatchObject({ tag: "todo-reminder-2026-12-05", url: "/todos" });
+  });
+
+  test("a restart in between: caught up once when short, left out when the hour is long gone", async () => {
+    zone("UTC");
+    language("en");
+    device("phone");
+    task("2026-12-01");
+    birthday("1950-12-12", 7);
+    meal("2026-12-06");
+    // Down from 06:50 to 10:20: tasks and birthday at 10:30, once.
+    expect(await quarters("2026-12-05T06:30:00Z", "2026-12-05T13:00:00Z", (t) => t > "2026-12-05T06:50" && t < "2026-12-05T10:20"))
+      .toEqual(["12-05T10:30 phone: Task due", "12-05T10:30 phone: \u{1F382} Oma"]);
+    // Down over 08:00 and until 13:00 the next day: no task reminder that day.
+    const next = await quarters("2026-12-05T13:15:00Z", "2026-12-07T08:00:00Z", (t) => t > "2026-12-06T06:00" && t < "2026-12-06T13:00");
+    expect(next.map((p) => p.slice(0, 11))).toEqual(["12-05T18:00", "12-07T08:00"]);
+  });
+
+  test("a new time zone never brings the same day's reminder again", async () => {
+    zone("Pacific/Auckland");
+    device("phone");
+    task("2026-12-01");
+    birthday("1950-12-13", 7);
+    birthday("1950-12-06", 0, { id: "b-today", name: "Tom" });
+    const first = await quarters("2026-12-05T17:00:00Z", "2026-12-05T20:00:00Z"); // the 6th, 07:00 and 08:00 there
+    expect(first).toHaveLength(3);
+    tables.settings.find((s) => s.key === "timezone")!.value = "America/Los_Angeles";
+    // The rest of the 5th and the whole 6th in Los Angeles.
+    expect(await quarters("2026-12-05T20:15:00Z", "2026-12-07T07:45:00Z")).toEqual([]);
+    // The 7th comes as usual.
+    expect((await quarters("2026-12-07T08:00:00Z", "2026-12-07T16:00:00Z")).map((p) => p.slice(0, 11))).toEqual(["12-07T16:00"]);
+  });
+
+  test("the day of the update: what the version before sent or queued is not sent again", async () => {
+    zone("America/New_York");
+    device("phone");
+    task("2026-12-01");
+    birthday("1950-12-12", 7);
+    meal("2026-12-06");
+    // It pushed the tasks at 08:00 UTC (03:00 there), and had queued the birthday and the meals ahead.
+    tables.device_notifications = [{ family_id: FAMILY, device_id: "phone", title: "Task due", body: "Bins", tag: "todo-reminder-2026-12-05", created_at: "2026-12-05T08:00:01Z" }];
+    tables.scheduled_notifications = [
+      { id: "q1", family_id: FAMILY, notification_type: "birthday_reminder", scheduled_for: "2026-12-05T12:00:00.000Z", title: "Oma", processed: false, related_entity_type: "birthday", related_entity_id: "b-1950-12-12", data: { days_until: "7" } },
+      { id: "q2", family_id: FAMILY, notification_type: "meal_prep_reminder", scheduled_for: "2026-12-05T23:00:00.000Z", title: "Tomorrow's meals", processed: false, related_entity_type: "meal_plan", related_entity_id: "plan", data: { titles_json: '["Soup"]' } },
+    ];
+    const out = await quarters("2026-12-05T09:00:00Z", "2026-12-06T12:45:00Z");
+    expect(out.map((p) => p.slice(0, 11))).toEqual(["12-05T12:00", "12-05T23:00"]);
+  });
+});
+
+test.describe("birthdays: ahead, on the day, or both", () => {
+  const days = async (from: string, to: string) => (await quarters(`${from}T07:00:00Z`, `${to}T07:00:00Z`, (t) => !t.includes("T07:00"))).map((p) => p.slice(3, 5));
+  test.beforeEach(() => {
+    zone("UTC");
+    language("en");
+    device("phone");
+  });
+
+  test("7 days before and on the day", async () => {
+    birthday("1950-12-20", 7, { notify_on_day: true });
+    expect(await days("2026-12-05", "2026-12-22")).toEqual(["13", "20"]);
+    expect(sent()).toEqual(["phone: \u{1F382} Oma / Birthday in 7 days", "phone: \u{1F382} Oma / Birthday is today!"]);
+  });
+  test("7 days before only, on the day only, and never", async () => {
+    birthday("1950-12-20", 7);
+    birthday("1950-12-21", 0);
+    birthday("1950-12-22", -1, { notify_on_day: true });
+    expect(await days("2026-12-05", "2026-12-24")).toEqual(["13", "21"]);
+  });
+  test("entered five days ahead: told the next morning, once, and again on the day", async () => {
+    await days("2026-12-05", "2026-12-14");
+    birthday("1950-12-20", 7, { notify_on_day: true });
+    expect(await days("2026-12-15", "2026-12-22")).toEqual(["15", "20"]);
+  });
+  test("a longer lead is not repeated when its record is deleted after 30 days", async () => {
+    birthday("1950-12-31", 60);
+    expect(await days("2026-11-01", "2026-11-05")).toEqual(["01"]);
+    await days("2026-11-06", "2026-12-04");
+    tables.scheduled_notifications = [];
+    expect(await days("2026-12-05", "2026-12-31")).toEqual([]);
+  });
+  test("today's and those ahead are two pushes", async () => {
+    birthday("1950-12-12", 7);
+    birthday("1951-12-12", 7, { name: "Opa" });
+    birthday("1950-12-05", 0, { name: "Tom" });
+    birthday("1951-12-05", 0, { name: "Mia" });
+    await days("2026-12-05", "2026-12-05");
+    expect(sent()).toEqual(["phone: 2 birthdays today / Tom, Mia", "phone: 2 upcoming birthdays / Oma, Opa"]);
+  });
+});
+
+test.describe("the queue", () => {
+  const queue = (type: string, at_: string, more: Row = {}) =>
+    void (tables.scheduled_notifications ??= []).push({ id: `q-${type}-${at_}`, family_id: FAMILY, notification_type: type, scheduled_for: at_, title: type, processed: false, data: {}, ...more });
+
+  test("after an outage: old news is retired unsent, fresh news goes out", async () => {
+    zone("UTC");
+    device("phone");
+    for (const type of ["shopping_collaborative", "todo_created", "todo_assigned", "birthday_reminder", "meal_prep_reminder", "todo_reminder", "reward_requested"]) queue(type, "2026-12-03T10:00:00Z");
+    queue("calendar_reminder", "2026-12-05T09:30:00Z", { data: { start_at: "2026-12-05T10:00:00Z", reminder_minutes: "15" } });
+    queue("shopping_collaborative", "2026-12-05T11:30:00Z", { data: { item_name: "Milk" } });
+    await at("2026-12-05T12:00:00Z", () => processNotifications(cron()));
+    expect(tables.scheduled_notifications.every((r) => r.processed)).toBe(true);
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toContain("Milk");
+  });
+
+  test("without push keys it is emptied, and that is no failure", async () => {
+    device("phone");
+    queue("todo_created", "2026-12-05T11:59:00Z");
+    queue("timer", "2026-12-05T12:30:00Z");
+    const key = process.env.VAPID_PRIVATE_KEY;
+    delete process.env.VAPID_PRIVATE_KEY;
+    try {
+      expect((await at("2026-12-05T12:00:00Z", () => processNotifications(cron()))).status).toBe(200);
+      expect((await at("2026-12-05T12:00:00Z", () => todoReminders(cron()))).status).toBe(200);
+    } finally {
+      process.env.VAPID_PRIVATE_KEY = key;
+    }
+    expect(tables.scheduled_notifications.map((r) => r.processed)).toEqual([true, false]);
+    expect(sent()).toEqual([]);
+  });
+});
+
 test.describe("event reminders at the time each device chose", () => {
   test("5, 15, 30 and 60 minutes before, each device once", async () => {
     for (const lead of [5, 15, 30, 60]) device(`d${lead}`, { default_event_reminder_minutes: lead });
@@ -222,6 +427,15 @@ test.describe("event reminders at the time each device chose", () => {
     event("Dentist", "2026-12-05T14:00:00+00:00");
     expect(await runFrom("2026-12-05T12:50:00Z", 75)).toEqual(["13:45 new"]);
     expect(tables.scheduled_notifications).toHaveLength(1);
+  });
+
+  test("an event entered less than the lead time ahead is told at once, once; one that has started is not", async () => {
+    device("phone", { default_event_reminder_minutes: 30 });
+    await at("2026-12-05T13:30:00Z", () => scheduleEventReminders(cron()));
+    event("Dentist", "2026-12-05T14:00:00+00:00");
+    event("Started", "2026-12-05T13:41:00+00:00");
+    expect(await runFrom("2026-12-05T13:42:00Z", 30)).toEqual(["13:42 phone"]);
+    expect(sent()[0]).toContain("Dentist");
   });
 
   test("a reminder queued by the previous version goes to everyone, once", async () => {
@@ -269,21 +483,43 @@ test.describe("a read that fails", () => {
 
   test("the daily task reminder goes out when everything can be read", async () => {
     device("phone", {});
+    zone("UTC");
     dueTask();
     expect((await at(now, () => todoReminders(cron()))).status).toBe(200);
+    await at(now, () => processNotifications(cron()));
     expect(sent()).toHaveLength(1);
   });
 
-  for (const table of ["push_subscriptions", "notification_preferences", "todos", "settings"]) {
-    test(`${table}: the task reminder job fails and sends nothing`, async () => {
-      device("phone", { todo_reminders: false });
+  for (const table of ["push_subscriptions", "todos", "settings", "scheduled_notifications", "device_notifications"]) {
+    test(`${table}: the task reminder job fails, and the next run still reminds, once`, async () => {
+      device("phone", {});
+      zone("UTC");
       dueTask();
+      await at("2026-12-05T07:45:00Z", () => todoReminders(cron()));
       failing.add(table);
       expect((await at(now, () => todoReminders(cron()))).status).toBe(500);
-      expect(sent()).toEqual([]);
+      expect(tables.scheduled_notifications ?? []).toEqual([]);
       expect(logged.join("\n")).toContain("57014");
+      failing.clear();
+      for (const minute of ["15", "30"]) {
+        expect((await at(`2026-12-05T08:${minute}:00Z`, () => todoReminders(cron()))).status).toBe(200);
+        await at(`2026-12-05T08:${minute}:10Z`, () => processNotifications(cron()));
+      }
+      expect(sent()).toHaveLength(1);
     });
   }
+
+  test("the job's own last run: unreadable is not never, so nothing is lost", async () => {
+    device("phone", {});
+    zone("UTC");
+    dueTask();
+    await at("2026-12-05T07:45:00Z", () => todoReminders(cron()));
+    failing.add("system_heartbeats");
+    await expect(at(now, () => todoReminders(cron()))).rejects.toThrow("57014");
+    failing.clear();
+    await at("2026-12-05T08:15:00Z", () => todoReminders(cron()));
+    expect(tables.scheduled_notifications).toHaveLength(1);
+  });
 
   for (const table of ["push_subscriptions", "notification_preferences", "events", "scheduled_notifications"]) {
     test(`${table}: the event reminder job fails, and the next run still reminds`, async () => {
@@ -333,33 +569,6 @@ test.describe("a read that fails", () => {
     await tick("2026-12-05T22:00:00Z");
     expect(sent()).toHaveLength(1);
   });
-
-  for (const [name, route, body] of [
-    ["send-batch", sendBatch, { items: ["Milk"] }],
-    ["send-todo", sendTodo, { type: "created", items: [{ title: "Bins" }] }],
-  ] as const) {
-    test(`notification_preferences or settings: ${name} pushes to nobody`, async () => {
-      tables.device_sessions = [{ id: "s", family_id: FAMILY, device_id: "sender", expires_at: "2999-01-01T00:00:00Z", revoked_at: null, last_used_at: new Date().toISOString(), settings_unlocked_until: null }];
-      device("phone", { shopping_collaborative: true, todo_collaborative: true });
-      const call = async () => {
-        const request = new NextRequest("http://localhost/api/notifications/x", {
-          method: "POST",
-          headers: { cookie: `${SESSION_COOKIE}=t`, origin: "http://localhost", "content-type": "application/json" },
-          body: JSON.stringify({ familyId: FAMILY, deviceId: "sender", ...body }),
-        });
-        return route(request);
-      };
-      expect((await call()).status).toBe(200);
-      expect(sent()).toHaveLength(1);
-      failing.add("notification_preferences");
-      expect(await (await call()).json()).toMatchObject({ sent: 0 });
-      expect(sent()).toHaveLength(1);
-      // Nor when the family's zone, which quiet hours are counted in, is unreadable.
-      failing = new Set(["settings"]);
-      expect((await call()).status).toBe(500);
-      expect(sent()).toHaveLength(1);
-    });
-  }
 });
 
 test.describe("the board's hints", () => {

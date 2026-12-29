@@ -106,6 +106,37 @@ function DiagnosticsPushRow({
   );
 }
 
+/** Whether the scheduled jobs run, and by name the ones that have not succeeded lately (/api/jobs). */
+function DiagnosticsJobsRow({ label, okLabel, overdueLabel }: { label: string; okLabel: string; overdueLabel: (jobs: string) => string }) {
+  const { data } = useQuery({
+    queryKey: ["overdue-jobs"],
+    queryFn: async (): Promise<{ overdue: string[] | null }> => {
+      const res = await fetch("/api/jobs");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    },
+  });
+  const overdue = data?.overdue;
+  return (
+    <div className="flex items-center justify-between gap-3 py-2.5 border-b border-border/50 last:border-b-0" data-testid="diagnostics-jobs">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="flex min-w-0 items-center gap-2 text-right text-sm font-medium">
+        {!overdue ? (
+          <span className="font-normal text-muted-foreground">—</span>
+        ) : overdue.length > 0 ? (
+          <span className="min-w-0 break-words text-warning-strong">{overdueLabel(overdue.join(", "))}</span>
+        ) : (
+          <span className="text-success-strong">{okLabel}</span>
+        )}
+        <span
+          className={`block size-2 shrink-0 rounded-full ${!overdue ? "bg-muted-foreground/40" : overdue.length > 0 ? "bg-warning" : "bg-success"}`}
+          aria-hidden="true"
+        />
+      </span>
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   useKeyboardShortcuts();
   useSwipeNavigation();
@@ -875,6 +906,13 @@ export default function SettingsPage() {
           label={t("diagnosticsPushLabel")}
           okLabel={t("diagnosticsStatusOk")}
           notConfiguredLabel={t("diagnosticsStatusNotConfigured")}
+        />
+      )}
+      {openCategory === "about" && (
+        <DiagnosticsJobsRow
+          label={t("diagnosticsJobsLabel")}
+          okLabel={t("diagnosticsStatusOk")}
+          overdueLabel={(jobs) => t("diagnosticsJobsOverdue", { jobs })}
         />
       )}
       {(() => {

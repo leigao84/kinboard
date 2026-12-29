@@ -36,7 +36,7 @@ Per-device, in **Settings → Notifications**:
 - **Shopping list — new items** ("someone added milk to the list")
 - **Shopping list — reminders** ("you have 12 items still to buy")
 - **Tasks — new tasks** ("Mom assigned a task to you")
-- **Tasks — daily reminder** (8:00 AM digest of today's pending tasks)
+- **Tasks — daily reminder** (at 08:00 in the family's time zone: what is due today or overdue)
 - **Calendar reminders** — a heads-up 5, 15, 30 or 60 minutes before an event (15 unless you change it). Each device is reminded at the time chosen on it
 - **Birthday reminders** — see [Birthday reminders](#birthday-reminders) below
 - **Reward requests** — on a parent's phone, "Mia would like 🎮 An hour of Minecraft (50 ⭐)", opening the requests in Settings → Creatures & rewards; on a child's own device, the answer to their request. See [Creatures & rewards](Creatures-and-Rewards#asking-from-home-assistant-or-an-assistant)
@@ -45,7 +45,7 @@ Plus **Quiet hours** — a daily window during which no push is delivered, from 
 
 ## Birthday reminders
 
-Per-device toggle in **Settings → Notifications**. When enabled, Tiedenwerk sends a push notification ahead of each tracked birthday, timed by a **per-birthday lead time** (the "notify N days before" field on the birthday entry itself, not a single global setting) — so you can get a week's notice for a birthday that needs gift shopping and a same-day nudge for one that doesn't. It arrives at about 07:00 in the family's time zone (Settings → Language). Respects quiet hours like every other push type. See [Birthdays → Reminders](Birthdays#reminders).
+Per-device toggle in **Settings → Notifications**. When enabled, Tiedenwerk sends a push notification ahead of each tracked birthday, timed by a **per-birthday lead time** (the "notify N days before" field on the birthday entry itself, not a single global setting) — so you can get a week's notice for a birthday that needs gift shopping and a same-day nudge for one that doesn't, or both for the same birthday (*Also on the day*). A birthday entered after its reminder day is announced the next morning. The push arrives at 07:00 in the family's time zone (Settings → Language). Respects quiet hours like every other push type. See [Birthdays → Reminders](Birthdays#reminders).
 
 ## Installing as a PWA
 
@@ -196,12 +196,12 @@ If you regenerate the keys, every existing subscription becomes invalid and user
 
 ## Server-side cron
 
-Reminders that aren't event-triggered (the daily todo digest at 08:00 UTC, calendar reminders, birthday reminders) and the push queue itself run on a schedule. Every scheduled job is listed once, with its schedule, in `webapp/src/lib/schedule/jobs.ts`. Who runs them depends on the install:
+Reminders that aren't event-triggered (the daily task reminder, calendar reminders, birthday reminders) and the push queue itself run on a schedule. Every scheduled job is listed once, with its schedule, in `webapp/src/lib/schedule/jobs.ts`. Who runs them depends on the install:
 
 - **A git install** (`webapp/docker/docker-compose.yml`): the `cron` container (ofelia), from the `ofelia.job-exec.*` labels on the webapp container in that file:
 
   ```yaml
-  ofelia.job-exec.todo-reminders.schedule: "0 0 8 * * *"        # daily at 08:00 UTC
+  ofelia.job-exec.todo-reminders.schedule: "0 0,15,30,45 * * * *"   # every quarter of an hour
   ofelia.job-exec.todo-reminders.command: "/usr/local/bin/todo-reminders"
   ofelia.job-exec.process-notifications.schedule: "@every 30s"
   ofelia.job-exec.process-notifications.command: "/usr/local/bin/process-notifications"
@@ -209,7 +209,11 @@ Reminders that aren't event-triggered (the daily todo digest at 08:00 UTC, calen
 
 - **A one-file install** (`compose.yml`) **and the all-in-one image**: the webapp runs the same jobs itself (`TIEDENWERK_SCHEDULER=internal`); there is no `cron` container.
 
-Fixed times are UTC in both, whatever `TZ` says. The birthday (07:00 UTC) and meal-prep (18:00 UTC) jobs then queue each family's reminder for 07:00 and 18:00 on the family's own clock, in the time zone set under Settings → Language (the server's when none is set), and about the family's own today and tomorrow. Each job calls its `/api/cron/*` route, which only answers a request carrying the install's `CRON_SECRET` (`Authorization: Bearer …`), so nothing outside the install can set one off.
+Fixed times are UTC in both, whatever `TZ` says. The three daily reminders go by the family's clock instead: their jobs run every quarter of an hour and send to the families whose own hour has just come, birthdays at 07:00, tasks at 08:00 and tomorrow's meals at 18:00, in the time zone set under Settings → Language (the server's when none is set). A family gets each of them once a day at most, also after an update, a restart or a change of time zone. If the server was down at the hour, the reminder follows when it is back, up to four hours late; after that it is left out.
+
+Pushes that waited in the queue while the server was down are dropped when they are no longer news: new shopping items and tasks after an hour, the daily reminders after two, an event reminder once the event has started, everything else after a day.
+
+Each job calls its `/api/cron/*` route, which only answers a request carrying the install's `CRON_SECRET` (`Authorization: Bearer …`), so nothing outside the install can set one off.
 
 ## iOS quirks (recap)
 

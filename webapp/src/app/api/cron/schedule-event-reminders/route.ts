@@ -5,13 +5,15 @@ import { formatEventTime } from "@/lib/notifications/format";
 import { getFamilyFormat } from "@/lib/family-locale";
 import { getPushTranslator } from "@/lib/notifications/messages";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { recordJobRun } from "@/lib/job-runs";
 import { familyTimeZone } from "@/lib/family-time";
 import { eventReminderLeads, type DevicePreferences } from "@/lib/notifications/delivery";
 
 export const dynamic = "force-dynamic";
 
-// Half the cron interval (5 min) as the scan window buffer on each side
-const WINDOW_BUFFER_MINUTES = 5;
+// How far past the lead time to look: the cron interval, so that a reminder is
+// queued before it is due rather than up to five minutes after.
+const LOOK_AHEAD_MINUTES = 5;
 
 interface EventRow {
   id: string;
@@ -24,17 +26,19 @@ interface EventRow {
 /**
  * POST /api/cron/schedule-event-reminders
  * Runs every 5 minutes via Ofelia. For each family with active push subscriptions,
- * and for each lead time its devices chose, finds events starting that far ahead
+ * and for each lead time its devices chose, finds events starting within it
  * and inserts a row into scheduled_notifications, which process-notifications
  * sends to the devices with that lead time. Idempotent — skips events that
  * already have a scheduled_notifications row (processed or not) for this exact
  * occurrence (matched on start_at) and lead time. We deliberately don't filter
- * on processed = false: the 10-minute scan window overlaps
- * process-notifications' delivery time (it flips
- * processed = true at start_at - reminderMinutes, 5 min before the event exits
- * the window), so an unprocessed-only check let the next 5-min tick re-insert
- * and double-send. Scoping on start_at instead of "any row ever" still lets a
+ * on processed = false: an event stays in the window until it starts, long
+ * after process-notifications sent its reminder and flipped processed = true,
+ * so an unprocessed-only check would let the next 5-min tick re-insert and
+ * double-send. Scoping on start_at instead of "any row ever" still lets a
  * rescheduled event (new start_at) get a fresh reminder.
+ *
+ * An event entered, or a server back up, less than the lead time before the
+ * start is reminded about at once; one that has started is not.
  *
  * All-day events are skipped — "in 30 min" is semantically meaningless for them.
  *
@@ -44,7 +48,10 @@ interface EventRow {
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("schedule-event-reminders", () => run());
+}
 
+async function run(): Promise<Response> {
   const db = createAdminClient();
 
   // Collect families that have at least one active push subscription
@@ -90,16 +97,10 @@ export async function POST(request: NextRequest) {
     const timeZone = await familyTimeZone(familyId, db);
 
     for (const reminderMinutes of leads) {
-      // Scan window: events starting in [reminderMinutes - BUFFER, reminderMinutes + BUFFER]
-      // from now. This catches events regardless of which 5-min tick fires first.
-      const windowMinStart = reminderMinutes - WINDOW_BUFFER_MINUTES;
-      const windowMinEnd = reminderMinutes + WINDOW_BUFFER_MINUTES;
-
       const now = new Date();
-      const rangeStart = new Date(now.getTime() + windowMinStart * 60 * 1000);
-      const rangeEnd = new Date(now.getTime() + windowMinEnd * 60 * 1000);
+      const rangeEnd = new Date(now.getTime() + (reminderMinutes + LOOK_AHEAD_MINUTES) * 60 * 1000);
 
-      // Fetch upcoming non-all-day events for this family within the window
+      // Fetch the family's non-all-day events from now to the lead time
       const { data: eventsData, error: eventsError } = await db
         .from("events")
         .select("id, calendar_id, title, start_at, calendars!inner(family_id)")
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest) {
         // Not an unticked Google calendar (lib/google-calendar-reconcile.ts).
         .or(VISIBLE_CALENDARS, { referencedTable: "calendars" })
         .eq("all_day", false)
-        .gte("start_at", rangeStart.toISOString())
+        .gt("start_at", now.toISOString())
         .lte("start_at", rangeEnd.toISOString());
 
       if (eventsError) {

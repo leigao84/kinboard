@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { logApiError } from "@/lib/api-error";
 import { contactsSyncFamilies, syncFamilyContacts } from "@/lib/google-contacts-sync";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { recordJobRun } from "@/lib/job-runs";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,10 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("google-contacts", () => run());
+}
 
+async function run(): Promise<Response> {
   let families: string[];
   try {
     families = await contactsSyncFamilies();

@@ -7,6 +7,8 @@ import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 import type { CalendarSyncRangeDays } from "@/lib/calendar-sync-range";
 import { requireCronAuth } from "@/lib/cron-auth";
 import { FAMILY_SETTINGS_UNREADABLE } from "@/lib/ics-failure";
+import { recordJobRun } from "@/lib/job-runs";
+import { jsonObject } from "@/lib/db/json";
 
 // Force Node.js runtime + dynamic — node-ical (transitive: http, https,
 // fs) is Node-only and Next's static page-data collector fails to bundle
@@ -21,7 +23,10 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("sync-ics", () => run());
+}
 
+async function run(): Promise<Response> {
   console.log("[sync-ics] Starting cross-family ICS sync");
 
   const db = createAdminClient();

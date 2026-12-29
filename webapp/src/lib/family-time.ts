@@ -126,33 +126,17 @@ export function familyDayBounds(now: Date, timeZone: string): { start: Date; end
 }
 
 /**
- * When a once-a-day reminder job should reach a family, and which of the
- * family's days it is about.
+ * The family's day whose `hour`:00 came on the family's clock after `since`
+ * and up to `now`, as `YYYY-MM-DD`; null when it did not come in between.
  *
- * The birthday and meal-prep jobs run once a day at a fixed UTC hour
- * (lib/schedule/jobs.ts), the same moment for every family. Each family's
- * reminder belongs to the family's own day whose `hour`:00 comes next on the
- * family's clock, counting one that passed up to six hours before the run:
- * that one is sent at once, a later one is queued for its hour. A Berlin
- * family therefore keeps what it had (the 07:00 UTC run is 08:00 or 09:00
- * there: today, now); for a Tokyo family the run is 16:00, so it gets the
- * next day's reminder at 07:00 that morning, and a Los Angeles family, for
- * whom the run is 23:00 the night before, gets the coming day's at 07:00 its
- * time instead of one about a day that is nearly over.
- *
- * `day` is `YYYY-MM-DD` on the family's calendar; `at` is the instant to
- * queue it for, never earlier than `now`. With `hour` at most 18, `at` is
- * always on `day` on the family's clock, so "already queued for this day" can
- * be asked of a stored `scheduled_for`.
+ * The daily reminder jobs run every quarter of an hour
+ * (lib/schedule/jobs.ts: zones are offset by whole quarters) and ask this for
+ * every family with `since` their last good run
+ * (lib/notifications/daily-reminder.ts), so each family's reminder goes out
+ * once, at its own hour.
  */
-export function familyReminderSlot(now: Date, timeZone: string, hour: number): { day: string; at: Date } {
-  const today = familyDateKey(now, timeZone);
-  const earliest = now.getTime() - 6 * 3_600_000;
-  for (const offset of [-1, 0, 1]) {
-    const day = addDays(today, offset);
-    const at = zonedWallTimeToUtc(Date.parse(`${day}T00:00:00Z`) / 86_400_000, hour * 3_600_000, timeZone);
-    if (at.getTime() >= earliest) return { day, at: at.getTime() > now.getTime() ? at : now };
-  }
-  // Unreachable: the hour on the day after the family's today is at most 48 h away.
-  return { day: addDays(today, 1), at: now };
+export function familyHourPassed(now: Date, since: Date, timeZone: string, hour: number): string | null {
+  const day = familyDateKey(now, timeZone);
+  const at = zonedWallTimeToUtc(Date.parse(`${day}T00:00:00Z`) / 86_400_000, hour * 3_600_000, timeZone);
+  return at.getTime() > since.getTime() && at.getTime() <= now.getTime() ? day : null;
 }

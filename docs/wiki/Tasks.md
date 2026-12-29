@@ -89,7 +89,7 @@ Deleted tasks, one or many, can be brought back straight away with **Undo**, and
 Two kinds of push message, switched on per device in [Settings → Notifications](Notifications):
 
 1. **New tasks**: when a task is added, with the name of the person it is for. It goes to every other device that has this switched on, not only to that person's. Handing an existing task to somebody else sends nothing.
-2. **Daily reminder**: once a day, what is due today or overdue. It goes out at 08:00 UTC, which is 09:00 in Berlin in winter and 10:00 in summer.
+2. **Daily reminder**: once a day, what is due today or overdue. It goes out at 08:00 in the family's time zone (Settings → Language).
 
 Neither arrives during a device's quiet hours.
 

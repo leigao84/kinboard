@@ -27,7 +27,8 @@ test.describe("health endpoint", () => {
     // not run yet is not a fault, and must not read as one.
     expect(body).toHaveProperty("realtime");
     expect(body).toHaveProperty("worker");
-    for (const value of [body.realtime, body.worker]) {
+    expect(body).toHaveProperty("jobs");
+    for (const value of [body.realtime, body.worker, body.jobs]) {
       expect([true, false, null]).toContain(value);
     }
   });
@@ -43,7 +44,7 @@ test.describe("health endpoint", () => {
     if (body.db === true) {
       expect(response.status()).toBe(200);
     }
-    if (body.realtime === false || body.worker === false) {
+    if (body.realtime === false || body.worker === false || body.jobs === false) {
       expect(body.status).toBe("degraded");
     }
   });
@@ -53,7 +54,7 @@ test.describe("health endpoint", () => {
     // can reach the port.
     const body = await (await request.get("/api/health")).json();
     expect(Object.keys(body).sort()).toEqual(
-      ["db", "realtime", "status", "version", "worker"].sort()
+      ["db", "jobs", "realtime", "status", "version", "worker"].sort()
     );
   });
 });

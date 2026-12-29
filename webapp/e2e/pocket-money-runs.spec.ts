@@ -76,7 +76,7 @@ test.describe("the allowance cron pays and claims the period in one call", () =>
 
   test("each due account: one pay_pocket_money_allowance_for with its amount, note, what it read and the pay day", async () => {
     const { client, rpcs, reads } = fakeClient({ tables });
-    expect(await processAllowance(client, NOW)).toEqual({ deposited: 5 });
+    expect(await processAllowance(client, NOW)).toEqual({ deposited: 5, failed: 0 });
     expect(reads[0]).toEqual({ table: "pocket_money_accounts", filters: [["weekly_allowance_cents>", 0], ["people.deleted_at is", null]] });
     const today = day(0);
     const call = (id: string, cents: number, note: string, last: unknown, due = today) => ({
@@ -111,14 +111,14 @@ test.describe("the allowance cron pays and claims the period in one call", () =>
     }
   });
 
-  test("a period another run claimed, or a refused payment, is not counted as paid", async () => {
+  test("a period another run claimed, or a refused payment, is not counted as paid, and only the refused one as failed", async () => {
     const { client } = fakeClient({
       tables: { pocket_money_accounts: accounts.slice(0, 2) },
       rpc: (_fn, args) => args.p_account_id === "weekly"
         ? { data: { ok: false, error: "already_paid" }, error: null }
         : { data: null, error: { message: "allowance not booked" } },
     });
-    expect(await processAllowance(client, NOW)).toEqual({ deposited: 0 });
+    expect(await processAllowance(client, NOW)).toEqual({ deposited: 0, failed: 1 });
   });
 });
 
@@ -144,7 +144,7 @@ test.describe("interest is accrued and committed as deltas", () => {
       tables: { pocket_money_accounts: rows },
       rpc: (_fn, args) => ({ data: args.p_account_id === "a", error: null }), // "raced": another run got there first
     });
-    expect(await accrueInterest(client, NOW)).toEqual({ updated: 1, processed: 3 });
+    expect(await accrueInterest(client, NOW)).toEqual({ updated: 1, processed: 3, failed: 0 });
     const a = applyDailyAccrual({ balanceCents: 10_000, maxBalanceEligibleCents: 50_000, aprBps: 1000, carryMicros: 500_000 });
     const raced = applyDailyAccrual({ balanceCents: 100, maxBalanceEligibleCents: 50_000, aprBps: 1000, carryMicros: 0 });
     expect(rpcs).toEqual([
@@ -159,7 +159,7 @@ test.describe("interest is accrued and committed as deltas", () => {
       counts: (filters) => (filters.some(([c, v]) => c === "account_id" && v === "recent") ? 1 : 0),
       rpc: () => ({ data: { ok: true, amount_cents: 37, balance_cents: 1037 }, error: null }),
     });
-    expect(await commitInterest(client, NOW)).toEqual({ committed: 1 });
+    expect(await commitInterest(client, NOW)).toEqual({ committed: 1, failed: 0 });
     expect(rpcs).toEqual([{ fn: "commit_pocket_money_interest", args: { p_account_id: "a", p_note: "Daily interest" } }]);
     const since = reads.find((r) => r.table === "pocket_money_transactions")!.filters.find(([c]) => c === "created_at>=");
     expect(since?.[1]).toBe(new Date(NOW.getTime() - 23 * 60 * 60 * 1000).toISOString());
@@ -170,7 +170,7 @@ test.describe("interest is accrued and committed as deltas", () => {
       tables: { pocket_money_accounts: [{ id: "a", pending_interest_cents: 37 }] },
       rpc: () => ({ data: { ok: false, error: "nothing_pending" }, error: null }),
     });
-    expect(await commitInterest(client, NOW)).toEqual({ committed: 0 });
+    expect(await commitInterest(client, NOW)).toEqual({ committed: 0, failed: 0 });
   });
 });
 

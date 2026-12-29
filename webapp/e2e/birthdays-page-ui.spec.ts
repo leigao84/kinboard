@@ -135,7 +135,32 @@ test.describe("/birthdays", () => {
     await expect(page.getByTestId("birthday-sheet")).toHaveCount(0);
     await page.getByRole("button", { name: "Neuer Geburtstag" }).filter({ visible: true }).first().click();
     await expect(form.getByLabel("Name")).toHaveValue("");
-    await expect(form.getByLabel("Tag")).toHaveValue("");
+    await expect(form.getByLabel("Tag", { exact: true })).toHaveValue("");
+  });
+
+  test("a reminder ahead can come with one on the day; on the day alone needs no second", async ({ page }) => {
+    test.setTimeout(120_000);
+    await openPage(page, "/birthdays");
+    const stored = () => psql(`SELECT notify_days_before || ' ' || notify_on_day FROM birthdays WHERE family_id = '${FAMILY}' AND name = 'claude-Karl'`);
+    await page.locator("[data-birthday-row]", { hasText: "claude-Karl" }).click({ timeout: 60_000 });
+    await page.getByTestId("birthday-sheet-edit").click();
+    const onDay = page.getByTestId("birthday-remind-on-day");
+    await expect(onDay).not.toBeChecked();
+    // A hidden input under its box; the label is what a finger taps.
+    await page.getByText("Auch am Tag selbst").click();
+    await expect(onDay).toBeChecked();
+    await page.getByTestId("birthday-save").click();
+    await expect(page.getByTestId("birthday-sheet-remind")).toHaveText("1 Woche vorherAuch am Tag selbst", { timeout: 20_000 });
+    expect(stored()).toBe("7 true");
+
+    await page.getByTestId("birthday-sheet-edit").click();
+    await expect(onDay).toBeChecked();
+    await page.getByTestId("birthday-remind").click();
+    await page.getByRole("option", { name: "Am Tag selbst" }).click();
+    await expect(onDay).toHaveCount(0);
+    await page.getByTestId("birthday-save").click();
+    await expect(page.getByTestId("birthday-sheet-remind")).toHaveText("Am Tag selbst", { timeout: 20_000 });
+    expect(stored()).toBe("0 false");
   });
 
   test("a two-digit year is refused at the field and nothing is saved", async ({ page }) => {
@@ -145,7 +170,7 @@ test.describe("/birthdays", () => {
     await page.getByRole("button", { name: "Neuer Geburtstag" }).filter({ visible: true }).first().click();
     const form = page.getByTestId("birthday-form");
     await form.getByLabel("Name").fill("claude-Neu");
-    await form.getByLabel("Tag").fill("15");
+    await form.getByLabel("Tag", { exact: true }).fill("15");
     await form.getByLabel("Jahr (optional)").fill("85");
     await page.getByTestId("birthday-save").click();
     await expect(form.getByText("Bitte das Jahr vierstellig eingeben")).toBeVisible();
@@ -191,7 +216,7 @@ test.describe("a family member's own entry and gift ideas", () => {
     const form = page.getByTestId("birthday-form");
     // Only what is the entry's own: no name or date (those are the member's, in Settings).
     await expect(form.getByLabel("Name")).toHaveCount(0);
-    await expect(form.getByLabel("Tag")).toHaveCount(0);
+    await expect(form.getByLabel("Tag", { exact: true })).toHaveCount(0);
     await form.getByTestId("birthday-remind").click();
     await page.getByRole("option", { name: "Keine Erinnerung" }).click();
     await page.getByTestId("birthday-save").click();

@@ -302,7 +302,7 @@ How it was measured: download is the sum of the image's compressed layers in the
 
 ## Health endpoint
 
-`GET /api/health` is an unauthenticated liveness probe — no family data, just `{ status, version, db }`. It's the one API route that intentionally breaks Tiedenwerk's usual "always return 200, degrade gracefully" convention: a healthcheck needs a real failure signal, so it returns HTTP 503 (`status: "degraded", db: false`) if the database probe fails or times out (3s), and HTTP 200 (`status: "ok", db: true`) otherwise.
+`GET /api/health` is an unauthenticated liveness probe — no family data, just `{ status, version, db, realtime, worker, jobs }`. It's the one API route that intentionally breaks Tiedenwerk's usual "always return 200, degrade gracefully" convention: a healthcheck needs a real failure signal, so it returns HTTP 503 (`status: "degraded", db: false`) if the database probe fails or times out (3s), and HTTP 200 (`status: "ok", db: true`) otherwise. `status: "degraded"` with a 200 means the app runs but something beside it does not: live updates (`realtime`), the notification worker (`worker`) or a scheduled job (`jobs: false`: one has not succeeded for two of its runs and an hour more). **Settings → About → Diagnostics** names the jobs, and the scheduler's log has the errors.
 
 The webapp container's `docker-compose.yml` entry wires this in directly:
 
@@ -677,7 +677,7 @@ The scheduler (`cron`, ofelia) reads its jobs from the webapp container's labels
 
 ### The scheduler: ofelia or internal
 
-Tiedenwerk has 18 scheduled jobs: calendar syncs, reminders and notifications, pocket-money interest, emptying the recycle bin and the like. Two things can run them, never both:
+Tiedenwerk has 19 scheduled jobs: calendar syncs, reminders and notifications, pocket-money interest, emptying the recycle bin and the like. Two things can run them, never both:
 
 | | Git install (`webapp/docker/docker-compose.yml`) | One-file install (`compose.yml`) |
 |---|---|---|
@@ -687,7 +687,7 @@ Tiedenwerk has 18 scheduled jobs: calendar syncs, reminders and notifications, p
 | Docker socket | `cron` has it | no container has it |
 | Its log | `docker logs tiedenwerk-cron` | `docker logs tiedenwerk-webapp 2>&1 \| grep internal-scheduler` |
 
-Both run the jobs at the same times: the fixed-time ones (`todo-reminders` at 08:00, `birthday-reminders` at 07:00) in UTC, whatever `TZ` says. The internal scheduler never starts a job while its previous run is still going, and after the server was down it does not make up the runs it missed; a job that fails is logged and runs again at its next time.
+Both run the jobs at the same times: the fixed-time ones (`purge-recycle-bin` at 03:30, say) in UTC, whatever `TZ` says. The internal scheduler never starts a job while its previous run is still going. After the server was down it runs each nightly job it missed once, which ofelia does not; a job that fails is logged and runs again at its next time. Its log has one line per run.
 
 **Never set `TIEDENWERK_SCHEDULER=internal` in a git install while `tiedenwerk-cron` runs**: every job would run twice, and every reminder arrive twice.
 

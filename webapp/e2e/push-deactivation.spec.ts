@@ -149,7 +149,7 @@ test("every caller of sendPushToMultiple hands its result to deactivateGoneSubsc
     .filter((p) => !p.endsWith(join("lib", "push-sender.ts")))
     .map((p) => ({ file: relative(SRC, p), text: readFileSync(p, "utf8") }))
     .filter(({ text }) => /await sendPushToMultiple\(/.test(text));
-  expect(callers.length).toBeGreaterThanOrEqual(7);
+  expect(callers.length).toBeGreaterThanOrEqual(4);
   for (const { file, text } of callers) {
     const sends = text.match(/await sendPushToMultiple\(/g)!.length;
     const deactivations = (text.match(/deactivateGoneSubscriptions\([^,]+, result\.deactivated,/g) ?? []).length;

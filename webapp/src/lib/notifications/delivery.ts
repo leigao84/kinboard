@@ -159,3 +159,39 @@ export function subscriptionsForLead<S extends { device_id: string }>(
   const byDevice = new Map(preferences.map((p) => [p.device_id, p]));
   return subscriptions.filter((sub) => String(leadOf(byDevice.get(sub.device_id))) === reminderMinutes);
 }
+
+/** The tag of the daily task reminder, before its day. */
+export const TODO_REMINDER_TAG = "todo-reminder-";
+
+const HOUR_MS = 3_600_000;
+
+/** How old a queued push may be and still be worth sending, by type; a day for the rest. */
+const MAX_AGE_MS: Record<string, number> = {
+  shopping_collaborative: HOUR_MS,
+  todo_created: HOUR_MS,
+  todo_assigned: HOUR_MS,
+  // Queued at the family's hour, at most four hours late
+  // (daily-reminder.ts): never on the next day, which "tomorrow" would be wrong on.
+  todo_reminder: 2 * HOUR_MS,
+  birthday_reminder: 2 * HOUR_MS,
+  meal_prep_reminder: 2 * HOUR_MS,
+};
+
+/**
+ * The due pushes that come too late, by id: news from before an outage, and
+ * reminders of an event that has started. Retired unsent, so a server that
+ * comes back does not hand out what everybody has long seen on the board.
+ * Timers and cameras have checks of their own (stalePushes,
+ * endedCameraPushes) on top of the day every type has.
+ */
+export function outdatedPushes(
+  pending: readonly { id: string; notification_type: string; scheduled_for: string; data?: Record<string, string> | null }[],
+  now: Date,
+): string[] {
+  return pending
+    .filter((n) => {
+      if (n.notification_type === "calendar_reminder" && n.data?.start_at) return Date.parse(n.data.start_at) <= now.getTime();
+      return now.getTime() - Date.parse(n.scheduled_for) > (MAX_AGE_MS[n.notification_type] ?? 24 * HOUR_MS);
+    })
+    .map((n) => n.id);
+}

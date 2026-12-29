@@ -93,9 +93,8 @@ export function getUpcomingAge(date: Date, now: Date = new Date()): number {
 
 /**
  * `birthdays.notify_days_before` for "no reminder". The column is a day
- * count (default 7, the form offers 1 to 14, the Integration API takes 0 to
- * 60), and the reminder job sends when the days until the birthday equal it,
- * which a negative number never does. The form offers it as "Keine
+ * count (default 7, the form offers 0 to 14, the Integration API takes 0 to
+ * 60); a negative number asks for nothing (birthdayReminderDue). The form offers it as "Keine
  * Erinnerung", and the row that holds a family member's gift ideas starts
  * with it, so a member's birthday starts no push nobody asked for.
  */
@@ -104,6 +103,42 @@ export const NO_REMINDER = -1;
 /** Whether a stored `notify_days_before` asks for a reminder (null is the column's default, 7). */
 export function remindsAhead(notifyDaysBefore: number | null | undefined): boolean {
   return (notifyDaysBefore ?? 7) >= 0;
+}
+
+/**
+ * How many days after its day a reminder ahead still goes out, for a birthday
+ * entered late or a server that was off. Below the 30 days a sent reminder
+ * stays on record (process-notifications' retention), so a missing record
+ * always means nobody was told.
+ */
+const LATE_DAYS = 28;
+
+/**
+ * Whether the family should be reminded today of a birthday `daysUntil` days
+ * away, on `date`: once ahead, from `notify_days_before` days before it on,
+ * and once on the day when that is asked for (`notify_on_day`, or 0 days
+ * ahead).
+ *
+ * `told` is what was already sent about this birthday: on which day, and how
+ * many days ahead that was. Only this occurrence counts, give or take a day
+ * (an older version's row, read in a time zone the family has since changed,
+ * can be one off).
+ */
+export function birthdayReminderDue({ notify_days_before, notify_on_day, date, daysUntil, told }: {
+  notify_days_before: number | null;
+  notify_on_day?: boolean | null;
+  date: CalendarDay;
+  daysUntil: number;
+  told: readonly { day: string; daysUntil: number }[];
+}): boolean {
+  if (!remindsAhead(notify_days_before)) return false;
+  const ahead = notify_days_before ?? 7;
+  const before = told
+    .filter((t) => Math.abs(dayNumber(calendarDayOf(t.day)) + t.daysUntil - dayNumber(date)) <= 1)
+    .map((t) => t.daysUntil);
+  if (daysUntil === 0 && (ahead === 0 || notify_on_day)) return !before.includes(0);
+  // Told earlier than now asked for (14 days ahead, then changed to 3) is not told yet.
+  return daysUntil <= ahead && ahead - daysUntil <= LATE_DAYS && !before.some((d) => d <= ahead);
 }
 
 /**

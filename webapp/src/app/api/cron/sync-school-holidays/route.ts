@@ -3,20 +3,24 @@ import { logApiError } from "@/lib/api-error";
 import { liveSchoolSyncDeps } from "@/lib/school-sync/live";
 import { runSchoolSyncCron } from "@/lib/school-sync/cron";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { recordJobRun } from "@/lib/job-runs";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Syncs school holidays from OpenHolidays for every family that has it on --
  * including those whose default, on, nobody has saved yet -- and has not
- * synced successfully for a week (RFC-014 §5.2). ofelia runs it `@every 24h`
- * from container start, so installs spread across the day rather than all
- * asking one small API at 03:00. The run itself is runSchoolSyncCron.
+ * synced successfully for a week (RFC-014 §5.2). It runs `@every 1h`
+ * from start, so installs spread across the hour rather than all asking one
+ * small API at once. The run itself is runSchoolSyncCron.
  */
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("sync-school-holidays", () => run());
+}
 
+async function run(): Promise<Response> {
   const deps = liveSchoolSyncDeps();
   if (!deps.installEnabled) return NextResponse.json({ skipped: "SCHOOL_HOLIDAY_SYNC=off" });
 

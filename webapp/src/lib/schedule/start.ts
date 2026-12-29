@@ -122,7 +122,18 @@ export function startInternalScheduler(): Scheduler | null {
   // Test hook for the rehearsal: run every job once as soon as the server
   // answers, through the same path as a scheduled run (no-overlap included),
   // so every route is exercised without waiting for 03:20 UTC.
-  if (readEnv("TIEDENWERK_SCHEDULER_RUN_ON_START") === "1") {
+  const runAll = readEnv("TIEDENWERK_SCHEDULER_RUN_ON_START") === "1";
+  if (!runAll) {
+    void serverUp(120_000)
+      .then(async (up) => {
+        if (!up) return;
+        const { readJobRuns } = await import("@/lib/job-runs");
+        const runs = await readJobRuns();
+        await scheduler.catchUp(new Map(runs.flatMap((r) => (r.last_ok_at ? [[r.job, Date.parse(r.last_ok_at)] as const] : []))));
+      })
+      .catch((err) => console.log(`internal-scheduler: could not look for missed jobs: ${err instanceof Error ? err.message : String(err)}`));
+  }
+  if (runAll) {
     void serverUp(120_000).then(async (up) => {
       if (!up) {
         console.log("internal-scheduler: the server never answered; TIEDENWERK_SCHEDULER_RUN_ON_START skipped");

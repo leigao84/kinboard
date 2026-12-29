@@ -43,26 +43,33 @@ const job = (name: string, schedule: string, route: string = name): ScheduledJob
   noOverlap: true,
 });
 
+const QUARTER_HOURLY = "0 0,15,30,45 * * * *";
+
 export const JOBS: readonly ScheduledJob[] = [
   job("google-sync", "@every 15m"),
   // #625: birthdays from a Google Contacts label. They change rarely, and
   // Settings has "Sync now" for the moment after a contact was added.
   job("google-contacts", "@every 1h"),
-  job("todo-reminders", "0 0 8 * * *"),
+  // The daily reminders: each run queues them for the families whose hour has
+  // just come (lib/notifications/daily-reminder.ts). Every quarter, because
+  // zones are offset by whole quarters of an hour.
+  job("todo-reminders", QUARTER_HOURLY),
   // The Heute-Motor: rules that care about minutes cross their threshold once,
   // so five minutes is precise enough and early enough for the school run.
   job("evaluate-attention", "@every 5m"),
   job("process-notifications", "@every 30s"),
   job("schedule-event-reminders", "@every 5m"),
   job("extend-event-series", "0 20 3 * * *"),
-  job("birthday-reminders", "0 0 7 * * *"),
-  job("meal-prep-reminders", "0 0 18 * * *"),
+  job("birthday-reminders", QUARTER_HOURLY),
+  job("meal-prep-reminders", QUARTER_HOURLY),
   job("sync-ics", "@every 30m"),
   job("sync-caldav", "0 15,45 * * * *"),
   // #407: the two minutes Settings → Bring! "Auto sync" promises.
   job("sync-bring", "@every 2m"),
-  // RFC-014 §5.2: daily, counted from start so installs spread across the day.
-  job("sync-school-holidays", "@every 24h"),
+  // RFC-014 §5.2: hourly, counted from start so installs spread across the
+  // hour. The route fetches for a family at most weekly; daily from start
+  // never came round on a server restarted once a day.
+  job("sync-school-holidays", "@every 1h"),
   job("pocket-money-accrue-interest", "0 30 0 * * *", "accrue-interest"),
   job("pocket-money-commit-interest", "0 0 * * * *", "commit-interest"),
   job("pocket-money-process-allowance", "0 0 * * * *", "process-allowance"),

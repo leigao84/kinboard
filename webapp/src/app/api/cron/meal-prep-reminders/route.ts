@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireCronAuth } from "@/lib/cron-auth";
-import { addDays, familyDateKey, familyReminderSlot, familyTimeZone } from "@/lib/family-time";
+import { recordJobRun } from "@/lib/job-runs";
+import { errorText } from "@/lib/api-error";
+import { addDays, familyHourPassed, readFamilyTimeZone } from "@/lib/family-time";
+import { remindedOn, reminderSince } from "@/lib/notifications/daily-reminder";
 
 export const dynamic = "force-dynamic";
 
@@ -29,22 +32,22 @@ function entryTitle(entry: MealPlanEntryRow): string {
 
 /**
  * POST /api/cron/meal-prep-reminders
- * Runs once daily (18:00 UTC, lib/schedule/jobs.ts). For every family with
- * meal-plan entries dated the family's tomorrow, enqueues ONE
- * meal_prep_reminder row into scheduled_notifications listing those meals,
- * queued for 18:00 on the family's clock (familyReminderSlot: the family's
- * day whose 18:00 is next, in the family's time zone; now if it has just
- * passed). process-notifications then delivers it, honoring quiet hours and
- * the per-device meal_prep_reminders preference.
+ * Runs every quarter of an hour (lib/schedule/jobs.ts). For every family
+ * whose 18:00 has come since the last run, on the family's own clock, and
+ * that has meal-plan entries dated its tomorrow, queues ONE
+ * meal_prep_reminder row listing those meals. process-notifications then
+ * delivers it, honoring quiet hours and the per-device meal_prep_reminders
+ * preference.
  *
- * Idempotent — skips a family if a meal_prep_reminder is already queued for
- * that family day, regardless of processed state (guards against a manual
- * re-trigger double-firing even after the row was already delivered).
+ * Idempotent: one reminder per family and day (remindedOn), sent or queued.
  */
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("meal-prep-reminders", () => run());
+}
 
+async function run(): Promise<Response> {
   const db = createAdminClient();
   const now = new Date();
   // Every family's "tomorrow" is one of these days, whatever its zone
@@ -80,12 +83,25 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ scheduled: 0, skipped: 0 });
   }
 
-  // Each family's own zone (Settings → Language), else the server's, and
-  // from it the family's day this reminder is for.
-  const slots = new Map<string, { day: string; at: Date; timeZone: string }>();
+  const since = await reminderSince("meal-prep-reminders", now, db);
+  let totalFailed = 0;
+  /** Logs a family that could not be reminded; the others still are, and it is tried again next run. */
+  const failed = (familyId: string, error: unknown) => {
+    console.error(`[meal-prep-reminders] Family ${familyId}: no reminder queued: ${errorText(error)}`);
+    totalFailed++;
+  };
+
+  // The families whose 18:00 has come, on their own zone's clock (Settings →
+  // Language, else the server's), and the family's day it is.
+  const slots = new Map<string, { day: string; timeZone: string }>();
   for (const familyId of new Set(entries.map((e) => e.meal_plan?.family_id).filter((id): id is string => !!id))) {
-    const timeZone = await familyTimeZone(familyId, db);
-    slots.set(familyId, { ...familyReminderSlot(now, timeZone, SEND_HOUR), timeZone });
+    try {
+      const timeZone = await readFamilyTimeZone(familyId, db);
+      const day = familyHourPassed(now, since, timeZone, SEND_HOUR);
+      if (day) slots.set(familyId, { day, timeZone });
+    } catch (error) {
+      failed(familyId, error);
+    }
   }
 
   // Group the entries dated each family's tomorrow by family
@@ -119,24 +135,14 @@ export async function POST(request: NextRequest) {
 
     if (titles.length === 0) continue;
 
-    // Dedup: skip if a meal_prep_reminder for this family is already
-    // queued for this family day, regardless of processed state — a manual re-run/restart
-    // after today's row was already processed must not double-send. A
-    // previous day's row falls on a different calendar day so it never
-    // blocks today's reminder.
-    const { data: existingRows } = await db
-      .from("scheduled_notifications")
-      .select("id, scheduled_for")
-      .eq("notification_type", "meal_prep_reminder")
-      .eq("family_id", familyId);
-
     const slot = slots.get(familyId)!;
-    const alreadyScheduledToday = (existingRows || []).some(
-      (row) => familyDateKey(new Date(row.scheduled_for), slot.timeZone) === slot.day,
-    );
-
-    if (alreadyScheduledToday) {
-      totalSkipped++;
+    try {
+      if (await remindedOn(db, familyId, "meal_prep_reminder", slot.day, slot.timeZone)) {
+        totalSkipped++;
+        continue;
+      }
+    } catch (error) {
+      failed(familyId, error);
       continue;
     }
 
@@ -145,10 +151,11 @@ export async function POST(request: NextRequest) {
       .insert({
         family_id: familyId,
         notification_type: "meal_prep_reminder",
-        scheduled_for: slot.at.toISOString(),
+        scheduled_for: now.toISOString(),
         title: "Tomorrow's meals",
         body: null,
         data: {
+          day: slot.day,
           meal_plan_id: group.mealPlanId,
           titles_json: JSON.stringify(titles),
           count: String(titles.length),
@@ -158,18 +165,24 @@ export async function POST(request: NextRequest) {
       });
 
     if (insertError) {
-      console.error(`[meal-prep-reminders] Insert failed for family ${familyId}:`, insertError);
+      failed(familyId, insertError);
       continue;
     }
 
     totalScheduled++;
   }
 
-  console.log(`[meal-prep-reminders] Done. Scheduled ${totalScheduled}, skipped ${totalSkipped} (already queued)`);
+  if (totalScheduled > 0 || totalFailed > 0) {
+    console.log(`[meal-prep-reminders] Scheduled ${totalScheduled}, skipped ${totalSkipped} (already queued), failed ${totalFailed}`);
+  }
 
-  return NextResponse.json({
-    scheduled: totalScheduled,
-    skipped: totalSkipped,
-    timestamp: new Date().toISOString(),
-  });
+  return NextResponse.json(
+    {
+      scheduled: totalScheduled,
+      skipped: totalSkipped,
+      failed: totalFailed,
+      timestamp: new Date().toISOString(),
+    },
+    { status: totalFailed > 0 ? 500 : 200 },
+  );
 }

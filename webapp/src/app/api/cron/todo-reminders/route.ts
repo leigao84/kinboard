@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
-import { sendPushToMultiple, isVapidConfigured, DatabaseSubscription, deactivateGoneSubscriptions } from "@/lib/push-sender";
-import type { PushSubscription } from "@/types/database";
+import { errorText } from "@/lib/api-error";
+import { isVapidConfigured } from "@/lib/push-sender";
 import { isTodoReminderDue } from "@/lib/todo-recurrence";
 import type { TurnFields } from "@/lib/todo-turns";
-import { getFamilyLocale } from "@/lib/family-locale";
-import { getPushTranslator } from "@/lib/notifications/messages";
-import { clockTime, eligibleFromRead } from "@/lib/notifications/delivery";
-import { serverTimeZone } from "@/lib/family-time";
-import { isValidTimeZone } from "@/lib/integration-event-input";
+import { familyHourPassed, familyMidnight, readFamilyTimeZone } from "@/lib/family-time";
+import { TODO_REMINDER_TAG } from "@/lib/notifications/delivery";
+import { remindedOn, reminderSince } from "@/lib/notifications/daily-reminder";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { recordJobRun } from "@/lib/job-runs";
 
 export const dynamic = "force-dynamic";
 
@@ -25,18 +24,33 @@ interface TodoRow extends TurnFields {
   created_at: string | null;
 }
 
+/** The family's clock hour the task reminder is sent at: after the default quiet hours, which end at 07:00. */
+const SEND_HOUR = 8;
+
+/**
+ * POST /api/cron/todo-reminders
+ * Runs every quarter of an hour (lib/schedule/jobs.ts). For each family with
+ * a subscribed device whose 08:00 has come since the last run, on the
+ * family's own clock, queues ONE todo_reminder row naming the tasks due that
+ * day or overdue. process-notifications delivers it within half a minute,
+ * honoring quiet hours and the per-device todo_reminders preference.
+ *
+ * Idempotent: one reminder per family and day (remindedOn). Earlier
+ * versions pushed at 08:00 UTC and left no row; what they sent is looked up in
+ * the notification area, so the day of the update brings no second one.
+ */
 export async function POST(request: NextRequest) {
-  // Validate cron secret
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("todo-reminders", () => run());
+}
 
-  if (!isVapidConfigured()) {
-    return NextResponse.json({ error: "Push not configured" }, { status: 503 });
-  }
-
-  console.log("[todo-reminders] Starting daily reminder check");
+async function run(): Promise<Response> {
+  // Nobody can be told: not a failure, and nothing to queue.
+  if (!isVapidConfigured()) return NextResponse.json({ scheduled: 0, skipped: "push_not_configured" });
 
   const db = createAdminClient();
+  const now = new Date();
 
   // Get all families that have active push subscriptions
   const { data: familySubs, error: familySubsError } = await db
@@ -44,147 +58,91 @@ export async function POST(request: NextRequest) {
     .select("family_id")
     .eq("is_active", true);
 
-  // Unreadable is not "nobody subscribed": this runs once a day, so a failure
-  // reported as done would lose the day's reminder without a trace.
+  // Unreadable is not "nobody subscribed": a failed run is tried again.
   if (familySubsError) {
-    console.error("[todo-reminders] Could not read push subscriptions:", familySubsError);
+    console.error("[todo-reminders] Could not read push subscriptions:", errorText(familySubsError));
     return NextResponse.json({ error: "Failed to read push subscriptions" }, { status: 500 });
   }
 
-  if (!familySubs || familySubs.length === 0) {
-    return NextResponse.json({ processed: 0, sent: 0 });
+  const since = await reminderSince("todo-reminders", now, db);
+  let scheduled = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  for (const familyId of new Set((familySubs ?? []).map((s) => s.family_id))) {
+    try {
+      const timeZone = await readFamilyTimeZone(familyId, db);
+      const day = familyHourPassed(now, since, timeZone, SEND_HOUR);
+      if (!day) continue;
+
+      if ((await remindedOn(db, familyId, "todo_reminder", day, timeZone)) || (await pushedSince(db, familyId, familyMidnight(now, timeZone)))) {
+        skipped++;
+        continue;
+      }
+
+      const todos = await openTodos(db, familyId);
+      // One rule with the task list and the badge, on the family's day.
+      const dueTodos = todos.filter((todo) => isTodoReminderDue(todo, now, timeZone));
+      if (dueTodos.length === 0) continue;
+
+      const { error } = await db.from("scheduled_notifications").insert({
+        family_id: familyId,
+        notification_type: "todo_reminder",
+        scheduled_for: now.toISOString(),
+        // process-notifications words the push in the family's language.
+        title: "Tasks due",
+        body: null,
+        data: { day, titles_json: JSON.stringify(dueTodos.map((t) => t.title)) },
+      });
+      if (error) throw error;
+      scheduled++;
+    } catch (error) {
+      // The others still get theirs; this family is tried again next run.
+      console.error(`[todo-reminders] Family ${familyId}: no reminder queued: ${errorText(error)}`);
+      failed++;
+    }
   }
 
-  const familyIdSet = new Set<string>();
-  for (const s of familySubs as { family_id: string }[]) {
-    familyIdSet.add(s.family_id);
+  if (scheduled > 0 || failed > 0) {
+    console.log(`[todo-reminders] Scheduled ${scheduled}, skipped ${skipped} (already reminded), failed ${failed}`);
   }
-  const familyIds = Array.from(familyIdSet);
-
-  let totalSent = 0;
-  let totalFailed = 0;
-  /** Logs a family whose data could not be read; the others still get theirs. */
-  const unreadable = (familyId: string, what: string, error: unknown) => {
-    console.error(`[todo-reminders] Could not read ${what} of family ${familyId}, no reminder sent:`, error);
-    totalFailed++;
-  };
-
-  for (const familyId of familyIds) {
-    // Fetch open todos for this family
-    const { data: todosData, error: todosError } = await db
-      .from("todos")
-      .select("*")
-      .eq("family_id", familyId)
-      .eq("completed", false)
-      // The service role sees the recycle bin too; a binned task is gone.
-      .is("deleted_at", null);
-
-    const todos = (todosData || []) as TodoRow[];
-
-    // Also include recurring todos (they might have completed=false but need checking)
-    const { data: recurringData, error: recurringError } = await db
-      .from("todos")
-      .select("*")
-      .eq("family_id", familyId)
-      .neq("recurrence", "once")
-      .not("recurrence", "is", null)
-      .is("deleted_at", null);
-
-    if (todosError || recurringError) {
-      unreadable(familyId, "the tasks", todosError ?? recurringError);
-      continue;
-    }
-
-    const recurringTodos = (recurringData || []) as TodoRow[];
-
-    // Merge and deduplicate
-    const allTodos = new Map<string, TodoRow>();
-    for (const t of [...todos, ...recurringTodos]) {
-      allTodos.set(t.id, t);
-    }
-
-    // "Today" for a picked-weekday task is the family's day: its timezone
-    // setting when it has one (as the attention engine reads it), else the
-    // server's own clock.
-    const { data: timeZoneSetting, error: timeZoneError } = await db
-      .from("settings")
-      .select("value")
-      .eq("family_id", familyId)
-      .eq("key", "timezone")
-      .maybeSingle();
-    if (timeZoneError) {
-      unreadable(familyId, "the time zone", timeZoneError);
-      continue;
-    }
-    const timeZone = typeof timeZoneSetting?.value === "string" ? timeZoneSetting.value : null;
-
-    // One rule with the task list and the badge, on the family's day.
-    const now = new Date();
-    const dueTodos = Array.from(allTodos.values()).filter((todo) => isTodoReminderDue(todo, now, timeZone));
-
-    if (dueTodos.length === 0) continue;
-
-    // Get subscriptions for this family
-    const { data: subsData, error: subsError } = await db
-      .from("push_subscriptions")
-      .select("*")
-      .eq("family_id", familyId)
-      .eq("is_active", true);
-
-    if (subsError) {
-      unreadable(familyId, "the push subscriptions", subsError);
-      continue;
-    }
-
-    const subscriptions = (subsData || []) as PushSubscription[];
-    if (subscriptions.length === 0) continue;
-
-    // Check preferences
-    const prefsRead = await db
-      .from("notification_preferences")
-      .select("device_id, todo_reminders, quiet_hours_enabled, quiet_hours_start, quiet_hours_end")
-      .eq("family_id", familyId);
-
-    // Quiet hours on the family's clock (lib/notifications/delivery.ts):
-    // its timezone setting when valid, else the server's, as familyTimeZone.
-    const quietZone = isValidTimeZone(timeZone) ? timeZone : serverTimeZone();
-    const currentTime = clockTime(new Date(), quietZone);
-
-    // Unreadable preferences: nobody (eligibleFromRead logs it).
-    if (prefsRead.error) totalFailed++;
-    const eligible = eligibleFromRead(subscriptions, prefsRead, "todo_reminder", currentTime);
-
-    if (eligible.length === 0) continue;
-
-    // In the family's language (RFC-015 §4.1); this was German for everyone.
-    const tPush = getPushTranslator(await getFamilyLocale(familyId, db));
-    const title = tPush("todoDueTitle", { count: dueTodos.length });
-
-    const body = dueTodos.length <= 3
-      ? dueTodos.map((t) => t.title).join(", ")
-      : `${dueTodos.slice(0, 3).map((t) => t.title).join(", ")} ${tPush("moreSuffix", { count: dueTodos.length - 3 })}`;
-
-    const result = await sendPushToMultiple(eligible as DatabaseSubscription[], {
-      title,
-      body,
-      tag: `todo-reminder-${new Date().toISOString().slice(0, 10)}`,
-      url: "/todos",
-    });
-
-    totalSent += result.sent;
-
-    await deactivateGoneSubscriptions(db, result.deactivated, "todo-reminders");
-  }
-
-  console.log(`[todo-reminders] Done. Sent ${totalSent} notifications across ${familyIds.length} families, ${totalFailed} failed`);
 
   return NextResponse.json(
-    {
-      processed: familyIds.length,
-      sent: totalSent,
-      failed: totalFailed,
-      timestamp: new Date().toISOString(),
-    },
-    { status: totalFailed > 0 ? 500 : 200 },
+    { scheduled, skipped, failed, timestamp: new Date().toISOString() },
+    { status: failed > 0 ? 500 : 200 },
   );
+}
+
+/** Whether a device of the family was sent a task reminder since `since`, as the notification area recorded it. */
+async function pushedSince(db: ReturnType<typeof createAdminClient>, familyId: string, since: Date): Promise<boolean> {
+  const { data, error } = await db
+    .from("device_notifications")
+    .select("id")
+    .eq("family_id", familyId)
+    .like("tag", `${TODO_REMINDER_TAG}%`)
+    .gte("created_at", since.toISOString())
+    .limit(1);
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
+/** The family's tasks that can be due: those not done, and every repeating one. */
+async function openTodos(db: ReturnType<typeof createAdminClient>, familyId: string): Promise<TodoRow[]> {
+  const { data: open, error: openError } = await db
+    .from("todos")
+    .select("*")
+    .eq("family_id", familyId)
+    .eq("completed", false)
+    // The service role sees the recycle bin too; a binned task is gone.
+    .is("deleted_at", null);
+  if (openError) throw openError;
+  const { data: recurring, error: recurringError } = await db
+    .from("todos")
+    .select("*")
+    .eq("family_id", familyId)
+    .neq("recurrence", "once")
+    .not("recurrence", "is", null)
+    .is("deleted_at", null);
+  if (recurringError) throw recurringError;
+  return [...new Map(([...(open ?? []), ...(recurring ?? [])] as TodoRow[]).map((t) => [t.id, t])).values()];
 }

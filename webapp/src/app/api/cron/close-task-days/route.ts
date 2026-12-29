@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { logApiError } from "@/lib/api-error";
 import { isValidTimeZone } from "@/lib/integration-event-input";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { recordJobRun } from "@/lib/job-runs";
 import { recordFileCandidates } from "@/lib/files/sweep-db";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,10 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("close-task-days", () => run());
+}
 
+async function run(): Promise<Response> {
   const db = createAdminClient();
   const { data, error } = await db.rpc("close_todo_days", {
     p_fallback_tz: isValidTimeZone(process.env.TZ) ? process.env.TZ : null,

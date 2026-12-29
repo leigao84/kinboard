@@ -105,6 +105,7 @@ export function BirthdaySheet({
                 <dt className="text-muted-foreground">{t("fieldReminder")}</dt>
                 <dd data-testid="birthday-sheet-remind">
                   {!remindsAhead(remind) ? t("remindNone") : REMIND_KEY[remind] ? t(REMIND_KEY[remind]) : t("remindDays", { count: remind })}
+                  {remind > 0 && row?.notify_on_day && <span className="block">{t("remindOnDayToo")}</span>}
                 </dd>
               </>
             )}

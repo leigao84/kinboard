@@ -7,6 +7,7 @@ import { reconcileGoogleCalendars } from "@/lib/google-calendar-reconcile";
 import { syncGoogleCalendarEvents } from "@/lib/google-calendar-sync";
 import { googleSyncOutcome, saveGoogleSyncStatus } from "@/lib/google-sync-status";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { recordJobRun } from "@/lib/job-runs";
 
 interface GoogleCalendarSettings {
   access_token: string;
@@ -173,7 +174,10 @@ export async function POST(request: NextRequest) {
   // Validate cron secret
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("google-sync", () => run());
+}
 
+async function run(): Promise<Response> {
   console.log("[google-sync-cron] Starting batch sync");
 
   const db = createAdminClient();

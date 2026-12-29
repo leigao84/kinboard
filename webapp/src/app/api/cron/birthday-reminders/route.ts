@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/db/server";
 import { requireCronAuth } from "@/lib/cron-auth";
-import { familyDateKey, familyReminderSlot, familyTimeZone } from "@/lib/family-time";
+import { recordJobRun } from "@/lib/job-runs";
+import { errorText } from "@/lib/api-error";
+import { familyHourPassed, readFamilyTimeZone } from "@/lib/family-time";
+import { reminderDay, reminderSince } from "@/lib/notifications/daily-reminder";
 // 29 February is reminded about before 1 March in a year without one: the
 // day the birthdays page and the Integration API name (lib/birthday.ts).
-import { calendarDayOf, nextBirthdayOn, remindsAhead } from "@/lib/birthday";
+import { birthdayReminderDue, calendarDayOf, nextBirthdayOn } from "@/lib/birthday";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +17,7 @@ interface BirthdayRow {
   name: string;
   date: string; // Postgres DATE, serialized as "YYYY-MM-DD"
   notify_days_before: number | null;
+  notify_on_day: boolean;
 }
 
 /** The family's clock hour a birthday reminder is meant for. */
@@ -21,124 +25,102 @@ const SEND_HOUR = 7;
 
 /**
  * POST /api/cron/birthday-reminders
- * Runs once daily (07:00 UTC, lib/schedule/jobs.ts). For every saved
- * birthday, checks whether the family's day (familyReminderSlot: the day
- * whose 07:00 on the family's clock is next, in the family's time zone) is
- * exactly `notify_days_before` days ahead of this year's (or next year's, if
- * already passed) occurrence and enqueues a row into scheduled_notifications
- * for 07:00 that day, or now if that has passed. process-notifications then
- * delivers it, honoring quiet hours and the per-device birthday_reminders
- * preference.
+ * Runs every quarter of an hour (lib/schedule/jobs.ts). For every family
+ * whose 07:00 has come since the last run, on the family's own clock, queues
+ * a scheduled_notifications row for each birthday a reminder is due for that
+ * day (birthdayReminderDue: ahead, on the day, or both). process-notifications
+ * then delivers them, honoring quiet hours and the per-device
+ * birthday_reminders preference.
  *
- * Idempotent — skips a birthday if a reminder for it is already queued for
- * that family day, regardless of processed state (guards against a manual
- * re-trigger double-firing even after the row was already delivered; the
- * following year's match is a separate calendar day so it isn't blocked).
+ * Idempotent: the rows already queued for the same birthday, sent or not, say
+ * what the family was told about this year's.
  */
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("birthday-reminders", () => run());
+}
 
+async function run(): Promise<Response> {
   const db = createAdminClient();
   const now = new Date();
-  // Each family's own zone (Settings → Language), else the server's.
-  const zones = new Map<string, Promise<string>>();
-  const zoneOf = (familyId: string) => {
-    let zone = zones.get(familyId);
-    if (!zone) zones.set(familyId, (zone = familyTimeZone(familyId, db)));
-    return zone;
-  };
+  const since = await reminderSince("birthday-reminders", now, db);
 
-  const { data: birthdaysData, error: birthdaysError } = await db
+  const { data, error: birthdaysError } = await db
     .from("birthdays")
-    .select("id, family_id, name, date, notify_days_before")
+    .select("id, family_id, name, date, notify_days_before, notify_on_day")
     // The service role sees the recycle bin too; a binned birthday is gone.
     .is("deleted_at", null);
 
   if (birthdaysError) {
-    console.error("[birthday-reminders] Error fetching birthdays:", birthdaysError);
+    console.error("[birthday-reminders] Error fetching birthdays:", errorText(birthdaysError));
     return NextResponse.json({ error: "Failed to fetch birthdays" }, { status: 500 });
   }
 
-  const birthdays = (birthdaysData || []) as BirthdayRow[];
-
-  if (birthdays.length === 0) {
-    return NextResponse.json({ scheduled: 0, skipped: 0 });
+  const byFamily = new Map<string, BirthdayRow[]>();
+  for (const birthday of (data ?? []) as BirthdayRow[]) {
+    byFamily.set(birthday.family_id, [...(byFamily.get(birthday.family_id) ?? []), birthday]);
   }
 
-  let totalScheduled = 0;
-  let totalSkipped = 0;
+  let scheduled = 0;
+  let failed = 0;
 
-  for (const birthday of birthdays) {
-    // "Keine Erinnerung" (NO_REMINDER): nothing to send, ever.
-    if (!remindsAhead(birthday.notify_days_before)) continue;
-    const notifyDaysBefore = birthday.notify_days_before ?? 7;
-    const [, monthStr, dayStr] = birthday.date.split("-");
-    const month = Number(monthStr);
-    const day = Number(dayStr);
+  for (const [familyId, birthdays] of byFamily) {
+    try {
+      // The family's own zone (Settings → Language), else the server's.
+      const timeZone = await readFamilyTimeZone(familyId, db);
+      const day = familyHourPassed(now, since, timeZone, SEND_HOUR);
+      if (!day) continue;
 
-    if (!month || !day) {
-      console.error(`[birthday-reminders] Unparseable date for birthday ${birthday.id}: ${birthday.date}`);
-      continue;
+      const { data: queued, error: queuedError } = await db
+        .from("scheduled_notifications")
+        .select("scheduled_for, data, related_entity_id")
+        .eq("notification_type", "birthday_reminder")
+        .eq("family_id", familyId);
+      // Unread is not "never told": queueing anyway could remind twice.
+      if (queuedError) throw queuedError;
+
+      for (const birthday of birthdays) {
+        const [, month, dayOfMonth] = birthday.date.split("-").map(Number);
+        if (!month || !dayOfMonth) {
+          console.error(`[birthday-reminders] Unparseable date for birthday ${birthday.id}: ${birthday.date}`);
+          continue;
+        }
+        const { date, daysUntil } = nextBirthdayOn(month, dayOfMonth, calendarDayOf(day));
+        const told = (queued ?? [])
+          .filter((row) => row.related_entity_id === birthday.id)
+          .map((row) => ({ day: reminderDay(row, timeZone), daysUntil: Number((row.data as { days_until?: string } | null)?.days_until ?? 0) }));
+        if (!birthdayReminderDue({ ...birthday, date, daysUntil, told })) continue;
+
+        const { error } = await db.from("scheduled_notifications").insert({
+          family_id: familyId,
+          notification_type: "birthday_reminder",
+          scheduled_for: now.toISOString(),
+          title: birthday.name,
+          body: null,
+          data: {
+            day,
+            birthday_id: birthday.id,
+            name: birthday.name,
+            days_until: String(daysUntil),
+          },
+          related_entity_type: "birthday",
+          related_entity_id: birthday.id,
+        });
+        if (error) throw error;
+        scheduled++;
+      }
+    } catch (error) {
+      // The others still get theirs; this family is tried again next run.
+      console.error(`[birthday-reminders] Family ${familyId}: ${errorText(error)}`);
+      failed++;
     }
-
-    const timeZone = await zoneOf(birthday.family_id);
-    const slot = familyReminderSlot(now, timeZone, SEND_HOUR);
-    const { daysUntil } = nextBirthdayOn(month, day, calendarDayOf(slot.day));
-    if (daysUntil !== notifyDaysBefore) {
-      continue;
-    }
-
-    // Dedup: skip if a reminder for this birthday is already queued for
-    // this family day, regardless of processed state — a manual re-run/restart after
-    // today's row was already processed must not double-send. A previous
-    // year's row falls on a different calendar day so it never blocks this
-    // year's reminder.
-    const { data: existingRows } = await db
-      .from("scheduled_notifications")
-      .select("id, scheduled_for")
-      .eq("notification_type", "birthday_reminder")
-      .eq("related_entity_id", birthday.id);
-
-    const alreadyScheduledToday = (existingRows || []).some(
-      (row) => familyDateKey(new Date(row.scheduled_for), timeZone) === slot.day,
-    );
-
-    if (alreadyScheduledToday) {
-      totalSkipped++;
-      continue;
-    }
-
-    const { error: insertError } = await db
-      .from("scheduled_notifications")
-      .insert({
-        family_id: birthday.family_id,
-        notification_type: "birthday_reminder",
-        scheduled_for: slot.at.toISOString(),
-        title: birthday.name,
-        body: null,
-        data: {
-          birthday_id: birthday.id,
-          name: birthday.name,
-          days_until: String(daysUntil),
-        },
-        related_entity_type: "birthday",
-        related_entity_id: birthday.id,
-      });
-
-    if (insertError) {
-      console.error(`[birthday-reminders] Insert failed for birthday ${birthday.id}:`, insertError);
-      continue;
-    }
-
-    totalScheduled++;
   }
 
-  console.log(`[birthday-reminders] Done. Scheduled ${totalScheduled}, skipped ${totalSkipped} (already queued)`);
+  if (scheduled > 0 || failed > 0) console.log(`[birthday-reminders] Scheduled ${scheduled}, failed ${failed}`);
 
-  return NextResponse.json({
-    scheduled: totalScheduled,
-    skipped: totalSkipped,
-    timestamp: new Date().toISOString(),
-  });
+  return NextResponse.json(
+    { scheduled, failed, timestamp: new Date().toISOString() },
+    { status: failed > 0 ? 500 : 200 },
+  );
 }

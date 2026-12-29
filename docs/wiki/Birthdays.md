@@ -87,7 +87,7 @@ The today-strip ribbon also shows birthday names if today's the day.
 
 ## Reminders
 
-Push notifications for birthdays you have **added** (or imported or synced): enable the per-device toggle in **Settings → Notifications**, then set how much lead time you want per birthday — each birthday entry has its own **notify N days before** field, so a birthday that needs gift-shopping time can get a week's notice while others get a same-day nudge. Runs on the same cron infra as the [todo daily digest](Notifications#server-side-cron) and respects quiet hours. See [Notifications → Birthday reminders](Notifications#birthday-reminders).
+Push notifications for birthdays you have **added** (or imported or synced): enable the per-device toggle in **Settings → Notifications**, then set how much lead time you want per birthday — each birthday entry has its own **notify N days before** field, so a birthday that needs gift-shopping time can get a week's notice while others get a same-day nudge. With **Also on the day** ticked, one birthday gets both: the reminder ahead, and a second one on the morning itself. Runs on the same cron infra as the [todo daily digest](Notifications#server-side-cron) and respects quiet hours. See [Notifications → Birthday reminders](Notifications#birthday-reminders).
 
 A family member's date of birth from Settings is shown everywhere on screen but sends **no reminder** of its own. To get one, open their birthday: with an entry of your own (one you added, or the one their first gift idea made) **Reminder & photo** sets it; the entry made for a gift idea starts with none. The Integration API and AI assistants see the added birthdays only, too: a date of birth from Settings is not handed to them.
 

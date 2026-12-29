@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { logApiError } from "@/lib/api-error";
 import { autoSyncFamilies, syncBringFamily } from "@/lib/bring-sync";
 import { requireCronAuth } from "@/lib/cron-auth";
+import { recordJobRun } from "@/lib/job-runs";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,10 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   const denied = await requireCronAuth(request);
   if (denied) return denied;
+  return recordJobRun("sync-bring", () => run());
+}
 
+async function run(): Promise<Response> {
   let families: string[];
   try {
     families = await autoSyncFamilies();
