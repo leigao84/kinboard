@@ -101,3 +101,12 @@
 # 154_family_history_retention.sql: the nightly clean-up of what a family is
 # done with, callable by the server only (family-history-retention-db.spec.ts).
 > ^procacl\|public\.purge_family_history\(\)\|service_role\|EXECUTE\|f\|t$
+
+# 156_schedule_changes.sql: a lesson that is different on one day. Read and
+# written by the browser like schedules, for its own family's children only
+# (schedule-changes-db.spec.ts), and by the server.
+> ^policy\|public\.schedule_changes\|schedule_changes_family_scope\|PERMISSIVE\|public\|ALL\|
+> ^rls\|public\.schedule_changes\|t\|f$
+> ^relacl\|r\|public\.schedule_changes\|(authenticated|service_role)\|(SELECT|INSERT|UPDATE|DELETE)\|f$
+> ^   FROM people p$
+> ^  WHERE \(\(p\.id = schedule_changes\.person_id\) AND \(p\.family_id = schedule_changes\.family_id\) AND \(p\.deleted_at IS NULL\)\)\)\)\)(\||$)

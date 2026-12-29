@@ -7,10 +7,9 @@ import {
   childPeriods,
   focusDay,
   packListFor,
-  parseLessons,
   periodRows,
-  type Lesson,
 } from "../src/lib/timetable";
+import { parseLessons, type Lesson } from "../src/lib/lesson";
 import { DEFAULT_PACK_ITEMS } from "../src/lib/schedule-pack-items";
 import { codeOnly } from "./source-helpers";
 

@@ -117,7 +117,18 @@ test("every family-scoped table is under row-level security", () => {
     "event_series",
     "layouts",
     "device_notifications",
+    "schedule_changes",
   ]);
+
+  // - schedule_changes: a lesson that is different on one day. Written by the
+  //   browser, like schedules, so it keeps its row privileges; its own RLS and
+  //   a policy on the family and on the child being the family's and there, in
+  //   migrations/156_schedule_changes.sql. schedule-changes-db.spec.ts proves
+  //   it on a database.
+  const lessonsSql = codeOnly(readFileSync(join(DOCKER, "migrations/156_schedule_changes.sql"), "utf8"), { sql: true });
+  expect(lessonsSql).toMatch(/ALTER TABLE public\.schedule_changes ENABLE ROW LEVEL SECURITY;/i);
+  expect(lessonsSql).toMatch(/CREATE POLICY schedule_changes_family_scope ON public\.schedule_changes\s+FOR ALL\s+USING \(family_id = public\.current_family_id\(\) AND EXISTS[\s\S]+?WITH CHECK \(family_id = public\.current_family_id\(\) AND EXISTS/i);
+  expect(lessonsSql).toMatch(/REVOKE ALL ON TABLE public\.schedule_changes FROM anon;/i);
 
   // - event_series: repeating events in local calendars. Its own RLS + a
   //   family-scoped SELECT-only policy, REVOKE ALL from anon/authenticated and

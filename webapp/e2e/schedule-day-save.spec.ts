@@ -7,19 +7,19 @@ import { mergeScheduleDays, saveScheduleDay } from "../src/lib/schedule-day";
  * the lesson just typed.
  */
 
-type Row = { id: string; time_slots: unknown[] };
+type Row = { id: string; time_slots: unknown[]; time_slots_b?: unknown[] | null };
 type Answer = { data: unknown; error: unknown };
 
 /** The three calls saveScheduleDay makes, on one day's rows. */
 function fakeDb(options: { rows?: Row[]; read?: () => Answer | undefined; beforeInsert?: (rows: Row[]) => void } = {}) {
   const rows = options.rows ?? [];
   const from = () => {
-    let write: { kind: "insert" | "update"; slots: unknown[] } | null = null;
+    let write: { kind: "insert" | "update"; values: Omit<Row, "id"> } | null = null;
     const query: Record<string, unknown> = {};
     for (const step of ["select", "eq"]) query[step] = () => query;
     for (const kind of ["insert", "update"] as const) {
-      query[kind] = (values: { time_slots: unknown[] }) => {
-        write = { kind, slots: values.time_slots };
+      query[kind] = ({ time_slots, time_slots_b }: Omit<Row, "id">) => {
+        write = { kind, values: { time_slots, ...(time_slots_b === undefined ? {} : { time_slots_b }) } };
         return query;
       };
     }
@@ -28,8 +28,8 @@ function fakeDb(options: { rows?: Row[]; read?: () => Answer | undefined; before
       if (write.kind === "insert") {
         options.beforeInsert?.(rows);
         if (rows.length > 0) return { data: null, error: { code: "23505" } };
-        rows.push({ id: "new", time_slots: write.slots });
-      } else rows[0].time_slots = write.slots;
+        rows.push({ id: "new", ...write.values });
+      } else Object.assign(rows[0], write.values);
       return { data: rows[0], error: null };
     };
     query.maybeSingle = run;
@@ -76,4 +76,26 @@ test("a backup with a doubled day is joined to one row, the newest lesson of a p
     [1, ["Deutsch", "Musik", "Mathe"]],
     [2, ["Kunst"]],
   ]);
+});
+
+test("with A and B weeks a save changes the week asked for, and the other keeps its lessons", async () => {
+  const german = lesson(1, "Deutsch");
+  const { rows, db } = fakeDb({ rows: [{ id: "a", time_slots: [german], time_slots_b: null }] });
+  // The B week was never entered, so it was the A week's: a change to A must not take it along.
+  await saveScheduleDay(db, "f", { ...add(lesson(2, "Sport")), week: "A" });
+  expect(rows).toEqual([{ id: "a", time_slots: [german, lesson(2, "Sport")], time_slots_b: [german] }]);
+  await saveScheduleDay(db, "f", { ...add(lesson(3, "Kunst")), week: "B" });
+  expect(rows).toEqual([{ id: "a", time_slots: [german, lesson(2, "Sport")], time_slots_b: [german, lesson(3, "Kunst")] }]);
+});
+
+test("a day's first lesson in a B week is not in the A week", async () => {
+  const { rows, db } = fakeDb();
+  await saveScheduleDay(db, "f", { ...add(lesson(1, "Deutsch")), week: "B" });
+  expect(rows).toEqual([{ id: "new", time_slots: [], time_slots_b: [lesson(1, "Deutsch")] }]);
+});
+
+test("a child with one timetable: a save does not touch the B week", async () => {
+  const { rows, db } = fakeDb({ rows: [{ id: "a", time_slots: [], time_slots_b: [lesson(1, "Kunst")] }] });
+  await saveScheduleDay(db, "f", { ...add(lesson(1, "Deutsch")), week: null });
+  expect(rows).toEqual([{ id: "a", time_slots: [lesson(1, "Deutsch")], time_slots_b: [lesson(1, "Kunst")] }]);
 });

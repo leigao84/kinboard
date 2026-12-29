@@ -1,21 +1,13 @@
 /**
  * The timetable's rules that do not need a screen: which bell times a child
- * follows, how a day's lessons are read and ordered, which cells of the week
- * are a free period, which day the page leads with, and what goes in the bag.
+ * follows, which cells of the week are a free period, which day the page leads
+ * with, and what goes in the bag. How a day's lessons are read is lib/lesson.ts.
  *
  * Pure and client-safe (no database), so the page, the settings page and the
  * specs in e2e/timetable-rules.spec.ts read the same answers.
  */
+import type { Lesson } from "@/lib/lesson";
 import { packItemsForSubject, type PackItemConfig } from "@/lib/schedule-pack-items";
-
-/** One lesson as `schedules.time_slots` stores it. */
-export interface Lesson {
-  period: number;
-  start: string;
-  end: string;
-  subject: string;
-  room?: string;
-}
 
 /** One bell time. `num` is an identity that survives deletions, not a position (#246). */
 export interface PeriodConfig {
@@ -72,26 +64,6 @@ export function childPeriods(
   if (child?.schedule_periods != null && own.length > 0) return { periods: own, own: true };
   const family = cleanPeriods(familyList);
   return { periods: family.length > 0 ? family : DEFAULT_PERIODS, own: false };
-}
-
-/** A day's lessons, the malformed ones dropped, in clock order. */
-export function parseLessons(raw: unknown): Lesson[] {
-  if (!Array.isArray(raw)) return [];
-  const out: Lesson[] = [];
-  for (const s of raw) {
-    if (!s || typeof s !== "object") continue;
-    const { period, start, end, subject, room } = s as Record<string, unknown>;
-    if (typeof period !== "number" || typeof subject !== "string" || !subject.trim()) continue;
-    if (typeof start !== "string" || typeof end !== "string") continue;
-    out.push({
-      period,
-      start,
-      end,
-      subject,
-      ...(typeof room === "string" && room.trim() ? { room: room.trim() } : {}),
-    });
-  }
-  return out.sort((a, b) => a.start.localeCompare(b.start) || a.period - b.period);
 }
 
 /** One row of the week grid: a period, and the clock time it is labelled with. */

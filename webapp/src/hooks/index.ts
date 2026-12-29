@@ -89,7 +89,6 @@ export {
   useUpdateSubject,
   useDeleteSubject,
   useSchedules,
-  useUpsertSchedule,
   useBirthdays,
   useCreateBirthday,
   useUpdateBirthday,

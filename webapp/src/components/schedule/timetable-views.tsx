@@ -8,7 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ChecklistItem } from "@/components/checklist-item";
 import { personText } from "@/lib/person-color";
-import { cellKind, type Lesson, type PeriodRow } from "@/lib/timetable";
+import { cellKind, type PeriodRow } from "@/lib/timetable";
+import { takingPlace, type DayLesson } from "@/lib/timetable-day";
+import { LessonMark, LessonName } from "@/components/schedule/lesson-mark";
 import type { SchoolDayStatus } from "@/lib/school-day-rule";
 import type { SubjectStyle } from "@/hooks/use-subject-style";
 import { cn } from "@/lib/utils";
@@ -28,6 +30,10 @@ import { cn } from "@/lib/utils";
   draw it.
 */
 
+/** A lesson in the week is a button: a ring for the keyboard, a shade under the pointer. */
+const LESSON_FOCUS =
+  "transition-shadow enabled:hover:elev-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+
 export interface FocusDayProps {
   wall: boolean;
   /** "Heute, Dienstag", "Morgen, Mittwoch", "Nächster Schultag: …". */
@@ -37,7 +43,7 @@ export interface FocusDayProps {
   /** Today, or the next school day. */
   kind: "today" | "next";
   rows: PeriodRow[];
-  lessons: Lesson[];
+  lessons: DayLesson[];
   /** The period running now; only when `kind` is today. */
   currentPeriod: number | null;
   /** Now on the family's clock, "HH:MM": lessons already over are dimmed. */
@@ -103,7 +109,7 @@ export function FocusDay({
             {title}
           </h2>
           <Badge variant="outline" className="shrink-0">
-            {t("tomorrowPeriodCount", { count: lessons.length })}
+            {t("tomorrowPeriodCount", { count: takingPlace(lessons).length })}
           </Badge>
         </div>
         <ol className={cn("flex flex-col p-3", wall ? "gap-3 p-4" : "gap-2")}>
@@ -126,17 +132,19 @@ export function FocusDay({
             }
             const color = style.color(lesson.subject);
             const Icon = style.icon(lesson.subject);
-            const isNow = kind === "today" && currentPeriod === lesson.period;
+            const cancelled = lesson.change === "cancelled";
+            const isNow = kind === "today" && !cancelled && currentPeriod === lesson.period;
             const over = kind === "today" && !isNow && now > lesson.end;
             return (
               <li
                 key={lesson.period}
                 aria-current={isNow ? "time" : undefined}
                 className={cn(
-                  "relative flex items-center gap-3 rounded-xl border bg-card px-4 elev-sm",
+                  "relative flex items-center gap-3 rounded-xl border bg-card px-4 py-1.5 elev-sm",
                   wall ? "min-h-20 gap-4" : "min-h-14",
                   isNow ? "border-transparent ring-2 ring-primary" : "border-border",
                   over && "opacity-55",
+                  cancelled && "border-dashed bg-muted/30",
                 )}
                 style={{ borderLeft: `4px solid ${color}` }}
               >
@@ -154,8 +162,9 @@ export function FocusDay({
                   aria-hidden="true"
                 />
                 <span className="min-w-0 flex-1">
-                  <span className={cn("block truncate", TYPE.rowTitle)}>{lesson.subject}</span>
-                  {lesson.room && (
+                  <span className={cn("block truncate", TYPE.rowTitle)}><LessonName lesson={lesson} /></span>
+                  <LessonMark lesson={lesson} className="block text-sm" />
+                  {lesson.room && !cancelled && (
                     <span className={cn("block", TYPE.meta)}>
                       {t("roomLabel", { room: lesson.room })}
                     </span>
@@ -219,17 +228,19 @@ export function FocusDay({
 
 export interface WeekViewProps {
   /** Monday to Friday. */
-  days: { name: string; date: string; dateLabel: string; status: SchoolDayStatus | undefined; lessons: Lesson[] }[];
+  days: { name: string; date: string; dateLabel: string; status: SchoolDayStatus | undefined; lessons: DayLesson[] }[];
   rows: PeriodRow[];
   /** Today's column, 0 = Monday, or -1. */
   todayIndex: number;
   currentPeriod: number | null;
   style: SubjectStyle;
   formatTime: (hhmm: string) => string;
+  /** A tap on a lesson of a school day. */
+  onLesson: (date: string, lesson: DayLesson) => void;
 }
 
 /** The week: a grid of equal columns from `md`, a card per day below it. */
-export function WeekView({ days, rows, todayIndex, currentPeriod, style, formatTime }: WeekViewProps) {
+export function WeekView({ days, rows, todayIndex, currentPeriod, style, formatTime, onLesson }: WeekViewProps) {
   const t = useTranslations("schedule");
   const offOf = (d: WeekViewProps["days"][number]) => (d.status?.reason === "holiday" ? d.status : null);
   const timeCol = timeColumn(formatTime, "w-12");
@@ -277,7 +288,8 @@ export function WeekView({ days, rows, todayIndex, currentPeriod, style, formatT
                   }
                   const color = style.color(lesson.subject);
                   const Icon = style.icon(lesson.subject);
-                  const isNow = isToday && currentPeriod === lesson.period;
+                  const cancelled = lesson.change === "cancelled";
+                  const isNow = isToday && !cancelled && currentPeriod === lesson.period;
                   return (
                     <li
                       key={row.num}
@@ -285,19 +297,25 @@ export function WeekView({ days, rows, todayIndex, currentPeriod, style, formatT
                       className={cn("flex items-center gap-3 px-4 py-2.5", isNow && "bg-primary/10")}
                     >
                       <span className={cn(timeCol, TYPE.meta)}>{formatTime(lesson.start)}</span>
-                      <span
-                        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-2.5"
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        disabled={!!off}
+                        onClick={() => onLesson(day.date, lesson)}
+                        data-lesson={`${day.date}|${lesson.period}`}
+                        className={cn("flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg p-2.5 text-left", LESSON_FOCUS)}
                         style={{ backgroundColor: `${color}15`, borderLeft: `3px solid ${color}` }}
                       >
                         <Icon className="size-4 shrink-0" strokeWidth={1.75} style={{ color: personText(color) }} aria-hidden="true" />
                         <span className="min-w-0 flex-1">
-                          <span className={cn("block truncate", TYPE.rowTitle)} style={{ color: personText(color) }}>{lesson.subject}</span>
-                          {lesson.room && <span className={cn("block", TYPE.meta)}>{t("roomLabel", { room: lesson.room })}</span>}
+                          <span className={cn("block truncate", TYPE.rowTitle)} style={{ color: personText(color) }}><LessonName lesson={lesson} /></span>
+                          <LessonMark lesson={lesson} className="block text-sm" />
+                          {lesson.room && !cancelled && <span className={cn("block", TYPE.meta)}>{t("roomLabel", { room: lesson.room })}</span>}
                         </span>
                         {isNow && (
                           <Badge className="py-0" style={{ backgroundColor: color }}>{t("nowBadge")}</Badge>
                         )}
-                      </span>
+                      </button>
                     </li>
                   );
                 })}
@@ -363,15 +381,22 @@ export function WeekView({ days, rows, todayIndex, currentPeriod, style, formatT
                   const kind = cellKind(day.lessons, row);
                   const lesson = day.lessons.find((l) => l.period === row.num);
                   const isToday = dayIndex === todayIndex;
-                  const isNow = isToday && !!lesson && currentPeriod === lesson.period;
+                  const cancelled = lesson?.change === "cancelled";
+                  const isNow = isToday && !!lesson && !cancelled && currentPeriod === lesson.period;
                   const off = offOf(day);
                   return (
                     <td key={day.date} className={cn("p-1.5 align-top", isToday && "bg-primary/5", off && "opacity-50")}>
                       {lesson ? (
-                        <div
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          disabled={!!off}
+                          onClick={() => onLesson(day.date, lesson)}
+                          data-lesson={`${day.date}|${lesson.period}`}
                           aria-current={isNow ? "time" : undefined}
                           className={cn(
-                            "relative min-h-[3.25rem] rounded-lg p-2.5",
+                            "relative block min-h-[3.25rem] w-full rounded-lg p-2.5 text-left",
+                            LESSON_FOCUS,
                             isNow && "ring-2 ring-primary ring-offset-2 ring-offset-background",
                           )}
                           style={{
@@ -379,7 +404,7 @@ export function WeekView({ days, rows, todayIndex, currentPeriod, style, formatT
                             borderLeft: `3px solid ${style.color(lesson.subject)}`,
                           }}
                         >
-                          <div className="flex items-center gap-1.5">
+                          <span className="flex items-center gap-1.5">
                             {(() => {
                               const Icon = style.icon(lesson.subject);
                               return (
@@ -387,10 +412,11 @@ export function WeekView({ days, rows, todayIndex, currentPeriod, style, formatT
                               );
                             })()}
                             <span className="truncate text-sm font-medium" style={{ color: personText(style.color(lesson.subject)) }}>
-                              {lesson.subject}
+                              <LessonName lesson={lesson} />
                             </span>
-                          </div>
-                          {lesson.room && <div className="truncate text-3xs text-muted-foreground">{t("roomLabel", { room: lesson.room })}</div>}
+                          </span>
+                          <LessonMark lesson={lesson} className="block text-3xs [overflow-wrap:anywhere]" />
+                          {lesson.room && !cancelled && <span className="block truncate text-3xs text-muted-foreground">{t("roomLabel", { room: lesson.room })}</span>}
                           {/* On the tile's corner, not under the name: the row keeps its height when a lesson starts. */}
                           {isNow && (
                             <Badge
@@ -400,7 +426,7 @@ export function WeekView({ days, rows, todayIndex, currentPeriod, style, formatT
                               {t("nowBadge")}
                             </Badge>
                           )}
-                        </div>
+                        </button>
                       ) : kind === "free" ? (
                         <div className="flex min-h-[3.25rem] items-center justify-center rounded-lg border border-dashed border-border/60 text-3xs text-muted-foreground">
                           {t("freePeriodAria")}

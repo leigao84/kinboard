@@ -185,7 +185,7 @@ test("no school and looks-like-a-holiday are two switches; a calendar with only 
 test.describe("the weekly timetable", () => {
   test("lists our children with lessons, Monday first, lessons in time order", async () => {
     const { db } = household();
-    const children = await loadTimetables(OURS, {}, db);
+    const children = await loadTimetables(OURS, { on: MONDAY }, db);
     expect(children.map((c) => c.name)).toEqual(["Mara", "Enno"]);
     const mara = children[0];
     expect(mara.person_id).toBe(P(1));
@@ -202,7 +202,7 @@ test.describe("the weekly timetable", () => {
 
   test("leaves out a binned child, an adult, a child with no lessons and another family's child", async () => {
     const { db } = household();
-    const names = (await loadTimetables(OURS, {}, db)).map((c) => c.name);
+    const names = (await loadTimetables(OURS, { on: MONDAY }, db)).map((c) => c.name);
     for (const absent of ["Lotte", "Opa", "Ida", "Kim"]) expect(names).not.toContain(absent);
   });
 
@@ -215,7 +215,7 @@ test.describe("the weekly timetable", () => {
         { family_id: THEIRS, person_id: P(2), day_of_week: 3, time_slots: [lesson(1, "08:00", "08:45", "Leak B")] },
       ],
     });
-    const all = JSON.stringify(await loadTimetables(OURS, {}, db));
+    const all = JSON.stringify(await loadTimetables(OURS, { on: MONDAY }, db));
     expect(all).not.toContain("Leak");
     expect(all).not.toContain("Kim");
   });
@@ -392,7 +392,7 @@ test.describe("one copy of the rules", () => {
 
   test("the Heute-Motor's lessons come from the same live children", () => {
     const signals = read("src/lib/attention/signals.ts");
-    expect(signals).toContain("loadTimetables(familyId)");
+    expect(signals).toContain("lessonsOnDays(familyId, [today, addDays(today, 1)])");
     expect(signals).not.toContain('from("schedules")');
   });
 
@@ -440,6 +440,59 @@ test.describe("the summary's days and sensor", () => {
     expect(schoolTomorrowSensor(null)).toEqual({
       state: null, children: [], count: 0, first_lesson: null, date: null, school_day: null, reason: null,
     });
+  });
+});
+
+test.describe("A and B weeks and one-day changes (#911)", () => {
+  const abFamily = (changes: Row[] = []) =>
+    fakeDb({
+      people: [{ id: P(1), family_id: OURS, name: "Mara", is_child: true, deleted_at: null, created_at: "2026-01-01", schedule_week_a: MONDAY }],
+      schedules: [{
+        family_id: OURS, person_id: P(1), day_of_week: 1,
+        time_slots: [lesson(1, "08:00", "08:45", "Deutsch"), lesson(2, "08:50", "09:35", "Mathe", "R1")],
+        time_slots_b: [lesson(1, "08:00", "08:45", "Kunst")],
+      }],
+      schedule_changes: changes.map((c) => ({
+        family_id: OURS, person_id: P(1), day: MONDAY, period: 1, start_time: "08:00", end_time: "08:45", cancelled: false, subject: null, room: null, note: null, ...c,
+      })),
+    }).db;
+  const NEXT_MONDAY = "2026-10-12";
+
+  test("a date has its week's lessons", async () => {
+    expect((await schoolOn(OURS, MONDAY, TZ, {}, abFamily())).children[0].slots.map((s) => s.subject)).toEqual(["Deutsch", "Mathe"]);
+    expect((await schoolOn(OURS, NEXT_MONDAY, TZ, {}, abFamily())).children[0].slots.map((s) => s.subject)).toEqual(["Kunst"]);
+  });
+
+  test("the weekly answer says which week it is, with the other beside it", async () => {
+    const [mara] = await loadTimetables(OURS, { on: NEXT_MONDAY }, abFamily());
+    expect([mara.week, mara.days[0].slots[0].subject]).toEqual(["B", "Kunst"]);
+    expect([mara.other_week?.week, mara.other_week?.days[0].slots[0].subject]).toEqual(["A", "Deutsch"]);
+    // Nothing new for a child without A and B weeks.
+    const [one] = await loadTimetables(OURS, { on: NEXT_MONDAY }, household().db);
+    expect(Object.keys(one)).toEqual(["person_id", "name", "days"]);
+  });
+
+  test("a cancelled first lesson: school starts with the second, and the answer names what is cancelled", async () => {
+    const day = await schoolOn(OURS, MONDAY, TZ, {}, abFamily([{ cancelled: true }, { period: 2, subject: "Sport", note: "Halle 2" }]));
+    expect(day.children).toEqual([{ person_id: P(1), name: "Mara", slots: [
+      { period: 2, start: "08:50", end: "09:35", subject: "Sport", room: "R1", change: "changed", instead_of: "Mathe", note: "Halle 2" },
+    ] }]);
+    expect(day.cancelled).toEqual([{ person_id: P(1), name: "Mara", slots: [{ period: 1, start: "08:00", end: "08:45", subject: "Deutsch", room: null }] }]);
+    expect(schoolTomorrowSensor(day).first_lesson).toBe("Sport");
+  });
+
+  test("with every lesson cancelled the child has no school that day", async () => {
+    const day = await schoolOn(OURS, MONDAY, TZ, {}, abFamily([{ cancelled: true }, { period: 2, cancelled: true }]));
+    expect(day.children).toEqual([]);
+    expect(schoolTomorrowSensor(day)).toMatchObject({ state: null, count: 0, school_day: true });
+  });
+
+  test("another family's change is not read, and a failed read is an error, not a normal day", async () => {
+    const theirs = await schoolOn(OURS, MONDAY, TZ, {}, abFamily([{ family_id: THEIRS, cancelled: true }]));
+    expect(theirs.children[0].slots).toHaveLength(2);
+    const h = household();
+    h.failOn("schedule_changes");
+    await expect(schoolOn(OURS, MONDAY, TZ, {}, h.db)).rejects.toBeTruthy();
   });
 });
 

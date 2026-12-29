@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useFamilyDisplayZone } from "@/hooks/use-family-time";
 import { toFamilyWall } from "@/lib/family-wall-time";
 import { useTranslations } from "next-intl";
@@ -8,6 +8,8 @@ import { format } from "date-fns";
 import { Backpack, GraduationCap } from "lucide-react";
 import { usePeople, useSchedules, useSetting } from "@/hooks";
 import { useSchoolBreaks } from "@/hooks/use-school-days";
+import { useScheduleChanges } from "@/hooks/use-schedule-changes";
+import { LessonMarkIcon } from "@/components/schedule/lesson-mark";
 import { addDays, toLocalDateKey } from "@/lib/local-date";
 import { keyToDate } from "@/lib/holiday-entries";
 import { NEXT_SCHOOL_DAY_HORIZON } from "@/lib/school-day-rule";
@@ -47,6 +49,7 @@ export function useScreensaverLessons(): (ScreensaverLessonsData & { label: stri
 
   const { data: people } = usePeople();
   const { data: schedules } = useSchedules();
+  const { data: changes } = useScheduleChanges(todayKey);
   const { breaks, isLoading: loadingBreaks } = useSchoolBreaks(todayKey, addDays(todayKey, NEXT_SCHOOL_DAY_HORIZON));
   const { data: widget } = useSetting<ScheduleWidgetSettings>(SETTINGS_KEYS.scheduleWidget, DEFAULT_SCHEDULE_WIDGET_SETTINGS);
   const { data: packItems } = useSetting<PackItemConfig[]>(SETTINGS_KEYS.schedulePackItems, DEFAULT_PACK_ITEMS);
@@ -56,11 +59,12 @@ export function useScreensaverLessons(): (ScreensaverLessonsData & { label: stri
   // whenever the list's identity changes, and this re-renders every minute.
   return useMemo(() => {
     // Waiting for the holidays: a timetable first and a day off a moment later
-    // would flash lessons nobody has today.
-    if (!people || !schedules || loadingBreaks) return null;
+    // would flash lessons nobody has today. The day's changes likewise.
+    if (!people || !schedules || !changes || loadingBreaks) return null;
     const lessons = lessonsForScreensaver({
       people,
       schedules,
+      changes,
       breaks,
       packItems: packItems ?? DEFAULT_PACK_ITEMS,
       todayKey,
@@ -75,7 +79,7 @@ export function useScreensaverLessons(): (ScreensaverLessonsData & { label: stri
           ? t("lessonsTomorrow")
           : t("lessonsOn", { day: format(keyToDate(lessons.day), "EEEE", { locale: dateLocale }) });
     return { ...lessons, label };
-  }, [people, schedules, loadingBreaks, breaks, packItems, todayKey, nowTime, tomorrowFrom, t, dateLocale]);
+  }, [people, schedules, changes, loadingBreaks, breaks, packItems, todayKey, nowTime, tomorrowFrom, t, dateLocale]);
 }
 
 /** One child's lessons and, under them, what to bring. Pure: a ListBox draws it twice. */
@@ -93,7 +97,17 @@ export function LessonRow({ row, scale }: { row: LessonRowData; scale: RowScale 
         <p className={`panel-fg ${pick(scale, "text-sm", "text-xl", "text-[1em] leading-[1.4]")}`}>
           <span className="font-medium">{row.name}</span>
           <span className="panel-fg-50"> · </span>
-          <span className="panel-fg-80">{row.subjects.join(" · ")}</span>
+          <span className="panel-fg-80">
+            {row.lessons.map((l, i) => (
+              <Fragment key={`${l.change ?? ""}${l.subject}`}>
+                {i > 0 && " · "}
+                <span data-lesson-change={l.change}>
+                  {l.change === "cancelled" ? <s className="panel-fg-50">{l.subject}</s> : l.subject}
+                  <LessonMarkIcon lesson={l} />
+                </span>
+              </Fragment>
+            ))}
+          </span>
         </p>
         {row.bring.length > 0 && (
           <p

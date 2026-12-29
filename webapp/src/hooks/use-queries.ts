@@ -36,7 +36,6 @@ import type {
   TableUpdate,
 } from "@/types/database";
 import { asJson } from "@/lib/db/json";
-import { saveScheduleDay } from "@/lib/schedule-day";
 import { isPinRequired, isSettingsPath, relockSettings } from "@/lib/pin-session";
 import { NO_SCHOOL_CALENDARS } from "@/lib/no-school-calendars";
 import { DEVICE_SELECT } from "@/lib/device-columns";
@@ -81,6 +80,7 @@ export const queryKeys = {
   schedules: (familyId: string) => ["schedules", familyId] as const,
   schedulesByPerson: (familyId: string, personId: string) =>
     ["schedules", familyId, personId] as const,
+  scheduleChanges: (familyId: string) => ["schedule-changes", familyId] as const,
   birthdays: (familyId: string) => ["birthdays", familyId] as const,
   giftIdeas: (birthdayId: string) => ["giftIdeas", birthdayId] as const,
   giftIdeaCounts: (familyId: string) => ["giftIdeaCounts", familyId] as const,
@@ -2149,34 +2149,6 @@ export function useSchedules(personId?: string) {
       return data as Schedule[];
     },
     enabled: !!family?.id,
-  });
-}
-
-export function useUpsertSchedule() {
-  const db = createClient();
-  const queryClient = useQueryClient();
-  const { family } = useFamilyStore();
-
-  return useMutation({
-    /*
-      `change` edits the day as it is stored now, not as this screen last
-      read it. A bell-time save elsewhere moves the lessons' times in the
-      database (migrations/126_schedule_bell_times.sql); writing back a whole
-      day from an older read would put the old times back for that day.
-    */
-    mutationFn: async (schedule: {
-      person_id: string;
-      day_of_week: number;
-      change: (current: unknown[]) => unknown[];
-    }) => {
-      const row = await saveScheduleDay(db, requireFamilyId(family), schedule);
-      return row as Schedule;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.schedules(requireFamilyId(family)),
-      });
-    },
   });
 }
 

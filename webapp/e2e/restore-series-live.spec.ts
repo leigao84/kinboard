@@ -385,6 +385,41 @@ test("a backup with two timetable rows for one day restores them as one, with ev
   expect(restored.map((r) => [r.day_of_week, r.time_slots.map((l: any) => l.subject)])).toEqual([[1, ["Deutsch", "Sport"]]]);
 });
 
+test("A and B weeks and one-day changes come back; a backup from before them has one timetable (#911)", async () => {
+  const kid = (await rows("people", "family_id", source.id))[0].id;
+  const lesson = (subject: string) => [{ period: 1, start: "08:00", end: "08:45", subject }];
+  const failed = [
+    await db.from("people").update({ schedule_week_a: "2027-01-11" }).eq("id", kid),
+    await db.from("schedules").insert({ family_id: source.id, person_id: kid, day_of_week: 4, time_slots: lesson("Mathe"), time_slots_b: lesson("Kunst") }),
+    await db.from("schedule_changes").insert({ family_id: source.id, person_id: kid, day: "2027-01-14", period: 1, start_time: "08:00", end_time: "08:45", cancelled: true, note: "Lehrerin krank" }),
+  ].map((r) => r.error).filter(Boolean);
+  expect(failed).toEqual([]);
+  const res = await exportBackup(req(`/api/export?family_id=${source.id}`, { cookie: source.cookie }));
+  const payload = JSON.parse(await res.text());
+
+  // A row somebody spoiled by hand is left out and said, and fails nothing.
+  payload.data.schedule_changes.push({ ...payload.data.schedule_changes[0], id: crypto.randomUUID(), day: "2027-02-30" });
+  const now = await restore(payload, source.cookie);
+  expect(now.status, JSON.stringify(now.json)).toBe(200);
+  expect(now.json.warnings).toEqual([expect.stringContaining("schedule_changes: skipped 1 row(s)")]);
+  const child = (await rows("people", "family_id", now.json.family_id)).find((p) => p.schedule_week_a);
+  expect(child?.schedule_week_a).toBe("2027-01-11");
+  const thursday = (await rows("schedules", "family_id", now.json.family_id)).find((r) => r.day_of_week === 4);
+  expect([thursday?.time_slots, thursday?.time_slots_b]).toEqual([lesson("Mathe"), lesson("Kunst")]);
+  expect(await rows("schedule_changes", "family_id", now.json.family_id, "person_id, day, period, cancelled, note"))
+    .toEqual([{ person_id: child?.id, day: "2027-01-14", period: 1, cancelled: true, note: "Lehrerin krank" }]);
+
+  const old = structuredClone(payload);
+  delete old.data.schedule_changes;
+  for (const p of old.data.people) delete p.schedule_week_a;
+  for (const r of old.data.schedules) delete r.time_slots_b;
+  const before = await restore(old, source.cookie);
+  expect(before.status, JSON.stringify(before.json)).toBe(200);
+  expect(before.json.warnings).toEqual([]);
+  expect((await rows("people", "family_id", before.json.family_id)).filter((p) => p.schedule_week_a)).toEqual([]);
+  expect((await rows("schedules", "family_id", before.json.family_id)).filter((r) => r.time_slots_b)).toEqual([]);
+});
+
 test("a backup made before these tables were exported restores without them", async () => {
   const old = structuredClone(backup);
   for (const table of NEW_TABLES) delete old.data[table];

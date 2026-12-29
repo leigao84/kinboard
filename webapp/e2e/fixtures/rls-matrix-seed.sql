@@ -32,6 +32,8 @@ INSERT INTO shopping_items (family_id, name) VALUES (:'fam', :m);
 INSERT INTO item_catalog (family_id, name, name_normalized) VALUES (:'fam', :m, :m);
 INSERT INTO subjects (family_id, name) VALUES (:'fam', :m);
 INSERT INTO schedules (family_id, person_id, day_of_week) VALUES (:'fam', :person, 1);
+INSERT INTO schedule_changes (family_id, person_id, day, period, start_time, end_time, cancelled)
+  VALUES (:'fam', :person, current_date, 1, '08:00', '08:45', true);
 INSERT INTO birthdays (family_id, name, date) VALUES (:'fam', :m, '2000-01-01');
 INSERT INTO birthday_gift_ideas (family_id, birthday_id, text)
   VALUES (:'fam', (SELECT id FROM birthdays WHERE family_id = :'fam' AND name = :m), :m);

@@ -68,7 +68,7 @@ const saved: Record<string, string | undefined> = {};
 const today = familyDateKey(new Date(), TZ);
 const at = (ms: number) => new Date(Date.now() + ms).toISOString();
 
-const child = { id: id(1), name: "Enno", is_child: true, color: "#336699", avatar_url: null, creature_species: "dragon", deleted_at: null };
+const child = { id: id(1), name: "Enno", is_child: true, color: "#336699", avatar_url: null, creature_species: "dragon", deleted_at: null, schedule_week_a: "2026-11-02" };
 const task = (over: Record<string, unknown>) => ({
   id: id(2), title: "Bins", completed: false, due_date: null, recurrence: "once", last_completed: null, last_completed_day: null,
   created_at: at(-40 * DAY), rotation_person_ids: null, track_completion: false, schedule_start_day: null,
@@ -147,7 +147,12 @@ function household(q: Asked): Answer {
       is_favorite: true, image_url: null, tags: [{ name: "quick" }], description: "Good", source_url: null, instructions: "Boil.",
       ingredients: [{ id: id(17), name: "Noodles", quantity: 500, unit: "g", group_name: null, notes: null, category: null, sort_order: 0 }],
     }] };
-    case "schedules": return { rows: [{ person_id: child.id, day_of_week: 1, time_slots: [{ start: "08:00", end: "08:45", subject: "Maths" }] }] };
+    case "schedules": return { rows: [{ person_id: child.id, day_of_week: 1, time_slots: [{ start: "08:00", end: "08:45", subject: "Maths" }, { period: 3, start: "10:00", end: "10:45", subject: "Art" }], time_slots_b: [{ start: "08:00", end: "08:45", subject: "PE" }] }] };
+    // An extra lesson with a note, and a cancelled one: both kinds of day in the contract.
+    case "schedule_changes": return { rows: [
+      { person_id: child.id, day: "2026-11-02", period: 2, start_time: "09:00", end_time: "09:45", cancelled: false, subject: "Choir", room: null, note: "Hall" },
+      { person_id: child.id, day: "2026-11-02", period: 3, start_time: "10:00", end_time: "10:45", cancelled: true, subject: null, room: null, note: null },
+    ] };
     case "pocket_money_transactions": return { rows: [{
       id: id(18), account_id: id(7), amount_cents: 200, type: "allowance", note: "Weekly", created_at: at(-DAY),
     }] };
@@ -227,8 +232,8 @@ const CALLS: { path: string; call: () => Promise<Response>; filled: (body: any) 
   { path: "/recipes", call: () => recipesRoute(request("/recipes")), filled: (b) => b.recipes[0].id, reads: "recipes" },
   { path: "/recipes/{id}", call: () => recipeRoute(request(`/recipes/${id(3)}`), byId(id(3))), filled: (b) => b.recipe.ingredients[0].id, reads: "recipes" },
   { path: "/timers", call: () => timersRoute(request("/timers")), filled: (b) => b.timers[0].id, reads: "timers" },
-  { path: "/schedule", call: () => scheduleRoute(request("/schedule")), filled: (b) => b.children[0], reads: "schedules" },
-  { path: "/schedule", call: () => scheduleRoute(request("/schedule?day=2026-11-02")), filled: (b) => b.children[0], reads: "schedules" },
+  { path: "/schedule", call: () => scheduleRoute(request("/schedule")), filled: (b) => b.children[0].other_week, reads: "schedules" },
+  { path: "/schedule", call: () => scheduleRoute(request("/schedule?day=2026-11-02")), filled: (b) => b.children[0].slots[1].change && b.cancelled[0], reads: "schedules" },
   { path: "/holidays", call: () => holidaysRoute(request("/holidays")), filled: (b) => b, reads: "school_holidays" },
   { path: "/recycle-bin", call: () => binRoute(request("/recycle-bin")), filled: (b) => b.items[3].id, reads: "notes" },
   { path: "/birthdays", call: () => birthdaysRoute(request("/birthdays")), filled: (b) => b.birthdays[0].id, reads: "birthdays" },

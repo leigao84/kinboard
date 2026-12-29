@@ -4,6 +4,15 @@ import { NO_SCHOOL_CALENDARS } from "@/lib/no-school-calendars";
 import { overlapFilter } from "@/lib/all-day";
 import type { SignalSchoolBreak } from "@/lib/attention/types";
 import { timetabledChildren } from "@/lib/timetabled-children";
+import {
+  lessonsOf,
+  schoolWeekOf,
+  storedSlots,
+  takingPlace,
+  type LessonChange,
+  type ScheduleChange,
+  type SchoolWeek,
+} from "@/lib/timetable-day";
 import { addDays } from "@/lib/family-time";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { resolveFamilyLanguage } from "@/lib/family-language";
@@ -188,19 +197,31 @@ export function normalizeSlots(timeSlots: unknown): TimetableSlot[] {
   );
 }
 
+export interface WeekdayLessons {
+  day_of_week: number;
+  weekday: Weekday;
+  slots: TimetableSlot[];
+}
+
 export interface ChildLessons {
   person_id: string;
   name: string;
   /** Weekdays with lessons, Monday first, Sunday last. */
-  days: { day_of_week: number; weekday: Weekday; slots: TimetableSlot[] }[];
+  days: WeekdayLessons[];
+  /** Only for a child with A and B weeks: which of the two `days` is. */
+  week?: SchoolWeek;
+  /** Only for a child with A and B weeks: the week that is not on. */
+  other_week?: { week: SchoolWeek; days: WeekdayLessons[] };
 }
 
 /** Monday first: 1..6, then 0. */
 const weekOrder = (dow: number) => (dow === 0 ? 7 : dow);
 
+type StoredSchedule = { person_id: string; day_of_week: number; time_slots: unknown; time_slots_b?: unknown };
+type StoredChild = { id: string; name: string; is_child: boolean | null; schedule_week_a?: string | null };
+
 /**
- * The family's timetables: each child that has lessons, with their lessons
- * per weekday. `dayOfWeek` narrows to one weekday, `personId` to one person.
+ * Each child that has a timetable, and the family's stored rows.
  *
  * Who counts is what the dashboard gives a Stundenplan card to
  * (`timetabledChildren`): a child, not in the recycle bin, with at least one
@@ -209,51 +230,137 @@ const weekOrder = (dow: number) => (dow === 0 ? 7 : dow);
  * keeps them out. Both tables are filtered by family, and a schedule row
  * only counts when its person is one of this family's live people.
  */
-export async function loadTimetables(
+async function loadStored(
   familyId: string,
-  options: { dayOfWeek?: number; personId?: string } = {},
-  db: SchoolDb = createAdminClient(),
-): Promise<ChildLessons[]> {
+  options: { personId?: string },
+  db: SchoolDb,
+): Promise<{ children: StoredChild[]; schedules: StoredSchedule[] }> {
   let peopleQuery = db
     .from("people")
-    .select("id, name, is_child")
+    .select("id, name, is_child, schedule_week_a")
     .eq("family_id", familyId)
     .is("deleted_at", null);
   if (options.personId) peopleQuery = peopleQuery.eq("id", options.personId);
 
   let scheduleQuery = db
     .from("schedules")
-    .select("person_id, day_of_week, time_slots")
+    .select("person_id, day_of_week, time_slots, time_slots_b")
     .eq("family_id", familyId);
-  if (options.dayOfWeek !== undefined) scheduleQuery = scheduleQuery.eq("day_of_week", options.dayOfWeek);
   if (options.personId) scheduleQuery = scheduleQuery.eq("person_id", options.personId);
 
   const [people, schedules] = await Promise.all([peopleQuery.order("created_at"), scheduleQuery]);
   if (people.error) throw people.error;
   if (schedules.error) throw schedules.error;
 
-  const rows = ((schedules.data ?? []) as { person_id: string; day_of_week: number; time_slots: unknown }[])
-    .map((r) => ({ person_id: String(r.person_id), day_of_week: Number(r.day_of_week), time_slots: normalizeSlots(r.time_slots) }))
-    .filter((r) => r.time_slots.length > 0);
-
-  const children = timetabledChildren(
-    (people.data ?? []) as { id: string; name: string; is_child: boolean | null }[],
-    rows,
-  );
-
-  return children.map((child) => ({
-    person_id: child.id,
-    name: child.name,
-    days: rows
-      .filter((r) => r.person_id === child.id)
-      .sort((a, b) => weekOrder(a.day_of_week) - weekOrder(b.day_of_week))
-      .map((r) => ({ day_of_week: r.day_of_week, weekday: WEEKDAYS[r.day_of_week] ?? "sunday", slots: r.time_slots })),
+  // Cleaned before anybody is counted: a slot without a subject is no lesson.
+  const rows = ((schedules.data ?? []) as StoredSchedule[]).map((r) => ({
+    person_id: String(r.person_id),
+    day_of_week: Number(r.day_of_week),
+    time_slots: normalizeSlots(r.time_slots),
+    ...(Array.isArray(r.time_slots_b) ? { time_slots_b: normalizeSlots(r.time_slots_b) } : {}),
   }));
+  return { children: timetabledChildren((people.data ?? []) as StoredChild[], rows), schedules: rows };
+}
+
+/**
+ * The family's regular timetables: each child that has lessons, with their
+ * lessons per weekday, without the changes of single days. `on` (the
+ * family's local date) decides which week `days` is for a child with A and B
+ * weeks; the other one is beside it. `personId` narrows to one person.
+ */
+export async function loadTimetables(
+  familyId: string,
+  options: { on: string; personId?: string },
+  db: SchoolDb = createAdminClient(),
+): Promise<ChildLessons[]> {
+  const { children, schedules } = await loadStored(familyId, options, db);
+  return children.map((child) => {
+    const daysIn = (week: SchoolWeek | null): WeekdayLessons[] =>
+      schedules
+        .filter((r) => r.person_id === child.id)
+        .map((r) => ({ dow: r.day_of_week, slots: normalizeSlots(storedSlots(r, week)) }))
+        .filter((r) => r.slots.length > 0)
+        .sort((a, b) => weekOrder(a.dow) - weekOrder(b.dow))
+        .map((r) => ({ day_of_week: r.dow, weekday: WEEKDAYS[r.dow] ?? "sunday", slots: r.slots }));
+    const week = schoolWeekOf(child, options.on);
+    const other: SchoolWeek = week === "A" ? "B" : "A";
+    return {
+      person_id: child.id,
+      name: child.name,
+      days: daysIn(week),
+      ...(week ? { week, other_week: { week: other, days: daysIn(other) } } : {}),
+    };
+  });
+}
+
+/** A lesson of one day. The last three only where the day differs from the regular timetable. */
+export interface DaySlot extends TimetableSlot {
+  change?: "changed" | "added";
+  /** The usual subject, when another one stands in for it. */
+  instead_of?: string;
+  note?: string;
+}
+
+export interface ChildDay {
+  person_id: string;
+  name: string;
+  slots: DaySlot[];
+}
+
+export interface DayLessons {
+  /** Who has lessons, and which: what takes place, with the day's changes. */
+  children: ChildDay[];
+  /** The lessons that do not take place, for each child who loses one. */
+  cancelled: ChildDay[];
+}
+
+/**
+ * Who has which lessons on each of `days` (the family's local dates), by the
+ * same rule as the screens (lib/timetable-day.ts): the right one of A and B
+ * weeks, and the day's own changes. Not about holidays; `schoolOn` is.
+ */
+export async function lessonsOnDays(
+  familyId: string,
+  days: readonly string[],
+  options: { personId?: string } = {},
+  db: SchoolDb = createAdminClient(),
+): Promise<Map<string, DayLessons>> {
+  let changesQuery = db
+    .from("schedule_changes")
+    .select("person_id, day, period, start_time, end_time, cancelled, subject, room, note")
+    .eq("family_id", familyId)
+    .in("day", [...days]);
+  if (options.personId) changesQuery = changesQuery.eq("person_id", options.personId);
+  const [{ children, schedules }, changes] = await Promise.all([loadStored(familyId, options, db), changesQuery]);
+  if (changes.error) throw changes.error;
+
+  const slotOf = ({ change, insteadOf, note, ...slot }: TimetableSlot & LessonChange): DaySlot => ({
+    ...slot,
+    room: slot.room ?? null,
+    ...(change === "changed" || change === "added" ? { change } : {}),
+    ...(insteadOf ? { instead_of: insteadOf } : {}),
+    ...(note ? { note } : {}),
+  });
+  return new Map(
+    days.map((day) => {
+      const of = children.map((child) => ({
+        child,
+        lessons: lessonsOf(child, day, { schedules, changes: changes.data as ScheduleChange[] }, normalizeSlots),
+      }));
+      const list = (pick: (lessons: (TimetableSlot & LessonChange)[]) => (TimetableSlot & LessonChange)[]): ChildDay[] =>
+        of
+          .map(({ child, lessons }) => ({ person_id: child.id, name: child.name, slots: pick(lessons).map(slotOf) }))
+          .filter((c) => c.slots.length > 0);
+      return [day, { children: list(takingPlace), cancelled: list((l) => l.filter((x) => x.change === "cancelled")) }];
+    }),
+  );
 }
 
 export interface SchoolDay extends SchoolDayStatus {
   /** Who has lessons that day. Empty whenever `school_day` is false. */
-  children: { person_id: string; name: string; slots: TimetableSlot[] }[];
+  children: ChildDay[];
+  /** Only when lessons are cancelled that day: whose, and which. */
+  cancelled?: ChildDay[];
 }
 
 /**
@@ -270,13 +377,8 @@ export async function schoolOn(
 ): Promise<SchoolDay> {
   const status = await schoolDayStatus(familyId, day, timeZone, db);
   if (!status.school_day) return { ...status, children: [] };
-  const timetables = await loadTimetables(familyId, { dayOfWeek: dayOfWeekOf(day), personId: options.personId }, db);
-  return {
-    ...status,
-    children: timetables.flatMap((c) =>
-      c.days.filter((d) => d.day_of_week === dayOfWeekOf(day)).map((d) => ({ person_id: c.person_id, name: c.name, slots: d.slots })),
-    ),
-  };
+  const { children, cancelled } = (await lessonsOnDays(familyId, [day], options, db)).get(day)!;
+  return { ...status, children, ...(cancelled.length > 0 ? { cancelled } : {}) };
 }
 
 /** The family summary's `school_tomorrow` sensor. */

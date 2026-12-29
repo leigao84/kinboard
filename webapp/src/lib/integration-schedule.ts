@@ -1,12 +1,14 @@
 import { createAdminClient } from "@/lib/db/server";
 import { isRealDate } from "@/lib/integration-meal-input";
-import { loadTimetables, schoolOn, type SchoolDb } from "@/lib/school-days";
+import { loadTimetables, localDayString, schoolOn, type SchoolDb } from "@/lib/school-days";
 import { UUID_RE } from "@/lib/uuid";
 
 /**
  * `GET /schedule` for assistants (RFC-012 §4): the school timetable, read
- * only. Without `day`, each child's lessons per weekday; with `day`, who has
- * school that date — nobody on a holiday or a weekend, with the reason.
+ * only. Without `day`, each child's regular lessons per weekday (for a child
+ * with A and B weeks this week's, and the other week's beside them); with
+ * `day`, who has school that date and which lessons take place — nobody on a
+ * holiday or a weekend, with the reason.
  */
 
 export type ScheduleResult =
@@ -43,7 +45,7 @@ export async function readSchedule(
 
   const options = personId !== null ? { personId } : {};
   if (day === null) {
-    return { status: 200, body: { children: await loadTimetables(familyId, options, db) } };
+    return { status: 200, body: { children: await loadTimetables(familyId, { ...options, on: localDayString(new Date(), timeZone) }, db) } };
   }
   return { status: 200, body: { ...(await schoolOn(familyId, day, timeZone, options, db)) } };
 }

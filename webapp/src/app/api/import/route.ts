@@ -16,6 +16,7 @@ import {
   dropOldRedemptionAccount,
   personForOldRedemptions,
 } from "@/lib/creatures/backup";
+import { restorableScheduleChanges, restorableWeekA } from "@/lib/backup/restore-schedule";
 import { mergeScheduleDays } from "@/lib/schedule-day";
 import { remapIdsInJson } from "@/lib/backup/remap-json";
 import { PHOTO_BUCKET, diskFileAccess, linkPhotoFile, restoredPhotoKey, type DiskFileAccess } from "@/lib/backup/photo-files";
@@ -147,7 +148,11 @@ function spec(table: string, overrides: Partial<TableSpec> = {}): TableSpec {
 // appear here, and every column holding another row's id must be remapped:
 // e2e/backup-coverage.spec.ts holds both lists to the schema.
 const TABLE_SPECS: TableSpec[] = [
-  spec("people"),
+  spec("people", {
+    normalize: (row) => {
+      if ("schedule_week_a" in row) row.schedule_week_a = restorableWeekA(row.schedule_week_a);
+    },
+  }),
   spec("calendars", { nullableFks: ["person_id"] }),
   // A repeating event's rule; its occurrences below name it by (series_id,
   // calendar_id), both remapped, so they stay in the restored series.
@@ -192,7 +197,14 @@ const TABLE_SPECS: TableSpec[] = [
     jsonFks: ["detail"],
   }),
   spec("subjects"),
-  spec("schedules", { requiredFks: ["person_id"] }),
+  spec("schedules", {
+    requiredFks: ["person_id"],
+    normalize: (row) => {
+      if (!Array.isArray(row.time_slots_b)) row.time_slots_b = null;
+    },
+  }),
+  // Lessons that are different on one day; a backup from before has none.
+  spec("schedule_changes", { requiredFks: ["person_id"] }),
   spec("birthdays", { nullableFks: ["person_id"] }),
   spec("birthday_gift_ideas", { requiredFks: ["birthday_id"] }),
   spec("notes", { nullableFks: ["person_id"] }),
@@ -788,6 +800,11 @@ export async function POST(request: NextRequest) {
       if (transformed) rowsToInsert.push(transformed);
     }
     if (tableSpec.table === "schedules") rowsToInsert.splice(0, rowsToInsert.length, ...mergeScheduleDays(rowsToInsert));
+    if (tableSpec.table === "schedule_changes") {
+      const kept = restorableScheduleChanges(rowsToInsert);
+      if (kept.length < rowsToInsert.length) skipCounts.set("schedule_changes:day", rowsToInsert.length - kept.length);
+      rowsToInsert.splice(0, rowsToInsert.length, ...kept);
+    }
     if (tableSpec.table === "family_photos") {
       const carried = await carryPhotoFiles(rowsToInsert);
       if ("error" in carried) {

@@ -48,6 +48,13 @@ test.describe("what every page imports", () => {
     expect(chainOf("src/app/page.tsx", "src/components/widgets/weather-modal.tsx")).toBeNull();
   });
 
+  test("Home reads a day's lessons without the rules for editing and drawing the week", () => {
+    for (const name of ["src/lib/timetable.ts", "src/lib/schedule-day.ts", "src/hooks/use-change-lesson.ts"]) {
+      expect(chainOf("src/app/page.tsx", name)).toBeNull();
+    }
+    expect(chainOf("src/app/page.tsx", "src/lib/timetable-day.ts")).not.toBeNull();
+  });
+
   test("the alarm banner and the ringing timer are in the first load, not fetched when they go off", () => {
     const { files } = reach("src/app/layout.tsx");
     expect(files).toContain("src/components/home-assistant/safety-banner.tsx");

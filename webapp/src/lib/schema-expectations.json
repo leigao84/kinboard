@@ -513,7 +513,8 @@
     "id",
     "is_child",
     "name",
-    "schedule_periods"
+    "schedule_periods",
+    "schedule_week_a"
   ],
   "pocket_money_accounts": [
     "allowance_day_of_week",
@@ -685,6 +686,20 @@
     "position",
     "updated_at"
   ],
+  "schedule_changes": [
+    "cancelled",
+    "created_at",
+    "day",
+    "end_time",
+    "family_id",
+    "id",
+    "note",
+    "period",
+    "person_id",
+    "room",
+    "start_time",
+    "subject"
+  ],
   "scheduled_notifications": [
     "body",
     "created_at",
@@ -704,7 +719,8 @@
     "family_id",
     "id",
     "person_id",
-    "time_slots"
+    "time_slots",
+    "time_slots_b"
   ],
   "school_holidays": [
     "created_at",

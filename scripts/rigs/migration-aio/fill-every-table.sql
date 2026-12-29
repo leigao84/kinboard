@@ -120,6 +120,20 @@ BEGIN
 END
 $area$;
 
+-- From 156 on: a lesson that is different on one day, and A and B weeks (155).
+DO $lessons$
+BEGIN
+  IF to_regclass('public.schedule_changes') IS NOT NULL THEN
+    EXECUTE $i$INSERT INTO public.schedule_changes (family_id, person_id, day, period, start_time, end_time, subject, room, note)
+      SELECT p.family_id, p.id, current_date, 2, '08:50', '09:35', 'Kunst', '', E'Tab\there, a \\ and a ''quote'' – ü'
+        FROM public.people p JOIN public.families f ON f.id = p.family_id
+       WHERE f.join_code = 'DEMO01' ORDER BY p.created_at, p.id LIMIT 1 ON CONFLICT DO NOTHING$i$;
+    EXECUTE $u$UPDATE public.people SET schedule_week_a = current_date
+             WHERE id IN (SELECT person_id FROM public.schedule_changes)$u$;
+  END IF;
+END
+$lessons$;
+
 -- From 095 on, a subscription records the key it was made with, as the app
 -- does when it saves one; an older install's start fills it in (a 1.17 install
 -- gets it at its update). Without it here, the target's start would fill it

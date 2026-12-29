@@ -61,14 +61,16 @@ import {
   useUpdateSubject,
   useDeleteSubject,
   useSchedules,
-  useUpsertSchedule,
   useSetting,
   useUpdateSetting,
 } from "@/hooks";
+import { useUpsertSchedule } from "@/hooks/use-upsert-schedule";
 import type { Subject, Json } from "@/types/database";
 import { DEFAULT_PACK_ITEMS, type PackItemConfig } from "@/lib/schedule-pack-items";
 import { DEFAULT_PERIODS, PERIODS_SETTING_KEY, childPeriods, type PeriodConfig, type PeriodRow } from "@/lib/timetable";
 import { SUBJECT_ICONS, subjectIconByName } from "@/lib/subject-style";
+import { SchoolWeeks, useSchoolMonday } from "@/components/settings/school-weeks";
+import { schoolWeekOf, storedSlots, type SchoolWeek } from "@/lib/timetable-day";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { pressable } from "@/lib/pressable";
 import { personText } from "@/lib/person-color";
@@ -184,16 +186,28 @@ export default function ScheduleSettingsPage() {
   );
 
   const [pickedPerson, setSelectedPerson] = useState<string>("");
+  // The A or B week picked for the grid; none: the one that is on now.
+  const [pickedWeek, setPickedWeek] = useState<SchoolWeek | null>(null);
+  // A lesson to open on arrival ("Jede Woche" on the timetable page): `<weekday>.<period>`.
+  const [wantedLesson, setWantedLesson] = useState<{ child: string; day: number; period: number } | null>(null);
   // Arriving from the timetable's "Bearbeiten" with ?child=: that child.
   // Read after mounting, so the server render and the first paint agree.
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("child");
+    const address = new URLSearchParams(window.location.search);
+    const wanted = address.get("child");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of the address on arrival
     if (wanted) setSelectedPerson(wanted);
+    const week = address.get("week");
+    if (week === "A" || week === "B") setPickedWeek(week);
+    const lesson = /^([1-5])\.(\d{1,4})$/.exec(address.get("edit") ?? "");
+    if (wanted && lesson) setWantedLesson({ child: wanted, day: Number(lesson[1]), period: Number(lesson[2]) });
   }, []);
   // The child picked here, else the first once the children are loaded.
   const selectedChild = children.find((c) => c.id === pickedPerson) ?? children[0];
   const selectedPerson = selectedChild?.id ?? "";
+  // Which of the child's two weeks the grid shows; null: they have one timetable.
+  const currentWeek = schoolWeekOf(selectedChild, useSchoolMonday());
+  const editingWeek = currentWeek && (pickedWeek ?? currentWeek);
 
   /*
     The bell times this child follows: their own, else the family's (#126).
@@ -254,13 +268,13 @@ export default function ScheduleSettingsPage() {
   const schedulesMap = useMemo(() => {
     const map: Record<number, TimeSlot[]> = {};
     schedules.forEach((schedule) => {
-      const slots = schedule.time_slots as unknown as TimeSlot[];
+      const slots = storedSlots(schedule, editingWeek) as TimeSlot[];
       if (Array.isArray(slots)) {
         map[schedule.day_of_week] = slots;
       }
     });
     return map;
-  }, [schedules]);
+  }, [schedules, editingWeek]);
 
   /*
     The grid's rows: the bell times, and any period a lesson still uses that
@@ -527,7 +541,7 @@ export default function ScheduleSettingsPage() {
       [...(current as TimeSlot[]).filter((s) => s.period !== period), newSlot].sort((a, b) => a.period - b.period);
 
     try {
-      await upsertSchedule.mutateAsync({ person_id: selectedPerson, day_of_week: day, change });
+      await upsertSchedule.mutateAsync({ person_id: selectedPerson, day_of_week: day, week: editingWeek, change });
       setSlotDialogOpen(false);
     } catch {
       toast.error(t("toastSlotSaveFailed"));
@@ -541,6 +555,7 @@ export default function ScheduleSettingsPage() {
       await upsertSchedule.mutateAsync({
         person_id: selectedPerson,
         day_of_week: dayIndex,
+        week: editingWeek,
         change: (current) => (current as TimeSlot[]).filter((s) => s.period !== periodNum),
       });
     } catch {
@@ -549,6 +564,12 @@ export default function ScheduleSettingsPage() {
   };
 
   const isLoading = peopleLoading || subjectsLoading || periodsLoading;
+  // Opened once its timetable is here; a lesson that is gone opens nothing.
+  if (wantedLesson && !isLoading && !schedulesLoading && selectedPerson) {
+    setWantedLesson(null);
+    const slot = wantedLesson.child === selectedPerson ? getSlotForPeriod(wantedLesson.day, wantedLesson.period) : undefined;
+    if (slot) openSlotDialog(wantedLesson.day, wantedLesson.period, slot);
+  }
   const error = peopleError || subjectsError;
 
   const handleRetry = () => {
@@ -706,6 +727,7 @@ export default function ScheduleSettingsPage() {
                 {t("editPeriodsTooltip")}
               </Button>
             </div>
+            {selectedChild && <SchoolWeeks key={selectedChild.id} child={selectedChild} editing={editingWeek} onEdit={setPickedWeek} />}
             {schedulesLoading ? (
               <div className="flex items-center justify-center py-12">
                 <Loader2 className="size-8 animate-spin text-muted-foreground" />

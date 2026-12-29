@@ -44,6 +44,7 @@ const AREA_OF: Record<string, string> = {
   shopping_items: "shopping",
   shopping_sync_items: "shopping",
   schedules: "schedule",
+  schedule_changes: "schedule",
   birthday_gift_ideas: "birthdays",
   recipe_ingredients: "recipes",
   recipe_tag_assignments: "recipes",

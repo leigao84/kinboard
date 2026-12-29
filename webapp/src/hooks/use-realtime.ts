@@ -56,6 +56,7 @@ type TableName =
   | "shopping_items"
   | "subjects"
   | "schedules"
+  | "schedule_changes"
   | "birthdays"
   | "notes"
   | "settings"
@@ -99,6 +100,7 @@ const ALL_TABLES: TableName[] = [
   "shopping_items",
   "subjects",
   "schedules",
+  "schedule_changes",
   "birthdays",
   "notes",
   "settings",
@@ -269,6 +271,11 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
         case "schedules":
           batch.invalidateQueries({
             queryKey: queryKeys.schedules(family.id),
+          });
+          break;
+        case "schedule_changes":
+          batch.invalidateQueries({
+            queryKey: queryKeys.scheduleChanges(family.id),
           });
           break;
         case "birthdays":

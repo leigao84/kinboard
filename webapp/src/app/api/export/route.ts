@@ -194,6 +194,9 @@ export async function GET(request: NextRequest) {
     const schedules = await fetchAll(db, (q, from, to) =>
       q.from("schedules").select("*").eq("family_id", familyId).order("id").range(from, to)
     );
+    const schedule_changes = await fetchAll(db, (q, from, to) =>
+      q.from("schedule_changes").select("*").eq("family_id", familyId).order("id").range(from, to)
+    );
     const birthdays = await fetchAll(db, (q, from, to) =>
       q.from("birthdays").select("*").eq("family_id", familyId).order("id").range(from, to)
     );
@@ -419,6 +422,7 @@ export async function GET(request: NextRequest) {
         shopping_items,
         subjects,
         schedules,
+        schedule_changes,
         birthdays,
         birthday_gift_ideas,
         notes,

@@ -220,20 +220,21 @@ export const NEXT_SCHOOL_DAY_HORIZON = 120;
 
 /**
  * The first school day strictly after `after`, within `within` days, or
- * null. `hasLessons` narrows it to a day the child has a timetable for, so
- * a child with no lessons on Fridays is shown Monday's. The breaks must
+ * null. `hasLessons` narrows it to a day the child has lessons on, so a
+ * child with no lessons on Fridays, or whose lessons on that Friday are all
+ * cancelled, is shown Monday's. The breaks must
  * cover the whole window, or a day past them reads as term time.
  */
 export function nextSchoolDay(
   after: string,
   breaks: readonly SignalSchoolBreak[],
-  options: { hasLessons?: (dayOfWeek: number) => boolean; within?: number } = {},
+  options: { hasLessons?: (dayOfWeek: number, day: string) => boolean; within?: number } = {},
 ): SchoolDayStatus | null {
   const within = options.within ?? NEXT_SCHOOL_DAY_HORIZON;
   for (let offset = 1; offset <= within; offset++) {
     const status = schoolDayStatusOn(addDays(after, offset), breaks);
     if (!status.school_day) continue;
-    if (options.hasLessons && !options.hasLessons(dayOfWeekOf(status.date))) continue;
+    if (options.hasLessons && !options.hasLessons(dayOfWeekOf(status.date), status.date)) continue;
     return status;
   }
   return null;

@@ -112,7 +112,7 @@ export interface SignalTodo {
 export interface SignalLesson {
   personId: string;
   personName: string;
-  /** 0 = Sunday, matching the schedules table's own CHECK constraint. */
+  /** Today's or tomorrow's weekday, the days that are read. 0 = Sunday, matching the schedules table's own CHECK constraint. */
   dayOfWeek: number;
   period: number;
   subject: string;

@@ -266,6 +266,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
 
   ...sectionsOf(schedule, [
     { anchor: "timetable", labelKey: "settings.schedule.gridSectionLabel" },
+    { anchor: "ab-weeks", labelKey: "settings.schedule.abLabel" },
     { anchor: "subjects", labelKey: "settings.schedule.subjectsHeading" },
     { anchor: "packing-list", labelKey: "settings.schedule.packHeading" },
   ]),

@@ -12,6 +12,7 @@ import {
 } from "@/components/widgets/schedule-widget";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { personText, personTint } from "@/lib/person-color";
+import { CancelledLine, LessonMark, LessonMarkIcon, LessonName } from "@/components/schedule/lesson-mark";
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard, HomeCardHeader, HomeEmptyLine, HomeSetUp } from "./frame";
 import { MoreLink, personIdOf, TOUCH, useShrinkStep } from "./rest-shared";
@@ -84,7 +85,7 @@ export function ScheduleHomeWidget({ item, box }: HomeWidgetProps) {
   }, [pinned, children.length, asList, lessons]);
 
   const ref = useRef<HTMLDivElement>(null);
-  const shape = `${personId}|${asList}|${lessons}|${currentSlot?.period}|${nextPeriod?.period}|${schoolOver}|${dayOff?.reason}|${nextLabel}`;
+  const shape = `${personId}|${asList}|${lessons}|${currentSlot?.period}|${nextPeriod?.period}|${todaySchedule.map((l) => l.change ?? "")}|${schoolOver}|${dayOff?.reason}|${nextLabel}`;
   const index = useShrinkStep(ref, steps.length, [box.width, box.height, shape, loading]);
   const step = steps[Math.min(index, steps.length - 1)];
 
@@ -155,7 +156,9 @@ export function ScheduleHomeWidget({ item, box }: HomeWidgetProps) {
     return (
       <div key={slot.period} className="flex shrink-0 items-center gap-[0.5em] rounded-lg bg-muted/30 px-[0.5em] py-[0.3em]">
         <Icon className="size-[1em] shrink-0" style={{ color: getSubjectColor(slot.subject) }} aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate font-medium">{slot.subject}</span>
+        <span className="min-w-0 flex-1 truncate font-medium">
+          <LessonName lesson={slot} /> <LessonMark lesson={slot} className="home-meta" />
+        </span>
         <span className="shrink-0 home-meta text-muted-foreground tabular-nums">
           {formatWallClock(slot.start)}–{formatWallClock(slot.end)}
         </span>
@@ -182,7 +185,10 @@ export function ScheduleHomeWidget({ item, box }: HomeWidgetProps) {
         )}
         <div className="flex min-w-0 items-center gap-[0.4em]">
           <Icon className="size-[1em] shrink-0" style={{ color }} aria-hidden="true" />
-          <p className={`min-w-0 truncate font-medium ${step.detail === "compact" ? "shrink-0 max-w-full" : "flex-1 home-value"}`}>{slot.subject}</p>
+          <p className={`min-w-0 truncate font-medium ${step.detail === "compact" ? "shrink-0 max-w-full" : "flex-1 home-value"}`}>
+            {slot.subject}
+            {step.detail === "compact" && <LessonMarkIcon lesson={slot} />}
+          </p>
           {step.detail === "compact" && (
             // The subject first: the time gives way to it in a narrow box.
             <span className="ml-auto min-w-0 truncate home-meta tabular-nums text-muted-foreground">
@@ -190,6 +196,7 @@ export function ScheduleHomeWidget({ item, box }: HomeWidgetProps) {
             </span>
           )}
         </div>
+        {step.detail !== "compact" && <LessonMark lesson={slot} className="block truncate home-meta" />}
         {step.detail !== "compact" && (
           <div className="mt-[0.1em] flex items-center gap-[0.6em] home-meta text-muted-foreground">
             <span className="flex items-center gap-[0.25em] tabular-nums">
@@ -237,6 +244,7 @@ export function ScheduleHomeWidget({ item, box }: HomeWidgetProps) {
             <span className="shrink-0 text-muted-foreground">{t("atTime", { time: formatWallClock(nextPeriod.start) })}</span>
           </div>
         )}
+        {step.detail === "full" && <CancelledLine lessons={todaySchedule} className="home-meta" />}
       </div>
     );
   } else if (nextPeriod) {
@@ -253,15 +261,22 @@ export function ScheduleHomeWidget({ item, box }: HomeWidgetProps) {
                 className="rounded-full border px-[0.5em] home-meta"
                 style={{ borderColor: getSubjectColor(slot.subject), color: getSubjectColor(slot.subject) }}
               >
-                {slot.subject}
+                <LessonName lesson={slot} />
               </span>
             ))}
           </div>
         )}
+        {step.detail === "full" && <CancelledLine lessons={todaySchedule} className="home-meta" />}
       </div>
     );
   } else {
-    body = message(t("noLessonsToday"));
+    // Also when every lesson of the day is cancelled.
+    body = (
+      <>
+        {message(t("noLessonsToday"))}
+        {step.detail === "full" && <CancelledLine lessons={todaySchedule} className="home-meta" />}
+      </>
+    );
   }
 
   return (

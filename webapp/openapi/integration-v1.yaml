@@ -1457,8 +1457,10 @@ paths:
       tags: [state]
       summary: Read the school timetable
       description: |
-        Read only. Without `day`: each child with lessons and their lessons
-        per weekday, Monday first. With `day` (a date in the family's time
+        Read only. Without `day`: each child with lessons and their regular
+        lessons per weekday, Monday first. A child whose school alternates
+        two timetables also has `week`, which of the two `days` is this week
+        (`A` or `B`), and `other_week` with the other. With `day` (a date in the family's time
         zone): who has school that day and which lessons. `school_day` is
         `false` when a school holiday covers the day — one the family typed
         in, an event on a calendar marked as holidays, a school holiday
@@ -1467,6 +1469,12 @@ paths:
         `reason: holiday` and the holiday's name, or else on
         a Saturday or Sunday with `reason: weekend`; `children` is then
         empty. A holiday takes precedence over the weekend.
+
+        A day's lessons are the ones that take place: from the right week,
+        and with what the family entered for just that day. A cancelled
+        lesson is not in a child's `slots`, so the first slot is when school
+        starts; it is listed under `cancelled`. A lesson that is different
+        that day says so with `change`.
 
         A child counts when they are a child in the family, not in the
         recycle bin, and have at least one lesson — the children the
@@ -4568,6 +4576,39 @@ components:
         end: { type: [string, "null"], description: "HH:MM" }
         subject: { type: string }
         room: { type: [string, "null"] }
+        change:
+          type: string
+          enum: [changed, added]
+          description: |
+            Only with `day`, and only when the lesson differs from the regular
+            timetable that day: another subject, room or a note, or an extra
+            lesson.
+        instead_of: { type: string, description: The usual subject, when another one stands in for it that day. }
+        note: { type: string, description: The family's note on the lesson that day. }
+
+    WeekdayLessons:
+      type: object
+      required: [day_of_week, weekday, slots]
+      properties:
+        day_of_week: { type: integer, minimum: 0, maximum: 6, description: "0 = Sunday" }
+        weekday: { $ref: "#/components/schemas/Weekday" }
+        slots:
+          type: array
+          items: { $ref: "#/components/schemas/Lesson" }
+
+    SchoolWeek:
+      type: string
+      enum: [A, B]
+
+    ChildLessons:
+      type: object
+      required: [person_id, name, slots]
+      properties:
+        person_id: { type: string, format: uuid }
+        name: { type: string }
+        slots:
+          type: array
+          items: { $ref: "#/components/schemas/Lesson" }
 
     WeeklySchedule:
       type: object
@@ -4587,15 +4628,19 @@ components:
         days:
           type: array
           description: Weekdays with lessons, Monday first.
-          items:
-            type: object
-            required: [day_of_week, weekday, slots]
-            properties:
-              day_of_week: { type: integer, minimum: 0, maximum: 6, description: "0 = Sunday" }
-              weekday: { $ref: "#/components/schemas/Weekday" }
-              slots:
-                type: array
-                items: { $ref: "#/components/schemas/Lesson" }
+          items: { $ref: "#/components/schemas/WeekdayLessons" }
+        week:
+          $ref: "#/components/schemas/SchoolWeek"
+          description: Only for a child with A and B weeks. Which of the two `days` is, the one this week is.
+        other_week:
+          type: object
+          description: Only for a child with A and B weeks. The week that is not on.
+          required: [week, days]
+          properties:
+            week: { $ref: "#/components/schemas/SchoolWeek" }
+            days:
+              type: array
+              items: { $ref: "#/components/schemas/WeekdayLessons" }
 
     SchoolDay:
       type: object
@@ -4613,15 +4658,11 @@ components:
         children:
           type: array
           description: Who has lessons that day; empty when `school_day` is false.
-          items:
-            type: object
-            required: [person_id, name, slots]
-            properties:
-              person_id: { type: string, format: uuid }
-              name: { type: string }
-              slots:
-                type: array
-                items: { $ref: "#/components/schemas/Lesson" }
+          items: { $ref: "#/components/schemas/ChildLessons" }
+        cancelled:
+          type: array
+          description: Only when lessons are cancelled that day. Whose, and which.
+          items: { $ref: "#/components/schemas/ChildLessons" }
 
     DeletedItem:
       type: object

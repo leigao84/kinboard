@@ -2139,6 +2139,7 @@ export type Database = {
           is_child: boolean | null
           name: string
           schedule_periods: Json | null
+          schedule_week_a: string | null
         }
         Insert: {
           avatar_url?: string | null
@@ -2151,6 +2152,7 @@ export type Database = {
           is_child?: boolean | null
           name: string
           schedule_periods?: Json | null
+          schedule_week_a?: string | null
         }
         Update: {
           avatar_url?: string | null
@@ -2163,6 +2165,7 @@ export type Database = {
           is_child?: boolean | null
           name?: string
           schedule_periods?: Json | null
+          schedule_week_a?: string | null
         }
         Relationships: [
           {
@@ -2918,6 +2921,66 @@ export type Database = {
           },
         ]
       }
+      schedule_changes: {
+        Row: {
+          cancelled: boolean
+          created_at: string
+          day: string
+          end_time: string
+          family_id: string
+          id: string
+          note: string | null
+          period: number
+          person_id: string
+          room: string | null
+          start_time: string
+          subject: string | null
+        }
+        Insert: {
+          cancelled?: boolean
+          created_at?: string
+          day: string
+          end_time: string
+          family_id: string
+          id?: string
+          note?: string | null
+          period: number
+          person_id: string
+          room?: string | null
+          start_time: string
+          subject?: string | null
+        }
+        Update: {
+          cancelled?: boolean
+          created_at?: string
+          day?: string
+          end_time?: string
+          family_id?: string
+          id?: string
+          note?: string | null
+          period?: number
+          person_id?: string
+          room?: string | null
+          start_time?: string
+          subject?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "schedule_changes_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schedule_changes_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       scheduled_notifications: {
         Row: {
           body: string | null
@@ -2976,6 +3039,7 @@ export type Database = {
           id: string
           person_id: string
           time_slots: Json
+          time_slots_b: Json | null
         }
         Insert: {
           created_at?: string | null
@@ -2984,6 +3048,7 @@ export type Database = {
           id?: string
           person_id: string
           time_slots?: Json
+          time_slots_b?: Json | null
         }
         Update: {
           created_at?: string | null
@@ -2992,6 +3057,7 @@ export type Database = {
           id?: string
           person_id?: string
           time_slots?: Json
+          time_slots_b?: Json | null
         }
         Relationships: [
           {

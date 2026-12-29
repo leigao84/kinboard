@@ -11,12 +11,17 @@
 interface PersonLike {
   id: string;
   is_child?: boolean | null;
+  /** Set: the child has A and B weeks, and lessons in either count. */
+  schedule_week_a?: string | null;
 }
 
 interface ScheduleLike {
   person_id?: string | null;
   time_slots?: unknown;
+  time_slots_b?: unknown;
 }
+
+const filled = (slots: unknown) => Array.isArray(slots) && slots.length > 0;
 
 export function timetabledChildren<P extends PersonLike>(
   people: P[] | undefined | null,
@@ -24,14 +29,10 @@ export function timetabledChildren<P extends PersonLike>(
 ): P[] {
   if (!people || !schedules) return [];
 
-  const withLessons = new Set(
-    schedules
-      .filter((s) => Array.isArray(s.time_slots) && s.time_slots.length > 0)
-      .map((s) => s.person_id)
-      .filter((id): id is string => !!id),
-  );
+  const withLessons = (p: P) =>
+    schedules.some((s) => s.person_id === p.id && (filled(s.time_slots) || (!!p.schedule_week_a && filled(s.time_slots_b))));
 
   // People order, not schedule order: the cards should line up with the
   // family list the rest of the dashboard shows.
-  return people.filter((p) => p.is_child && withLessons.has(p.id));
+  return people.filter((p) => p.is_child && withLessons(p));
 }

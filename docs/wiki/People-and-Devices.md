@@ -25,7 +25,7 @@ Marks the person as a school-schedule consumer: they become selectable in [Sched
 Tap the trash icon → confirm. Cascade behavior, current as of v1.4.0:
 
 - **Pocket-money account** (if any) — **permanently deleted**, balance and history included.
-- **School schedules** for them — **permanently deleted**.
+- **School schedules** for them, with changes for single days — **permanently deleted**.
 - **Events, todos, and birthdays** assigned to them — **kept, unassigned** (events become "family" events, todos become unassigned, birthdays stay but unlinked from the person).
 
 Deleting a person doesn't touch any device — devices and people are independent rows; see below to remove a device.

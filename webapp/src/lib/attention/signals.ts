@@ -11,7 +11,7 @@ import { familyHolidayRegion, readFamilyTimeZone } from "@/lib/family-time";
 import { zonedWallTimeToUtc } from "@/lib/integration-event-input";
 import { errorText } from "@/lib/api-error";
 import { calendarDayKey, calendarDayOf, nextBirthdayOn } from "@/lib/birthday";
-import { fetchSchoolBreaks as fetchSchoolBreaksBetween, loadTimetables, localDayString } from "@/lib/school-days";
+import { addDays, dayOfWeekOf, fetchSchoolBreaks as fetchSchoolBreaksBetween, lessonsOnDays, localDayString } from "@/lib/school-days";
 import type {
   SignalBirthday,
   SignalEvent,
@@ -76,7 +76,7 @@ export async function collectSignals(
   const [events, todos, lessons, schoolBreaks, meals, birthdays, shoppingItemCount, weather, home, holidayRegion, vehicles] = await Promise.all([
     orElse("events", fetchEvents(familyId, now), [] as SignalEvent[]),
     orElse("todos", fetchTodos(familyId, timeZone), [] as SignalTodo[]),
-    orElse("lessons", fetchLessons(familyId), [] as SignalLesson[]),
+    orElse("lessons", fetchLessons(familyId, now, timeZone), [] as SignalLesson[]),
     // Degrades to "term time" on failure, which is the safe direction: a
     // missed reminder is worse than one during the holidays.
     fetchSchoolBreaks(familyId, now, timeZone).catch(() => [] as SignalSchoolBreak[]),
@@ -200,11 +200,13 @@ async function fetchSchoolBreaks(
 }
 
 /**
- * The timetable, flattened.
+ * Today's and tomorrow's lessons, flattened: the two days a rule asks about.
  *
- * `schedules` stores one row per person per weekday, with the lessons in a
- * JSONB `time_slots` array — so a "lesson" is not a row and has to be unpacked
- * here rather than queried.
+ * Read for the dates and not for the weekdays, so that A and B weeks and a
+ * lesson cancelled or replaced on just that day are already in them
+ * (lessonsOnDays, lib/school-days.ts). A cancelled lesson is not a lesson:
+ * nothing to pack for it, and no "school tomorrow" for a child who has none
+ * left.
  *
  * The pack list is not stored against a lesson at all. It is a per-family
  * setting mapping a subject *substring* to a list of things, which is how the
@@ -212,25 +214,26 @@ async function fetchSchoolBreaks(
  * alike. Reimplementing the match differently here would mean the board and
  * the timetable page disagreed about whether to bring a sports kit.
  */
-async function fetchLessons(familyId: string): Promise<SignalLesson[]> {
+async function fetchLessons(familyId: string, now: Date, timeZone: string): Promise<SignalLesson[]> {
+  const today = localDayString(now, timeZone);
   // The same children GET /schedule and the summary's school_tomorrow list:
   // a child of this family, not in the recycle bin, with lessons. A binned
   // child keeps their schedules rows (the soft delete leaves them for a
   // restore), so reading the rows directly put "School tomorrow: Lotte" on
   // the board for someone the rest of Tiedenwerk no longer shows.
-  const [children, packItems] = await Promise.all([
-    loadTimetables(familyId),
+  const [days, packItems] = await Promise.all([
+    lessonsOnDays(familyId, [today, addDays(today, 1)]),
     fetchPackItems(familyId),
   ]);
 
   const lessons: SignalLesson[] = [];
-  for (const child of children) {
-    for (const day of child.days) {
-      for (const slot of day.slots) {
+  for (const [day, { children }] of days) {
+    for (const child of children) {
+      for (const slot of child.slots) {
         lessons.push({
           personId: child.person_id,
           personName: child.name,
-          dayOfWeek: day.day_of_week,
+          dayOfWeek: dayOfWeekOf(day),
           period: slot.period ?? 0,
           subject: slot.subject,
           packList: packItemsForSubject(slot.subject, packItems),

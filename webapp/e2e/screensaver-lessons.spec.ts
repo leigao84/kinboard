@@ -30,7 +30,8 @@ test("today: each child with lessons, subjects once each in order, and what to b
   expect(r.day).toBe("2026-11-18");
   expect(r.when).toBe("today");
   expect(r.rows).toEqual([
-    { personId: "mia", name: "Mia", color: "#a855f7", subjects: ["Deutsch", "Sport", "Mathe"], bring: ["Sportkleidung", "Turnschuhe", "Trinkflasche"] },
+    { personId: "mia", name: "Mia", color: "#a855f7", subjects: ["Deutsch", "Sport", "Mathe"],
+      lessons: [{ subject: "Deutsch" }, { subject: "Sport" }, { subject: "Mathe" }], bring: ["Sportkleidung", "Turnschuhe", "Trinkflasche"] },
   ]);
 });
 
@@ -71,4 +72,26 @@ test("the screensaver shows it only when switched on, in the stack with the even
   expect(src).toContain("{showLessons && <ScreensaverLessons large={largeDetails} limit={plan.lessons} onRows={setLessonRows} moreLabel={moreLabel} />}");
   const types = readFileSync("src/types/screensaver.ts", "utf8");
   expect(types).toMatch(/showLessons: false/);
+});
+
+test("a cancelled lesson is shown as cancelled, and the bag is for the lessons that take place (#911)", () => {
+  const change = { person_id: "mia", day: "2026-11-18", start_time: "08:00", end_time: "08:45", room: null, note: null };
+  const changes = [
+    { ...change, period: 1, cancelled: false, subject: "Kunst" },
+    { ...change, period: 2, cancelled: true, subject: null },
+    { ...change, period: 3, cancelled: true, subject: null },
+  ];
+  const r = lessonsForScreensaver({ ...base, changes, nowTime: "07:00" })!;
+  expect(r.rows[0]).toMatchObject({
+    subjects: ["Kunst", "Mathe"],
+    lessons: [{ subject: "Kunst", change: "changed" }, { subject: "Sport", change: "cancelled" }, { subject: "Mathe" }],
+    bring: ["Malkittel", "Pinsel & Farben"],
+  });
+});
+
+test("A and B weeks: the week the day is in (#911)", () => {
+  const ab = people.map((p) => (p.id === "mia" ? { ...p, schedule_week_a: "2026-11-09" } : p));
+  const withB = schedules.map((s) => (s.person_id === "mia" ? { ...s, time_slots_b: [slot(1, "Musik")] } : s));
+  // 2026-11-18 is in the week after the A week.
+  expect(lessonsForScreensaver({ ...base, people: ab, schedules: withB, nowTime: "07:00" })!.rows[0].subjects).toEqual(["Musik"]);
 });

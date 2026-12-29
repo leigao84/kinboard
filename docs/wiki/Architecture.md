@@ -119,7 +119,8 @@ families  (id, name, join_code)
    │     ├── recipe_tags + recipe_tag_assignments
    │     └── meal_plans → meal_plan_entries
    ├── subjects (school subjects)
-   │     └── schedules     weekly per-person periods
+   │     ├── schedules          weekly per-person periods, for A and B weeks
+   │     └── schedule_changes   a lesson that is different on one day
    ├── birthdays
    ├── notes
    └── settings (key, value JSONB)

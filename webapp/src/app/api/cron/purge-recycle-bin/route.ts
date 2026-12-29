@@ -53,14 +53,15 @@ async function run(): Promise<Response> {
   }
 
   // What the family is done with: read messages, finished timers, answered
-  // assistant requests, and the task days older than the log just swept
-  // (migrations/154_family_history_retention.sql). Logged, not fatal.
+  // assistant requests, one-day changes to the timetable, and the task days
+  // older than the log just swept
+  // (migrations/157_schedule_changes_follow.sql). Logged, not fatal.
   const { data: familyData, error: familyError } = await db.rpc("purge_family_history");
   if (familyError) console.error("[purge-recycle-bin] purge_family_history failed:", familyError);
-  const done = (familyData ?? {}) as { messages?: number; timers?: number; requests?: number; task_days?: number };
-  const purgedFamily = (done.messages ?? 0) + (done.timers ?? 0) + (done.requests ?? 0) + (done.task_days ?? 0);
+  const done = (familyData ?? {}) as { messages?: number; timers?: number; requests?: number; task_days?: number; lesson_changes?: number };
+  const purgedFamily = (done.messages ?? 0) + (done.timers ?? 0) + (done.requests ?? 0) + (done.task_days ?? 0) + (done.lesson_changes ?? 0);
   if (purgedFamily > 0) {
-    console.log(`[purge-recycle-bin] purged ${done.messages} read message(s), ${done.timers} finished timer(s), ${done.requests} assistant request(s) and ${done.task_days} task day(s)`);
+    console.log(`[purge-recycle-bin] purged ${done.messages} read message(s), ${done.timers} finished timer(s), ${done.requests} assistant request(s), ${done.task_days} task day(s) and ${done.lesson_changes ?? 0} one-day lesson change(s)`);
   }
 
   // Resolved hints and ended sign-ins, which nothing shows. Logged, not fatal.

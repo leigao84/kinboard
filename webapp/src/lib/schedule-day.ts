@@ -1,11 +1,14 @@
 import type { createClient } from "@/lib/db/client";
 import { asJson } from "@/lib/db/json";
+import type { SchoolWeek } from "@/lib/timetable-day";
 
 type ScheduleDb = Pick<ReturnType<typeof createClient>, "from">;
 
 export interface ScheduleDayChange {
   person_id: string;
   day_of_week: number;
+  /** The week it is for, for a child with A and B weeks (migration 155); null: they have one timetable. */
+  week?: SchoolWeek | null;
   change: (current: unknown[]) => unknown[];
 }
 
@@ -20,26 +23,35 @@ const TAKEN = "23505";
  * and the insert that followed left the day with two rows. When another
  * screen makes the day's first row in between, the insert is refused and the
  * change is made to that row.
+ *
+ * With A and B weeks only the week asked for changes. A B week that was never
+ * entered is the A week's (NULL); the first change to either of the two
+ * writes it down as it was, so that the other keeps its lessons.
  */
 export async function saveScheduleDay(
   db: ScheduleDb,
   familyId: string,
-  { person_id, day_of_week, change }: ScheduleDayChange,
+  { person_id, day_of_week, week = null, change }: ScheduleDayChange,
 ) {
   for (let attempt = 0; ; attempt++) {
     const { data: existing, error: readError } = await db
       .from("schedules")
-      .select("id, time_slots")
+      .select("id, time_slots, time_slots_b")
       .eq("family_id", familyId)
       .eq("person_id", person_id)
       .eq("day_of_week", day_of_week)
       .maybeSingle();
     if (readError) throw readError;
-    const time_slots = asJson(change(Array.isArray(existing?.time_slots) ? existing.time_slots : []));
+    const a = Array.isArray(existing?.time_slots) ? existing.time_slots : [];
+    const b = Array.isArray(existing?.time_slots_b) ? existing.time_slots_b : a;
+    const slots = {
+      time_slots: asJson(week === "B" ? a : change(a)),
+      ...(week ? { time_slots_b: asJson(week === "B" ? change(b) : b) } : {}),
+    };
 
     const { data, error } = existing
-      ? await db.from("schedules").update({ time_slots }).eq("id", existing.id).select().single()
-      : await db.from("schedules").insert({ family_id: familyId, person_id, day_of_week, time_slots }).select().single();
+      ? await db.from("schedules").update(slots).eq("id", existing.id).select().single()
+      : await db.from("schedules").insert({ family_id: familyId, person_id, day_of_week, ...slots }).select().single();
     if (!error) return data;
     if (existing || error.code !== TAKEN || attempt > 0) throw error;
   }
