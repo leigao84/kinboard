@@ -111,3 +111,16 @@ test("the energy card keeps its size whichever way the grid flows, and however m
     expect(b.c.height, importing).toBeCloseTo(a.c.height, 0);
   }
 });
+
+test("the car's card keeps its size while the car charges, and says so", async ({ page }) => {
+  for (const id of ["car-flat", "car-tall"]) {
+    const parked = await cardFacts(page, id);
+    const charging = await cardFacts(page, `${id}-charging`);
+    expect(charging.font, id).toBe(parked.font);
+    expect(charging.c.width, id).toBeCloseTo(parked.c.width, 0);
+    expect(charging.c.height, id).toBeCloseTo(parked.c.height, 0);
+    await expect(page.getByTestId(id)).toContainText("479");
+    await expect(page.getByTestId(`${id}-charging`)).toContainText(/11[.,]0/);
+    await expect(page.getByTestId(`${id}-charging`)).toContainText("100");
+  }
+});

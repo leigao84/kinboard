@@ -12,7 +12,7 @@ Top → bottom:
 4. **Upcoming events** (bottom-right) — the next 4 by default; 1 to 5 under **Settings → Screensaver → Events**
 5. **Birthdays** (under the events) — those in the next 30 days, 3 by default; **Settings → Screensaver → Birthdays** turns them off or sets 1 to 5
 6. **Energy widget** — if the energy display on screensaver is toggled, the live figures: solar, battery and grid (a reading that is missing shows a dash)
-7. **Cars widget** — each car with *Show on screensaver* ticked in its settings: name, battery, range, and charging power
+7. **Cars widget** — each car with *Show on screensaver* ticked in its settings: name, battery, range, and charging power (in a layout of your own it takes the range's place while the car charges)
 8. **News headlines** — RSS-fed news headlines, slowly rotating
 9. **"Touch to unlock" hint** — subtle, top-center
 

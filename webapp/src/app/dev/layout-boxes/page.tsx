@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { ListBox } from "@/components/layouts/list-box";
 import { useFitToBox } from "@/hooks/use-fit-to-box";
 import { FittedCard } from "@/components/layouts/saver-widgets/shared";
-import { EnergyRows } from "@/components/screensaver-rows";
+import { EnergyRows, VehicleRows } from "@/components/screensaver-rows";
 
 /** Fixtures for the box primitives, looked at by e2e/layouts-boxes-ui.spec.ts. Not served in production. */
 
@@ -29,6 +29,25 @@ function Card({ testId, width, height, solar = 4200, grid = -350 }: { testId: st
     <div data-testid={testId} style={{ width, height, fontSize: 16, color: "white" }}>
       <FittedCard box={{ width, height }} deps={[]}>
         <EnergyRows solarPower={solar} batterySoc={87} gridPower={grid} scale="box" />
+      </FittedCard>
+    </div>
+  );
+}
+
+/** One car's figures, as Card draws the energy ones. */
+function CarCard({ testId, width, height, charging }: { testId: string; width: number; height: number; charging: boolean }) {
+  const car = {
+    id: "car",
+    nickname: "Tesla",
+    battery: { value: charging ? 100 : 93, unit: "%" },
+    range: { value: 479, unit: "km" },
+    power: charging ? { value: 11, unit: "kW" } : null,
+    charging,
+  };
+  return (
+    <div data-testid={testId} style={{ width, height, fontSize: 16, color: "white" }}>
+      <FittedCard box={{ width, height }} deps={[]}>
+        <VehicleRows screensaverVehicles={[car]} scale="box" />
       </FittedCard>
     </div>
   );
@@ -63,6 +82,10 @@ export default function LayoutBoxesPage() {
       <Card testId="card-large" width={600} height={400} />
       <Card testId="card-importing" width={144} height={144} solar={0} grid={12345} />
       <Card testId="card-flat-importing" width={300} height={60} solar={0} grid={12345} />
+      <CarCard testId="car-flat" width={150} height={60} charging={false} />
+      <CarCard testId="car-flat-charging" width={150} height={60} charging />
+      <CarCard testId="car-tall" width={144} height={90} charging={false} />
+      <CarCard testId="car-tall-charging" width={144} height={90} charging />
     </div>
   );
 }

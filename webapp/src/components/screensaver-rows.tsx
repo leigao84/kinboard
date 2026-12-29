@@ -316,6 +316,7 @@ export function NewsCard({
 /**
  * One figure of the energy card: an icon on its tint, a label, a value. With
  * `widest` it keeps the room of its longest label and value, so the card keeps its size.
+ * `detail` stands smaller after the value.
  */
 function Stat({
   icon: Icon,
@@ -323,6 +324,7 @@ function Stat({
   color,
   label,
   widest,
+  detail,
   scale,
   children,
 }: {
@@ -331,6 +333,7 @@ function Stat({
   color: string;
   label: string;
   widest?: { labels?: string[]; value: string };
+  detail?: React.ReactNode;
   scale: Exclude<RowScale, "large">;
   children: React.ReactNode;
 }) {
@@ -342,7 +345,7 @@ function Stat({
       </div>
       <div>
         <p className={`panel-fg-60 ${box ? "text-[0.75em]" : "text-xs"}`}>{widest?.labels ? <SteadyText widest={widest.labels}>{label}</SteadyText> : label}</p>
-        <p className="panel-fg font-medium">{widest ? <SteadyText widest={[widest.value]} className="tabular-nums">{children}</SteadyText> : children}</p>
+        <p className="panel-fg font-medium">{widest ? <SteadyText widest={[widest.value]} className="tabular-nums">{children}</SteadyText> : children}{detail}</p>
       </div>
     </div>
   );
@@ -400,10 +403,41 @@ export function EnergyRows({
   );
 }
 
+/** A car in a box: one figure that keeps its size when the car starts or stops charging. */
+function VehicleBoxStat({ car }: { car: ScreensaverData["screensaverVehicles"][number] }) {
+  const t = useTranslations("components.screensaver");
+  const intlLocale = useIntlLocale();
+  const power = car.charging ? car.power : null;
+  const chargingLabel = t("vehicleCharging", { name: car.nickname });
+  const percent = (reading: typeof car.battery) => formatReading(reading, { digits: READING_DIGITS.percent, locale: intlLocale });
+  const kilowatts = (reading: typeof car.power) => formatReading(reading, { digits: READING_DIGITS.power, locale: intlLocale });
+  const range = car.range && formatReading(car.range, { digits: READING_DIGITS.distance, locale: intlLocale });
+  const detail = power ? kilowatts(power) : range;
+  const widest = [kilowatts({ value: 88.8, unit: "kW" }), range, power && kilowatts(power)].filter((text) => text !== null).map((text) => `· ${text}`);
+  return (
+    <Stat
+      icon={power ? Zap : Car}
+      tint={power ? "bg-energy-grid/20" : "bg-blue-500/20"}
+      color={power ? "text-energy-grid" : "text-blue-400"}
+      label={power ? chargingLabel : car.nickname}
+      widest={{ labels: [car.nickname, chargingLabel], value: percent({ value: 100, unit: "%" }) }}
+      detail={(car.range || car.power) && (
+        <SteadyText widest={[...new Set(widest)]} className="panel-fg-70 text-[0.75em] ml-[0.4em] tabular-nums">
+          {detail && `· ${detail}`}
+        </SteadyText>
+      )}
+      scale="box"
+    >
+      {percent(car.battery)}
+    </Stat>
+  );
+}
+
 /**
  * Each car switched on for the screensaver: its charge and range under its own
  * name, in the units its entities report, and its charging power while it
- * charges.
+ * charges. In a designed screensaver's box the power takes the range's place,
+ * as on Home: a second figure beside it would halve the size of both.
  */
 export function VehicleRows({
   screensaverVehicles,
@@ -412,6 +446,7 @@ export function VehicleRows({
   const t = useTranslations("components.screensaver");
   const intlLocale = useIntlLocale();
   const box = scale === "box";
+  if (box) return screensaverVehicles.map((car) => <VehicleBoxStat key={car.id} car={car} />);
   return (
     <>
       {screensaverVehicles.map((car) => (
@@ -419,7 +454,7 @@ export function VehicleRows({
           <Stat icon={Car} tint="bg-blue-500/20" color="text-blue-400" label={car.nickname} scale={scale}>
             {formatReading(car.battery, { digits: READING_DIGITS.percent, locale: intlLocale })}
             {car.range && (
-              <span className={`panel-fg-70 ${box ? "text-[0.75em] ml-[0.4em]" : "text-xs ml-1.5"}`}>
+              <span className="panel-fg-70 text-xs ml-1.5">
                 · {formatReading(car.range, { digits: READING_DIGITS.distance, locale: intlLocale })}
               </span>
             )}
