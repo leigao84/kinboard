@@ -114,6 +114,8 @@ import { useMediaQuery } from "@/hooks/use-fit-to-width";
 import { matchPersonForEvent } from "@/lib/calendar-person-matcher";
 import { getHolidays, getObservances } from "@/lib/holidays";
 import { holidayLabel } from "@/lib/holidays/label";
+import { CALENDAR_SYNC_PAST_DAYS } from "@/lib/calendar-sync-range";
+import { shortHistoryCalendars } from "@/lib/calendar-short-history";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import {
   DEFAULT_CALENDAR_DISPLAY,
@@ -1062,6 +1064,20 @@ export default function CalendarPage() {
   const listState: "loading" | "error" | "ready" = eventsError ? "error" : loadingEvents ? "loading" : "ready";
   const familyNow = familyTime.now();
 
+  // ICS and CalDAV calendars keep only the last weeks here: said when the
+  // month or week shown goes further back, and when a search finds nothing past.
+  const shownFrom = view === "month" ? startOfMonth(currentDate) : startOfWeek(currentDate, { weekStartsOn });
+  const historyNote = (from: Date | null) => {
+    const names = shortHistoryCalendars(calendars, from, familyNow);
+    if (names.length === 0) return null;
+    return (
+      <p className={`break-words ${TYPE.meta}`} data-history-note>
+        {t("shortHistory", { names: names.join(", "), days: CALENDAR_SYNC_PAST_DAYS })}
+      </p>
+    );
+  };
+  const shownHistoryNote = historyNote(shownFrom);
+
   const dayPanel = (hideHeading: boolean) => (
     <DayPanel
       day={displayDate}
@@ -1272,6 +1288,9 @@ export default function CalendarPage() {
                       })}
                     </ul>
                   )}
+                  {!search.searching && search.total <= search.hits.length && !search.hits.some((hit) => hit.past) && (
+                    <div className="px-3 py-2 empty:hidden">{historyNote(null)}</div>
+                  )}
                   {search.total > search.hits.length && (
                     <Button
                       variant="ghost"
@@ -1306,6 +1325,8 @@ export default function CalendarPage() {
               className={people && people.length > 0 ? "sm:ml-2" : undefined}
             />
           </div>
+
+          {shownHistoryNote && <div className="mb-3">{shownHistoryNote}</div>}
 
           {isWall ? (
             /* The kitchen's portrait screen: the month, and the week ahead under it in large type. */

@@ -2,7 +2,8 @@ import type { calendar_v3 } from "@/lib/google-apis";
 import type { PersonMappingRule } from "@/lib/calendar-person-matcher";
 import { familyMembers, familyPersonIds, syncedEventPersonId } from "@/lib/google-sync-person";
 import { orphanedEventIds, prunableCalendars, type CalendarFetch } from "@/lib/google-sync-prune";
-import { eventRowChanged, syncedColumns } from "@/lib/event-sync-write";
+import { eventRowChanged, readStoredEvents } from "@/lib/event-sync-write";
+import { UNTITLED_EVENT } from "@/lib/untitled-event";
 import { familyTimeZone } from "@/lib/family-time";
 import { rowIdForGoogleEvent } from "@/lib/google-event-create";
 import { googleAllDayRow } from "@/lib/google-event-times";
@@ -202,33 +203,21 @@ export async function syncGoogleCalendarEvents(args: {
 
       googleIds.set(localCalendar.id, googleCalendarId);
       const seenInCalendar = new Set<string>();
+      const cancelled = new Set<string>();
+      const rows = new Map<string, Record<string, unknown>>();
 
       for (const event of items) {
         if (!event.id) continue;
 
         // Handle cancelled/deleted events
         if (event.status === "cancelled") {
-          // Scoped to this calendar, and maybeSingle rather than
-          // single. Unscoped, a Google calendar subscribed by two
-          // families matched the OTHER family's row and deleted it.
-          // `.single()` also errors on more than one match, which the
-          // caller read as "not found".
-          const { data: existingToDelete, error: lookupError } = await db
-            .from("events")
-            .select("id")
-            .eq("google_event_id", event.id)
-            .eq("calendar_id", localCalendar.id)
-            .maybeSingle();
-
-          if (!notSaved(googleCalendarId, lookupError) && existingToDelete) {
-            const { error } = await db.from("events").delete().eq("id", existingToDelete.id);
-            if (!notSaved(googleCalendarId, error)) deleted++;
-          }
+          cancelled.add(event.id);
           continue;
         }
 
-        // Skip events without required fields
-        if (!event.summary) continue;
+        // No title is not no event: skipped here it was also missing from what
+        // Google listed, so clearing a title on a phone deleted the event.
+        const title = event.summary || UNTITLED_EVENT;
 
         const isAllDay = !event.start?.dateTime;
         let startAt: string;
@@ -269,25 +258,15 @@ export async function syncGoogleCalendarEvents(args: {
           fromGoogle: event.extendedProperties?.private?.person_id,
           familyPeople,
           calendarPersonId: localCalendar.person_id,
-          title: event.summary,
+          title: event.summary ?? "",
           mappingRules,
           people: familyMembersList,
         });
 
-        // Same scoping as the delete above. Without the calendar
-        // filter, two families subscribed to the same Google calendar
-        // updated each other's rows — and because the update also sets
-        // calendar_id, the event moved out of one family's calendar
-        // into the other's.
-        //
-        // maybeSingle, not single: `.single()` errors when 0 OR >1 rows
-        // match, and both cases returned null data, so a duplicate made
-        // the code take the insert branch and add ANOTHER duplicate on
-        // every run — every 15 minutes, indefinitely.
         const eventData = {
           calendar_id: localCalendar.id,
           google_event_id: event.id,
-          title: event.summary,
+          title,
           description: event.description || null,
           location: event.location || null,
           start_at: startAt,
@@ -298,32 +277,29 @@ export async function syncGoogleCalendarEvents(args: {
           person_id: personId || null,
           updated_at: new Date().toISOString(),
         };
+        rows.set(event.id, eventData);
+      }
 
-        const { data: linked, error: linkedError } = await db
-          .from("events")
-          .select(syncedColumns(eventData))
-          .eq("google_event_id", event.id)
-          .eq("calendar_id", localCalendar.id)
-          .order("created_at", { ascending: true })
-          .limit(1)
-          .maybeSingle();
-        if (notSaved(googleCalendarId, linkedError)) continue;
+      // This calendar's rows only. Unscoped, a Google calendar two families
+      // subscribe to matched the other family's row, which was then deleted
+      // or moved. Read after Google's list, so an event made here and already
+      // listed there is among them.
+      const stored = await readStoredEvents(db, localCalendar.id, [...rows.values()]);
 
+      for (const id of cancelled) {
+        const existing = stored.bySourceId.get(id);
+        if (!existing) continue;
+        const { error } = await db.from("events").delete().eq("id", existing.id);
+        if (!notSaved(googleCalendarId, error)) deleted++;
+      }
+
+      for (const [googleEventId, eventData] of rows) {
         // Created from a row here whose link is still missing, because
         // Google's answer was lost or is on its way: that row is this event,
         // and gets the link with the update below instead of a second copy.
-        const madeFromRow = linked ? null : rowIdForGoogleEvent(event.id);
-        const { data: unlinked, error: unlinkedError } = madeFromRow
-          ? await db
-              .from("events")
-              .select(syncedColumns(eventData))
-              .eq("id", madeFromRow)
-              .eq("calendar_id", localCalendar.id)
-              .is("google_event_id", null)
-              .maybeSingle()
-          : { data: null, error: null };
-        if (notSaved(googleCalendarId, unlinkedError)) continue;
-        const existing = linked ?? unlinked;
+        const madeFromRow = stored.byId.get(rowIdForGoogleEvent(googleEventId) ?? "");
+        const existing =
+          stored.bySourceId.get(googleEventId) ?? (madeFromRow && !madeFromRow.google_event_id ? madeFromRow : undefined);
 
         if (existing && !eventRowChanged(existing, eventData)) {
           unchanged++;

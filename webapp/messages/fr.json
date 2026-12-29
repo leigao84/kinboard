@@ -4728,6 +4728,7 @@
     "searchOpen": "Rechercher des événements",
     "searchClose": "Fermer la recherche",
     "searchPast": "Passés",
+    "shortHistory": "{names} : seuls les {days} derniers jours sont conservés ici. Les événements plus anciens se trouvent dans le calendrier d’origine.",
     "searchMore": "{count, plural, one {Afficher # de plus} other {Afficher # de plus}}",
     "dayList": {
       "overlap": "Chevauchement {time}",

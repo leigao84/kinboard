@@ -1,79 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { google } from "@/lib/google-apis";
-import { resolveGoogleClient } from "@/lib/api-keys";
 import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
-import { getMergedSetting, splitSecrets, upsertSecrets } from "@/lib/integration-secrets";
+import { getGoogleOAuth2Client } from "@/lib/google-calendar-auth";
 import { reconcileGoogleCalendars } from "@/lib/google-calendar-reconcile";
 import { withoutUntickedFailures } from "@/lib/google-sync-status";
-
-
-interface GoogleCalendarSettings {
-  access_token: string;
-  refresh_token?: string;
-  expiry_date?: number;
-  email?: string;
-  enabled_calendars?: string[];
-}
-
-async function getOAuth2Client(familyId: string) {
-  const credentials = await getMergedSetting<GoogleCalendarSettings>(familyId, "google_calendar");
-
-  if (!credentials?.access_token) {
-    return null;
-  }
-
-  const client = await resolveGoogleClient(familyId);
-  const oauth2Client = new google.auth.OAuth2(
-    // The family's own OAuth client from Settings, else the server's
-    // (lib/api-keys.ts); none at all behaves as before, until a refresh.
-    client?.clientId,
-    client?.clientSecret,
-  );
-
-  oauth2Client.setCredentials({
-    access_token: credentials.access_token,
-    refresh_token: credentials.refresh_token,
-    expiry_date: credentials.expiry_date,
-  });
-
-  // Check if token needs refresh
-  if (credentials.expiry_date && Date.now() >= credentials.expiry_date - 60000) {
-    try {
-      const { credentials: newTokens } = await oauth2Client.refreshAccessToken();
-
-      // Update stored credentials
-      await upsertSecrets(familyId, "google_calendar", {
-        access_token: newTokens.access_token,
-        ...(newTokens.refresh_token ? { refresh_token: newTokens.refresh_token } : {}),
-      });
-
-      const { publicValue } = splitSecrets("google_calendar", {
-        ...credentials,
-        expiry_date: newTokens.expiry_date,
-      });
-
-      const db = createAdminClient();
-
-      await db
-        .from("settings")
-        .update({
-          value: publicValue,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("family_id", familyId)
-        .eq("key", "google_calendar");
-
-      oauth2Client.setCredentials(newTokens);
-    } catch (refreshError) {
-      console.error("Token refresh failed:", refreshError);
-      return null;
-    }
-  }
-
-  return oauth2Client;
-}
+import { withSettingLock } from "@/lib/setting-lock";
 
 // Every verb here reaches a family's connected Google account with the
 // refresh token stored for it, so the family named in the request decides
@@ -98,9 +31,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const oauth2Client = await getOAuth2Client(familyId);
+  const connection = await getGoogleOAuth2Client(familyId);
 
-  if (!oauth2Client) {
+  if (connection.status !== "ok") {
     return NextResponse.json(
       { error: "Google Calendar not connected" },
       { status: 401 }
@@ -108,7 +41,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const calendar = google.calendar({ version: "v3", auth: oauth2Client });
+    const calendar = google.calendar({ version: "v3", auth: connection.oauth2Client });
 
     const { data } = await calendar.calendarList.list();
 
@@ -154,37 +87,37 @@ export async function POST(request: NextRequest) {
 
   const db = createAdminClient();
 
-  // Get current settings - use type assertion to bypass the client's strict typing
-   
-  const { data: settings } = await db
-    .from("settings")
-    .select("value")
-    .eq("family_id", family_id)
-    .eq("key", "google_calendar")
-    .single();
+  // One at a time with the status a running sync writes to the same value.
+  const saved = await withSettingLock(family_id, "google_calendar", async () => {
+    const { data: settings } = await db
+      .from("settings")
+      .select("value")
+      .eq("family_id", family_id)
+      .eq("key", "google_calendar")
+      .single();
+    if (!settings?.value) return "not_connected";
 
-  if (!settings?.value) {
+    const { error } = await db
+      .from("settings")
+      .update({
+        value: withoutUntickedFailures({
+          ...(settings.value as object),
+          enabled_calendars,
+        }),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("family_id", family_id)
+      .eq("key", "google_calendar");
+    return error ? "failed" : "saved";
+  });
+
+  if (saved === "not_connected") {
     return NextResponse.json(
       { error: "Google Calendar not connected" },
       { status: 401 }
     );
   }
-
-  // Update enabled calendars
-   
-  const { error } = await db
-    .from("settings")
-    .update({
-      value: withoutUntickedFailures({
-        ...(settings.value as object),
-        enabled_calendars,
-      }),
-      updated_at: new Date().toISOString(),
-    })
-    .eq("family_id", family_id)
-    .eq("key", "google_calendar");
-
-  if (error) {
+  if (saved === "failed") {
     return NextResponse.json(
       { error: "Failed to update settings" },
       { status: 500 }

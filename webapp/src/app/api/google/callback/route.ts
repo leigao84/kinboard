@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { google } from "@/lib/google-apis";
 import { createAdminClient } from "@/lib/db/server";
 import { splitSecrets, upsertSecrets } from "@/lib/integration-secrets";
+import { withSettingLock } from "@/lib/setting-lock";
 import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
 import { GOOGLE_CALLBACK_PATH, googleRedirectUri } from "@/lib/google-redirect";
@@ -114,67 +115,65 @@ export async function GET(request: NextRequest) {
     // Store tokens in the settings table
     const db = createAdminClient();
 
-    // A reconnect keeps what the family chose -- ticked calendars, mapping
-    // rules, auto-sync -- and replaces only the connection. Replacing the
-    // whole setting made the first tick after a reconnect untick every other
-    // calendar (lib/google-calendar-reconcile.ts).
-    const { data: existing, error: existingError } = await db
-      .from("settings")
-      .select("value")
-      .eq("family_id", familyId)
-      .eq("key", "google_calendar")
-      .maybeSingle();
-    if (existingError) {
-      console.error("Error reading Google settings:", existingError);
-      return NextResponse.redirect(
-        new URL(`${returnPath}?error=save_failed`, publicOrigin(request.headers, request.nextUrl.origin))
-      );
-    }
+    // One at a time with a sync that is writing its status to the same setting.
+    const saved = await withSettingLock(familyId, "google_calendar", async (): Promise<boolean> => {
+      // A reconnect keeps what the family chose -- ticked calendars, mapping
+      // rules, auto-sync -- and replaces only the connection. Replacing the
+      // whole setting made the first tick after a reconnect untick every other
+      // calendar (lib/google-calendar-reconcile.ts).
+      const { data: existing, error: existingError } = await db
+        .from("settings")
+        .select("value")
+        .eq("family_id", familyId)
+        .eq("key", "google_calendar")
+        .maybeSingle();
+      if (existingError) {
+        console.error("Error reading Google settings:", existingError);
+        return false;
+      }
 
-    const googleSettings = mergeReconnectedGoogleSettings(existing?.value, {
-      access_token: tokens.access_token,
-      refresh_token: tokens.refresh_token,
-      expiry_date: tokens.expiry_date,
-      token_type: tokens.token_type || "Bearer",
-      email: userEmail,
-      connected_at: new Date().toISOString(),
-      // What Google granted, as it says: the contacts sync (#625) reads
-      // "contacts.readonly" here before it calls the People API at all.
-      scopes: typeof tokens.scope === "string" ? tokens.scope.split(/\s+/).filter(Boolean) : [],
+      const googleSettings = mergeReconnectedGoogleSettings(existing?.value, {
+        access_token: tokens.access_token!,
+        refresh_token: tokens.refresh_token,
+        expiry_date: tokens.expiry_date,
+        token_type: tokens.token_type || "Bearer",
+        email: userEmail,
+        connected_at: new Date().toISOString(),
+        // What Google granted, as it says: the contacts sync (#625) reads
+        // "contacts.readonly" here before it calls the People API at all.
+        scopes: typeof tokens.scope === "string" ? tokens.scope.split(/\s+/).filter(Boolean) : [],
+      });
+
+      // Split tokens into the secrets table; everything else stays in settings.
+      const { publicValue, secretValue } = splitSecrets("google_calendar", googleSettings);
+
+      try {
+        if (secretValue) {
+          await upsertSecrets(familyId, "google_calendar", secretValue);
+        }
+      } catch (secretsError) {
+        console.error("Error saving Google secrets:", secretsError);
+        return false;
+      }
+
+      const { error: upsertError } = await db
+        .from("settings")
+        .upsert(
+          {
+            family_id: familyId,
+            key: "google_calendar",
+            value: publicValue,
+            updated_at: new Date().toISOString(),
+          },
+          {
+            onConflict: "family_id,key",
+          }
+        );
+      if (upsertError) console.error("Error saving Google credentials:", upsertError);
+      return !upsertError;
     });
 
-    // Split tokens into the secrets table; everything else stays in settings.
-    const { publicValue, secretValue } = splitSecrets("google_calendar", googleSettings);
-
-    try {
-      if (secretValue) {
-        await upsertSecrets(familyId, "google_calendar", secretValue);
-      }
-    } catch (secretsError) {
-      console.error("Error saving Google secrets:", secretsError);
-      return NextResponse.redirect(
-        new URL(`${returnPath}?error=save_failed`, publicOrigin(request.headers, request.nextUrl.origin))
-      );
-    }
-
-    // Upsert the google_calendar setting - use type assertion to bypass strict typing
-
-    const { error: upsertError } = await db
-      .from("settings")
-      .upsert(
-        {
-          family_id: familyId,
-          key: "google_calendar",
-          value: publicValue,
-          updated_at: new Date().toISOString(),
-        },
-        {
-          onConflict: "family_id,key",
-        }
-      );
-
-    if (upsertError) {
-      console.error("Error saving Google credentials:", upsertError);
+    if (!saved) {
       return NextResponse.redirect(
         new URL(`${returnPath}?error=save_failed`, publicOrigin(request.headers, request.nextUrl.origin))
       );

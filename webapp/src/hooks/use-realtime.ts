@@ -303,6 +303,11 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
           if (key === null || key === SETTINGS_KEYS.cameras) {
             batch.invalidateQueries({ queryKey: ["camera-settings", family.id] });
           }
+          // And the Google connection (useGoogleCalendarStatus): a sync or a
+          // saved event can find that Google wants a reconnect.
+          if (key === null || key === SETTINGS_KEYS.googleCalendar) {
+            batch.invalidateQueries({ queryKey: ["google-calendar-status", family.id] });
+          }
           if (key === null || key === SETTINGS_KEYS.schoolHolidaySync || key === SETTINGS_KEYS.holidayRegion) {
             batch.invalidateQueries({
               queryKey: queryKeys.schoolHolidays(family.id),

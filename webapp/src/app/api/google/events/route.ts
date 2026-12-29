@@ -12,6 +12,7 @@ import {
   type GoogleEventRow,
 } from "@/lib/google-event-create";
 import { providerAlreadyDeleted } from "@/lib/calendar-write-through";
+import { titleForProvider, UNTITLED_EVENT } from "@/lib/untitled-event";
 import { familyTimeZone } from "@/lib/family-time";
 import { forPatch, googleEventEnd, googleEventStart, type GoogleEventTime } from "@/lib/google-event-times";
 
@@ -53,7 +54,7 @@ export async function GET(request: NextRequest) {
 
   const result = await getGoogleOAuth2Client(familyId);
 
-  if (!result) {
+  if (result.status !== "ok") {
     return NextResponse.json(
       { error: "Google Calendar not connected" },
       { status: 401 }
@@ -95,7 +96,7 @@ export async function GET(request: NextRequest) {
         });
 
         for (const event of data.items || []) {
-          if (!event.id || !event.summary) continue;
+          if (!event.id) continue;
 
           const start = event.start?.dateTime || event.start?.date;
           const end = event.end?.dateTime || event.end?.date;
@@ -108,7 +109,7 @@ export async function GET(request: NextRequest) {
           allEvents.push({
             id: event.id,
             calendarId,
-            title: event.summary,
+            title: event.summary || UNTITLED_EVENT,
             description: event.description || undefined,
             location: event.location || undefined,
             start,
@@ -156,7 +157,7 @@ export async function POST(request: NextRequest) {
   }
 
   const result = await getGoogleOAuth2Client(family_id);
-  if (!result) {
+  if (result.status !== "ok") {
     return NextResponse.json(
       { error: "Google Calendar not connected" },
       { status: 401 }
@@ -254,7 +255,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const result = await getGoogleOAuth2Client(family_id);
-  if (!result) {
+  if (result.status !== "ok") {
     return NextResponse.json(
       { error: "Google Calendar not connected" },
       { status: 401 }
@@ -315,7 +316,7 @@ export async function PATCH(request: NextRequest) {
       extendedProperties?: { private: Record<string, string> };
     } = {};
 
-    if (title !== undefined) googleEvent.summary = title;
+    if (title !== undefined) googleEvent.summary = titleForProvider(title);
     if (description !== undefined) googleEvent.description = description;
     if (location !== undefined) googleEvent.location = location;
     if (start_at !== undefined) googleEvent.start = forPatch(googleEventStart(start_at, !!all_day, timeZone, starts_on));
@@ -362,7 +363,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   const result = await getGoogleOAuth2Client(family_id);
-  if (!result) {
+  if (result.status !== "ok") {
     return NextResponse.json(
       { error: "Google Calendar not connected" },
       { status: 401 }

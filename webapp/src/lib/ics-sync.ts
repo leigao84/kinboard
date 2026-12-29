@@ -3,8 +3,9 @@ import { fetchIcsCalendar, ICS_WINDOW_FUTURE_DAYS } from "@/lib/ics-fetcher";
 import { matchPersonForEvent, PersonMappingRule, type PersonNameCandidate } from "@/lib/calendar-person-matcher";
 import { familyMappingRules, familyMembers } from "@/lib/google-sync-person";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
-import { eventRowChanged, syncedColumns } from "@/lib/event-sync-write";
+import { eventRowChanged, readStoredEvents } from "@/lib/event-sync-write";
 import { afterFullRead, icsConditionalEtag, lastFullReadOf, type FullReadState } from "@/lib/calendar-full-read";
+import type { TableInsert } from "@/types/database";
 import { EVENTS_NOT_SAVED, icsFailureReason } from "@/lib/ics-failure";
 
 /**
@@ -18,6 +19,8 @@ import { EVENTS_NOT_SAVED, icsFailureReason } from "@/lib/ics-failure";
  * CRON_SECRET vs family-scoped via family_id body) but share this
  * function so the upsert/delete behaviour can't drift.
  */
+
+type EventRow = TableInsert<"events"> & { google_event_id: string };
 
 export interface IcsSyncResult {
   calendarId: string;
@@ -102,7 +105,6 @@ export async function syncIcsCalendar(
   }
 
   const { events } = fetchResult;
-  const freshUids = new Set(events.map((e) => `ics:${e.uid}`));
 
   let created = 0;
   let updated = 0;
@@ -116,6 +118,8 @@ export async function syncIcsCalendar(
     return true;
   };
 
+  // By source id, so an id the feed lists twice is one row.
+  const rows = new Map<string, EventRow>();
   for (const ev of events) {
     const googleEventId = `ics:${ev.uid}`;
 
@@ -139,25 +143,17 @@ export async function syncIcsCalendar(
       person_id: personId,
       updated_at: now,
     };
+    rows.set(googleEventId, eventData);
+  }
 
+  // Without them there is nothing to compare with: no event is written or deleted this run.
+  const stored = await readStoredEvents(db, calendarId, [...rows.values()]).catch((err: Error) => {
+    failed(err);
+    return null;
+  });
 
-    const { data: found, error: lookupError } = await db
-      .from("events")
-      .select(syncedColumns(eventData))
-      .eq("calendar_id", calendarId)
-      .eq("google_event_id", googleEventId)
-      // maybeSingle, not single: `.single()` errors when more than one
-      // row matches as well as when none does, and both surfaced as null
-      // — so an existing duplicate sent this down the insert path and
-      // added another one on every sync.
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    if (failed(lookupError)) continue;
-    // syncedColumns() picks the columns at run time, which a typed select
-    // cannot parse: the row holds those columns, id among them.
-    const existing = found as unknown as ({ id: string } & Record<string, unknown>) | null;
-
+  for (const [sourceId, eventData] of stored ? rows : []) {
+    const existing = stored!.bySourceId.get(sourceId);
     if (existing && !eventRowChanged(existing, eventData)) {
       // Identical: nothing written, nothing for open screens to refetch.
     } else if (existing) {
@@ -172,16 +168,9 @@ export async function syncIcsCalendar(
 
   // Delete events present in the previous fetch but not the current one
 
-  const { data: existingIcsEvents, error: listError } = await db
-    .from("events")
-    .select("id, google_event_id")
-    .eq("calendar_id", calendarId)
-    .like("google_event_id", "ics:%");
-  failed(listError);
-
-  for (const row of existingIcsEvents ?? []) {
-    // The prefix filter only returns rows that have an external id.
-    if (!freshUids.has(row.google_event_id!)) {
+  for (const [sourceId, row] of stored?.bySourceId ?? []) {
+    // Only what came from the feed, not an event without its id.
+    if (sourceId.startsWith("ics:") && !rows.has(sourceId)) {
       const { error } = await db.from("events").delete().eq("id", row.id);
       if (!failed(error)) deleted++;
     }

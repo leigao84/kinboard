@@ -104,10 +104,12 @@ export async function googlePeopleClient(auth: InstanceType<typeof google.auth.O
   };
 }
 
-/** The family's People API client over its Google connection, or null when the connection can't be used. */
+/** The family's People API client over its Google connection, or null when it has to be connected (again). */
 export async function connectPeople(familyId: string): Promise<PeopleClient | null> {
   const connection = await getGoogleOAuth2Client(familyId);
-  return connection ? googlePeopleClient(connection.oauth2Client) : null;
+  // Not the family's to fix: thrown, so it reads as "failed" and not as "connect again".
+  if (connection.status === "failed") throw new Error("Google token refresh failed");
+  return connection.status === "ok" ? googlePeopleClient(connection.oauth2Client) : null;
 }
 
 /** Why a People API call failed, in the state's words. */

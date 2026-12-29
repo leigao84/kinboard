@@ -4728,6 +4728,7 @@
     "searchOpen": "搜索日程",
     "searchClose": "关闭搜索",
     "searchPast": "已过去",
+    "shortHistory": "{names}：此处仅保留最近 {days} 天。更早的活动请在原日历中查看。",
     "searchMore": "{count, plural, other {再显示 # 条}}",
     "dayList": {
       "overlap": "时间重叠 {time}",

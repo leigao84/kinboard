@@ -2,6 +2,8 @@ import * as ical from "node-ical";
 import { readCappedBytes } from "@/lib/http-text";
 import { homeNetworkFetch } from "@/lib/safe-fetch";
 import { appUserAgent } from "@/lib/user-agent";
+import { CALENDAR_SYNC_PAST_DAYS } from "@/lib/calendar-sync-range";
+import { UNTITLED_EVENT } from "@/lib/untitled-event";
 
 export interface IcsEvent {
   uid: string;
@@ -38,7 +40,7 @@ const MAX_ICS_BYTES = 5 * 1024 * 1024; // 5 MB
  * only the default used when a family hasn't picked, or picked something
  * invalid.
  */
-export const ICS_WINDOW_PAST_DAYS = 30;
+export const ICS_WINDOW_PAST_DAYS = CALENDAR_SYNC_PAST_DAYS;
 export const ICS_WINDOW_FUTURE_DAYS = 60;
 
 export interface IcsWindow {
@@ -242,7 +244,7 @@ function expandToWindow(
 
       out.push({
         uid: ev.uid,
-        title: extractString(ev.summary) ?? "(untitled)",
+        title: extractString(ev.summary) ?? UNTITLED_EVENT,
         description: extractString(ev.description) ?? null,
         location: extractString(ev.location) ?? null,
         start_at: anchoredStart.toISOString(),
@@ -341,7 +343,7 @@ function mapInstance(instance: ical.EventInstance): IcsEvent | null {
     // The uid keys on the instance's own start, so it must stay stable across
     // the anchoring change or every recurrence looks new and re-inserts.
     uid: `${ev.uid}__${anchoredStart.toISOString()}`,
-    title: extractString(instance.summary) ?? extractString(ev.summary) ?? "(untitled)",
+    title: extractString(instance.summary) ?? extractString(ev.summary) ?? UNTITLED_EVENT,
     description: extractString(ev.description) ?? null,
     location: extractString(ev.location) ?? null,
     start_at: anchoredStart.toISOString(),

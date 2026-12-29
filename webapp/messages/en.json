@@ -4728,6 +4728,7 @@
     "searchOpen": "Search events",
     "searchClose": "Close search",
     "searchPast": "Past",
+    "shortHistory": "{names}: only the last {days} days are kept here. Older events are in the original calendar.",
     "searchMore": "{count, plural, one {Show # more} other {Show # more}}",
     "dayList": {
       "overlap": "Overlap {time}",

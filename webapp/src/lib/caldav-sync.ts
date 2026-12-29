@@ -15,8 +15,9 @@ import {
   type CalendarSyncRangeDays,
 } from "@/lib/calendar-sync-range";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
-import { eventRowChanged, syncedColumns } from "@/lib/event-sync-write";
+import { eventRowChanged, readStoredEvents } from "@/lib/event-sync-write";
 import { afterFullRead, caldavCtagUnchanged, lastFullReadOf, type FullReadState } from "@/lib/calendar-full-read";
+import type { TableInsert } from "@/types/database";
 import { EVENTS_NOT_SAVED, FAMILY_SETTINGS_UNREADABLE } from "@/lib/ics-failure";
 
 /**
@@ -35,6 +36,8 @@ import { EVENTS_NOT_SAVED, FAMILY_SETTINGS_UNREADABLE } from "@/lib/ics-failure"
  * a sync that runs between an edit and its PUT can't resurrect the old
  * version (the local row is already updated and its ETag already bumped).
  */
+
+type EventRow = TableInsert<"events"> & { google_event_id: string };
 
 export interface CaldavSyncResult {
   calendarId: string;
@@ -149,8 +152,6 @@ export async function syncCaldavCalendar(
     );
   }
 
-  const freshIds = new Set(events.map((e) => caldavExternalId(e.uid)));
-
   let created = 0;
   let updated = 0;
   let deleted = 0;
@@ -163,6 +164,8 @@ export async function syncCaldavCalendar(
     return true;
   };
 
+  // By source id, so an id the feed lists twice is one row.
+  const rows = new Map<string, EventRow>();
   for (const ev of events) {
     const externalId = caldavExternalId(ev.uid);
 
@@ -188,18 +191,17 @@ export async function syncCaldavCalendar(
       caldav_etag: ev.etag,
       updated_at: now,
     };
+    rows.set(externalId, eventData);
+  }
 
-    const { data: found, error: lookupError } = await db
-      .from("events")
-      .select(syncedColumns(eventData))
-      .eq("calendar_id", calendarId)
-      .eq("google_event_id", externalId)
-      .maybeSingle();
-    if (failed(lookupError)) continue;
-    // syncedColumns() picks the columns at run time, which a typed select
-    // cannot parse: the row holds those columns, id among them.
-    const existing = found as unknown as ({ id: string } & Record<string, unknown>) | null;
+  // Without them there is nothing to compare with: no event is written or deleted this run.
+  const stored = await readStoredEvents(db, calendarId, [...rows.values()]).catch((err: Error) => {
+    failed(err);
+    return null;
+  });
 
+  for (const [sourceId, eventData] of stored ? rows : []) {
+    const existing = stored!.bySourceId.get(sourceId);
     if (existing && !eventRowChanged(existing, eventData)) {
       // Identical: nothing written, nothing for open screens to refetch.
     } else if (existing) {
@@ -216,16 +218,9 @@ export async function syncCaldavCalendar(
   // aged out of the sync window. Scoped to the `caldav:` prefix so a
   // local-only event someone added to this calendar (or one whose PUT
   // failed and never got an external id) is never collateral damage.
-  const { data: existingCaldavEvents, error: listError } = await db
-    .from("events")
-    .select("id, google_event_id")
-    .eq("calendar_id", calendarId)
-    .like("google_event_id", `${CALDAV_ID_PREFIX}%`);
-  failed(listError);
-
-  for (const row of existingCaldavEvents ?? []) {
-    // The prefix filter only returns rows that have an external id.
-    if (!freshIds.has(row.google_event_id!)) {
+  for (const [sourceId, row] of stored?.bySourceId ?? []) {
+    // Only what came from the server, not an event without its id.
+    if (sourceId.startsWith(CALDAV_ID_PREFIX) && !rows.has(sourceId)) {
       const { error } = await db.from("events").delete().eq("id", row.id);
       if (!failed(error)) deleted++;
     }

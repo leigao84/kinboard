@@ -132,6 +132,7 @@ export function useGoogleCalendarStatus() {
 
 // Hook to get list of Google Calendars
 export function useGoogleCalendars(isConnected = true) {
+  const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useQuery({
@@ -141,7 +142,12 @@ export function useGoogleCalendars(isConnected = true) {
 
       const response = await fetch(`/api/google/calendars?family_id=${family.id}`);
       if (!response.ok) {
-        if (response.status === 401) return [];
+        if (response.status === 401) {
+          // The server may just have noted that Google wants a reconnect, and
+          // the status on screen was read before this list was asked for.
+          void queryClient.invalidateQueries({ queryKey: ["google-calendar-status", family.id] });
+          return [];
+        }
         throw new Error("Failed to fetch calendars");
       }
       const data = await response.json();

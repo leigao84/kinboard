@@ -16,9 +16,6 @@ const CHECK = /\brequireSettingsUnlock\s*\(/;
 
 /** `route#METHOD` -> why it writes one without that call. */
 const WITHOUT: Record<string, string> = {
-  "cron/google-sync/route.ts#POST": "the scheduler, behind the cron secret; stores a refreshed Google token",
-  "google/calendars/route.ts#GET": "reads the calendars; stores the refreshed token of the same Google account",
-  "google/sync/route.ts#POST": "Sync now; stores the refreshed token of the same Google account",
   "pin/route.ts#POST": "the PIN itself: verify needs none, changing or removing it does (settings-pin.spec.ts)",
   "oauth/consent/route.ts#POST": "sets a first PIN only where the family has none, or checks the PIN it is given",
 };

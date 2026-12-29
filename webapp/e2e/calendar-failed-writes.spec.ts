@@ -35,6 +35,8 @@ let tables: Record<string, Row[]> = {};
 /** The database refuses these. */
 let refuse: (method: string, table: string, body: Row, query: URLSearchParams) => { status: number; code: string } | null = () => null;
 let feed: { status: number; token: string; uids: string[] } = { status: 200, token: "", uids: [] };
+/** Reads of the events table. */
+let eventReads = 0;
 /** Full reads the calendar's server answered. */
 let fullReads = 0;
 
@@ -52,6 +54,7 @@ function database(req: IncomingMessage, res: ServerResponse, url: URL, body: str
   const payload: Row = body ? JSON.parse(body) : {};
   const answer = (status: number, value?: unknown) =>
     res.writeHead(status, { "content-type": "application/json" }).end(value === undefined ? undefined : JSON.stringify(value));
+  if (method === "GET" && table === "events") eventReads++;
   const refused = refuse(method, table, payload, url.searchParams);
   if (refused) return answer(refused.status, { code: refused.code, message: "refused by the test", details: null, hint: null });
   const rows = (tables[table] ??= []);
@@ -199,6 +202,18 @@ for (const source of SOURCES) {
       expect(await reads(source.scheduled)).toBe(false);
       expect(calendar()[source.errorColumn]).toBeNull();
       expect(calendar().last_synced_at).toBeTruthy();
+    });
+
+    test("a full read asks for the stored events once, however many there are", async () => {
+      for (const n of [3, 40]) {
+        feed.uids = Array.from({ length: n }, (_, i) => `e${i}`);
+        for (const created of [n === 3 ? 3 : 37, 0]) {
+          Object.assign(calendar(), { last_full_sync_at: null });
+          eventReads = 0;
+          expect(await source.scheduled()).toMatchObject({ success: true, synced: n, created, updated: 0, deleted: 0 });
+          expect(eventReads).toBe(1);
+        }
+      }
     });
 
     test("an event that could not be saved is reported, and saved by the next run", async () => {

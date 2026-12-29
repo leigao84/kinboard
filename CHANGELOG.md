@@ -21,6 +21,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A lost Google connection asks for a reconnect at once.** When Google withdrew the access, only a sync noticed. Listing the calendars or saving an event just said "not connected", so with the automatic sync off nobody was told to connect again. Open screens show it without a reload. A short network failure no longer makes the contacts sync ask for a reconnect.
+- **Calendar choices and the Google sync no longer overwrite each other.** Ticking a calendar or saving a person rule at the moment a sync finishes keeps both.
+- **Google events without a title are shown,** as *(untitled)*, like those of ICS and CalDAV calendars. Clearing a title on a phone used to delete the event from the board.
+- **Calendar syncs are easier on small servers.** Google, ICS and CalDAV read a calendar's stored events once per run. They asked the database about every single event, for Google every 15 minutes.
+- **The calendar says where its history ends.** ICS and CalDAV calendars keep the last 30 days here. A month or week further back, or a search that finds nothing past, now names those calendars instead of just looking empty.
 - **Calendar sync no longer hides events it could not save.** If the database refused an event during an ICS or CalDAV sync, the sync still counted as complete and the event could be missing for a week. It is now tried again at the next runs and shown in Settings; Google calendars with unsaved events are named there as well. If the database cannot read a family's person rules or sync range, that family's calendars wait for the next run instead of losing their people; other families sync as usual.
 - **A calendar feed that stops working says so.** Settings → Calendar → iCalendar feeds shows why the last sync of a feed failed, and the settings index, the calendar page and the diagnostics now agree on which calendars have a problem, a Google sync that failed as a whole included. A household with only ICS or CalDAV calendars is no longer called "not connected" in the diagnostics.
 - **A new sync range takes effect at the next sync.** Raising it from two months to a year could show nothing new for up to a week. After this update every ICS and CalDAV calendar is read in full once.

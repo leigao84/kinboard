@@ -1,80 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { google } from "@/lib/google-apis";
-import { resolveGoogleClient } from "@/lib/api-keys";
 import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
-import type { PersonMappingRule } from "@/lib/calendar-person-matcher";
-import { getMergedSetting, upsertSecrets } from "@/lib/integration-secrets";
+import { getGoogleOAuth2Client } from "@/lib/google-calendar-auth";
 import { reconcileGoogleCalendars } from "@/lib/google-calendar-reconcile";
 import { syncGoogleCalendarEvents } from "@/lib/google-calendar-sync";
 import { everyCalendarFailed, googleSyncOutcome, saveGoogleSyncStatus } from "@/lib/google-sync-status";
-
-
-interface GoogleCalendarSettings {
-  access_token: string;
-  refresh_token?: string;
-  expiry_date?: number;
-  email?: string;
-  enabled_calendars?: string[];
-  mapping_rules?: PersonMappingRule[];
-  last_sync?: string;
-  auto_sync_error?: string | null;
-  needs_reauth?: boolean;
-}
-
-// invalid_grant = dead refresh token (revoked / expired consent) → the user
-// must reconnect. Distinct from a transient refresh blip.
-function isInvalidGrant(e: unknown): boolean {
-  const err = e as { response?: { data?: { error?: string } }; message?: string };
-  return err?.response?.data?.error === "invalid_grant" || (err?.message?.includes("invalid_grant") ?? false);
-}
-
-async function getOAuth2Client(familyId: string) {
-  const db = createAdminClient();
-
-  const credentials = await getMergedSetting<GoogleCalendarSettings>(familyId, "google_calendar");
-  if (!credentials?.access_token) {
-    return null;
-  }
-
-  const client = await resolveGoogleClient(familyId);
-  const oauth2Client = new google.auth.OAuth2(
-    // The family's own OAuth client from Settings, else the server's
-    // (lib/api-keys.ts); none at all behaves as before, until a refresh.
-    client?.clientId,
-    client?.clientSecret,
-  );
-
-  oauth2Client.setCredentials({
-    access_token: credentials.access_token,
-    refresh_token: credentials.refresh_token,
-    expiry_date: credentials.expiry_date,
-  });
-
-  // Token refresh
-  if (credentials.expiry_date && Date.now() >= credentials.expiry_date - 60000) {
-    try {
-      const { credentials: newTokens } = await oauth2Client.refreshAccessToken();
-
-      await upsertSecrets(familyId, "google_calendar", {
-        access_token: newTokens.access_token,
-        ...(newTokens.refresh_token ? { refresh_token: newTokens.refresh_token } : {}),
-      });
-
-      await saveGoogleSyncStatus(db, familyId, { expiry_date: newTokens.expiry_date, needs_reauth: false });
-
-      oauth2Client.setCredentials(newTokens);
-    } catch (refreshError) {
-      console.error("Token refresh failed:", refreshError);
-      if (isInvalidGrant(refreshError)) {
-        await saveGoogleSyncStatus(db, familyId, { needs_reauth: true });
-      }
-      return null;
-    }
-  }
-
-  return { oauth2Client, settings: credentials, db };
-}
 
 // Every verb here reaches a family's connected Google account with the
 // refresh token stored for it, so the family named in the request decides
@@ -99,16 +30,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  const result = await getOAuth2Client(family_id);
+  const connection = await getGoogleOAuth2Client(family_id);
 
-  if (!result) {
+  if (connection.status !== "ok") {
     return NextResponse.json(
       { error: "Google Calendar not connected" },
       { status: 401 }
     );
   }
 
-  const { oauth2Client, settings, db } = result;
+  const { oauth2Client, settings } = connection;
+  const db = createAdminClient();
   const enabledCalendars = settings.enabled_calendars || [];
   const mappingRules = settings.mapping_rules || [];
 

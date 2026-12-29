@@ -1,36 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resolveGoogleClient } from "@/lib/api-keys";
 import { createAdminClient } from "@/lib/db/server";
-import type { PersonMappingRule } from "@/lib/calendar-person-matcher";
-import { getMergedSetting, upsertSecrets } from "@/lib/integration-secrets";
+import { getMergedSetting } from "@/lib/integration-secrets";
+import { getGoogleOAuth2Client, type GoogleCalendarSettings } from "@/lib/google-calendar-auth";
 import { reconcileGoogleCalendars } from "@/lib/google-calendar-reconcile";
 import { syncGoogleCalendarEvents } from "@/lib/google-calendar-sync";
 import { googleSyncOutcome, saveGoogleSyncStatus } from "@/lib/google-sync-status";
 import { requireCronAuth } from "@/lib/cron-auth";
 import { recordJobRun } from "@/lib/job-runs";
-
-interface GoogleCalendarSettings {
-  access_token: string;
-  refresh_token?: string;
-  expiry_date?: number;
-  email?: string;
-  enabled_calendars?: string[];
-  mapping_rules?: PersonMappingRule[];
-  last_sync?: string;
-  auto_sync?: boolean;
-  last_auto_sync?: string;
-  auto_sync_error?: string | null;
-  needs_reauth?: boolean;
-}
-
-// An OAuth refresh that fails with `invalid_grant` means the refresh token is
-// dead (consent revoked, password changed, token expired after long disuse).
-// That's unrecoverable without the user reconnecting — distinct from a
-// transient network blip, which we must NOT flag as needs-reauth.
-function isInvalidGrant(e: unknown): boolean {
-  const err = e as { response?: { data?: { error?: string } }; message?: string };
-  return err?.response?.data?.error === "invalid_grant" || (err?.message?.includes("invalid_grant") ?? false);
-}
 
 interface SyncResult {
   familyId: string;
@@ -79,52 +55,20 @@ async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
     return { familyId, success: true, synced: 0, created: 0, updated: 0, deleted: reconciled.deletedEvents };
   }
 
-  // Create OAuth client
-  const client = await resolveGoogleClient(familyId);
-  const { google } = await import("@/lib/google-apis");
-  const oauth2Client = new google.auth.OAuth2(
-    // The family's own OAuth client from Settings, else the server's
-    // (lib/api-keys.ts); none at all behaves as before, until a refresh.
-    client?.clientId,
-    client?.clientSecret,
-  );
-
-  oauth2Client.setCredentials({
-    access_token: settings.access_token,
-    refresh_token: settings.refresh_token,
-    expiry_date: settings.expiry_date,
-  });
-
-  // Token refresh if needed
-  if (settings.expiry_date && Date.now() >= settings.expiry_date - 60000) {
-    try {
-      const { credentials: newTokens } = await oauth2Client.refreshAccessToken();
-
-      await upsertSecrets(familyId, "google_calendar", {
-        access_token: newTokens.access_token,
-        ...(newTokens.refresh_token ? { refresh_token: newTokens.refresh_token } : {}),
-      });
-
-      await saveGoogleSyncStatus(db, familyId, { expiry_date: newTokens.expiry_date });
-
-      oauth2Client.setCredentials(newTokens);
-    } catch (refreshError) {
-      console.error(`[google-sync-cron] Token refresh failed for family ${familyId}:`, refreshError);
-      const invalidGrant = isInvalidGrant(refreshError);
-
-      await saveGoogleSyncStatus(db, familyId, {
-        last_auto_sync: new Date().toISOString(),
-        auto_sync_error: "Token refresh failed",
-        failed_calendars: [],
-        // Only flag reconnect on a definitively-dead token, not a blip.
-        ...(invalidGrant ? { needs_reauth: true } : {}),
-      });
-      return { familyId, success: false, error: "Token refresh failed" };
-    }
+  const connection = await getGoogleOAuth2Client(familyId);
+  if (connection.status !== "ok") {
+    const error = connection.status === "not_connected" ? "No access token" : "Token refresh failed";
+    await saveGoogleSyncStatus(db, familyId, {
+      last_auto_sync: new Date().toISOString(),
+      auto_sync_error: error,
+      failed_calendars: [],
+    });
+    return { familyId, success: false, error };
   }
 
   try {
-    const calendar = google.calendar({ version: "v3", auth: oauth2Client });
+    const { google } = await import("@/lib/google-apis");
+    const calendar = google.calendar({ version: "v3", auth: connection.oauth2Client });
 
     // Shared with the "Sync now" button (lib/google-calendar-sync.ts), so the
     // two can't drift apart again.

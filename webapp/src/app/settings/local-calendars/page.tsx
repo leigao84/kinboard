@@ -1,10 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
-import { CalendarPlus, Plus, Pencil, Trash2, Loader2 } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { CalendarPlus, Plus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,7 +32,7 @@ import {
 } from "@/hooks";
 import { isLocalCalendar } from "@/lib/local-calendars";
 import type { Calendar } from "@/types/database";
-import { ConfirmDestructive } from "@/components/confirm-destructive";
+import { CalendarSourceList } from "@/components/settings/calendar-source-list";
 import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 // The same swatches as the ICS page, so a household's calendars share one set.
@@ -162,79 +160,23 @@ export default function LocalCalendarsSettingsPage() {
 
         {isUnread(calendarsQuery) ? (
           <SettingsLoadGate queries={[calendarsQuery]} />
-        ) : localCalendars.length === 0 ? (
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-            <Card className="p-10 text-center">
-              <div className="flex flex-col items-center gap-3">
-                <div className="p-3 rounded-xl bg-primary/10">
-                  <CalendarPlus className="size-8 text-primary" strokeWidth={1.5} />
-                </div>
-                <p className="font-medium">{t("emptyTitle")}</p>
-                <p className="text-sm text-muted-foreground max-w-xs">{t("emptyDescription")}</p>
-                <Button onClick={openAddDialog} className="mt-2">
-                  <Plus className="size-4 mr-2" />
-                  {t("addButton")}
-                </Button>
-              </div>
-            </Card>
-          </motion.div>
         ) : (
-          <Card className="gap-0 divide-y divide-border/50 py-0">
-            <AnimatePresence initial={false}>
-              {localCalendars.map((cal) => (
-                <motion.div
-                  key={cal.id}
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
-                >
-                  <span
-                    className="mt-1 size-4 rounded-full shrink-0"
-                    style={{ backgroundColor: cal.color }}
-                    aria-hidden="true"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-medium [overflow-wrap:anywhere]">{cal.name}</p>
-                      {personName(cal.person_id) && (
-                        <Badge variant="secondary" className="text-xs shrink-0">
-                          {personName(cal.person_id)}
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-0.5">{t("onlyInTiedenwerk")}</p>
-                  </div>
-                  <div className="col-span-full flex items-center justify-end gap-1 border-t border-border/50 pt-2 sm:col-span-1 sm:border-0 sm:pt-0">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-11"
-                      onClick={() => openEditDialog(cal)}
-                      aria-label={t("editAria", { name: cal.name })}
-                    >
-                      <Pencil className="size-4" />
-                    </Button>
-                    <ConfirmDestructive
-                      title={t("deleteTitle")}
-                      description={t("deleteDescription")}
-                      confirmLabel={t("deleteConfirm")}
-                      onConfirm={() => handleDelete(cal.id)}
-                    >
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-11 text-destructive hover:text-destructive"
-                        aria-label={t("deleteAria", { name: cal.name })}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </ConfirmDestructive>
-                  </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </Card>
+          <CalendarSourceList
+            t={t}
+            icon={CalendarPlus}
+            calendars={localCalendars}
+            onAdd={openAddDialog}
+            onEdit={openEditDialog}
+            onDelete={handleDelete}
+            badges={(cal) =>
+              personName(cal.person_id) && (
+                <Badge variant="secondary" className="text-xs shrink-0">
+                  {personName(cal.person_id)}
+                </Badge>
+              )
+            }
+            details={() => <p className="text-xs text-muted-foreground mt-0.5">{t("onlyInTiedenwerk")}</p>}
+          />
         )}
       </div>
 

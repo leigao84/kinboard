@@ -20,6 +20,7 @@ import {
 
 import { calendarWriteMode, type WritableCalendar } from "@/lib/calendar-write-mode";
 import { createGoogleEvent, linkGoogleEvent } from "@/lib/google-event-create";
+import { titleForProvider } from "@/lib/untitled-event";
 
 export { calendarWriteMode, type WritableCalendar };
 
@@ -76,7 +77,7 @@ export async function syncCreatedCalendarEvent(
     if (mode === "google") {
       const db = createAdminClient();
       const auth = await getGoogleOAuth2Client(familyId);
-      if (!auth) return { provider: "google", synced: false, reason: "google_not_connected" };
+      if (auth.status !== "ok") return { provider: "google", synced: false, reason: "google_not_connected" };
       const { google } = await import("@/lib/google-apis");
       const client = google.calendar({ version: "v3", auth: auth.oauth2Client });
       const googleEventId = await createGoogleEvent(client.events, calendar.google_calendar_id!, event.id, {
@@ -159,7 +160,7 @@ export interface WriteThroughDeps {
 export const defaultWriteThroughDeps: WriteThroughDeps = {
   async googleEvents(familyId) {
     const auth = await getGoogleOAuth2Client(familyId);
-    if (!auth) return null;
+    if (auth.status !== "ok") return null;
     const { google } = await import("@/lib/google-apis");
     const events = google.calendar({ version: "v3", auth: auth.oauth2Client }).events;
     return {
@@ -260,7 +261,7 @@ export async function syncUpdatedCalendarEvent(
       const api = await deps.googleEvents(familyId);
       if (!api) return { provider: "google", synced: false, reason: "google_not_connected" };
       const requestBody: calendar_v3.Schema$Event = {
-        summary: event.title,
+        summary: titleForProvider(event.title),
         description: event.description,
         location: event.location,
       };

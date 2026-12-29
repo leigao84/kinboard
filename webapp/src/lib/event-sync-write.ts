@@ -50,3 +50,48 @@ export function eventRowChanged(
   }
   return false;
 }
+
+type StoredEvent = { id: string; google_event_id: string | null } & Record<string, unknown>;
+
+/** What a calendar holds, by the id its source knows an event by and by our own. */
+export interface StoredEvents {
+  bySourceId: Map<string, StoredEvent>;
+  byId: Map<string, StoredEvent>;
+}
+
+const PAGE = 1000;
+
+/**
+ * Every row of a calendar, with the columns `rows` would write.
+ *
+ * Each sync used to look its events up one at a time, so a calendar with a
+ * thousand events cost a thousand requests per run with nothing to write.
+ * Paged by id, because PostgREST can be set up to cut an answer short; a row
+ * that comes or goes meanwhile then moves no other row to another page.
+ *
+ * Throws when a page cannot be read: a part of the rows would read as events
+ * missing here.
+ */
+export async function readStoredEvents(
+  dbClient: unknown,
+  calendarId: string,
+  rows: readonly Record<string, unknown>[],
+): Promise<StoredEvents> {
+  const db = dbClient as any;
+  const columns = syncedColumns({ google_event_id: null, ...rows[0] });
+  const stored: StoredEvents = { bySourceId: new Map(), byId: new Map() };
+  let last: string | null = null;
+  for (;;) {
+    let query = db.from("events").select(columns).eq("calendar_id", calendarId);
+    if (last !== null) query = query.gt("id", last);
+    const { data, error } = await query.order("id").limit(PAGE);
+    if (error) throw new Error(`Could not read the stored events: ${error.message}`);
+    const page = (data ?? []) as StoredEvent[];
+    for (const row of page) {
+      stored.byId.set(row.id, row);
+      if (row.google_event_id && !stored.bySourceId.has(row.google_event_id)) stored.bySourceId.set(row.google_event_id, row);
+    }
+    if (page.length < PAGE) return stored;
+    last = page[page.length - 1].id;
+  }
+}

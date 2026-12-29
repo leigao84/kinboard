@@ -65,7 +65,7 @@ test.describe("a sync writes only what changed", () => {
       "src/lib/caldav-sync.ts",
     ]) {
       const src = readFileSync(f, "utf8");
-      expect(src, f).toContain(".select(syncedColumns(eventData))");
+      expect(src, f).toContain("await readStoredEvents(");
       expect(src, f).toMatch(/if \(existing && !eventRowChanged\(existing, eventData\)\)/);
     }
   });
