@@ -24,11 +24,11 @@ function Fitted({ testId, width, height }: { testId: string; width: number; heig
 }
 
 /** The energy card's figures in a box of this size, at a 16px text size. */
-function Card({ testId, width, height }: { testId: string; width: number; height: number }) {
+function Card({ testId, width, height, solar = 4200, grid = -350 }: { testId: string; width: number; height: number; solar?: number; grid?: number }) {
   return (
     <div data-testid={testId} style={{ width, height, fontSize: 16, color: "white" }}>
       <FittedCard box={{ width, height }} deps={[]}>
-        <EnergyRows solarPower={4200} batterySoc={87} gridPower={-350} scale="box" />
+        <EnergyRows solarPower={solar} batterySoc={87} gridPower={grid} scale="box" />
       </FittedCard>
     </div>
   );
@@ -61,6 +61,8 @@ export default function LayoutBoxesPage() {
       <Card testId="card-flat" width={300} height={60} />
       <Card testId="card-small" width={144} height={144} />
       <Card testId="card-large" width={600} height={400} />
+      <Card testId="card-importing" width={144} height={144} solar={0} grid={12345} />
+      <Card testId="card-flat-importing" width={300} height={60} solar={0} grid={12345} />
     </div>
   );
 }

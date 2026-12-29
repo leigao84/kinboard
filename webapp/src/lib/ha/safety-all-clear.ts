@@ -12,7 +12,9 @@ import type { SafetyAlert } from "@/hooks/use-safety-alerts";
  * page reload has no all clear.
  *
  * The one rule that matters: only a confirmed answer in which the sensor
- * reads `off` clears it. A failed poll or a refused token (the banner's "not
+ * reads `off` clears it, and a burglar alarm only by reading `disarmed`: one
+ * that stopped its siren and armed itself again has not been seen to by
+ * anybody. A failed poll or a refused token (the banner's "not
  * confirmed") changes nothing; a sensor that went unavailable, unknown or
  * missing is not cleared, and an alarm with one such sensor in it ends
  * without an all clear at all. The banner switched off or Home Assistant
@@ -87,7 +89,7 @@ export function observeSafety(t: SafetyTracker, o: SafetyObservation): SafetyTra
   for (const was of t.live) {
     if (going.has(was.entityId)) continue;
     const reading = o.stateOf(was.entityId);
-    if (reading?.state !== "off") {
+    if (reading?.state !== (was.deviceClass === "burglar" ? "disarmed" : "off")) {
       unconfirmed = true;
       continue;
     }

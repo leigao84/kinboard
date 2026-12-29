@@ -61,8 +61,13 @@ export type HomeWidgetKind = WidgetSpec["kind"] | "value+fixed";
  * same steps are 38px on a 1920x1080 panel and 21px on the same panel
  * turned to portrait, while the text follows the short side and stays put.
  * home-size.ts turns a need into steps for a layout's own grid.
+ *
+ * `head` is the screen's text M: a card's padding and title row are drawn at
+ * that whatever the box's own text size (home-widgets/frame.tsx), so a box at
+ * S has to be taller than its rows alone would say. It only ever adds: above M
+ * the frame is counted at the box's own size (see `frame` below).
  */
-export type HomeNeed = (em: number) => { w: number; h: number };
+export type HomeNeed = (em: number, head?: number) => { w: number; h: number };
 
 export interface HomeWidgetSpec {
   kind: HomeWidgetKind;
@@ -102,32 +107,45 @@ const target = (ems: number, em: number) => Math.max(T, ems * em);
  * the padding above and below, and 0.56em under it.
  */
 const PAD = 0.89;
-const headerRow = (em: number) => Math.max(T - 8, 2.23 * em) + 0.56 * em;
+const headerRow = (em: number, framed: number) => Math.max(T - 8, 2.23 * framed) + 0.56 * em;
+/**
+ * The size a need counts the padding and title row at: as drawn (text M), or
+ * the box's own text where that is larger. At L and XL the content lives on
+ * what the smaller title row leaves: `card`'s em were measured that way, and
+ * with the title row at M a car and a stock price at XL lost their room.
+ */
+const frame = (em: number, head: number) => Math.max(em, head);
 
 /**
  * A list card: its title row, `entries` entries, the 48px "+n", the card's
  * padding and border, and the 6px between rows (HOME_ROW_GAP). An entry is
- * `entry` em tall at large text and a 48px row (and its 1px borders) plus
- * `lead` em at small text, where its target sets its height and a heading
- * or second line comes on top: the tallest entry the widget draws at the
+ * `entry` em tall at large text and a 48px row plus `lead` em at small text,
+ * where its target sets its height and a heading or second line comes on top,
+ * and its 1px borders either way: the tallest entry the widget draws at the
  * minimum width. Measured by e2e/home-list-widgets-ui.spec.ts on nine
  * screens at S, M and XL (the first height that holds, less a step).
  */
-const list = (entry: number, entries = 1, lead = 0): HomeNeed => (em) => ({
-  w: LIST_W * em,
-  h: 2 * PAD * em + 2 + headerRow(em) + entries * (Math.max(T + 2 + lead * em, entry * em) + 6) + target(1.3, em),
+const list = (entry: number, entries = 1, lead = 0): HomeNeed => (em, head = em) => ({
+  w: listWidth(em, head),
+  h: 2 * PAD * frame(em, head) + 2 + headerRow(em, frame(em, head)) + entries * (Math.max(T + lead * em, entry * em) + 2 + 6) + target(1.3, em),
 });
 /** A list card's smallest width in em: a title with its count, an entry's text on two lines. */
 const LIST_W = 14;
+/** The same, with the card's padding at the size it is drawn at. */
+const listWidth = (em: number, head: number) => LIST_W * em + 2 * PAD * (frame(em, head) - em);
 /**
  * A fixed card: its arrangement at the text size, `w` by `h` em with its
  * padding, and at least its title row with a line under it (its set-up
  * prompt, a title and a hint); `minW` px across at least (a row of 48px
- * buttons).
+ * buttons). `w` and `h` hold the padding and the title row at the box's text
+ * size; at S they are drawn larger than that.
  */
-const card = (w: number, h: number, minW = 0): HomeNeed => (em) => ({
-  w: Math.max(minW, w * em),
-  h: Math.max(h * em, 2 * PAD * em + 2 + headerRow(em) + target(1.2, em)),
+const card = (w: number, h: number, minW = 0): HomeNeed => (em, head = em) => ({
+  w: Math.max(minW, w * em + 2 * PAD * (frame(em, head) - em)),
+  h: Math.max(
+    h * em + (2 * PAD + 2.23) * (frame(em, head) - em),
+    2 * PAD * frame(em, head) + 2 + headerRow(em, frame(em, head)) + target(1.2, em),
+  ),
 });
 
 const home = (
@@ -172,13 +190,14 @@ export const HOME_WIDGETS: Record<HomeWidgetKey, HomeWidgetSpec> = {
   weather: home("value+fixed", card(9, 4.1), { w: 12, h: 8 }),
   upcomingEvents: home("list", list(2.9, 1, 0.9), { w: 12, h: 12 }),
   schedule: home("fixed", card(13.8, 9), { w: 12, h: 12 }, { perChild: true }),
-  birthday: home("list", list(3.3), { w: 12, h: 10 }),
-  holidays: home("list", list(3.3), { w: 12, h: 10 }),
+  birthday: home("list", list(3.9), { w: 12, h: 10 }),
+  holidays: home("list", list(3.9), { w: 12, h: 10 }),
   weekOverview: home("fixed", card(18, 9), { w: 24, h: 12 }, { floor: { w: 24, h: 1 } }),
   mealPlan: home("list", list(2.8), { w: 12, h: 12 }),
   wasteCollection: home("list", list(5.1), { w: 12, h: 11 }),
-  notes: home("list", list(4.1, 1, 0.8), { w: 12, h: 12 }),
-  tasks: home("list", list(3, 2, 0.6), { w: 12, h: 12 }),
+  // At small text the 48px delete button takes a good part of the width, so the note needs more lines.
+  notes: home("list", list(4.1, 1, 1.5), { w: 12, h: 12 }),
+  tasks: home("list", list(3.1, 2, 0.73), { w: 12, h: 12 }),
   shopping: home("list", list(2.4, 2, 0.3), { w: 12, h: 12 }),
   vehicles: home("fixed", card(9, 4.1), { w: 12, h: 8 }),
   // Today's solar and the battery side by side, the "right now" line under them (plugins/energy). At its
@@ -192,7 +211,7 @@ export const HOME_WIDGETS: Record<HomeWidgetKey, HomeWidgetSpec> = {
   timers: home("fixed", card(20, 6.5, 320), { w: 12, h: 8 }),
   media: home("fixed", card(13.8, 6.5), { w: 12, h: 8 }),
   messages: home("list", list(2.5), { w: 12, h: 12 }),
-  countdown: home("list", list(1.9), { w: 12, h: 8 }),
+  countdown: home("list", list(2.9), { w: 12, h: 8 }),
   // The next all-day or multi-day event, read off the calendar (lib/event-countdown.ts):
   // one event's name and its days, a value sized like pocket money's figure card.
   eventCountdown: home("value", card(9, 5.2), { w: 12, h: 8 }),

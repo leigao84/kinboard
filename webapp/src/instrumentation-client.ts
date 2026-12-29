@@ -8,9 +8,17 @@
 declare global {
   interface Window {
     __holdBack?: (e: PopStateEvent) => void;
+    /** Leave without the browser asking "Leave site?" (hooks/use-return-to-dashboard.ts). */
+    __leaveUnasked?: boolean;
   }
 }
 
 window.addEventListener("popstate", (e) => window.__holdBack?.(e));
+
+// Ahead of a page's own listener for the same reason: a capturing listener
+// added later does not come first on the window.
+window.addEventListener("beforeunload", (e) => {
+  if (window.__leaveUnasked) e.stopImmediatePropagation();
+});
 
 export {};

@@ -334,6 +334,21 @@ test.describe("the route", () => {
     expect(body.entities.map((e) => e.entity_id)).toEqual(["light.kitchen"]);
   });
 
+  test("a burglar alarm the catalogue does not name is answered, unless its own switch is off", async () => {
+    used("light.kitchen");
+    haAnswer = () =>
+      Response.json([
+        ...STATES,
+        { entity_id: "alarm_control_panel.house", state: "armed_away", attributes: { friendly_name: "House alarm" }, last_changed: "2026-12-07T09:00:00Z" },
+        { entity_id: "binary_sensor.smoke_x", state: "off", attributes: { friendly_name: "Hall smoke", device_class: "smoke" }, last_changed: "2026-12-07T09:00:00Z" },
+      ]);
+    const ids = async () => ((await (await get()).json()) as { entities: Array<{ entity_id: string }> }).entities.map((e) => e.entity_id).sort();
+    expect(await ids()).toEqual(["alarm_control_panel.house", "binary_sensor.smoke_x", "light.kitchen"]);
+    rows.settings.push({ family_id: STUB_FAMILY, key: "ha_burglar_alerts", value: false });
+    invalidateUsedEntities(STUB_FAMILY);
+    expect(await ids()).toEqual(["binary_sensor.smoke_x", "light.kitchen"]);
+  });
+
   test("an unusable saved address is the not-configured 401, not a 500", async () => {
     used("light.kitchen");
     rows.settings = [{ family_id: STUB_FAMILY, key: "home_assistant", value: { url: "ftp://ha.family-states.invalid", access_token: "long-lived-token" } }];
@@ -430,7 +445,7 @@ test.describe("the used set is dropped when a source is written", () => {
   test("settings: both the save and the removal of the Home Assistant setting and the safety switch", () => {
     const route = read("app", "api", "settings", "route.ts");
     expect(route.match(/usesEntities\(key\)\) invalidateUsedEntities\(family_id\)/g)?.length).toBe(2);
-    expect(route).toMatch(/USED_ENTITY_KEYS[^\n]*= new Set<string>\(\[SETTINGS_KEYS\.homeAssistant, SETTINGS_KEYS\.haSafetyAlerts\]\)/);
+    expect(route).toMatch(/USED_ENTITY_KEYS[^\n]*= new Set<string>\(\[SETTINGS_KEYS\.homeAssistant, SETTINGS_KEYS\.haSafetyAlerts, SETTINGS_KEYS\.haBurglarAlerts\]\)/);
   });
 
   test("the route passes the settings it loaded to both readers", () => {

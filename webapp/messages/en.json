@@ -2355,6 +2355,8 @@
       "safetyAlertsHeading": "Smoke, leak and gas alarms",
       "safetyAlertsLabel": "Show on every screen",
       "safetyAlertsHint": "When a smoke, leak, gas or carbon monoxide sensor in Home Assistant goes off, every screen wakes up and shows it at the top until the sensor clears. It can't be dismissed on the screen.",
+      "burglarAlertsHeading": "Burglar alarm",
+      "burglarAlertsHint": "When an alarm panel in Home Assistant is triggered, every screen wakes up and shows it at the top until the alarm stops. It can't be dismissed or disarmed there.",
       "safetyAlertsSaveFailed": "Couldn't save. Try again."
     },
     "homeassistantRooms": {
@@ -4594,6 +4596,7 @@
       "homeassistant_dashboard-cards": "dashboard cards, Lovelace, cards, Home Assistant dashboard",
       "homeassistant_tile-run": "tap twice, second tap, confirm, script, scene, gate, accidental tap, run",
       "homeassistant_safety-alerts": "smoke, smoke alarm, leak, water, gas, carbon monoxide, CO, fire, detector, safety, alarm, banner",
+      "homeassistant_burglar-alerts": "burglar alarm, break-in, intruder, alarm panel, alarm system, siren, safety, alarm, banner",
       "integrations_assistants": "AI assistants, ChatGPT, Claude, MCP, OAuth, connect assistant",
       "integrations_create-token": "new token, create token, API key, access",
       "integrations_tokens": "existing tokens, revoke, API keys, access",
@@ -5694,14 +5697,15 @@
         "smoke": "Smoke",
         "moisture": "Leak",
         "gas": "Gas",
-        "carbon_monoxide": "Carbon monoxide"
+        "carbon_monoxide": "Carbon monoxide",
+        "burglar": "Burglar alarm"
       },
       "stale": "Not confirmed — Home Assistant isn't reachable",
       "unwatched": {
-        "title": "Smoke, gas and water detectors aren't being watched",
+        "title": "{what, select, burglar {The burglar alarm isn't being watched} both {Smoke, gas and water detectors and the burglar alarm aren't being watched} other {Smoke, gas and water detectors aren't being watched}}",
         "unreachable": "Last reading {when}. Home Assistant isn't reachable.",
         "tokenRejected": "Last reading {when}. Home Assistant refused the saved token — reconnect in Settings.",
-        "short": "Detectors not being watched · last reading {when}"
+        "short": "{what, select, burglar {Burglar alarm} both {Detectors and burglar alarm} other {Detectors}} not being watched · last reading {when}"
       },
       "allClear": {
         "title": "All clear",

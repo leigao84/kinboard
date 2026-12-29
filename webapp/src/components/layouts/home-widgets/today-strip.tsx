@@ -12,6 +12,8 @@ import { pillsThatFit } from "./pills-fit";
 
 /** A pill drawn in em of the box's text size, so S to XL apply. */
 const PILL = "max-w-full gap-[0.5em] rounded-[0.6em] px-[0.8em] py-[0.45em] [&>span]:home-body";
+/** The narrowest a pill is cut to, in em: its time and the start of its title. */
+const PILL_MIN_EM = 7;
 /** The "+n" link: a 48px target at least, whatever the text size. */
 const MORE = "inline-flex min-h-[48px] shrink-0 items-center gap-[0.2em] rounded-[0.6em] px-[0.6em] home-body font-medium text-primary/80 transition-colors hover:bg-accent/50 hover:text-primary";
 
@@ -31,6 +33,8 @@ function HomeTodayStripFace({ editing, now }: HomeWidgetProps & { now: ClockNow 
   // minimum is flatter than that on most screens, and shows nothing rather
   // than a link cut in half.
   const [moreFits, setMoreFits] = useState(true);
+  // How wide the only pill may be beside "+n", in a box too narrow for a whole one.
+  const [cutTo, setCutTo] = useState<number | null>(null);
 
   useLayoutEffect(() => {
     const el = root.current;
@@ -46,7 +50,12 @@ function HomeTodayStripFace({ editing, now }: HomeWidgetProps & { now: ClockNow 
       const rowH = Math.max(moreRef.current?.offsetHeight ?? 0, ...nodes.map((n) => n.offsetHeight));
       const rows = Math.floor((height + 1 + gap) / (rowH + gap));
       // A box too flat for a row of pills shows only "+n", when it has room for that.
-      const n = rows > 0 ? pillsThatFit(widths, moreW, width, rows, gap) : 0;
+      let n = rows > 0 ? pillsThatFit(widths, moreW, width, rows, gap) : 0;
+      // Too narrow for a whole pill and "+n": one pill with its title cut short says more than "+n" alone.
+      const beside = Math.floor(width - moreW - gap);
+      const cut = rows > 0 && n === 0 && beside >= PILL_MIN_EM * parseFloat(getComputedStyle(el).fontSize);
+      if (cut) n = 1;
+      setCutTo((prev) => (prev === (cut ? beside : null) ? prev : cut ? beside : null));
       setShown((prev) => (prev === n ? prev : n));
       // A pixel short still counts: boxes are drawn at whole pixels and may come up a pixel short of a need (stepsFor).
       const fitsMore = height >= (moreRef.current?.offsetHeight ?? 0) - 1;
@@ -73,7 +82,10 @@ function HomeTodayStripFace({ editing, now }: HomeWidgetProps & { now: ClockNow 
       // Not role="status", as on the built-in strip: standing content.
       aria-label={t("ariaLabel")}
       className="relative flex size-full flex-wrap content-center items-center [justify-content:safe_center] gap-[0.6em] overflow-hidden text-foreground"
-      style={shown === null && pills.length > 0 ? { visibility: "hidden" } : undefined}
+      style={{
+        ...(shown === null && pills.length > 0 ? { visibility: "hidden" } : {}),
+        ...(cutTo !== null ? { ["--strip-pill" as string]: `${cutTo}px` } : {}),
+      }}
     >
       {eventsError ? (
         <span className="flex items-center gap-[0.4em] home-body font-medium text-destructive">
@@ -87,7 +99,7 @@ function HomeTodayStripFace({ editing, now }: HomeWidgetProps & { now: ClockNow 
       ) : (
         <>
           {pills.slice(0, n).map((p) => (
-            <TodayStripPill key={p.id} eventId={p.id} time={p.time} title={p.title} color={p.color} className={PILL} />
+            <TodayStripPill key={p.id} eventId={p.id} time={p.time} title={p.title} color={p.color} className={cutTo === null ? PILL : `${PILL} max-w-[var(--strip-pill)]`} />
           ))}
           {more > 0 && moreFits && (
             <Link href="/calendar" data-testid="list-more" data-home-list-more className={MORE}>

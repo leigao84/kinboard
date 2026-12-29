@@ -96,6 +96,10 @@ export const BLOCKING_CHROMIUM: readonly string[] = [
   // Layout, blocking from the start: notification rows, toasts and bottom
   // sheets measured against each other, the nav and the alarm banner (#876).
   "notification-overlaps.spec.ts", "page-edges-layout.spec.ts",
+  // The same: nothing on the built-in Home moves once it can be seen (#912).
+  "home-steady-ui.spec.ts",
+  // Not layout, but the engines' own way with an MJPEG stream that stops.
+  "camera-mjpeg-end-ui.spec.ts",
   // Names, labels, titles and contrast on the main pages. Blocking from the
   // start: it brings its own family with fixed content, and a report nobody
   // has to read is how the unlabelled fields came back (#915).
@@ -138,24 +142,7 @@ export interface Quarantined {
   readonly test: string;
   readonly failure: string;
 }
-const HOME_LISTS = "home-list-widgets-ui.spec.ts";
-export const QUARANTINE: readonly Quarantined[] = [
-  ...["min", "large"].flatMap((size) => ["light", "dark"].map((theme) => ({
-    spec: HOME_LISTS,
-    test: `${size} boxes, text S, ${theme}: whole entries, "+n" to the page, 48px targets`,
-    failure: "a meal's row is a link 42px tall at text size S, under the 48px the test asks for; tracked in #916",
-  }))),
-  ...["S", "M", "XL"].map((text) => ({
-    spec: HOME_LISTS,
-    test: `every list's minimum holds its entries and "+n" at text ${text} on every screen`,
-    failure: "some lists need one step more than their minimum on some screens, and which depends on the day's holidays; tracked in #916",
-  })),
-  ...["S", "M", "XL"].map((text) => ({
-    spec: HOME_LISTS,
-    test: `the clock block and the fixed cards are whole at their minimum, text ${text}, on every screen`,
-    failure: "the energy card and the family members shrink to fit at their minimum on most screens; tracked in #916",
-  })),
-];
+export const QUARANTINE: readonly Quarantined[] = [];
 
 /** The titles in QUARANTINE as one pattern for Playwright's grepInvert, which matches the end of a test's title path. */
 export function quarantinePattern(list: readonly Quarantined[] = QUARANTINE): RegExp | undefined {
@@ -189,7 +176,8 @@ export const WEBKIT: readonly string[] = [
   "birthday-theme-ui.spec.ts", "layouts-screensaver-live.spec.ts", "join-header-layout.spec.ts",
   "pwa-no-service-worker.spec.ts", "phone-top-and-fields.spec.ts", "home-automation-layout-wall.spec.ts",
   "vehicles-layout.spec.ts", "energy-layout.spec.ts", "ha-safety-banner-layout.spec.ts",
-  "notification-overlaps.spec.ts", "page-edges-layout.spec.ts",
+  "notification-overlaps.spec.ts", "page-edges-layout.spec.ts", "home-steady-ui.spec.ts",
+  "camera-mjpeg-end-ui.spec.ts",
 ];
 
 /**

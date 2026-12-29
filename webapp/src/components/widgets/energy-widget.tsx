@@ -65,7 +65,7 @@ export function EnergyWidget() {
               iconClassName="size-5 shrink-0"
             />
             {energyNowParts(lineLive).length > 0 ? (
-              <EnergyNowLine live={lineLive} size="compact" className="text-muted-foreground" />
+              <EnergyNowLine live={lineLive} size="compact" steady className="text-muted-foreground" />
             ) : (
               solarTodayKWh === undefined && socPct === undefined && <p className="text-sm text-muted-foreground">—</p>
             )}

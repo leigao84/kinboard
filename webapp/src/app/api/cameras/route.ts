@@ -12,6 +12,7 @@ import {
 import { cameraLogin } from "@/lib/camera-login";
 import { redactForLog, redactUrlCredentials } from "@/lib/redact-url";
 import { connectTimeout } from "@/lib/connect-timeout";
+import { withMjpegEnd } from "@/lib/mjpeg-end";
 import { createHash } from "crypto";
 import type { CameraSettings, CameraConfig } from "@/types/home-assistant";
 
@@ -297,7 +298,8 @@ export async function GET(request: NextRequest) {
       }
       headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
 
-      return new NextResponse(response.body, {
+      // With a last picture that tells the viewer it is over (lib/mjpeg-end.ts).
+      return new NextResponse(withMjpegEnd(response.body, contentType), {
         status: 200,
         headers,
       });

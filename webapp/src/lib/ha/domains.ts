@@ -251,10 +251,26 @@ export function isSafetyAlert(entity: EntityLike): boolean {
   return entity.state === "on" && isSafetySensor(entity);
 }
 
-/** The family's `ha_safety_alerts` setting: on unless it is saved as `false`. */
+/** The family's `ha_safety_alerts` or `ha_burglar_alerts` setting: on unless it is saved as `false`. */
 export function safetyAlertsOn(value: unknown): boolean {
   return value !== false;
 }
+
+/** The house's own alarm system, whatever its state. */
+export function isBurglarAlarm(entity: Pick<EntityLike, "entity_id">): boolean {
+  return domainOf(entity.entity_id) === "alarm_control_panel";
+}
+
+/**
+ * A burglar alarm that has been set off. `pending` is not one: that is the
+ * delay in which the family comes in and disarms it.
+ */
+export function isBurglarAlert(entity: EntityLike): boolean {
+  return entity.state === "triggered" && isBurglarAlarm(entity);
+}
+
+/** What a line of the live banner is about: a detector's class, or the burglar alarm. */
+export type AlertKind = SafetyAlertClass | "burglar";
 
 /** The tile's alert tone: the safety classes, and two more that only colour a tile. */
 const ALERT_TONE_CLASSES: readonly string[] = [...SAFETY_ALERT_CLASSES, "safety", "problem"];

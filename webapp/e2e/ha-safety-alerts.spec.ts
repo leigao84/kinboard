@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider, environmentManager } from "@tanstack/
 import en from "../messages/en.json";
 import { useFamilyStore } from "../src/stores/family-store";
 import { HA_TOKEN_REJECTED } from "../src/lib/ha-connection";
-import { SAFETY_ALERT_CLASSES, isSafetyAlert, safetyAlertsOn, toneFor } from "../src/lib/ha/domains";
+import { SAFETY_ALERT_CLASSES, isBurglarAlert, isSafetyAlert, safetyAlertsOn, toneFor } from "../src/lib/ha/domains";
 import { screensaverAllowed } from "../src/lib/screensaver-gate";
 import {
   ALL_CLEAR_MS,
@@ -90,7 +90,7 @@ test.describe("which sensors raise the banner", () => {
     // The banner reads the list; it does not keep a copy.
     const banner = read("components", "home-assistant", "safety-banner.tsx");
     expect(banner).not.toMatch(/"(smoke|moisture|gas|carbon_monoxide)"/);
-    expect(read("hooks", "use-safety-alerts.ts")).toMatch(/deviceClass: SafetyAlertClass;/);
+    expect(read("hooks", "use-safety-alerts.ts")).toMatch(/deviceClass: AlertKind;/);
     const domains = read("lib", "ha", "domains.ts");
     expect(domains).toMatch(/\[\.\.\.SAFETY_ALERT_CLASSES, "safety", "problem"\]/);
     // The tone keeps its two extra classes.
@@ -115,8 +115,17 @@ test.describe("which sensors raise the banner", () => {
     expect(isSafetyAlert({ entity_id: "sensor.x", state: "on", attributes: { device_class: "gas" } })).toBe(false);
   });
 
+  test("a burglar alarm is an alert once it is triggered, not while it is armed, counting down or unread", () => {
+    expect(isBurglarAlert({ entity_id: "alarm_control_panel.house", state: "triggered" })).toBe(true);
+    for (const s of ["disarmed", "armed_away", "arming", "pending", "unavailable", "unknown"]) {
+      expect(isBurglarAlert({ entity_id: "alarm_control_panel.house", state: s }), s).toBe(false);
+    }
+    expect(isBurglarAlert({ entity_id: "sensor.house", state: "triggered" })).toBe(false);
+  });
+
   test("the setting: missing is on, only false is off", () => {
     expect(SETTINGS_KEYS.haSafetyAlerts).toBe("ha_safety_alerts");
+    expect(SETTINGS_KEYS.haBurglarAlerts).toBe("ha_burglar_alerts");
     expect(safetyAlertsOn(undefined)).toBe(true);
     expect(safetyAlertsOn(null)).toBe(true);
     expect(safetyAlertsOn(true)).toBe(true);
@@ -285,6 +294,8 @@ test.describe("useSafetyAlerts and the banner", () => {
   let statesCode: string | undefined;
   /** The ha_safety_alerts row; undefined = none saved. */
   let safetySetting: unknown;
+  /** The ha_burglar_alerts row, the same. */
+  let burglarSetting: unknown;
   let catalogue: CatalogueItem[];
   let haConnected: boolean;
   const realFetch = globalThis.fetch;
@@ -307,6 +318,7 @@ test.describe("useSafetyAlerts and the banner", () => {
     statesStatus = 200;
     statesCode = undefined;
     safetySetting = undefined;
+    burglarSetting = undefined;
     haConnected = true;
     catalogue = [
       row("c-lamp", "Kitchen lamp", { entity_id: "light.kitchen", room_id: "r-kitchen" }),
@@ -334,7 +346,7 @@ test.describe("useSafetyAlerts and the banner", () => {
       }
       // useSetting reads straight from PostgREST.
       if (url.includes("/rest/v1/settings")) {
-        return json(settingRows(url, (key) => (key === "ha_safety_alerts" ? safetySetting : undefined)));
+        return json(settingRows(url, (key) => (key === "ha_safety_alerts" ? safetySetting : key === "ha_burglar_alerts" ? burglarSetting : undefined)));
       }
       if (url.startsWith("/api/homeassistant/family-states")) {
         familyStates++;
@@ -533,7 +545,6 @@ test.describe("useSafetyAlerts and the banner", () => {
   });
 
   test.describe("nobody is watching the detectors", () => {
-    const words = safety.unwatched;
     const QUIET = { ...SMOKE, state: "off" };
     const strip = () => dom.document.querySelector('[data-testid="safety-unwatched"]');
     const pill = () => dom.document.querySelector('[data-testid="safety-unwatched-screensaver"]');
@@ -566,7 +577,7 @@ test.describe("useSafetyAlerts and the banner", () => {
       later(4 * 60_000);
       await refetch();
       await until(() => strip() !== null);
-      expect(strip()?.textContent).toContain(words.title);
+      expect(strip()?.textContent).toContain("Smoke, gas and water detectors aren't being watched");
       expect(strip()?.textContent).toContain("isn't reachable");
       expect(pill()?.textContent).toContain("Detectors not being watched");
       expect(banner(), "not the red alarm").toBeNull();
@@ -588,6 +599,66 @@ test.describe("useSafetyAlerts and the banner", () => {
       await refetch();
       await until(() => strip() !== null);
       expect(strip()?.textContent).toContain("refused the saved token");
+    });
+
+    test("the reason stays while Home Assistant is asked again with nothing read yet", async () => {
+      statesStatus = 502;
+      statesCode = HA_TOKEN_REJECTED;
+      useFamilyStore.setState({ family: { id: "fam-reason", name: "Test" } as Family });
+      await mount(() => []);
+      const watch = require("../src/lib/ha/safety-watch") as typeof import("../src/lib/ha/safety-watch");
+      watch.recordSafetyReading("fam-reason", realNow() - 3_600_000, true);
+      const b = require("../src/components/home-assistant/safety-banner") as Mod["banner"];
+      later(4 * 60_000);
+      await dom.render(
+        createElement(
+          QueryClientProvider,
+          { client },
+          createElement(NextIntlClientProvider, intlProps as ComponentProps<typeof NextIntlClientProvider>, createElement(b.SafetyBanner)),
+        ),
+      );
+      await until(() => strip() !== null);
+      expect(strip()?.textContent).toContain("refused the saved token");
+      // The next request hangs: what is said must not change meanwhile.
+      const answer = globalThis.fetch;
+      let release = () => {};
+      let asked = 0;
+      globalThis.fetch = (async (input: string, init?: RequestInit) => {
+        if (String(input).startsWith("/api/homeassistant/family-states")) {
+          asked++;
+          await new Promise<void>((done) => (release = done));
+        }
+        return answer(input, init);
+      }) as typeof fetch;
+      await act(async () => void client.refetchQueries({ queryKey: ["ha-states", "fam-reason"] }));
+      await until(() => asked > 0);
+      await dom.wait(50);
+      expect(asked).toBe(1);
+      expect(strip()?.textContent).toContain("refused the saved token");
+      release();
+      await dom.wait(50);
+    });
+
+    test("a burglar alarm that nobody reads is named, alone or beside the detectors", async () => {
+      const PANEL = state("alarm_control_panel.house", "armed_away", { friendly_name: "House alarm" });
+      states = [PANEL, DOOR];
+      await mount(both);
+      await until(() => familyStates > 0);
+      statesStatus = 502;
+      later(4 * 60_000);
+      await refetch();
+      await until(() => strip() !== null);
+      expect(strip()?.textContent).toContain("The burglar alarm isn't being watched");
+      expect(pill()?.textContent).toContain("Burglar alarm not being watched");
+      statesStatus = 200;
+      states = [PANEL, QUIET];
+      await refetch();
+      await until(() => strip() === null);
+      statesStatus = 502;
+      later(8 * 60_000);
+      await refetch();
+      await until(() => strip() !== null);
+      expect(strip()?.textContent).toContain("detectors and the burglar alarm aren't being watched");
     });
 
     test("a household without such a detector is told nothing", async () => {
@@ -643,6 +714,55 @@ test.describe("useSafetyAlerts and the banner", () => {
     });
   });
 
+  test.describe("a burglar alarm", () => {
+    const PANEL = state("alarm_control_panel.house", "triggered", { friendly_name: "House alarm" }, "2026-12-08T10:03:00Z");
+    const allClear = () => dom.document.querySelector('[data-testid="safety-all-clear"]');
+    const both = (m: Mod) => [
+      createElement(m.banner.SafetyBanner, { key: "banner" }),
+      createElement(function Feed() {
+        m.hook.useSafetyAlerts({ feedAllClear: true });
+        return null;
+      }, { key: "feed" }),
+      probe(m),
+    ];
+
+    test("set off: the red banner says so in its own words, and all clear once it is disarmed", async () => {
+      states = [PANEL, LAMP];
+      await mount(both);
+      await until(() => banner() !== null);
+      expect(banner()?.textContent).toContain("Burglar alarm — House alarm");
+      states = [{ ...PANEL, state: "disarmed", last_changed: "2026-12-08T10:04:00Z" }, LAMP];
+      await refetch();
+      await until(() => allClear() !== null);
+      expect(banner()).toBeNull();
+      expect(allClear()?.textContent).toContain("Burglar alarm (House alarm) stopped");
+    });
+
+    test("a siren that ran out and armed itself again takes the banner down without an all clear", async () => {
+      states = [PANEL];
+      await mount(both);
+      await until(() => banner() !== null);
+      states = [{ ...PANEL, state: "armed_away" }];
+      await refetch();
+      await until(() => banner() === null);
+      expect(banner()).toBeNull();
+      expect(allClear()).toBeNull();
+    });
+
+    test("each switch is its own: detectors off leaves the burglar alarm, and the other way round", async () => {
+      states = [PANEL, SMOKE];
+      safetySetting = false;
+      await mount(both);
+      await until(() => (seen()?.alerts.length ?? 0) > 0);
+      expect(seen()?.alerts.map((a) => a.deviceClass)).toEqual(["burglar"]);
+      safetySetting = undefined;
+      burglarSetting = false;
+      await act(async () => void (await client.invalidateQueries({ queryKey: ["settings"] })));
+      await until(() => seen()?.alerts[0]?.deviceClass === "smoke");
+      expect(seen()?.alerts.map((a) => a.deviceClass)).toEqual(["smoke"]);
+    });
+  });
+
   test("nothing on: no banner", async () => {
     states = [{ ...SMOKE, state: "off" }, DOOR, LAMP];
     await mount((m) => [createElement(m.banner.SafetyBanner, { key: "banner" }), probe(m)]);
@@ -651,8 +771,9 @@ test.describe("useSafetyAlerts and the banner", () => {
     expect(banner()).toBeNull();
   });
 
-  test("switched off: no banner, and the family's poll is not asked", async () => {
+  test("both switched off: no banner, and the family's poll is not asked", async () => {
     safetySetting = false;
+    burglarSetting = false;
     await mount((m) => [createElement(m.banner.SafetyBanner, { key: "banner" }), probe(m)]);
     await dom.wait(300);
     expect(banner()).toBeNull();

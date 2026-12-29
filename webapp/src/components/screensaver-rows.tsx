@@ -14,7 +14,8 @@ import { useToday } from "@/hooks/use-today";
 import { LIST_MORE_CLASS } from "@/components/layouts/list-box";
 import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatReading, READING_DIGITS } from "@/plugins/vehicles/entity-read";
-import { formatPercent, formatPowerW } from "@/plugins/energy/components/energy-now-line";
+import { formatPercent, formatPowerW, widestPowerW } from "@/plugins/energy/components/energy-now-line";
+import { SteadyText } from "@/components/steady-text";
 
 /**
  * The rows the screensaver lists, drawn by the built-in screensaver and by the
@@ -312,12 +313,16 @@ export function NewsCard({
   );
 }
 
-/** One figure of the energy card: an icon on its tint, a label, a value. */
+/**
+ * One figure of the energy card: an icon on its tint, a label, a value. With
+ * `widest` it keeps the room of its longest label and value, so the card keeps its size.
+ */
 function Stat({
   icon: Icon,
   tint,
   color,
   label,
+  widest,
   scale,
   children,
 }: {
@@ -325,6 +330,7 @@ function Stat({
   tint: string;
   color: string;
   label: string;
+  widest?: { labels?: string[]; value: string };
   scale: Exclude<RowScale, "large">;
   children: React.ReactNode;
 }) {
@@ -335,8 +341,8 @@ function Stat({
         <Icon className={`${box ? "size-[1.25em]" : "size-5"} ${color}`} />
       </div>
       <div>
-        <p className={`panel-fg-60 ${box ? "text-[0.75em]" : "text-xs"}`}>{label}</p>
-        <p className="panel-fg font-medium">{children}</p>
+        <p className={`panel-fg-60 ${box ? "text-[0.75em]" : "text-xs"}`}>{widest?.labels ? <SteadyText widest={widest.labels}>{label}</SteadyText> : label}</p>
+        <p className="panel-fg font-medium">{widest ? <SteadyText widest={[widest.value]} className="tabular-nums">{children}</SteadyText> : children}</p>
       </div>
     </div>
   );
@@ -360,18 +366,19 @@ export function EnergyRows({
   // A configured sensor that has no reading keeps its row, with a dash and
   // without the import/export colour it cannot know.
   const gridKnown = typeof gridPower === "number";
+  const widestPower = (now: typeof gridPower) => watts(widestPowerW(typeof now === "number" ? now : null), intlLocale);
   return (
     <>
       {/* Solar Power */}
       {solarPower !== null && (
-        <Stat icon={Sun} tint="bg-energy-solar/20" color="text-energy-solar" label={t("energySolar")} scale={scale}>
+        <Stat icon={Sun} tint="bg-energy-solar/20" color="text-energy-solar" label={t("energySolar")} widest={{ value: widestPower(solarPower) }} scale={scale}>
           {typeof solarPower === "number" ? watts(solarPower, intlLocale) : NO_READING}
         </Stat>
       )}
 
       {/* Battery SOC */}
       {batterySoc !== null && (
-        <Stat icon={Battery} tint="bg-energy-battery/20" color="text-energy-battery" label={t("energyBattery")} scale={scale}>
+        <Stat icon={Battery} tint="bg-energy-battery/20" color="text-energy-battery" label={t("energyBattery")} widest={{ value: formatPercent(100, intlLocale) }} scale={scale}>
           {typeof batterySoc === "number" ? formatPercent(batterySoc, intlLocale) : NO_READING}
         </Stat>
       )}
@@ -383,6 +390,7 @@ export function EnergyRows({
           tint={!gridKnown ? "panel-fg-fill" : gridPower > 0 ? "bg-destructive/20" : "bg-success/20"}
           color={!gridKnown ? "panel-fg-60" : gridPower > 0 ? "text-destructive" : "text-success"}
           label={!gridKnown ? t("energyGrid") : gridPower > 0 ? t("energyGridImport") : t("energyGridExport")}
+          widest={{ labels: [t("energyGridImport"), t("energyGridExport")], value: widestPower(gridPower) }}
           scale={scale}
         >
           {gridKnown ? watts(Math.abs(gridPower), intlLocale) : NO_READING}

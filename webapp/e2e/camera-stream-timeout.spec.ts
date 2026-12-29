@@ -168,7 +168,7 @@ test("both camera proxies use the connect-only limit, not AbortSignal.timeout", 
     expect(src, route).not.toMatch(/AbortSignal\.timeout\(/);
     expect(src, route).toMatch(/connectTimeout\([^)]*request\.signal\)/);
     // The clock is stopped before the endless body is handed back.
-    expect(src, route).toMatch(/deadline\.connected\(\);\s*\n[\s\S]{0,400}new NextResponse\(response\.body/);
+    expect(src, route).toMatch(/deadline\.connected\(\);\s*\n[\s\S]{0,400}new NextResponse\((withMjpegEnd\()?response\.body/);
   }
 });
 

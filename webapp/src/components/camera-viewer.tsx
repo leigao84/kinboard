@@ -23,7 +23,12 @@ import {
   createRtspRecovery,
   DISCONNECTED_GRACE_MS,
   FROZEN_CHECK_MS,
+  inboundVideoBytes,
+  MJPEG_CHECK_MS,
+  NO_VIDEO_GRACE_MS,
   showsLivePill,
+  showsMjpegEnd,
+  STABLE_AFTER_MS,
   trackRtspLive,
   type RtspLiveTracker,
   type RtspRecovery,
@@ -117,7 +122,20 @@ export function CameraViewer({
   // WebRTC connection comes up. See `signalingUrl` below for why both.
   const [rtspLive, setRtspLive] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const imgRef = useRef<HTMLImageElement>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  // Every MJPEG <img> on the page: the tile's, and the fullscreen dialog's over it.
+  const imgsRef = useRef(new Set<HTMLImageElement>());
+  const setImgRef = useCallback((el: HTMLImageElement) => {
+    const imgs = imgsRef.current;
+    imgs.add(el);
+    imgRef.current = el;
+    return () => {
+      imgs.delete(el);
+      if (imgRef.current === el) imgRef.current = Array.from(imgs).at(-1) ?? null;
+    };
+  }, []);
+  // When the MJPEG picture came up, to tell a stream that ran from one that ends at once.
+  const mjpegSince = useRef(0);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   // The current RTSP attempt's LIVE tracking, so cleanup can stop its wait.
@@ -379,7 +397,10 @@ export function CameraViewer({
   const handleImageLoaded = () => {
     setIsLoading(false);
     setError(null);
-    if (stream_type === "mjpeg") recoveryRef.current?.live();
+    if (stream_type === "mjpeg") {
+      mjpegSince.current = performance.now();
+      recoveryRef.current?.live();
+    }
   };
 
   // Handle errors
@@ -447,6 +468,11 @@ export function CameraViewer({
       drop: () => {
         setRtspLive(false);
         cleanupWebRTC();
+        // An RTSP camera has its stills to go back to, a WebRTC camera has nothing.
+        if (stream_type === "webrtc") {
+          setIsLoading(false);
+          setError(t("errorConnectionLost"));
+        }
       },
     });
     recoveryRef.current = recovery;
@@ -454,7 +480,7 @@ export function CameraViewer({
       recovery.dispose();
       if (recoveryRef.current === recovery) recoveryRef.current = null;
     };
-  }, [stream_type, autoPlay, cleanupWebRTC]);
+  }, [stream_type, autoPlay, cleanupWebRTC, t]);
 
   // While the picture is live, check every few seconds that it is still moving.
   // A hidden page paints nothing, so the check only runs on a visible one.
@@ -466,6 +492,49 @@ export function CameraViewer({
     }, FROZEN_CHECK_MS);
     return () => clearInterval(timer);
   }, [rtspLive]);
+
+  // A WebRTC camera's connection can stay up while the camera behind it is
+  // gone. Counted by the video that arrives, not by painted frames: there is
+  // no still to fall back to, so a picture merely out of sight must not count
+  // as frozen. One that never brings any video gets a longer wait first.
+  const webrtcUp = stream_type === "webrtc" && !isLoading && !error;
+  useEffect(() => {
+    if (!webrtcUp) return;
+    let seen = 0;
+    const since = performance.now();
+    const timer = setInterval(async () => {
+      const pc = pcRef.current;
+      if (!pc || document.visibilityState !== "visible") return;
+      const bytes = await pc.getStats().then(inboundVideoBytes, () => seen);
+      if (pcRef.current !== pc) return;
+      if (bytes !== seen) recoveryRef.current?.frame();
+      seen = bytes;
+      const none = seen === 0 && !videoRef.current?.videoWidth && performance.now() - since >= NO_VIDEO_GRACE_MS;
+      if (seen > 0 || none) recoveryRef.current?.check();
+    }, FROZEN_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [webrtcUp]);
+
+  // An MJPEG stream that ended while it played: the browser says nothing, so
+  // the picture itself is looked at (lib/mjpeg-end.ts).
+  const mjpegUp = stream_type === "mjpeg" && !isLoading && !error;
+  useEffect(() => {
+    if (!mjpegUp) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (!Array.from(imgsRef.current).some(showsMjpegEnd)) return;
+      if (performance.now() - mjpegSince.current >= STABLE_AFTER_MS) {
+        // It ran for a while: open it again at once. A camera that is away
+        // answers with an error, and the retries go on from there.
+        setIsLoading(true);
+        setStreamAttempt((n) => n + 1);
+      } else {
+        setError(t("errorConnectionLost"));
+        recoveryRef.current?.failed();
+      }
+    }, MJPEG_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [mjpegUp, t]);
 
   // Each painted frame, from whichever <video> is showing (the tile, or the
   // fullscreen dialog's). `timeupdate` where frame callbacks are missing.
@@ -593,7 +662,7 @@ export function CameraViewer({
               </div>
             )}
             <img
-              ref={imgRef}
+              ref={setImgRef}
               src={mjpegUrl ?? undefined}
               alt={name}
               className="size-full object-contain"

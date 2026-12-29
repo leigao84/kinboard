@@ -33,6 +33,26 @@ const DEFAULT_RETURN_MS = 10 * 60 * 1000;
  */
 const staysPut = (pathname: string) => pathname === "/" || pathname === "/setup" || pathname.startsWith("/setup/");
 
+/** Any touch restarts the clock; passive listeners, so scrolling on a Raspberry Pi-class panel costs nothing. */
+const TOUCHES = ["pointerdown", "keydown", "touchstart", "wheel"] as const;
+
+/**
+ * Goes out of a half filled form in Settings too: nobody comes back to a wall
+ * to finish it. When the server has been updated meanwhile, the way Home is a
+ * real page load, and a page with unsaved changes has the browser ask "Leave
+ * site?" of an empty room, for good. So nothing is asked until somebody
+ * touches the screen again (instrumentation-client.ts). The layout editor, the page that asks, has kept
+ * its changes for this tab by then.
+ */
+function leaveUnasked(): void {
+  window.__leaveUnasked = true;
+  const back = () => {
+    window.__leaveUnasked = false;
+    for (const event of TOUCHES) window.removeEventListener(event, back);
+  };
+  for (const event of TOUCHES) window.addEventListener(event, back, { passive: true });
+}
+
 export function useReturnToDashboard({
   enabled,
   afterMs = DEFAULT_RETURN_MS,
@@ -44,27 +64,22 @@ export function useReturnToDashboard({
   useEffect(() => {
     if (!enabled || staysPut(pathname)) return;
 
-    const go = () => router.push("/");
+    const go = () => {
+      leaveUnasked();
+      router.push("/");
+    };
 
     const arm = () => {
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(go, afterMs);
     };
 
-    // Any touch restarts the clock, so the board never walks away from
-    // somebody mid-sentence. Passive listeners: this must not cost scrolling
-    // performance on a Raspberry Pi-class panel.
-    const events: (keyof WindowEventMap)[] = [
-      "pointerdown",
-      "keydown",
-      "touchstart",
-      "wheel",
-    ];
-    for (const event of events) window.addEventListener(event, arm, { passive: true });
+    // So the board never walks away from somebody mid-sentence.
+    for (const event of TOUCHES) window.addEventListener(event, arm, { passive: true });
     arm();
 
     return () => {
-      for (const event of events) window.removeEventListener(event, arm);
+      for (const event of TOUCHES) window.removeEventListener(event, arm);
       if (timer.current) clearTimeout(timer.current);
     };
   }, [enabled, pathname, afterMs, router]);

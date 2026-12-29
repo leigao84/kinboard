@@ -23,7 +23,7 @@ import type { HomeLayoutItem, HomeWidgetKey, TextSize } from "@/lib/layouts/type
  * drawn at its minimum width (homeMin) and at every height from `from` (2)
  * to `max` steps, one column per widget, each box at that screen's pixel
  * size and Home's text size. `data-probe-min` marks the box at its minimum;
- * `full=1` draws every box full width instead.
+ * `full=1` draws every box full width instead, `w` at that many steps.
  * Needs a family session. Not served in production.
  */
 
@@ -93,7 +93,7 @@ function Probe({ params }: { params: URLSearchParams }) {
   for (const widget of keys) {
     const min = homeMin(widget, text, sw, sh);
     // `full=1`: full width, as the clock block's pieces sit.
-    const w = params.get("full") === "1" ? 48 : min.w;
+    const w = params.get("full") === "1" ? 48 : Number(params.get("w")) || min.w;
     const width = Math.round(boxRect({ x: 0, y: 0, w, h: 2 }, grid).width);
     const boxes: { h: number; height: number; y: number }[] = [];
     let top = 0;

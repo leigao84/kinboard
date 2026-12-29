@@ -95,7 +95,7 @@ export function homeMin(widget: HomeWidgetKey, text: TextSize, width: number, he
   const spec = HOME_WIDGETS[widget];
   const grid = gridFor(width, height) ?? gridFor(HOME_REFERENCE.width, HOME_REFERENCE.height)!;
   const em = homeTextPx(text, grid.width, grid.height);
-  return toSteps(spec.need(em), grid, spec.floor ?? { w: 1, h: 1 });
+  return toSteps(spec.need(em, homeTextPx("M", grid.width, grid.height)), grid, spec.floor ?? { w: 1, h: 1 });
 }
 
 /** The size a Home widget is drawn at on today's Home (its comfort need), in steps; its minimum when it has none. */
@@ -104,7 +104,7 @@ export function homeComfort(widget: HomeWidgetKey, text: TextSize, width: number
   if (!spec.comfort) return homeMin(widget, text, width, height);
   const grid = gridFor(width, height) ?? gridFor(HOME_REFERENCE.width, HOME_REFERENCE.height)!;
   const em = homeTextPx(text, grid.width, grid.height);
-  return toSteps(spec.comfort(em), grid, spec.floor ?? { w: 1, h: 1 });
+  return toSteps(spec.comfort(em, homeTextPx("M", grid.width, grid.height)), grid, spec.floor ?? { w: 1, h: 1 });
 }
 
 /** The box a Home widget is dropped with: its default box, or its minimum where that is larger. */
@@ -116,5 +116,5 @@ export function homeBox(widget: HomeWidgetKey, text: TextSize, width: number, he
 
 /** The need of a widget in px at a text size on an area, for a spec or a probe. */
 export function homeNeedPx(widget: HomeWidgetKey, text: TextSize, width: number, height: number): { w: number; h: number } {
-  return HOME_WIDGETS[widget].need(homeTextPx(text, width, height));
+  return HOME_WIDGETS[widget].need(homeTextPx(text, width, height), homeTextPx("M", width, height));
 }

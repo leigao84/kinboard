@@ -13,7 +13,7 @@ import { NoteView } from "@/components/note-canvas";
 import { NoteSheet, useNoteSheet } from "@/components/notes/note-sheet";
 import { useNoteActions } from "@/components/notes/use-note-actions";
 import type { Note } from "@/types/database";
-import { CountBadge, HOME_ROW_BUTTON, HomeEmptyLine, HomeList, TARGET_SQ } from "./list-shared";
+import { CountBadge, HOME_ROW_BUTTON, HomeEmptyLine, HomeList, TARGET_H, TARGET_SQ } from "./list-shared";
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard } from "./frame";
 import { useDateFnsLocale } from "@/hooks/use-intl-locale";
@@ -50,7 +50,7 @@ export function NotesHomeWidget({ editing }: HomeWidgetProps) {
         <button
           type="button"
           data-testid="home-note-row"
-          className="min-w-0 flex-1 py-[0.3em] text-left"
+          className={`${TARGET_H} min-w-0 flex-1 py-[0.3em] text-left`}
           onClick={() => sheet.openEdit(note)}
           aria-label={t("noteContentAria", { snippet: drawn ? t("drawnNote") : note.content.slice(0, 50) })}
         >

@@ -51,10 +51,12 @@ export function EnergyHomeWidget({ box, editing }: HomeWidgetProps) {
   const parts = energyNowParts(lineLive);
   const hasLine = parts.length > 0;
   const hasFigures = solarTodayKWh !== undefined || socPct !== undefined;
-  // What changes the layout, not every reading: the parts, their directions and how many digits each
-  // figure has. Fitted again when one of those moves, not on every poll (useShrinkStep's own advice).
+  // What changes the layout, not every reading: which parts there are and how many digits each figure
+  // has. The line keeps the room of its widest text (`steady`), so the grid turning from import to
+  // export, or 950 W becoming 1.1 kW, does not fit the box anew at another size.
   const digits = (v: number | null | undefined) => (typeof v === "number" ? String(Math.round(Math.abs(v))).length : String(v));
-  const shape = [parts.map((p) => `${p.key}${p.direction ?? ""}${digits(p.valueW)}`).join(), digits(solarTodayKWh), digits(socPct)].join("|");
+  const beyond = (w: number | undefined) => (w === undefined ? "?" : Math.abs(w) >= 100_000 ? digits(w) : "");
+  const shape = [parts.map((p) => `${p.key}${beyond(p.valueW)}`).join(), digits(solarTodayKWh), digits(socPct)].join("|");
   const step = useShrinkStep(ref, STEPS.length, [box.width, box.height, state, shape]);
   const s = STEPS[step];
   const em = useEm(ref);
@@ -90,7 +92,7 @@ export function EnergyHomeWidget({ box, editing }: HomeWidgetProps) {
                 labelClassName="home-meta"
                 iconClassName="size-[1.1em] shrink-0"
               />
-              {showLine && <EnergyNowLine live={lineLive} size="box" className={hasFigures ? "mt-[0.5em] text-muted-foreground" : undefined} />}
+              {showLine && <EnergyNowLine live={lineLive} size="box" steady className={hasFigures ? "mt-[0.5em] text-muted-foreground" : undefined} />}
               {!hasLine && !hasFigures && <p className="home-body text-muted-foreground">—</p>}
             </Grown>
           </CapFit>

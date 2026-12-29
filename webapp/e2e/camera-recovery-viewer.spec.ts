@@ -29,6 +29,9 @@ class FakePeer {
   addTransceiver() {}
   addEventListener() {}
   removeEventListener() {}
+  /** Video bytes received so far. */
+  bytes = 0;
+  getStats = async () => new Map([["v", { type: "inbound-rtp", kind: "video", bytesReceived: this.bytes }]]);
   createOffer = async () => ({ type: "offer", sdp: "v=0" });
   setLocalDescription = async () => {};
   setRemoteDescription = async () => {};
@@ -54,6 +57,8 @@ test.describe("a camera comes back by itself", () => {
   const realPeer = g.RTCPeerConnection;
   const words = en.components.cameraViewer;
 
+  let size: { w: number; h: number };
+
   test.beforeEach(() => {
     FakePeer.all = [];
     g.RTCPeerConnection = FakePeer;
@@ -76,6 +81,11 @@ test.describe("a camera comes back by itself", () => {
 
   async function mount(stream_type: CameraStreamType, defaultFullscreen = false, extra: Partial<CameraConfig> = {}) {
     dom = await domRender();
+    // jsdom loads no pictures: one that "loaded" is 640 px wide until a test says otherwise.
+    size = { w: 640, h: 480 };
+    for (const [name, get] of [["naturalWidth", () => size.w], ["naturalHeight", () => size.h]] as const) {
+      Object.defineProperty(dom.window.HTMLImageElement.prototype, name, { configurable: true, get });
+    }
     for (const key of Object.keys(require.cache)) {
       if (/[\\/]@radix-ui[\\/]|[\\/]src[\\/](components|hooks)[\\/]/.test(key)) delete require.cache[key];
     }
@@ -136,6 +146,55 @@ test.describe("a camera comes back by itself", () => {
     const refresh = Array.from(dom.document.querySelectorAll("button")).find((b) => b.textContent?.trim() === words.refresh)!;
     await act(async () => refresh.click());
     expect(picture()!.src, "a new address: a load event will come").not.toBe(before);
+  });
+
+  for (const [how, end] of [["the proxy's last picture", { w: 1, h: 1 }], ["a line cut in mid-picture", { w: 0, h: 0 }]] as const) {
+    test(`MJPEG: a stream that stops while it plays is noticed by ${how}, and opened again`, async () => {
+      await mount("mjpeg");
+      await fire(picture()!, "load");
+      await dom.wait(1_300);
+      expect(card(), "a running picture is left alone").toBeNull();
+      size = end;
+      await until(() => card() !== null, 3_000);
+      expect(card()?.textContent).toContain(words.errorConnectionLost);
+      await until(() => probe() !== null);
+      size = { w: 640, h: 480 };
+      await fire(probe()!, "load");
+      await fire(picture()!, "load");
+      expect(card()).toBeNull();
+      expect(spinner()).toBeNull();
+    });
+  }
+
+  test("MJPEG: one that ran for a while is opened again at once, without the error card", async () => {
+    await mount("mjpeg");
+    await fire(picture()!, "load");
+    const first = picture()!.src;
+    const realNow = performance.now.bind(performance);
+    performance.now = () => realNow() + 60_000;
+    try {
+      size = { w: 1, h: 1 };
+      await until(() => picture()?.src !== first, 3_000);
+      expect(card()).toBeNull();
+      expect(picture()!.src).not.toBe(first);
+    } finally {
+      performance.now = realNow;
+    }
+  });
+
+  test("WebRTC: a connection that stays up without any more video counts as lost, a running one does not", async () => {
+    test.setTimeout(60_000);
+    await mount("webrtc");
+    const [first] = FakePeer.all;
+    await first.ice("connected");
+    const flowing = setInterval(() => (first.bytes += 1_000), 500);
+    await dom.wait(10_500);
+    expect(card(), "video is arriving").toBeNull();
+    clearInterval(flowing);
+    await until(() => card() !== null, 14_000);
+    expect(card()?.textContent).toContain(words.errorConnectionLost);
+    await until(() => FakePeer.all.length === 2);
+    expect(FakePeer.all).toHaveLength(2);
   });
 
   test("WebRTC: a blip that heals shows no error; a lost connection is opened again by itself", async () => {

@@ -52,7 +52,7 @@ Each row shows an auto-detected icon, an editable name, an online indicator (gre
 
 ### Wall screen toggle
 
-For the display on the wall (called *Kiosk* up to 1.51): it goes back to Home by itself after ten minutes without a touch, hides the mouse pointer, and keeps the display on where the browser allows it, which needs `https` or the desktop app. Leave it off for phones and computers. A new device can say so straight away: *This is the wall screen* on the create and join pages. To keep kids from disabling it, set a [Settings PIN](Security-and-Threat-Model#the-settings-pin).
+For the display on the wall (called *Kiosk* up to 1.51): it goes back to Home by itself after ten minutes without a touch, also when a form in Settings is still open (what was typed there is gone; unsaved changes in the layout editor are kept), hides the mouse pointer, and keeps the display on where the browser allows it, which needs `https` or the desktop app. Leave it off for phones and computers. A new device can say so straight away: *This is the wall screen* on the create and join pages. To keep kids from disabling it, set a [Settings PIN](Security-and-Threat-Model#the-settings-pin).
 
 In a browser it's UI-only and doesn't add real security. On a PC running the [desktop app](Desktop-App) it also makes that PC a [wall screen](Wall-Screen): after a yes at the PC itself, the app fills the screen, starts with the computer and closes the ways out of it. Switching it off turns the app back into a window.
 

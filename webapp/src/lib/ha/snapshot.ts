@@ -66,7 +66,7 @@ function connectionIo(io: SnapshotIo): HaIo {
   return {
     loadSettings: async (): Promise<HomeAssistantSettings | null> => {
       const s = await settings();
-      return s ? { url: s.url, access_token: s.token, dashboards: [] } : null;
+      return s ? { url: s.url, access_token: s.token } : null;
     },
   };
 }

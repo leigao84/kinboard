@@ -18,7 +18,7 @@ Top → bottom:
 
 Tapping anywhere dismisses the screensaver and returns to the dashboard.
 
-**Safety alerts wake it (new in 1.52).** If a smoke, leak, gas or carbon monoxide sensor in Home Assistant goes off, the screensaver closes by itself, the way it does for a ringing timer, and the red alert banner shows at the top of the page the screen was on (every page except the join and setup pages). The banner stays while the sensor reports the alarm. The switch for this is under Settings → Home Assistant (*Smoke, leak and gas alarms*). See [Smart Home → Smoke, leak and gas alerts](Smart-Home#smoke-leak-and-gas-alerts).
+**Safety alerts wake it (new in 1.52).** If a smoke, leak, gas or carbon monoxide sensor in Home Assistant goes off, the screensaver closes by itself, the way it does for a ringing timer, and the red alert banner shows at the top of the page the screen was on (every page except the join and setup pages). The banner stays while the sensor reports the alarm. The switch for this is under Settings → Home Assistant (*Smoke, leak and gas alarms*). A [burglar alarm](Smart-Home#burglar-alarm) that has been set off does the same, with its own switch. See [Smart Home → Smoke, leak and gas alerts](Smart-Home#smoke-leak-and-gas-alerts).
 
 **Your own arrangement.** The list above is the built-in screensaver. Under **Settings → Layouts** a family can arrange it themselves: place and size each widget on a grid, pick its text size, and assign the layout to a wall screen or make it the default for portrait or landscape screens. See [Layouts](Layouts).
 

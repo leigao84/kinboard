@@ -10,7 +10,7 @@ import { useScreensaverCovers } from "@/hooks/use-screensaver-covers";
 import { useIsPluginEnabled } from "@/hooks/use-enabled-plugins";
 import { ChangeIcon, changeColor, formatPercent, formatPrice } from "@/plugins/stonks/drivers/yahoo-finance";
 import type { HomeWidgetProps } from "./shared";
-import { HomeCard, HomeEmptyLine, HomeSetUp, HOME_CARD_CORNER } from "./frame";
+import { HomeCard, HomeEmptyLine, HomeSetUp, HOME_AT_FOOT, HOME_CARD_CORNER } from "./frame";
 import { CapFit, useShrinkStep } from "./rest-shared";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 
@@ -66,7 +66,7 @@ export function StonksHomeWidget({ box }: HomeWidgetProps) {
   const name = tk.nickname ?? tk.symbol;
   return (
     <Link href="/stonks" className={`block size-full ${HOME_CARD_CORNER} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50`} data-testid="home-stonks">
-      <HomeCard ref={ref} step={step} icon={LineChart} title={name} chevron bodyClassName={`justify-end ${isPending ? "animate-pulse" : ""}`}>
+      <HomeCard ref={ref} step={step} icon={LineChart} title={name} chevron bodyClassName={`${HOME_AT_FOOT} ${isPending ? "animate-pulse" : ""}`}>
         {!quote ? (
           !isPending && <HomeEmptyLine text={tYahoo("quoteUnavailable")} />
         ) : (

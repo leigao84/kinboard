@@ -34,7 +34,7 @@ export default function VideosPage() {
   const blocked = mode === "blocked-kiosk" || mode === "blocked-strict";
 
   return (
-    <main id="main-content" className="min-h-page p-4 sm:p-6 relative safe-area-inset">
+    <main id="main-content" className="min-h-page p-4 md:p-8 relative safe-area-inset">
       <div className="relative z-10 mx-auto max-w-5xl space-y-5">
         <PageHeader backHref="/" icon={Clapperboard} title={t("title")} />
 

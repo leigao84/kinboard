@@ -22,6 +22,9 @@ test("an open dialog or sheet holds it back; a closed one does not", () => {
   expect(hasUnsavedWork(doc('<div role="dialog" data-state="open">Edit task</div>'))).toBe(true);
   expect(hasUnsavedWork(doc('<div role="alertdialog" data-state="open">Delete?</div>'))).toBe(true);
   expect(hasUnsavedWork(doc('<div role="dialog" data-state="closed"></div>'))).toBe(false);
+  // The layout editor: a reload would have the browser ask "Leave site?".
+  expect(hasUnsavedWork(doc('<div data-testid="layout-editor" data-dirty="true"></div>'))).toBe(true);
+  expect(hasUnsavedWork(doc('<div data-testid="layout-editor" data-dirty="false"></div>'))).toBe(false);
 });
 
 test("text in a textarea or an editable region holds it back", () => {

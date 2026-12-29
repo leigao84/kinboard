@@ -46,21 +46,20 @@ const NO_ENTITIES: HAEntity[] = [];
 const NOTHING: HaSnapshot = { byId: new Map(), fetchedAt: "" };
 
 /**
- * The families whose last poll ended with Home Assistant refusing the token.
- * React Query clears a query's error when it asks again with nothing read
- * yet, so the reason is kept here until the next answer. Not in a component:
- * a page opened during that request has to know it too.
+ * Why each family's last poll failed. React Query clears a query's error when
+ * it asks again with nothing read yet, so the reason is kept here until the
+ * next answer. Not in a component: a page opened during that request has to
+ * know it too.
  */
-const lastRefused = new Set<string>();
+const lastFailure = new Map<string, unknown>();
 
 async function fetchHaStates(familyId: string): Promise<HaSnapshot> {
   try {
     const snapshot = await requestHaStates(familyId);
-    lastRefused.delete(familyId);
+    lastFailure.delete(familyId);
     return snapshot;
   } catch (error) {
-    if (isHaTokenRejected(error)) lastRefused.add(familyId);
-    else lastRefused.delete(familyId);
+    lastFailure.set(familyId, error);
     throw error;
   }
 }
@@ -176,22 +175,26 @@ export function useEntitiesQuery(
 }
 
 /**
- * Whether the poll's last attempt failed, whether that was a refused token,
- * and whether its first answer is still to come. Not the query's own
+ * Whether the poll's last attempt failed and why, whether that was a refused
+ * token, and whether its first answer is still to come. Not the query's own
  * `isError`, `error` and `isLoading`: with nothing read yet, React Query goes
  * back to "loading" for each new attempt, so a page would swap its notice for
  * a skeleton, or for another reason, and back every time it asks.
  */
 export function usePollState(query: Pick<UseQueryResult, "isError" | "error" | "isLoading" | "errorUpdateCount">): {
   failed: boolean;
+  /** The last attempt's error, also while the next one runs. */
+  error: unknown;
   tokenRejected: boolean;
   isLoading: boolean;
 } {
   const familyId = useFamilyStore((s) => s.family?.id);
   const tryingAgain = query.isLoading && query.errorUpdateCount > 0;
+  const error = tryingAgain ? (familyId ? lastFailure.get(familyId) : undefined) : query.error;
   return {
     failed: query.isError || tryingAgain,
-    tokenRejected: tryingAgain ? !!familyId && lastRefused.has(familyId) : isHaTokenRejected(query.error),
+    error,
+    tokenRejected: isHaTokenRejected(error),
     isLoading: query.isLoading && !tryingAgain,
   };
 }

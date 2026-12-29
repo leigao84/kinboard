@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { useSetting } from "@/hooks/use-queries";
-import { useHaStates } from "@/hooks/use-ha-states";
+import { useHaStates, usePollState } from "@/hooks/use-ha-states";
 import { useHomeAssistantStatus } from "@/hooks/use-home-assistant";
 import { isHaConnected } from "@/lib/ha-connection";
 import { useCatalogue } from "@/hooks/use-catalogue";
 import { useRooms } from "@/hooks/use-rooms-table";
-import { isSafetyAlert, isSafetySensor, safetyAlertsOn, type SafetyAlertClass } from "@/lib/ha/domains";
+import { isBurglarAlarm, isBurglarAlert, isSafetyAlert, isSafetySensor, safetyAlertsOn, type AlertKind } from "@/lib/ha/domains";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import {
   NO_TRACKER,
@@ -23,13 +23,13 @@ import { readSafetyReading, recordSafetyReading, unwatchedDelay } from "@/lib/ha
 import { useFamilyStore } from "@/stores/family-store";
 import type { HAEntity } from "@/types/home-assistant";
 
-/** A smoke, leak, gas or CO detector that is going off. */
+/** A smoke, leak, gas or CO detector that is going off, or a burglar alarm that has been set off. */
 export interface SafetyAlert {
   entityId: string;
   /** The catalogue's name for it if it has one, otherwise Home Assistant's. */
   name: string;
-  /** One of SAFETY_ALERT_CLASSES (lib/ha/domains.ts): isSafetyAlert let only those through. */
-  deviceClass: SafetyAlertClass;
+  /** The detector's class (SAFETY_ALERT_CLASSES, lib/ha/domains.ts), or "burglar" for an alarm panel. */
+  deviceClass: AlertKind;
   /** The catalogue's room, when the detector is filed under one. */
   room?: string;
   /** When it went on (Home Assistant's last_changed). */
@@ -50,31 +50,37 @@ const NONE: SafetyAlerts = { alerts: [], stale: false };
 
 const sinceOf = (e: HAEntity) => (e.last_changed ? Date.parse(e.last_changed) : NaN);
 
-/** Whether the detectors are to be watched: Home Assistant connected, and the family's switch on. */
-function useSafetyOn(enabled = true): boolean {
+/** What is to be watched: Home Assistant connected, and the family's switch for each on. */
+function useSafetyOn(enabled = true): { detectors: boolean; burglar: boolean; any: boolean } {
   // Connected now, not merely once: a disconnect during an alert must take
   // the banner (and its hold on the screensaver) down with it, cache or not.
   const connected = isHaConnected(useHomeAssistantStatus().data);
   // Kept fresh by the change feed (use-realtime.ts invalidates every setting).
   // Read only with Home Assistant connected: a family without one asks nothing.
-  const setting = useSetting<unknown>(SETTINGS_KEYS.haSafetyAlerts, null, { enabled: enabled && connected });
-  return enabled && connected && (setting.isSuccess ? safetyAlertsOn(setting.data) : setting.isError);
+  const asked = enabled && connected;
+  const detectorSwitch = useSetting<unknown>(SETTINGS_KEYS.haSafetyAlerts, null, { enabled: asked });
+  const burglarSwitch = useSetting<unknown>(SETTINGS_KEYS.haBurglarAlerts, null, { enabled: asked });
+  const isOn = (s: typeof detectorSwitch) => asked && (s.isSuccess ? safetyAlertsOn(s.data) : s.isError);
+  const detectors = isOn(detectorSwitch);
+  const burglar = isOn(burglarSwitch);
+  return { detectors, burglar, any: detectors || burglar };
 }
 
 /**
  * The family's live safety alerts: every smoke, leak, gas and CO binary
- * sensor Home Assistant reports as `on` (`isSafetyAlert`), out of the family's
- * one poll (`["ha-states", familyId]`, hooks/use-ha-states.ts). The server
- * puts every such detector in that answer while the banner is on
+ * sensor Home Assistant reports as `on` (`isSafetyAlert`), and every burglar
+ * alarm it reports as `triggered` (`isBurglarAlert`), out of the family's one
+ * poll (`["ha-states", familyId]`, hooks/use-ha-states.ts). The server puts
+ * all of them in that answer while their switch is on
  * (lib/ha/used-entities.ts), so there is no request of its own.
  *
  * Mounted for the life of the app (providers.tsx), it keeps that poll going
  * while the screensaver is up: the poll pauses only in a hidden tab, and a
  * wall screen under its screensaver is not hidden.
  *
- * Nothing is asked with the family's `ha_safety_alerts` switched off, until
- * that setting has been read, or with Home Assistant not connected (the poll's
- * own rule); the setting itself is read only once Home Assistant is
+ * Nothing is asked with the family's `ha_safety_alerts` and
+ * `ha_burglar_alerts` both switched off, until either has been read, or with Home Assistant not connected (the poll's
+ * own rule); the settings themselves are read only once Home Assistant is
  * connected. A setting that cannot be read counts as on: missing is on.
  * `enabled: false` asks nothing either, for a route that has no banner.
  *
@@ -93,13 +99,13 @@ export function useSafetyAlerts({
    */
   feedAllClear?: boolean;
 } = {}): SafetyAlerts {
-  const on = useSafetyOn(enabled);
+  const { detectors, burglar, any: on } = useSafetyOn(enabled);
   const states = useHaStates(on);
 
   const going = useMemo(() => {
     if (!on || !states.data) return [];
     return Array.from(states.data.byId.values())
-      .filter(isSafetyAlert)
+      .filter((e) => (detectors && isSafetyAlert(e)) || (burglar && isBurglarAlert(e)))
       .sort((a, b) => {
         const sa = sinceOf(a);
         const sb = sinceOf(b);
@@ -110,7 +116,7 @@ export function useSafetyAlerts({
         }
         return a.entity_id.localeCompare(b.entity_id);
       });
-  }, [on, states.data]);
+  }, [on, detectors, burglar, states.data]);
 
   const any = going.length > 0;
   const catalogue = useCatalogue({ enabled: any });
@@ -127,7 +133,7 @@ export function useSafetyAlerts({
         return {
           entityId: entity.entity_id,
           name,
-          deviceClass: entity.attributes?.device_class as SafetyAlertClass,
+          deviceClass: isBurglarAlarm(entity) ? "burglar" : (entity.attributes?.device_class as AlertKind),
           ...(room ? { room } : {}),
           ...(entity.last_changed ? { since: entity.last_changed } : {}),
         };
@@ -159,10 +165,12 @@ export function useSafetyAlerts({
   return result;
 }
 
-/** The detectors have not been read for a while (lib/ha/safety-watch.ts). */
+/** The detectors, or the burglar alarm, have not been read for a while (lib/ha/safety-watch.ts). */
 export interface SafetyUnwatched {
   /** Epoch ms of the last good reading. */
   since: number;
+  /** What that reading held: detectors, a burglar alarm, or both. */
+  what: "detectors" | "burglar" | "both";
   /** Home Assistant refused the saved token, rather than not answering. */
   tokenRejected: boolean;
 }
@@ -173,7 +181,7 @@ const OPENED_AT = Date.now();
 /**
  * Says so when nobody is watching the detectors: the family's poll has been
  * failing for a few minutes, or stopped at a refused token, and the last good
- * reading held at least one detector. Null otherwise.
+ * reading held at least one detector or burglar alarm. Null otherwise.
  *
  * On anything but a wall screen a server that cannot be reached at all does
  * not count: that is a phone out of the house, which has its own offline
@@ -182,30 +190,41 @@ const OPENED_AT = Date.now();
 export function useSafetyUnwatched(): SafetyUnwatched | null {
   const familyId = useFamilyStore((s) => s.family?.id);
   const wall = useFamilyStore((s) => s.device?.is_kiosk ?? false);
-  const on = useSafetyOn();
+  const { detectors, burglar, any: on } = useSafetyOn();
   const states = useHaStates(on);
+  // Why the last try failed, also while the next one runs.
+  const { error, tokenRejected } = usePollState(states);
 
   // An answer from Home Assistant carries its time; "nothing configured" has none.
   const answered = !!states.data?.fetchedAt;
-  const hasDetector = useMemo(
-    () => answered && Array.from(states.data?.byId.values() ?? []).some(isSafetySensor),
-    [answered, states.data],
-  );
+  const held = useMemo(() => {
+    const all = answered ? Array.from(states.data?.byId.values() ?? []) : [];
+    return { detectors: all.some(isSafetySensor), burglar: all.some(isBurglarAlarm) };
+  }, [answered, states.data]);
   const readAt = answered ? states.dataUpdatedAt : null;
   useEffect(() => {
-    if (on && familyId && readAt) recordSafetyReading(familyId, readAt, hasDetector);
-  }, [on, familyId, readAt, hasDetector]);
+    if (!familyId || !readAt) return;
+    // A switch that is off, or not read yet, says nothing about what the house has.
+    if (detectors) recordSafetyReading(familyId, readAt, held.detectors);
+    if (burglar) recordSafetyReading(familyId, readAt, held.burglar, "burglar");
+  }, [detectors, burglar, familyId, readAt, held]);
   const recorded = useMemo(
-    () => (familyId && !answered ? readSafetyReading(familyId) : null),
+    () =>
+      familyId && !answered
+        ? { detectors: readSafetyReading(familyId), burglar: readSafetyReading(familyId, "burglar") }
+        : null,
     [familyId, answered],
   );
-  const lastReading = answered ? (hasDetector ? readAt : null) : recorded;
+  const detectorsAt = !detectors ? null : answered ? (held.detectors ? readAt : null) : (recorded?.detectors ?? null);
+  const burglarAt = !burglar ? null : answered ? (held.burglar ? readAt : null) : (recorded?.burglar ?? null);
+  const what = detectorsAt !== null && burglarAt !== null ? "both" : burglarAt !== null ? "burglar" : "detectors";
+  const lastReading = detectorsAt ?? burglarAt;
 
   const paused = states.fetchStatus === "paused";
-  // By time rather than `isError`: with nothing cached, each new try clears the error first.
+  // By time rather than `isError`: a poll that is failing stays so until an answer lands.
   const failing = paused || states.errorUpdatedAt > states.dataUpdatedAt;
   // fetch() itself rejects with a TypeError; an answer, whatever it says, does not.
-  const noServer = paused || states.error instanceof TypeError;
+  const noServer = paused || error instanceof TypeError;
   const since = on && failing && (wall || !noServer) ? lastReading : null;
 
   const [dueFor, setDueFor] = useState<number | null>(null);
@@ -215,10 +234,9 @@ export function useSafetyUnwatched(): SafetyUnwatched | null {
     return () => clearTimeout(timer);
   }, [since]);
 
-  const tokenRejected = states.data?.tokenRejected ?? false;
   return useMemo(
-    () => (since !== null && dueFor === since ? { since, tokenRejected } : null),
-    [since, dueFor, tokenRejected],
+    () => (since !== null && dueFor === since ? { since, what, tokenRejected } : null),
+    [since, dueFor, what, tokenRejected],
   );
 }
 

@@ -18,6 +18,7 @@ import { LayoutGrid } from "./layout-grid";
 import { HomeDataProvider } from "./home-data-context";
 import { HOME_WIDGET_COMPONENTS, missingHomeWidgets } from "./home-widgets";
 import { HomeNoticesStrip } from "./home-notices-strip";
+import { HomeIsLate } from "@/components/home-column";
 
 /**
  * Home as the family designed it (RFC-022 step 5), and the switch that
@@ -76,7 +77,7 @@ export function useHomeLayoutsOn(): boolean {
 
 type HomeChoice =
   | { kind: "wait" }
-  | { kind: "builtIn" }
+  | { kind: "builtIn"; late: boolean }
   | { kind: "designed"; items: HomeLayoutItem[]; grid: Grid };
 
 /** Which Home this screen draws, once the gate is open (see useHomeLayoutsOn). */
@@ -93,7 +94,7 @@ function useHomeChoice(): HomeChoice {
     return () => clearTimeout(timer);
   }, [active.ready]);
   if (active.grid && active.items.length > 0) return { kind: "designed", items: active.items, grid: active.grid };
-  return active.ready || waited ? { kind: "builtIn" } : { kind: "wait" };
+  return active.ready || waited ? { kind: "builtIn", late: !active.ready } : { kind: "wait" };
 }
 
 /**
@@ -106,7 +107,7 @@ export function HomeWithLayout({ builtIn }: { builtIn: ReactNode }) {
   const testMode = useHomeLayoutTestMode();
   if (choice.kind === "designed") return <DesignedHome items={choice.items} grid={choice.grid} placeholders={testMode} />;
   if (choice.kind === "wait") return <main id="main-content" className="min-h-page" aria-busy="true" data-testid="home-layout-wait" />;
-  return builtIn;
+  return <HomeIsLate.Provider value={choice.late}>{builtIn}</HomeIsLate.Provider>;
 }
 
 /** Renders `children` unless this screen draws a designed Home (the compact/classic switch, §7.3). */

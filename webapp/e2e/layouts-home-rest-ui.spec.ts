@@ -173,6 +173,47 @@ async function problems(page: Page) {
 // The PWA's service worker answers fetches before page.route sees them.
 test.use({ serviceWorkers: "block" });
 
+/**
+ * A box saved smaller than today's minimum is still drawn. What does not fit
+ * must hang out at the foot, where useShrinkStep sees it and drops detail,
+ * not climb over the title row, where nothing noticed it.
+ */
+test("the car and the stock price never climb over their title, in boxes below their minimum either", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1080, height: 1920 });
+  await stub(page);
+  await establishSession(page, JOIN_CODE, DEVICE);
+  // Again when WebKit is still busy with the app's own navigation after joining.
+  await expect(async () => {
+    await page.goto("/dev/home-lists?probe=1&sw=1080&sh=1840&text=XL&from=4&max=11&widgets=vehicles,stonks", { waitUntil: "domcontentloaded" });
+  }).toPass({ timeout: 60_000 });
+  await expect(page.locator('[data-probe="vehicles"]').first()).toContainText("76", { timeout: 90_000 });
+  await expect(page.locator('[data-probe="stonks"]').first()).toContainText("231", { timeout: 90_000 });
+  await page.waitForTimeout(1500);
+  const { out, boxes } = await page.evaluate(() => {
+    const out: string[] = [];
+    let boxes = 0;
+    for (const box of Array.from(document.querySelectorAll<HTMLElement>("[data-probe]"))) {
+      const header = box.querySelector<HTMLElement>("[data-box-header]");
+      const body = header?.nextElementSibling;
+      if (!header || !body) continue;
+      boxes++;
+      const under = header.getBoundingClientRect().bottom;
+      for (const el of Array.from(body.querySelectorAll<HTMLElement>("*"))) {
+        const r = el.getBoundingClientRect();
+        if (r.height === 0 || !el.checkVisibility({ visibilityProperty: true })) continue;
+        if (r.top < under - 1) {
+          out.push(`${box.dataset.probe} ${box.dataset.probeH} steps: <${el.tagName.toLowerCase()}> starts ${Math.round(under - r.top)}px above the foot of the title row`);
+          break;
+        }
+      }
+    }
+    return { out, boxes };
+  });
+  expect(boxes).toBeGreaterThan(8);
+  expect(out).toEqual([]);
+});
+
 const EXPECTED = ["weekOverview", "schedule", "vehicles", "energy", "stonks", "pocketMoney", "creatures", "photos", "timers", "media"];
 
 for (const size of ["min", "large"] as const) {
@@ -213,7 +254,7 @@ for (const size of ["min", "large"] as const) {
           mkdirSync(dir, { recursive: true });
           const engine = info.project.name;
           // The minimum boxes fill the top of the screen; the large ones most of it.
-          await page.screenshot({ path: join(dir, `${engine}-${size}-${text}-${theme}.png`), clip: { x: 0, y: 0, width: 1080, height: size === "min" ? 760 : 1600 } });
+          await page.screenshot({ path: join(dir, `${engine}-${size}-${text}-${theme}.png`), clip: { x: 0, y: 0, width: 1080, height: size === "min" ? 1300 : 1600 } });
         }
         const items = await page.locator("[data-layout-item]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.layoutItem));
         expect(items.sort()).toEqual([...EXPECTED].sort());

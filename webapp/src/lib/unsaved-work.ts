@@ -6,6 +6,8 @@
  * reloaded away with it.
  *
  * Counted as work in progress:
+ * - the layout editor with changes not saved yet (its data-dirty): the browser
+ *   would ask "Leave site?", which on a wall nobody answers;
  * - an open dialog, sheet or alert dialog (Radix marks them data-state="open");
  * - text in a textarea or an editable region (a note, a message);
  * - text in the field that has the focus (a task title typed, not yet added).
@@ -15,6 +17,7 @@
  * reloaded because of it would never update.
  */
 const OPEN_DIALOG = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], dialog[open]';
+const UNSAVED_LAYOUT = '[data-testid="layout-editor"][data-dirty="true"]';
 const TEXT_INPUT_TYPES = new Set(["", "text", "search", "email", "url", "tel", "number", "password"]);
 
 function editable(el: Element): el is HTMLInputElement | HTMLTextAreaElement {
@@ -33,7 +36,7 @@ function hasText(el: Element): boolean {
 }
 
 export function hasUnsavedWork(doc: Document): boolean {
-  if (doc.querySelector(OPEN_DIALOG)) return true;
+  if (doc.querySelector(OPEN_DIALOG) || doc.querySelector(UNSAVED_LAYOUT)) return true;
   for (const el of Array.from(doc.querySelectorAll('textarea, [contenteditable="true"], [contenteditable=""]'))) {
     if (hasText(el)) return true;
   }

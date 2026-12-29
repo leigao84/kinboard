@@ -295,7 +295,7 @@ export default function PocketMoneyPage() {
       actions={manage}
     />
   );
-  const column = "mx-auto w-full max-w-3xl space-y-6 p-4 pt-4 sm:p-6 safe-area-inset";
+  const column = "mx-auto w-full max-w-3xl space-y-6 p-4 md:p-8 safe-area-inset";
 
   // A failed load is not "no accounts": that told a family with money in
   // the bank to go and set an account up. Said as a failure, with a retry.

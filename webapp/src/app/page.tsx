@@ -4,6 +4,7 @@ import { useHomeGrid } from "@/hooks/use-home-grid";
 import { Fragment } from "react";
 import { useTranslations } from "next-intl";
 import { DemoHomeActions } from "@/components/public-demo";
+import { HomeColumn } from "@/components/home-column";
 import { HomeClockBlock } from "@/components/widgets/home-clock-block";
 import { Weather } from "@/components/widgets/weather";
 import { WeatherEffects } from "@/components/weather-effects";
@@ -135,13 +136,7 @@ function BuiltInHome() {
       <div className="page-gradient pointer-events-none fixed inset-0 z-0" />
       <WeatherEffects />
       <CreaturesOnHome />
-      {/* `has-fab` reserves a corner's worth of space at the end of the column
-          so the floating lights button stops sitting on top of the last
-          widget's content (audit KB-04). */}
-      <div
-        className="has-fab home-column relative z-10 flex flex-col p-4 md:p-6 lg:p-8 safe-area-inset"
-        style={{ minHeight: "calc(100vh - var(--nav-spacing) - var(--safe-top))" }}
-      >
+      <HomeColumn>
         <h1 className="sr-only">{t("ariaWidgets")}</h1>
         <ConnectivityBanner />
         {/* A notification that just arrived for this wall screen (RFC-026 §5.1); nothing elsewhere. */}
@@ -204,7 +199,7 @@ function BuiltInHome() {
         {/* On phones the optional install tip can appear a few seconds later.
             It must not move the clock or a control someone is about to tap. */}
         <ShoppingInstallPrompt />
-      </div>
+      </HomeColumn>
     </main>
   );
 }

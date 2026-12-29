@@ -2355,6 +2355,8 @@
       "safetyAlertsHeading": "Rauch-, Wasser- und Gasalarm",
       "safetyAlertsLabel": "Auf jedem Bildschirm zeigen",
       "safetyAlertsHint": "Schlägt in Home Assistant ein Rauch-, Wasser-, Gas- oder Kohlenmonoxid-Melder an, wacht jeder Bildschirm auf und zeigt es oben an, bis der Melder wieder ruhig ist. Am Bildschirm lässt es sich nicht wegklicken.",
+      "burglarAlertsHeading": "Einbruchalarm",
+      "burglarAlertsHint": "Löst eine Alarmanlage in Home Assistant aus, wacht jeder Bildschirm auf und zeigt es oben an, bis der Alarm vorbei ist. Wegklicken lässt es sich dort nicht, und die Anlage lässt sich dort nicht deaktivieren.",
       "safetyAlertsSaveFailed": "Speichern fehlgeschlagen. Versuch es noch einmal."
     },
     "homeassistantRooms": {
@@ -4594,6 +4596,7 @@
       "homeassistant_dashboard-cards": "Dashboard-Karten, Karten, Lovelace, Home-Assistant-Dashboard",
       "homeassistant_tile-run": "zweimal tippen, zweiter Tipp, bestätigen, Skript, Szene, Tor, versehentlich, ausführen",
       "homeassistant_safety-alerts": "Rauch, Rauchmelder, Wasser, Leck, Gas, Kohlenmonoxid, CO, Feuer, Melder, Sicherheit, Alarm, Warnung",
+      "homeassistant_burglar-alerts": "Einbruch, Einbruchalarm, Alarmanlage, Einbrecher, Sirene, Sicherheit, Alarm, Warnung",
       "integrations_assistants": "KI-Assistenten, KI, ChatGPT, Claude, MCP, OAuth, Assistent verbinden",
       "integrations_create-token": "neues Token, Token erstellen, API-Schlüssel, Zugriff",
       "integrations_tokens": "vorhandene Tokens, widerrufen, API-Schlüssel, Zugriff",
@@ -5694,14 +5697,15 @@
         "smoke": "Rauch",
         "moisture": "Wasser",
         "gas": "Gas",
-        "carbon_monoxide": "Kohlenmonoxid"
+        "carbon_monoxide": "Kohlenmonoxid",
+        "burglar": "Einbruchalarm"
       },
       "stale": "Nicht bestätigt – Home Assistant ist nicht erreichbar",
       "unwatched": {
-        "title": "Rauch-, Gas- und Wassermelder werden nicht überwacht",
+        "title": "{what, select, burglar {Die Alarmanlage wird nicht überwacht} both {Rauch-, Gas- und Wassermelder und die Alarmanlage werden nicht überwacht} other {Rauch-, Gas- und Wassermelder werden nicht überwacht}}",
         "unreachable": "Letzter Wert {when}. Home Assistant ist nicht erreichbar.",
         "tokenRejected": "Letzter Wert {when}. Home Assistant hat den gespeicherten Token abgelehnt – verbinde dich in den Einstellungen neu.",
-        "short": "Melder nicht überwacht · letzter Wert {when}"
+        "short": "{what, select, burglar {Alarmanlage} both {Melder und Alarmanlage} other {Melder}} nicht überwacht · letzter Wert {when}"
       },
       "allClear": {
         "title": "Entwarnung",

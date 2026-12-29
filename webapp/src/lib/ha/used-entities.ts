@@ -29,6 +29,8 @@
  *   the snapshot the caller passes as `states`, on every call: only the
  *   switch is kept with the set, so a detector added in Home Assistant is
  *   answered at its next poll.
+ * - The burglar alarms (`alarm_control_panel`), the same way, for the same
+ *   banner, under a switch of their own (`ha_burglar_alerts`).
  *
  * Not the legacy dashboards (`dashboards[].cards[]`, the older
  * `dashboard_cards`): migration 010 made every card a catalogue row, and no
@@ -50,7 +52,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { ENTITY_ID } from "@/lib/home/policy";
 import { SNAPSHOT_MAX_AGE_MS } from "@/lib/ha/snapshot";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
-import { isSafetySensor, safetyAlertsOn } from "@/lib/ha/domains";
+import { isBurglarAlarm, isSafetySensor, safetyAlertsOn } from "@/lib/ha/domains";
 import { energySensorIds, type EnergySensorConfig } from "@/lib/integration-energy";
 import { VEHICLE_ENTITY_KEYS, vehicleEntityIds, type VehicleEntityConfig } from "@/plugins/vehicles/readings";
 
@@ -61,6 +63,8 @@ export interface UsedEntityRows {
   mediaPlayers: unknown[];
   /** The `ha_safety_alerts` setting's value; absent when none is saved (= on). */
   safetyAlerts?: unknown;
+  /** The same for `ha_burglar_alerts`. */
+  burglarAlerts?: unknown;
 }
 
 /** What the safety source needs of a snapshot's state. */
@@ -99,6 +103,8 @@ export interface UsedEntityBase {
   ids: Set<string>;
   /** The family's safety switch, as read with the rows. */
   safety: boolean;
+  /** The switch for the burglar alarm. */
+  burglar: boolean;
 }
 
 interface Entry {
@@ -125,19 +131,22 @@ function add(ids: Set<string>, id: unknown): void {
 
 async function readRows(familyId: string): Promise<UsedEntityRows> {
   const db = createAdminClient();
-  const [catalogue, vehicles, mediaPlayers, safety] = await Promise.all([
+  const [catalogue, vehicles, mediaPlayers, safety, burglar] = await Promise.all([
     db.from("catalogue_items").select("family_id, kind, entity_id").eq("family_id", familyId).eq("kind", "ha_entity").limit(MAX_ROWS),
     db.from("vehicles").select("config").eq("family_id", familyId).limit(MAX_ROWS),
     db.from("media_players").select("config").eq("family_id", familyId).limit(MAX_ROWS),
     db.from("settings").select("value").eq("family_id", familyId).eq("key", SETTINGS_KEYS.haSafetyAlerts).maybeSingle(),
+    db.from("settings").select("value").eq("family_id", familyId).eq("key", SETTINGS_KEYS.haBurglarAlerts).maybeSingle(),
   ]);
-  if (catalogue.error || vehicles.error || mediaPlayers.error || safety.error) throw new UsedEntitiesUnavailable();
-  const row = safety.data as { value?: unknown } | null;
+  if (catalogue.error || vehicles.error || mediaPlayers.error || safety.error || burglar.error) throw new UsedEntitiesUnavailable();
+  const safetyRow = safety.data as { value?: unknown } | null;
+  const burglarRow = burglar.data as { value?: unknown } | null;
   return {
     catalogue: catalogue.data ?? [],
     vehicles: vehicles.data ?? [],
     mediaPlayers: mediaPlayers.data ?? [],
-    ...(row ? { safetyAlerts: row.value } : {}),
+    ...(safetyRow ? { safetyAlerts: safetyRow.value } : {}),
+    ...(burglarRow ? { burglarAlerts: burglarRow.value } : {}),
   };
 }
 
@@ -191,12 +200,13 @@ export function collectUsedEntityIds(familyId: string, rows: UsedEntityRows, set
   return ids;
 }
 
-/** The base set, and the snapshot's safety sensors when the family has the banner on. */
+/** The base set, and the snapshot's safety sensors and burglar alarms, each when the family has its banner on. */
 export function withSafety(base: UsedEntityBase, states: readonly SnapshotState[] | undefined): Set<string> {
-  if (!base.safety || !states) return base.ids;
+  if (!(base.safety || base.burglar) || !states) return base.ids;
   let ids: Set<string> | null = null;
   for (const state of states) {
-    if (base.ids.has(state.entity_id) || !isSafetySensor(state)) continue;
+    if (base.ids.has(state.entity_id)) continue;
+    if (!(base.safety && isSafetySensor(state)) && !(base.burglar && isBurglarAlarm(state))) continue;
     // A copy, made only when there is something to add: the cached set is shared.
     ids ??= new Set(base.ids);
     add(ids, state.entity_id);
@@ -237,7 +247,11 @@ export async function usedEntityBase(familyId: string, deps: UsedEntityDeps = {}
         query(familyId),
         "settings" in deps ? Promise.resolve(deps.settings) : readSettings(familyId),
       ]);
-      const base: UsedEntityBase = { ids: collectUsedEntityIds(familyId, rows, settings), safety: safetyAlertsOn(rows.safetyAlerts) };
+      const base: UsedEntityBase = {
+        ids: collectUsedEntityIds(familyId, rows, settings),
+        safety: safetyAlertsOn(rows.safetyAlerts),
+        burglar: safetyAlertsOn(rows.burglarAlerts),
+      };
       // Written to this entry only: if it was invalidated meanwhile, the
       // result goes nowhere and the next caller reads again.
       current.base = base;

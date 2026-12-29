@@ -37,7 +37,7 @@ test("the clock and the weather grow with their box; the date, greeting and memb
   }
   // At their text size (frame.tsx's HOME_VALUE_EM), smaller only in too small a box.
   for (const key of ["date", "greeting"]) expect(code(`${DIR}/${FILES[key]}.tsx`), key).toContain("useCappedFit(frame, ref, box, HOME_VALUE_EM.");
-  expect(code(`${DIR}/family-members.tsx`)).toContain("Math.min(fit, cap)");
+  expect(code(`${DIR}/family-members.tsx`)).toContain("fontSize: smaller ?? cap");
   const events = code(`${DIR}/upcoming-events.tsx`);
   expect(events).toMatch(/import \{ ListBox \} from "@\/components\/layouts\/list-box"/);
   expect(events).toMatch(/renderMore=\{renderMore\}/);

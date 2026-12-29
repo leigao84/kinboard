@@ -245,6 +245,12 @@ export const HOME_CARD_SURFACE =
   "accent-border-top home-card-corner home-card-pad overflow-hidden border border-border bg-card text-card-foreground elev-md";
 /** The card's corner alone (a photo filling its box, a link around a card). */
 export const HOME_CARD_CORNER = "home-card-corner";
+/**
+ * A card's body with its content at the foot. `safe`: content too tall for
+ * the box starts under the title row and hangs out below, where
+ * useShrinkStep sees it; plain justify-end sends it up over the title, unseen.
+ */
+export const HOME_AT_FOOT = "[justify-content:safe_end]";
 
 /**
  * What a box says when it has nothing to show, is waiting, failed, or has a

@@ -5,13 +5,16 @@ import Link from "next/link";
 import { Clock, Utensils, UtensilsCrossed } from "lucide-react";
 import { MEAL_TYPE_COLORS, MEAL_TYPE_ICONS, usePrepTimeLabel, useTodayMeals } from "@/components/widgets/meal-plan-widget";
 import type { MealType } from "@/types/database";
-import { CountBadge, HOME_ROW, HomeEmptyLine, HomeList } from "./list-shared";
+import { CountBadge, HOME_ROW, HomeEmptyLine, HomeList, TARGET_H } from "./list-shared";
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard } from "./frame";
 
 type Meal = ReturnType<typeof useTodayMeals>["todayMeals"][number];
 
 const keyOf = (m: Meal) => m.id;
+
+/** The row is a link, so it is a touch target of its own. */
+const ROW = `${HOME_ROW} ${TARGET_H}`;
 
 /** Today's meals in the order of the day, as many as fit. A row opens that meal; "+n" and the title open /meals. */
 export function MealPlanHomeWidget({ editing }: HomeWidgetProps) {
@@ -46,9 +49,9 @@ export function MealPlanHomeWidget({ editing }: HomeWidgetProps) {
     );
     // A tap opens that meal on the meal plan; not while the layout is being arranged.
     return editing ? (
-      <div className={HOME_ROW}>{body}</div>
+      <div className={ROW}>{body}</div>
     ) : (
-      <Link href={`/meals?meal=${entry.id}`} prefetch={false} className={`${HOME_ROW} transition-colors hover:bg-accent/50`} data-home-meal-row>
+      <Link href={`/meals?meal=${entry.id}`} prefetch={false} className={`${ROW} transition-colors hover:bg-accent/50`} data-home-meal-row>
         {body}
       </Link>
     );

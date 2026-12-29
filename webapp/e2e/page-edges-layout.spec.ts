@@ -57,7 +57,7 @@ const SCREENS = [
   { name: "wall", width: 1080, height: 1920 },
 ];
 
-for (const route of ["/news", "/birthdays", "/calendar", "/todos", "/shopping", "/notes", "/meals", "/schedule", "/recipes"]) {
+for (const route of ["/news", "/birthdays", "/calendar", "/todos", "/shopping", "/notes", "/meals", "/schedule", "/recipes", "/pocket-money", "/rewards", "/games", "/videos"]) {
   test(`${route} starts 32 px down on a tablet and on a wall screen`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: SCREENS[0].width, height: SCREENS[0].height });

@@ -87,7 +87,15 @@ If a smoke, water-leak, gas or carbon monoxide sensor in Home Assistant goes off
 
 It is on by default. To switch it off: **Settings → Home Assistant → Smoke, leak and gas alarms → Show on every screen**. Changing it needs the settings PIN. Off means no banner and no waking, so leave it on unless something else already looks after your smoke alarms.
 
-The banner is an extra, not an alarm. Keep your real smoke alarms working without Tiedenwerk.
+### Burglar alarm
+
+> **Newer than 1.52.** On 1.52 and earlier no screen warns about a burglar alarm.
+
+An alarm panel in Home Assistant (`alarm_control_panel`) that is **triggered** raises the same red banner, worded *Burglar alarm*, and wakes a screen from the screensaver. The entry delay (*pending*) doesn't. The banner goes when the panel is no longer triggered. The green "all clear" follows only when somebody disarmed it, not when the siren ran out and the panel armed itself again. The banner has no keypad: disarm at the panel, or on the panel's tile on the Smart Home page if it needs no code.
+
+It has a switch of its own, on by default and behind the settings PIN: **Settings → Home Assistant → Burglar alarm → Show on every screen**.
+
+The banner is an extra, not an alarm. Keep your real smoke and burglar alarms working without Tiedenwerk.
 
 ## Energy
 

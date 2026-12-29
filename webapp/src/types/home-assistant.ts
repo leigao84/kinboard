@@ -1,6 +1,5 @@
 // Home Assistant Types
 
-import { safeRandomUUID } from "@/lib/uuid";
 import type { VehicleConfig } from "@/plugins/vehicles/config";
 
 // Entity state from HA REST API
@@ -85,78 +84,6 @@ export interface HAEntity {
   last_changed: string;
 }
 
-// All supported domain types
-export type HADomain =
-  | "sensor"
-  | "binary_sensor"
-  | "switch"
-  | "input_boolean"
-  | "light"
-  | "vacuum"
-  | "climate"
-  | "cover"
-  | "fan"
-  | "media_player"
-  | "camera"
-  | "lock"
-  | "alarm_control_panel"
-  | "water_heater"
-  | "humidifier"
-  | "scene"
-  | "script"
-  | "automation"
-  | "person"
-  | "device_tracker"
-  | "weather";
-
-// All supported card types
-export type CardType =
-  | "sensor"
-  | "binary_sensor"
-  | "switch"
-  | "input_boolean"
-  | "light"
-  | "vacuum"
-  | "climate"
-  | "cover"
-  | "fan"
-  | "media_player"
-  | "camera"
-  | "lock"
-  | "alarm_control_panel"
-  | "water_heater"
-  | "humidifier"
-  | "scene"
-  | "script"
-  | "automation"
-  | "person"
-  | "device_tracker"
-  | "weather"
-  | "generic";
-
-// Dashboard card configuration
-export interface DashboardCard {
-  id: string;
-  entity_id: string;
-  display_name?: string;
-  card_type: CardType;
-  position: number;
-  size: "small" | "medium" | "large" | "full";
-  show_graph?: boolean;
-  graph_period?: "1h" | "6h" | "24h" | "7d";
-}
-
-// Dashboard configuration
-export interface Dashboard {
-  id: string;
-  name: string;
-  icon?: string;
-  type: "custom" | "energy";
-  cards: DashboardCard[];
-  position: number;
-  created_at: string;
-}
-
 // ===================
 // ROOM CONFIGURATION
 // ===================
@@ -201,46 +128,6 @@ export const ROOM_ICONS: { value: RoomIcon; label: string }[] = [
   { value: "coffee", label: "Esszimmer" },
   { value: "book", label: "Bibliothek" },
 ];
-
-// Supported entity types in rooms (can be extended later)
-export type RoomEntityType = "light" | "switch" | "input_boolean" | "sensor" | "binary_sensor";
-
-// Entity reference within a room
-export interface RoomEntity {
-  entity_id: string;
-  display_name?: string; // Optional custom name override
-  position: number; // Order within room
-}
-
-// Room configuration
-export interface RoomConfig {
-  id: string;
-  name: string;
-  icon: RoomIcon;
-  color?: string; // Optional custom color (hex)
-  entities: RoomEntity[];
-  position: number; // Order of rooms
-  created_at: string;
-}
-
-// Configuration for rooms feature
-export interface RoomsConfig {
-  rooms: RoomConfig[];
-  show_unassigned: boolean; // Show entities not in any room
-  default_room_id?: string; // Which room opens by default
-}
-
-// Default rooms config
-export const DEFAULT_ROOMS_CONFIG: RoomsConfig = {
-  rooms: [],
-  show_unassigned: true,
-  default_room_id: undefined,
-};
-
-// Helper to generate a unique room ID
-export function generateRoomId(): string {
-  return `room_${safeRandomUUID().slice(0, 8)}`;
-}
 
 // Energy configuration for energy dashboard
 export interface EnergyConfig {
@@ -303,17 +190,13 @@ export interface EnergyConfig {
   }>;
 }
 
-// Settings stored in the database
+// Settings stored in the database. An older row can also hold `dashboards`,
+// `dashboard_cards` and `rooms_config`: migration 010 made catalogue rows of
+// them, nothing reads them any more, and a save keeps them as they are.
 export interface HomeAssistantSettings {
   url: string;
   access_token: string;
   last_connected?: string;
-
-  // Multi-dashboard support
-  dashboards: Dashboard[];
-
-  // Legacy single dashboard (for migration)
-  dashboard_cards?: DashboardCard[];
 
   // Energy configuration
   energy_config?: EnergyConfig;
@@ -322,9 +205,6 @@ export interface HomeAssistantSettings {
   // copied it into `vehicles`; it is left in the row (whether to delete it is
   // an open decision) but nothing reads it any more.
   tesla_config?: VehicleConfig;
-
-  // Room configuration for FAB
-  rooms_config?: RoomsConfig;
 
   /**
    * A script or scene tile asks for a second tap before it runs (the first
@@ -446,81 +326,6 @@ export interface StatisticsPeriod {
   change?: number;
 }
 
-// Vacuum specific attributes
-export interface VacuumAttributes {
-  status?: string;
-  battery_level?: number;
-  battery_icon?: string;
-  fan_speed?: string;
-  fan_speed_list?: string[];
-  supported_features?: number;
-}
-
-// Light specific attributes
-export interface LightAttributes {
-  brightness?: number;
-  color_temp?: number;
-  color_temp_kelvin?: number;
-  min_mireds?: number;
-  max_mireds?: number;
-  rgb_color?: [number, number, number];
-  hs_color?: [number, number];
-  supported_color_modes?: string[];
-  color_mode?: string;
-  supported_features?: number;
-}
-
-// Climate specific attributes
-export interface ClimateAttributes {
-  hvac_modes?: string[];
-  hvac_action?: string;
-  current_temperature?: number;
-  temperature?: number;
-  target_temp_high?: number;
-  target_temp_low?: number;
-  preset_mode?: string;
-  preset_modes?: string[];
-  fan_mode?: string;
-  fan_modes?: string[];
-  supported_features?: number;
-}
-
-// Cover specific attributes
-export interface CoverAttributes {
-  current_position?: number;
-  current_tilt_position?: number;
-  supported_features?: number;
-}
-
-// Media player specific attributes
-export interface MediaPlayerAttributes {
-  media_title?: string;
-  media_artist?: string;
-  media_album_name?: string;
-  media_content_type?: string;
-  media_duration?: number;
-  media_position?: number;
-  entity_picture?: string;
-  volume_level?: number;
-  is_volume_muted?: boolean;
-  source?: string;
-  source_list?: string[];
-  supported_features?: number;
-}
-
-// Lock specific attributes
-export interface LockAttributes {
-  changed_by?: string;
-  code_format?: string;
-  supported_features?: number;
-}
-
-// Alarm panel specific attributes
-export interface AlarmAttributes {
-  code_arm_required?: boolean;
-  supported_features?: number;
-}
-
 // Camera configuration
 export type CameraStreamType = "webrtc" | "rtsp" | "mjpeg";
 
@@ -578,43 +383,4 @@ export interface CameraConfig {
 
 export interface CameraSettings {
   cameras: CameraConfig[];
-}
-
-// Energy flow colors
-export const ENERGY_COLORS = {
-  solar: "#FFA500",
-  solarLight: "#FFD700",
-  batteryCharge: "#4CAF50",
-  batteryDischarge: "#2196F3",
-  gridImport: "#F44336",
-  gridExport: "#22c55e",
-  home: "#3b82f6", // Blue for better visibility
-};
-
-// Helper to get card type from domain
-export function getCardTypeFromDomain(domain: string): CardType {
-  const domainToCardType: Record<string, CardType> = {
-    sensor: "sensor",
-    binary_sensor: "binary_sensor",
-    switch: "switch",
-    input_boolean: "input_boolean",
-    light: "light",
-    vacuum: "vacuum",
-    climate: "climate",
-    cover: "cover",
-    fan: "fan",
-    media_player: "media_player",
-    camera: "camera",
-    lock: "lock",
-    alarm_control_panel: "alarm_control_panel",
-    water_heater: "water_heater",
-    humidifier: "humidifier",
-    scene: "scene",
-    script: "script",
-    automation: "automation",
-    person: "person",
-    device_tracker: "device_tracker",
-    weather: "weather",
-  };
-  return domainToCardType[domain] || "generic";
 }

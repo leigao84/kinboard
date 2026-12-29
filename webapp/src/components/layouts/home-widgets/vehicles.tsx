@@ -12,7 +12,7 @@ import { batteryTone, BATTERY_TEXT } from "@/plugins/vehicles/readings";
 import { useVehicleReadings } from "@/plugins/vehicles/use-vehicle-readings";
 import { getDriver } from "@/plugins/vehicles/drivers/registry";
 import type { HomeWidgetProps } from "./shared";
-import { HomeCard, HomeSetUp, HOME_CARD_CORNER } from "./frame";
+import { HomeCard, HomeSetUp, HOME_AT_FOOT, HOME_CARD_CORNER } from "./frame";
 import { CapFit, useShrinkStep } from "./rest-shared";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 
@@ -79,7 +79,7 @@ export function VehiclesHomeWidget({ box }: HomeWidgetProps) {
 
   return (
     <Link href="/vehicles" className={`block size-full ${HOME_CARD_CORNER} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50`} data-testid="home-vehicles">
-      <HomeCard ref={ref} step={step} icon={Car} title={v.nickname} chevron bodyClassName="justify-end gap-[0.4em]">
+      <HomeCard ref={ref} step={step} icon={Car} title={v.nickname} chevron bodyClassName={`${HOME_AT_FOOT} gap-[0.4em]`}>
         {s.image && (
           <div className="flex min-h-[3em] flex-1 items-center justify-center">
             {image ? (

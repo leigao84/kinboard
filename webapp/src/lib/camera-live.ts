@@ -190,8 +190,8 @@ export type RtspLiveTracker = ReturnType<typeof trackRtspLive>;
  * every 30 seconds, with the stills on screen in between. Waking the page or
  * coming back online tries again at once.
  *
- * Not covered: an MJPEG stream that ends while it plays. The browser fires no
- * error on the <img> for that, so nothing here hears of it.
+ * An MJPEG stream that ends while it plays fires nothing on its <img>; the
+ * viewer looks for the picture the proxy puts at its end (lib/mjpeg-end.ts).
  */
 
 /** The waits before the next attempt after one, two, three... failures in a row; the last repeats. */
@@ -202,6 +202,14 @@ export const DISCONNECTED_GRACE_MS = 4_000;
 
 /** A live picture with no new frame for this long is frozen. */
 export const FROZEN_AFTER_MS = 8_000;
+
+/** Whether an <img> that had a picture shows a stream that has ended: the single pixel, or nothing, which is what a cut in the middle of a picture leaves. */
+export function showsMjpegEnd(img: { naturalWidth: number; naturalHeight: number }): boolean {
+  return img.naturalWidth <= 1 && img.naturalHeight <= 1;
+}
+
+/** How often an MJPEG picture is looked at for that. */
+export const MJPEG_CHECK_MS = 1_000;
 
 /** How often the frozen check runs while the picture is live. */
 export const FROZEN_CHECK_MS = 2_000;

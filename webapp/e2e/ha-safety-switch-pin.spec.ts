@@ -47,21 +47,21 @@ const unlock = () => {
   SESSION_ROW.settings_unlocked_until = new Date(Date.now() + 10 * 60_000).toISOString();
 };
 
-const put = (value: unknown) =>
+const put = (value: unknown, key = "ha_safety_alerts") =>
   settingsPut(
     new NextRequest("http://localhost/api/settings", {
       method: "PUT",
       headers: { "content-type": "application/json", cookie: stubCookie },
-      body: JSON.stringify({ family_id: STUB_FAMILY, key: "ha_safety_alerts", value }),
+      body: JSON.stringify({ family_id: STUB_FAMILY, key, value }),
     }),
   );
 
-const remove = () =>
+const remove = (key = "ha_safety_alerts") =>
   settingsDelete(
     new NextRequest("http://localhost/api/settings", {
       method: "DELETE",
       headers: { "content-type": "application/json", cookie: stubCookie },
-      body: JSON.stringify({ family_id: STUB_FAMILY, key: "ha_safety_alerts" }),
+      body: JSON.stringify({ family_id: STUB_FAMILY, key }),
     }),
   );
 
@@ -86,6 +86,16 @@ test("with the PIN, it saves and deletes", async () => {
   const gone = await remove();
   expect(gone.status).toBe(200);
   expect(writes.map((w) => w.method)).toEqual(["POST", "POST", "DELETE"]);
+});
+
+test("the burglar alarm's switch is guarded the same way", async () => {
+  expect((await put(false, "ha_burglar_alerts")).status).toBe(403);
+  expect((await remove("ha_burglar_alerts")).status).toBe(403);
+  unlock();
+  expect((await put("off", "ha_burglar_alerts")).status).toBe(400);
+  expect(writes).toEqual([]);
+  expect((await put(false, "ha_burglar_alerts")).status).toBe(200);
+  expect(writes[0].body).toMatchObject({ key: "ha_burglar_alerts", value: false });
 });
 
 test("it takes true or false and nothing else", async () => {

@@ -92,6 +92,21 @@ test("a minimum box is as large as its widget's need, on every screen and text s
   expect(loose).toEqual([]);
 });
 
+test("the screen's title row and padding only ever add to a need: larger text is not counted with the smaller ones", () => {
+  const short: string[] = [];
+  for (const [w, h] of SCREENS) {
+    const { width, height } = homeArea(w, h);
+    for (const text of TEXT) {
+      for (const widget of Object.keys(HOME_WIDGETS) as HomeWidgetKey[]) {
+        const own = HOME_WIDGETS[widget].need(homeTextPx(text, width, height));
+        const need = homeNeedPx(widget, text, width, height);
+        if (need.h < own.h - 0.01 || need.w < own.w - 0.01) short.push(`${widget} ${text} ${w}x${h}: ${Math.round(need.h)}px < ${Math.round(own.h)}px`);
+      }
+    }
+  }
+  expect(short).toEqual([]);
+});
+
 test("the same widget takes about twice the steps on a portrait panel as on the landscape one", () => {
   const p = homeArea(1080, 1920);
   const l = homeArea(1920, 1080);

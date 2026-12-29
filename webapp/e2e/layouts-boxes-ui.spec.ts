@@ -101,3 +101,13 @@ test("in a large box the figures keep the box's text size instead of growing", a
   const { font } = await cardFacts(page, "card-large");
   expect(font).toBe(16);
 });
+
+test("the energy card keeps its size whichever way the grid flows, and however much", async ({ page }) => {
+  for (const [exporting, importing] of [["card-small", "card-importing"], ["card-flat", "card-flat-importing"]]) {
+    const a = await cardFacts(page, exporting);
+    const b = await cardFacts(page, importing);
+    expect(b.font, importing).toBe(a.font);
+    expect(b.c.width, importing).toBeCloseTo(a.c.width, 0);
+    expect(b.c.height, importing).toBeCloseTo(a.c.height, 0);
+  }
+});

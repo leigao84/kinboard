@@ -280,7 +280,7 @@ const ENERGY_STATES = [
   ["sensor.fit_soc", "100", "%"],
   ["sensor.fit_solar_total", "0", "kWh"],
 ].map(([entity_id, state, unit]) => ({ entity_id, domain: "sensor", name: entity_id, state, attributes: { unit_of_measurement: unit }, last_changed: new Date().toISOString() }));
-async function stubEnergy(page: Page) {
+async function stubEnergy(page: Page, readings: () => Record<string, string> = () => ({})) {
   await page.route(/\/api\/settings\?.*key=home_assistant(&|$)/, async (route) => {
     const res = await route.fetch();
     const body = res.ok() ? await res.json() : { value: null };
@@ -290,7 +290,7 @@ async function stubEnergy(page: Page) {
   await page.route(/\/api\/homeassistant\/family-states\?/, async (route) => {
     const res = await route.fetch().catch(() => null);
     const real = res?.ok() ? ((await res.json()).entities ?? []) : [];
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ entities: [...real, ...ENERGY_STATES], fetchedAt: new Date().toISOString() }) });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ entities: [...real, ...ENERGY_STATES.map((e) => ({ ...e, state: readings()[e.entity_id] ?? e.state }))], fetchedAt: new Date().toISOString() }) });
   });
   await page.route(/\/api\/homeassistant\/statistics\?/, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ statistics: { "sensor.fit_solar_total": [{ change: 188.8 }] } }) }),
@@ -348,6 +348,36 @@ for (const text of ["S", "M", "XL"] as const) {
     expect(failures).toEqual([]);
   });
 }
+
+test("the energy box keeps its size whichever way the grid flows, and however much", async ({ page, browserName }) => {
+  await signIn(page, "light", browserName);
+  let readings: Record<string, string> = {};
+  await stubEnergy(page, () => readings);
+  const { sw, sh } = await areaOf(page, 1080, 1920);
+  const sizes: Record<string, unknown>[] = [];
+  for (const [grid, battery, solar] of [["-400", "950", "1350"], ["2300", "-1100", "0"], ["35", "0", "80"], ["-12345", "3200", "17000"]]) {
+    readings = { "sensor.fit_grid": grid, "sensor.fit_bat": battery, "sensor.fit_solar": solar, "sensor.fit_soc": "64" };
+    await gotoSettled(page, `/dev/home-lists?probe=1&sw=${sw}&sh=${sh}&text=M&w=20&from=5&max=16&widgets=energy`);
+    await expect(page.locator('[data-probe="energy"][data-probe-h="16"] [data-now-part="grid"]')).toBeVisible({ timeout: 90_000 });
+    const measure = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('[data-probe="energy"]')].map((box) => {
+      const font = (selector: string) => { const el = box.querySelector(selector); return el ? getComputedStyle(el).fontSize : null; };
+      const line = box.querySelector("[data-energy-now]")?.parentElement?.getBoundingClientRect().height;
+      const figure = box.querySelector('[data-figure="solarToday"]')?.getBoundingClientRect().top;
+      return [box.dataset.probeH, [font("[data-energy-now]"), font('[data-figure="solarToday"]'), line && Math.round(line), figure && Math.round(figure)]];
+    })));
+    let found = await measure();
+    let same = 0;
+    await expect.poll(async () => {
+      const next = await measure();
+      same = JSON.stringify(next) === JSON.stringify(found) ? same + 1 : 0;
+      found = next;
+      return same;
+    }, { timeout: 60_000, intervals: [300] }).toBeGreaterThanOrEqual(3);
+    sizes.push(found);
+  }
+  expect(new Set(Object.values(sizes[0]).map(String)).size, "every box is drawn alike: nothing measured").toBeGreaterThan(1);
+  for (const other of sizes.slice(1)) expect(other).toEqual(sizes[0]);
+});
 
 // Last: it ticks entries off, and the measurements above need the family as seeded.
 test("a box that fits two tasks: one tap ticks one off, with the card's mutation", async ({ page, browserName }) => {

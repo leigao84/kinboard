@@ -2355,6 +2355,8 @@
       "safetyAlertsHeading": "Alarmes fumée, fuite d'eau et gaz",
       "safetyAlertsLabel": "Afficher sur tous les écrans",
       "safetyAlertsHint": "Quand un détecteur de fumée, de fuite d'eau, de gaz ou de monoxyde de carbone se déclenche dans Home Assistant, chaque écran se réveille et l'affiche en haut jusqu'à ce que le détecteur revienne au calme. Impossible de le fermer depuis l'écran.",
+      "burglarAlertsHeading": "Alarme anti-intrusion",
+      "burglarAlertsHint": "Quand une centrale d'alarme se déclenche dans Home Assistant, chaque écran se réveille et l'affiche en haut jusqu'à la fin de l'alarme. Impossible de fermer l'alerte ou de désarmer l'alarme à cet endroit.",
       "safetyAlertsSaveFailed": "Échec de l'enregistrement. Réessayez."
     },
     "homeassistantRooms": {
@@ -4594,6 +4596,7 @@
       "homeassistant_dashboard-cards": "cartes du tableau de bord, Lovelace, cartes, tableau de bord Home Assistant",
       "homeassistant_tile-run": "toucher deux fois, second toucher, confirmer, script, scène, portail, par erreur, lancer",
       "homeassistant_safety-alerts": "fumée, détecteur de fumée, fuite, eau, gaz, monoxyde de carbone, CO, incendie, détecteur, sécurité, alarme, bandeau",
+      "homeassistant_burglar-alerts": "alarme, anti-intrusion, intrusion, cambriolage, centrale d'alarme, sirène, sécurité, bandeau",
       "integrations_assistants": "assistants IA, IA, ChatGPT, Claude, MCP, OAuth, connecter un assistant",
       "integrations_create-token": "nouveau jeton, créer un jeton, clé API, accès",
       "integrations_tokens": "jetons existants, révoquer, clés API, accès",
@@ -5694,14 +5697,15 @@
         "smoke": "Fumée",
         "moisture": "Fuite d'eau",
         "gas": "Gaz",
-        "carbon_monoxide": "Monoxyde de carbone"
+        "carbon_monoxide": "Monoxyde de carbone",
+        "burglar": "Alarme anti-intrusion"
       },
       "stale": "Non confirmé — Home Assistant est injoignable",
       "unwatched": {
-        "title": "Les détecteurs de fumée, de gaz et d'eau ne sont pas surveillés",
+        "title": "{what, select, burglar {L'alarme anti-intrusion n'est pas surveillée} both {Les détecteurs de fumée, de gaz et d'eau et l'alarme anti-intrusion ne sont pas surveillés} other {Les détecteurs de fumée, de gaz et d'eau ne sont pas surveillés}}",
         "unreachable": "Dernier relevé {when}. Home Assistant est injoignable.",
         "tokenRejected": "Dernier relevé {when}. Home Assistant a refusé le jeton enregistré — reconnectez-vous dans les paramètres.",
-        "short": "Détecteurs non surveillés · dernier relevé {when}"
+        "short": "{what, select, burglar {Alarme anti-intrusion non surveillée} both {Détecteurs et alarme anti-intrusion non surveillés} other {Détecteurs non surveillés}} · dernier relevé {when}"
       },
       "allClear": {
         "title": "Fin d'alerte",

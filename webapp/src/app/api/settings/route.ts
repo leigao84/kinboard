@@ -39,7 +39,7 @@ import { MAX_TIMER_PRESETS, MAX_TIMER_PRESET_MINUTES, isTimerWidgetSettings } fr
 // The settings the screens' used set (lib/ha/used-entities.ts) reads: the Home
 // Assistant setting (energy_config, tesla_config) and the safety banner's
 // switch, which adds or drops every smoke, leak, gas and CO detector.
-const USED_ENTITY_KEYS: ReadonlySet<string> = new Set<string>([SETTINGS_KEYS.homeAssistant, SETTINGS_KEYS.haSafetyAlerts]);
+const USED_ENTITY_KEYS: ReadonlySet<string> = new Set<string>([SETTINGS_KEYS.homeAssistant, SETTINGS_KEYS.haSafetyAlerts, SETTINGS_KEYS.haBurglarAlerts]);
 const usesEntities = (key: unknown): boolean => typeof key === "string" && USED_ENTITY_KEYS.has(key);
 
 // Keys this generic route must not write, because a dedicated route guards
@@ -98,13 +98,14 @@ function dedicatedRoute(key: unknown): NextResponse | null {
 // these needs the settings PIN, like every other parent's setting; with no
 // PIN set it is unlocked, so the setup wizard still works.
 //
-// The safety banner's switch needs the PIN too, though it holds no secret:
-// it decides whether a smoke, leak, gas or CO detector going off reaches any
-// screen, and a child's tablet must not be able to turn that off.
+// The safety banner's switches need the PIN too, though they hold no secret:
+// they decide whether a smoke, leak, gas or CO detector or the burglar alarm
+// going off reaches any screen, and a child's tablet must not be able to
+// turn that off.
 //
 // Which games are on the shelf is a parent's choice too (#282): a child who
 // may not change Settings must not be able to put the games back.
-const PIN_GUARDED_KEYS: ReadonlySet<string> = new Set<string>([SETTINGS_KEYS.haSafetyAlerts, SETTINGS_KEYS.hiddenGames]);
+const PIN_GUARDED_KEYS: ReadonlySet<string> = new Set<string>([SETTINGS_KEYS.haSafetyAlerts, SETTINGS_KEYS.haBurglarAlerts, SETTINGS_KEYS.hiddenGames]);
 
 async function requireUnlockForSecrets(
   session: Parameters<typeof requireSettingsUnlock>[0],
@@ -259,9 +260,9 @@ export async function PUT(request: NextRequest) {
 
   // On or off, nothing else: a stray value would be read as "on"
   // (safetyAlertsOn), so the family would never know its switch did nothing.
-  if (key === SETTINGS_KEYS.haSafetyAlerts && typeof value !== "boolean") {
+  if ((key === SETTINGS_KEYS.haSafetyAlerts || key === SETTINGS_KEYS.haBurglarAlerts) && typeof value !== "boolean") {
     return NextResponse.json(
-      { error: "ha_safety_alerts must be true or false" },
+      { error: `${key} must be true or false` },
       { status: 400 }
     );
   }

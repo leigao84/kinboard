@@ -369,7 +369,7 @@ test("Home: off unless switched on, gone with animations off, still with reduced
   // Home keeps the floor's height free at its bottom, so the creatures walk below the widgets.
   expect(home).toContain('const name = placement === "home" ? "--home-creature-floor" : "--idle-creature-floor";');
   expect(home).toContain("root.style.setProperty(name, `${floorHeight}px`);");
-  expect(read("src/app/page.tsx")).toContain('className="has-fab home-column ');
+  expect(read("src/components/home-column.tsx")).toContain("className={`has-fab home-column ");
   expect(read("src/app/globals.css")).toMatch(/html\[data-home-creatures\] \.home-column \{\s*padding-bottom: var\(--home-creature-floor\);/);
   expect(home).toContain('className="pointer-events-auto flex size-full items-end justify-center rounded-full');
   // A little smaller than the widget's: 50 to 72 px; a classic picture at 0.8 of that, as it fills its frame.

@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useFitToBox } from "@/hooks/use-fit-to-box";
+import { useShrinkFrom } from "@/hooks/use-shrink-from";
 import type { HomeLayoutItem } from "@/lib/layouts/types";
 import { HOME_TEXT_FLOOR_EM } from "./frame";
 
@@ -48,7 +48,8 @@ export function useEm(ref: RefObject<HTMLElement | null>): number {
  * larger than the box's text size. Off (`active` false) it changes nothing,
  * so the arrangements are measured at the box's own size first. It fits the
  * room its parent leaves it (the card's body, under the title row), so the
- * title row is never part of what shrinks.
+ * title row is never part of what shrinks. `data-cap-fit` says that it did
+ * shrink, for the probes: the barest arrangement that fits is not marked.
  */
 export function CapFit({ box, active, deps, children }: { box: { width: number; height: number }; active: boolean; deps: unknown[]; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -60,14 +61,14 @@ export function CapFit({ box, active, deps, children }: { box: { width: number; 
     setCap(parseFloat(getComputedStyle(el).fontSize) || null);
     setRoom((prev) => (prev.width === el.clientWidth && prev.height === el.clientHeight ? prev : { width: el.clientWidth, height: el.clientHeight }));
   }, [box.width, box.height, active]);
-  const fit = useFitToBox(ref, { width: room.width - 1, height: room.height - 1 }, [active, cap, ...deps]);
-  const size = active && fit !== null && cap !== null ? Math.min(fit, cap) : undefined;
+  const smaller = useShrinkFrom(ref, room, active ? cap : null, deps);
+  const size = active && cap !== null ? (smaller ?? cap) : undefined;
   // The text roles read --kb-em, so it shrinks with the content; but never
   // below the meta role's size at the box's: then the content is left out.
   const dropped = size !== undefined && cap !== null && size < cap * HOME_TEXT_FLOOR_EM;
   const style = size ? ({ fontSize: size, "--kb-em": `${size}px`, visibility: dropped ? "hidden" : undefined } as CSSProperties) : undefined;
   return (
-    <div ref={ref} className={active ? "w-fit max-w-none shrink-0" : "min-w-0"} style={style} data-cap-fit={active || undefined}>
+    <div ref={ref} className={active ? "w-fit max-w-none shrink-0" : "min-w-0"} style={style} data-cap-fit={(active && smaller !== null) || undefined}>
       {children}
     </div>
   );

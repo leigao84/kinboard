@@ -2355,6 +2355,8 @@
       "safetyAlertsHeading": "烟雾、漏水和燃气警报",
       "safetyAlertsLabel": "在所有屏幕上显示",
       "safetyAlertsHint": "当 Home Assistant 中的烟雾、漏水、燃气或一氧化碳传感器触发时，每块屏幕都会唤醒并在顶部显示，直到传感器恢复正常。无法在屏幕上关闭。",
+      "burglarAlertsHeading": "防盗警报",
+      "burglarAlertsHint": "当 Home Assistant 中的警报面板被触发时，每块屏幕都会唤醒并在顶部显示，直到警报结束。在那里无法关闭提示，也无法撤防。",
       "safetyAlertsSaveFailed": "无法保存。请重试。"
     },
     "homeassistantRooms": {
@@ -4587,6 +4589,7 @@
       "homeassistant_dashboard-cards": "仪表盘卡片，Lovelace，卡片，Home Assistant 仪表盘",
       "homeassistant_tile-run": "点击两次，第二次点击，确认，脚本，场景，大门，误触，运行",
       "homeassistant_safety-alerts": "烟雾，烟雾报警器，漏水，水，燃气，一氧化碳，CO，火灾，探测器，安全，警报，横幅",
+      "homeassistant_burglar-alerts": "防盗，防盗警报，入侵，入室，警报面板，警报系统，警笛，安全，警报，横幅",
       "integrations_assistants": "AI 助手，ChatGPT，Claude，MCP，OAuth，连接助手",
       "integrations_create-token": "新令牌，创建令牌，API 密钥，访问",
       "integrations_tokens": "现有令牌，撤销，API 密钥，访问",
@@ -5694,14 +5697,15 @@
         "smoke": "烟雾",
         "moisture": "漏水",
         "gas": "燃气",
-        "carbon_monoxide": "一氧化碳"
+        "carbon_monoxide": "一氧化碳",
+        "burglar": "防盗警报"
       },
       "stale": "未确认 — 无法连接 Home Assistant",
       "unwatched": {
-        "title": "烟雾、燃气和漏水探测器未受监控",
+        "title": "{what, select, burglar {防盗警报未受监控} both {烟雾、燃气和漏水探测器以及防盗警报未受监控} other {烟雾、燃气和漏水探测器未受监控}}",
         "unreachable": "最后读数:{when}。无法连接 Home Assistant。",
         "tokenRejected": "最后读数:{when}。Home Assistant 拒绝了已保存的令牌 — 请在设置中重新连接。",
-        "short": "探测器未受监控 · 最后读数 {when}"
+        "short": "{what, select, burglar {防盗警报} both {探测器和防盗警报} other {探测器}}未受监控 · 最后读数 {when}"
       },
       "allClear": {
         "title": "警报解除",

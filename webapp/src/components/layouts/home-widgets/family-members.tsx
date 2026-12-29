@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { addDays, endOfDay } from "date-fns";
-import { useFitToBox } from "@/hooks/use-fit-to-box";
+import { useShrinkFrom } from "@/hooks/use-shrink-from";
 import { eventsOverlapping } from "@/lib/home-data";
 import { useHomeDataContext } from "@/components/layouts/home-data-context";
 import { FamilyMembers } from "@/components/widgets/family-members";
@@ -39,7 +39,7 @@ export function HomeFamilyMembersWidget({ box, editing }: HomeWidgetProps) {
   // small for them beside the avatars, they are left out (`bare`) and the
   // avatars stand alone, each named by its title and label.
   const [bare, setBare] = useState(false);
-  // Measured again once the members have loaded (their placeholder is a fixed 64px circle) and when anything else changes.
+  // Measured again once the members have loaded and when anything else changes.
   const count = people?.length ?? 0;
   // eslint-disable-next-line react-hooks/set-state-in-effect -- measure-then-fit: names back beside the avatars before paint, to be measured again
   useLayoutEffect(() => setBare(false), [box.width, box.height, cap, stacked, week.length, count]);
@@ -51,12 +51,11 @@ export function HomeFamilyMembersWidget({ box, editing }: HomeWidgetProps) {
       live = false;
     };
   }, []);
-  const fit = useFitToBox(content, box, [stacked, week, cap, bare]);
+  const smaller = useShrinkFrom(content, box, cap, [stacked, week.length, count, bare]);
   useLayoutEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- measure-then-fit: the names were measured below their size, so they go before paint
-    if (!bare && fit !== null && cap !== null && fit < cap * 0.95) setBare(true);
-  }, [bare, fit, cap]);
-  const size = fit !== null && cap !== null ? Math.min(fit, cap) : null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- measure-then-fit: the names do not fit at their size, so they go before paint
+    if (!bare && smaller !== null) setBare(true);
+  }, [bare, smaller]);
 
   return (
     <div
@@ -64,14 +63,14 @@ export function HomeFamilyMembersWidget({ box, editing }: HomeWidgetProps) {
       data-testid="home-widget-familyMembers"
       data-stacked={stacked}
       data-bare={bare || undefined}
-      data-fit={size === null || cap === null ? undefined : bare || size >= cap * 0.95 ? (bare ? "bare" : "full") : "shrunk"}
+      data-fit={cap === null ? undefined : bare ? "bare" : "full"}
       inert={editing || undefined}
       className="flex size-full items-center justify-center overflow-hidden"
     >
       <div
         ref={content}
         className="block w-fit shrink-0"
-        style={size !== null ? { fontSize: size } : { visibility: "hidden" }}
+        style={cap !== null ? { fontSize: smaller ?? cap } : { visibility: "hidden" }}
       >
         <FamilyMembers variant="box" stacked={stacked} labels={!bare} events={week} />
       </div>

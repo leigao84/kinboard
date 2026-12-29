@@ -603,3 +603,39 @@ test("all clear: when the alarms stop a calm strip takes the banner's place, pho
   await expect(strip).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--safety-banner-h"))).toBe("");
 });
+
+test("a burglar alarm: the same banner in its own words, phone to wall, and a switch of its own in Settings", async ({ page, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile", "sets its own viewports; desktop and webkit cover both engines");
+  test.setTimeout(240_000);
+  const engine = testInfo.project.name === "webkit" ? "webkit" : "chromium";
+  await stub(page, { designed: false, states: () => [ent("alarm_control_panel.layout_house", "triggered", { friendly_name: "House alarm" }, 1)] });
+  await page.setViewportSize(SIZES[0]);
+  await open(page, baseURL, `claude-ha-safety-${testInfo.project.name}`, "/");
+  await expect(page.locator(".festival-grid")).toBeVisible({ timeout: 60_000 });
+  const banner = page.getByTestId("safety-banner");
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await expect(banner).toContainText("Burglar alarm");
+    await expect(banner).toContainText("House alarm");
+    const main = (await page.locator("main#main-content").first().boundingBox())!;
+    const b = (await banner.boundingBox())!;
+    expect(main.y).toBeGreaterThanOrEqual(b.y + b.height - 0.5);
+    await shoot(page, `burglar-home-${engine}-${size.width}x${size.height}`);
+  }
+  // Its details open, with nothing to disarm it by.
+  await banner.locator("[data-safety-line]").click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toContainText("House alarm");
+  await expect(sheet.getByRole("button", { name: /disarm/i })).toHaveCount(0);
+
+  await page.goto("about:blank");
+  await page.goto("/settings/homeassistant", { waitUntil: "domcontentloaded" });
+  const own = page.getByRole("switch", { name: "Burglar alarm: Show on every screen" });
+  await expect(own).toBeChecked({ timeout: 90_000 });
+  await expect(page.getByRole("switch", { name: "Smoke, leak and gas alarms: Show on every screen" })).toBeChecked();
+  for (const size of SIZES.slice(0, 2)) {
+    await page.setViewportSize(size);
+    await own.scrollIntoViewIfNeeded();
+    await shoot(page, `burglar-settings-${engine}-${size.width}x${size.height}`);
+  }
+});

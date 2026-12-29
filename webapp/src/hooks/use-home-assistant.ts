@@ -44,23 +44,7 @@ export function useHomeAssistantStatus() {
           throw new Error("Failed to fetch Home Assistant status");
         }
         const data = await response.json();
-        const settings = data.value as HomeAssistantSettings | null;
-
-        // Migrate legacy dashboard_cards to dashboards if needed
-        if (settings && !settings.dashboards && settings.dashboard_cards?.length) {
-          settings.dashboards = [{
-            id: "default",
-            name: "Dashboard",
-            type: "custom",
-            cards: settings.dashboard_cards,
-            position: 0,
-            created_at: new Date().toISOString(),
-          }];
-        } else if (settings && !settings.dashboards) {
-          settings.dashboards = [];
-        }
-
-        return settings;
+        return data.value as HomeAssistantSettings | null;
       } catch (error) {
         // Deliberately rethrown, for the same reason as the entity-states
         // query below (see the long note at its own `catch`): swallowing this
@@ -210,7 +194,7 @@ export function useSaveHomeAssistantSettings() {
       if (value !== null && (!value || typeof value !== "object" || Array.isArray(value))) {
         throw new Error("Invalid Home Assistant settings");
       }
-      const existingSettings: HomeAssistantSettings = value ?? { url: "", access_token: "", dashboards: [] };
+      const existingSettings: HomeAssistantSettings = value ?? { url: "", access_token: "" };
 
       // Merge with new settings
       const newSettings: HomeAssistantSettings = {
