@@ -168,7 +168,7 @@ Some practical points:
 - **Finish within 10 minutes.** A request that waits longer expires the
   same way.
 - **Wrong PINs:** after 20 wrong PINs within an hour, PIN entry is locked for
-  the rest of that hour (*"Too many wrong PINs. Try again later."*). The
+  the rest of that hour (the page says how many minutes are left). The
   same counter covers the settings pages.
 - If someone sets the family's first PIN somewhere else while you are on
   this page, it says *"A settings PIN was just set somewhere else"*. Reload

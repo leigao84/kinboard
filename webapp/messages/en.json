@@ -85,7 +85,7 @@
       "description": "This area is protected",
       "incorrect": "Wrong PIN",
       "cancel": "Cancel",
-      "pinRateLimited": "Too many attempts — wait a minute.",
+      "pinRateLimited": "Too many wrong tries. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "pinUnavailable": "Couldn't check the PIN. Check the connection and try again.",
       "digitAria": "Digit {position}",
       "statusUnavailableTitle": "Settings unavailable",
@@ -1918,7 +1918,9 @@
         "heat": "The sun's glare in the corner and warm light rising, at or above the hot temperature"
       },
       "locationNeedsHttps": "This browser shares its location only over https. Enter the coordinates, or search for your city.",
-      "locationFailed": "Couldn't get this device's location. Enter the coordinates, or search for your city."
+      "locationFailed": "Couldn't get this device's location. Enter the coordinates, or search for your city.",
+      "cityMissing": "Enter a city first.",
+      "coordinatesIncomplete": "Enter both coordinates: latitude from -90 to 90, longitude from -180 to 180."
     },
     "notifications": {
       "title": "Notifications",
@@ -3346,7 +3348,7 @@
       "deleted": "The old database is deleted, {size} freed.",
       "pinInvalid": "That PIN isn’t right.",
       "pinNotSet": "Set a settings PIN first. Without one, the old database can’t be deleted from here.",
-      "rateLimited": "Too many wrong tries. Wait a minute, then try again.",
+      "rateLimited": "Too many wrong tries. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "stillInWindow": "It is still kept so you can go back. Try again later.",
       "upgradeInProgress": "An upgrade is still running. Try again once Tiedenwerk has started.",
       "nothingToDelete": "There is nothing left to delete.",
@@ -3394,7 +3396,7 @@
       "started": "The backup has started.",
       "pinInvalid": "That PIN isn’t right.",
       "pinNotSet": "Set a settings PIN first. Without one, backups can’t be changed or downloaded from here.",
-      "rateLimited": "Too many wrong tries. Wait a minute, then try again.",
+      "rateLimited": "Too many wrong tries. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "busy": "A backup is already running. Try again when it has finished.",
       "setByServerError": "The server sets the backups; change them in the container's settings.",
       "noBackup": "There is no backup to download yet.",
@@ -3839,7 +3841,7 @@
       "trustOff": "{name} asks again before anything sensitive.",
       "trustFailed": "Couldn’t change that. Please try again.",
       "trustPinInvalid": "That PIN isn’t right.",
-      "trustRateLimited": "Too many wrong tries. Wait a minute, then try again.",
+      "trustRateLimited": "Too many wrong tries. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "trustPinRequired": "Set a settings PIN first. Without one, no assistant can be trusted."
     },
     "itemIntegrationTokensLabel": "Integration tokens",
@@ -4835,7 +4837,10 @@
       "Mist": "Mist",
       "Fog": "Fog",
       "Haze": "Haze"
-    }
+    },
+    "noLocationTitle": "Where do you live?",
+    "noLocationDescription": "Choose your location to see the weather there.",
+    "noLocationAction": "Choose your location"
   },
   "homeAutomation": {
     "title": "Home automation",
@@ -6120,7 +6125,9 @@
       "item_homeassistant": "Connect Home Assistant (optional)",
       "resume": "Resume setup",
       "finish": "Finish",
-      "item_pin": "Protect Settings with a PIN"
+      "item_pin": "Protect Settings with a PIN",
+      "hide": "Hide this list",
+      "hideFailed": "The list could not be hidden. Try again."
     },
     "region": {
       "title": "Where do you live?",
@@ -6145,7 +6152,9 @@
       "roleParent": "Parent",
       "roleChild": "Child",
       "ageYears": "{count, plural, one {# year} other {# years}}",
-      "isChildAria": "{name} is a child"
+      "isChildAria": "{name} is a child",
+      "alreadyHeading": "Already in your family",
+      "alreadyHint": "Change them in Settings → People."
     },
     "calendar": {
       "title": "Add a calendar",
@@ -6185,7 +6194,8 @@
       "incomplete": "Enter both the address and the token, or skip this step.",
       "saveFailed": "Couldn’t save the connection. Please try again.",
       "hideToken": "Hide token",
-      "showToken": "Show token"
+      "showToken": "Show token",
+      "already": "Home Assistant is connected already. Continue keeps it as it is; to change it, enter the address and a token."
     },
     "weather": {
       "title": "Set your location",
@@ -6202,7 +6212,9 @@
       "connectTitle": "Connect another device",
       "connectHint": "Open the same Tiedenwerk address on a phone or tablet and choose “Join with a code”. You’ll find the family code in Settings.",
       "connectHintCode": "Open the same Tiedenwerk address on a phone or tablet, choose “Join with a code” and enter this code. You’ll also find it in Settings.",
-      "connectAction": "Find the family code"
+      "connectAction": "Find the family code",
+      "skippedTitle": "Still open",
+      "skippedHint": "This list stays on Home until everything is done or you hide it."
     },
     "install": {
       "title": "Set up this install",
@@ -7209,7 +7221,7 @@
     "approve": "Allow",
     "deny": "Don't allow",
     "pinInvalid": "That PIN isn't right.",
-    "rateLimited": "Too many wrong PINs. Try again later.",
+    "rateLimited": "Too many wrong PINs. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
     "noScopes": "Choose at least one permission, or don't allow.",
     "newPinInvalid": "The PIN must be exactly 4 digits.",
     "expired": "This request has expired or was already answered. Start the connection again from the assistant.",
@@ -7233,7 +7245,7 @@
     "working": "One moment…",
     "errors": {
       "pin_invalid": "That PIN isn’t right.",
-      "rate_limited": "Too many wrong tries. Wait a minute, then try again.",
+      "rate_limited": "Too many wrong tries. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "expired": "This request has expired. Nothing was done.",
       "already_decided": "Someone has already answered this.",
       "revoked": "This assistant has been disconnected, so nothing was done.",

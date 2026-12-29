@@ -13,6 +13,7 @@ import { ownedSet, readShopPrices, type ShopPrices } from "@/lib/pocket-money/cr
 import { readGrowthPoints } from "@/lib/pocket-money/points";
 import { queryKeys, useSetting } from "@/hooks/use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { PinLimitedError, pinWaitMinutes } from "@/lib/sign-in-failures";
 
 /**
  * The rewards catalogue, the children's requests and their shop purchases (discussion #349; core
@@ -287,6 +288,7 @@ async function failure(r: Response, fallback: string): Promise<Error> {
     return new Error("pin_required");
   }
   const body = (await r.json().catch(() => ({}))) as { error?: string };
+  if (body.error === "rate_limited") return new PinLimitedError(pinWaitMinutes(r));
   return new Error(body.error ?? `${fallback}: ${r.status}`);
 }
 

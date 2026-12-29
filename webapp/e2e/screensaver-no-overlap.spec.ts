@@ -84,6 +84,8 @@ test.beforeAll(async () => {
   code = `CO${randomBytes(4).toString("hex").toUpperCase()}`;
   famId = psqlRow(`INSERT INTO families (name, join_code, setup_completed) VALUES ('${P}family-${code}', '${code}', true) RETURNING id`);
   const f = sqlText(famId);
+  // The forecast is asked for only when the family has a location.
+  psql(`INSERT INTO settings (family_id, key, value) VALUES (${f}, 'weather_location', '{"type":"coordinates","lat":1,"lon":1}'::jsonb)`);
   psql(`INSERT INTO settings (family_id, key, value) VALUES (${f}, 'screensaver', ${sqlText(saverSetting(false))}::jsonb)`);
   // The lessons show the school day: today on a weekday; on a weekend the
   // next one, so the block is there whichever day this runs.

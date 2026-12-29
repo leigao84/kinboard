@@ -2,6 +2,9 @@
 // (The table is keyed (family_id, key); these strings were previously
 // scattered as literals across hooks, pages, and API routes.)
 export const SETTINGS_KEYS = {
+  // { open }: the getting-started list on Home after the wizard was finished
+  // with steps skipped (getting-started-checklist.tsx); absent means no list.
+  setupChecklist: "setup_checklist",
   weatherLocation: "weather_location",
   weatherUnits: "weather_units",
   weatherEffects: "weather_effects",

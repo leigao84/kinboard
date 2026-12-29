@@ -14,8 +14,11 @@ import {
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
-import { useSetupState } from "@/hooks";
+import { useSetting, useSetupState, useUpdateSetting } from "@/hooks";
 import { useBrowserValue } from "@/hooks/use-browser-value";
+import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { setupChecklist } from "@/lib/setup-checklist";
+import { toast } from "sonner";
 
 const COLLAPSED_KEY = "tiedenwerk:getting_started_collapsed";
 
@@ -33,33 +36,39 @@ function readCollapsed(): boolean {
 
 // Replaces the one-shot, dismiss-forever SetupBanner: a live checklist of the
 // onboarding steps driven by /api/setup/state. Items tick off as the family
-// configures things (in the wizard OR directly in settings). Collapsible —
-// not destroyable — so it stays re-openable until setup is marked complete,
-// at which point it disappears for good. Collapse state is per-device.
+// configures things (in the wizard OR directly in settings). Collapsible, per
+// device. Finishing the wizard with steps skipped keeps it (/api/setup/complete
+// opens it for that family) until they are done or someone taps Hide. A family
+// that finished before this existed never gets it back.
 export function GettingStartedChecklist() {
   const t = useTranslations("setup.checklist");
   const { data: state } = useSetupState();
   // null in the server's render and hydration: storage is read after.
   const initial = useBrowserValue(readCollapsed, null);
+  // The family's own "Hide this list", which reaches every screen at once.
+  const { data: list } = useSetting<{ open?: boolean } | null>(SETTINGS_KEYS.setupChecklist, null, {
+    enabled: state?.setup_completed === true && state.checklist_open === true,
+  });
+  const hidden = list?.open === false;
+  const save = useUpdateSetting<{ open: boolean }>();
   const [toggled, setCollapsed] = useState<boolean | null>(null);
   const collapsed = toggled ?? initial ?? false;
 
-  // Avoid a flash before localStorage is read, and hide once the family has
-  // finished the wizard (or has no family yet).
-  if (initial === null || !state || state.setup_completed) return null;
+  // Avoid a flash before localStorage is read.
+  if (initial === null || !state) return null;
 
-  const items = [
-    { key: "region", done: state.has_holiday_region, href: "/setup/region" },
-    { key: "people", done: state.has_people, href: "/setup/people" },
-    { key: "calendar", done: state.has_calendar, href: "/setup/calendar" },
-    { key: "weather", done: state.has_weather_location, href: "/setup/weather" },
-    { key: "homeassistant", done: state.has_home_assistant, href: "/setup/homeassistant" },
-    // Unknown from an older server: not offered rather than shown undone.
-    ...(state.has_pin === undefined ? [] : [{ key: "pin", done: state.has_pin, href: "/setup/pin" } as const]),
-  ];
+  const items = setupChecklist(state);
   const doneCount = items.filter((i) => i.done).length;
   const total = items.length;
   const allDone = doneCount === total;
+  // Finished: only what was skipped is left to say, until it is done or hidden.
+  if (state.setup_completed && (!state.checklist_open || hidden || allDone)) return null;
+
+  const hide = () =>
+    save.mutate(
+      { key: SETTINGS_KEYS.setupChecklist, value: { open: false }, ownRead: true },
+      { onError: () => toast.error(t("hideFailed")) },
+    );
 
   const toggle = () => {
     const next = !collapsed;
@@ -121,6 +130,11 @@ export function GettingStartedChecklist() {
               <ArrowRight className="size-4 ml-1" />
             </Link>
           </Button>
+          {state.setup_completed && (
+            <Button size="sm" variant="ghost" className="mt-2 min-h-11 w-full" onClick={hide} disabled={save.isPending}>
+              {t("hide")}
+            </Button>
+          )}
         </div>
       )}
     </Card>

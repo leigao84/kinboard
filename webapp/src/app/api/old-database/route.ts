@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/require-session";
 import { isInstallOperator } from "@/lib/install-operator";
-import { familyHasPin, verifySettingsPin } from "@/lib/settings-pin";
+import { familyHasPin, pinRetryAfter, verifySettingsPin } from "@/lib/settings-pin";
 import { aioDataDir, deleteOldDatabase, readOldDatabaseStatus } from "@/lib/aio-old-database";
 import { deleteOldDatabaseRequest } from "@/lib/aio-old-database-request";
 
@@ -51,7 +51,10 @@ export async function POST(request: NextRequest) {
         log: (line) => console.info(line),
       },
     );
-    return NextResponse.json(result.body, { status: result.status });
+    return NextResponse.json(result.body, {
+      status: result.status,
+      headers: pinRetryAfter(auth.session.familyId, result.status),
+    });
   } catch (err) {
     console.error("old-database: delete failed:", err);
     return NextResponse.json({ error: "failed" }, { status: 500 });

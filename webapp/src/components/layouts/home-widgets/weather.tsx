@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { CloudSun } from "lucide-react";
 import { useHomeWeather } from "@/hooks/use-home-weather";
+import { NO_WEATHER_LOCATION } from "@/hooks/use-weather";
 import { useFitToBox } from "@/hooks/use-fit-to-box";
 import { WeatherModal } from "@/components/widgets/weather-modal";
 import { WeatherAsOf, weatherIcon } from "@/components/widgets/weather";
@@ -60,6 +61,8 @@ export function HomeWeatherWidget({ box, editing }: HomeWidgetProps) {
   } else if (!weather && !error) {
     // The server has no weather key: say so, with the way to set it up.
     content = <HomeEmptyLine text={t("notConfiguredAction")} href="/settings/weather" />;
+  } else if (!weather && error?.message === NO_WEATHER_LOCATION) {
+    content = <HomeEmptyLine text={t("noLocationAction")} href="/settings/weather" />;
   } else if (!weather) {
     content = <HomeEmptyLine text={t("errorTitle")} />;
   }

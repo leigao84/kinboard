@@ -93,9 +93,9 @@ const notConfigured = (why: string): WeatherResult => ({
  * The place the widget would ask about, from the `weather_location` setting —
  * coordinates when the setting says so and has both, otherwise the city.
  *
- * Unlike the widget there is no fallback: the widget shows Hamburg until a
- * location is chosen, but an assistant telling a family in Lyon that it will
- * stay dry on the strength of Hamburg's forecast is worse than saying nothing.
+ * No fallback, as on the weather card: an assistant telling a family in Lyon
+ * that it will stay dry on the strength of another city's forecast is worse
+ * than saying nothing.
  */
 export function familyWeatherPlace(value: unknown): WeatherPlace | null {
   if (!value || typeof value !== "object") return null;

@@ -85,7 +85,7 @@
       "description": "此区域受保护",
       "incorrect": "PIN 错误",
       "cancel": "取消",
-      "pinRateLimited": "尝试次数过多 — 请等待一分钟。",
+      "pinRateLimited": "错误次数过多。请在 {minutes} 分钟后再试。",
       "pinUnavailable": "无法验证 PIN。请检查网络连接后重试。",
       "digitAria": "第 {position} 位",
       "statusUnavailableTitle": "设置不可用",
@@ -1918,7 +1918,9 @@
         "heat": "在炎热温度或以上，角落里有阳光的眩光和上升的暖光"
       },
       "locationNeedsHttps": "浏览器只在 https 下共享位置。请输入坐标，或搜索你的城市。",
-      "locationFailed": "无法获取此设备的位置。请输入坐标，或搜索你的城市。"
+      "locationFailed": "无法获取此设备的位置。请输入坐标，或搜索你的城市。",
+      "cityMissing": "请先输入城市。",
+      "coordinatesIncomplete": "请输入两个坐标：纬度 -90 到 90，经度 -180 到 180。"
     },
     "notifications": {
       "title": "通知",
@@ -3346,7 +3348,7 @@
       "deleted": "旧数据库已删除，释放了 {size}。",
       "pinInvalid": "PIN 不正确。",
       "pinNotSet": "请先设置一个设置 PIN。没有 PIN，无法在这里删除旧数据库。",
-      "rateLimited": "错误次数过多。请等一分钟后再试。",
+      "rateLimited": "错误次数过多。请在 {minutes} 分钟后再试。",
       "stillInWindow": "它仍被保留，以便回退。请稍后再试。",
       "upgradeInProgress": "升级仍在进行中。请在 Tiedenwerk 启动后再试。",
       "nothingToDelete": "已经没有可删除的内容了。",
@@ -3394,7 +3396,7 @@
       "started": "备份已开始。",
       "pinInvalid": "PIN 不正确。",
       "pinNotSet": "请先设置设置 PIN。没有 PIN，无法在此更改或下载备份。",
-      "rateLimited": "错误尝试次数过多。请等一分钟后再试。",
+      "rateLimited": "错误次数过多。请在 {minutes} 分钟后再试。",
       "busy": "已有备份正在运行。请在其完成后再试。",
       "setByServerError": "备份由服务器设定；请在容器设置中修改。",
       "noBackup": "暂无可下载的备份。",
@@ -3839,7 +3841,7 @@
       "trustOff": "{name} 在任何敏感操作前会再次询问。",
       "trustFailed": "无法更改。请重试。",
       "trustPinInvalid": "这个 PIN 不对。",
-      "trustRateLimited": "错误尝试次数过多。等待一分钟，然后重试。",
+      "trustRateLimited": "错误次数过多。请在 {minutes} 分钟后再试。",
       "trustPinRequired": "先设置一个设置 PIN。没有 PIN，没有助手可以被信任。"
     },
     "itemIntegrationTokensLabel": "集成令牌",
@@ -4835,7 +4837,10 @@
       "Mist": "薄雾",
       "Fog": "雾",
       "Haze": "霾"
-    }
+    },
+    "noLocationTitle": "你们住在哪里？",
+    "noLocationDescription": "选择你的位置以查看当地天气。",
+    "noLocationAction": "选择你的位置"
   },
   "homeAutomation": {
     "title": "家居自动化",
@@ -6120,7 +6125,9 @@
       "item_homeassistant": "连接 Home Assistant（可选）",
       "resume": "继续设置",
       "finish": "完成",
-      "item_pin": "用 PIN 码保护设置"
+      "item_pin": "用 PIN 码保护设置",
+      "hide": "隐藏此列表",
+      "hideFailed": "无法隐藏此列表。请重试。"
     },
     "region": {
       "title": "你住在哪里？",
@@ -6145,7 +6152,9 @@
       "roleParent": "家长",
       "roleChild": "孩子",
       "ageYears": "{count, plural, one {# 岁} other {# 岁}}",
-      "isChildAria": "{name} 是孩子"
+      "isChildAria": "{name} 是孩子",
+      "alreadyHeading": "已在你的家庭中",
+      "alreadyHint": "可在 设置 → 人员 中更改。"
     },
     "calendar": {
       "title": "添加日历",
@@ -6185,7 +6194,8 @@
       "incomplete": "请填写地址和令牌，或跳过此步骤。",
       "saveFailed": "无法保存连接，请重试。",
       "hideToken": "隐藏令牌",
-      "showToken": "显示令牌"
+      "showToken": "显示令牌",
+      "already": "Home Assistant 已连接。继续将保持不变；要更改，请输入地址和令牌。"
     },
     "weather": {
       "title": "设置你的位置",
@@ -6202,7 +6212,9 @@
       "connectTitle": "连接其他设备",
       "connectHint": "在手机或平板电脑上打开同一个 Tiedenwerk 地址，选择使用代码加入。家庭代码可在设置中找到。",
       "connectHintCode": "在手机或平板电脑上打开同一个 Tiedenwerk 地址，选择使用代码加入，然后输入此代码。也可在设置中找到它。",
-      "connectAction": "查看家庭代码"
+      "connectAction": "查看家庭代码",
+      "skippedTitle": "尚未完成",
+      "skippedHint": "此列表会留在主页上，直到全部完成或你将其隐藏。"
     },
     "install": {
       "title": "设置这个安装",
@@ -7209,7 +7221,7 @@
     "approve": "允许",
     "deny": "不允许",
     "pinInvalid": "这个 PIN 不对。",
-    "rateLimited": "PIN 错误次数过多。稍后重试。",
+    "rateLimited": "PIN 错误次数过多。请在 {minutes} 分钟后再试。",
     "noScopes": "至少选择一个权限，或者不允许。",
     "newPinInvalid": "PIN 必须恰好是 4 位数字。",
     "expired": "此请求已过期或已被处理。从助手重新开始连接。",
@@ -7233,7 +7245,7 @@
     "working": "请稍候…",
     "errors": {
       "pin_invalid": "这个 PIN 不对。",
-      "rate_limited": "错误次数过多。等一分钟，然后重试。",
+      "rate_limited": "错误次数过多。请在 {minutes} 分钟后再试。",
       "expired": "此请求已过期。什么都没做。",
       "already_decided": "已经有人回答了这个。",
       "revoked": "此助手已被断开连接，因此什么都没做。",

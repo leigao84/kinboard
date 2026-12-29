@@ -20,6 +20,22 @@ export async function readPinCheck(response: Response): Promise<PinCheck> {
   return data.valid ? "valid" : "wrong";
 }
 
+/**
+ * Whole minutes until the PIN can be tried again, from a 429's Retry-After.
+ * At least one: without the header (an older server) that is what it was.
+ */
+export function pinWaitMinutes(response: Response): number {
+  return Math.max(1, Math.ceil((Number(response.headers.get("retry-after")) || 0) / 60));
+}
+
+/** A PIN sent along with a request was refused for too many tries. */
+export class PinLimitedError extends Error {
+  constructor(readonly minutes: number) {
+    super("rate_limited");
+    this.name = "PinLimitedError";
+  }
+}
+
 /** Why joining failed: the code, too many tries, or the server. */
 export type JoinFailure = "code" | "rateLimited" | "server";
 

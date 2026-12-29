@@ -34,10 +34,8 @@ export function LocationAutocomplete({
 
   // Where the family is decides what comes first, and the app's language how
   // names read; there is no built-in country. Where the family is: the
-  // weather location (Settings → Weather), read with no default -- the weather
-  // widget's own fallback is Hamburg, which must not pull every family's
-  // search towards Hamburg. With none, the family's country (Settings →
-  // Holidays); with neither, the whole world.
+  // weather location (Settings → Weather), read with no default. With none, the
+  // family's country (Settings → Holidays); with neither, the whole world.
   const locale = useLocale();
   const { region } = useHolidayRegion();
   const { data: weatherLocation } = useSetting<WeatherLocation | null>(SETTINGS_KEYS.weatherLocation, null);

@@ -24,7 +24,7 @@ import { createAdminClient } from "@/lib/db/server";
 
 // The cookie's name (and its old name, until 2.0), lifetime and attributes
 // live in lib/session-cookie.ts, which the proxy can import.
-import { SESSION_MAX_AGE_SECONDS } from "@/lib/session-cookie";
+import { SESSION_MAX_AGE_SECONDS, SESSION_RENEW_AFTER_SECONDS } from "@/lib/session-cookie";
 export {
   SESSION_COOKIE,
   LEGACY_SESSION_COOKIES,
@@ -90,18 +90,21 @@ export async function createSession(params: {
 /**
  * What a presented token amounts to.
  *
- *  - `valid`: a live session, with its family.
+ *  - `valid`: a live session, with its family and when it runs out.
  *  - `none`: no token was presented at all.
  *  - `ended`: a token was presented and is not a session (any more): unknown,
- *    revoked, expired, or its device removed — the device was signed out.
+ *    revoked, or its device removed — the device was signed out.
+ *  - `expired`: a session of a device the family still has that ran out.
+ *    Nobody signed it out, so the screen may sign itself back in.
  *  - `error`: the lookup itself failed, so nothing is known. Not the same as
  *    `ended`: a screen told it was signed out over a database hiccup leaves
  *    its family for the join page (/api/session/token tells the two apart).
  */
 export type SessionCheck =
-  | { status: "valid"; session: SessionContext }
+  | { status: "valid"; session: SessionContext; expiresAt: string }
   | { status: "none" }
   | { status: "ended" }
+  | { status: "expired" }
   | { status: "error" };
 
 export async function checkSession(token: string | undefined): Promise<SessionCheck> {
@@ -138,13 +141,13 @@ export async function checkSession(token: string | undefined): Promise<SessionCh
   };
 
   if (row.revoked_at) return { status: "ended" };
-  if (new Date(row.expires_at).getTime() <= Date.now()) return { status: "ended" };
   // A session always belongs to a device (both routes that create one register
   // the device first), so a null here means the device was deleted underneath
   // it. The foreign key now cascades, which should make this unreachable —
   // but this is the check that decides whether a credential is good, and
   // "removed from Settings" has to mean signed out even if a row survives.
   if (!row.device_id) return { status: "ended" };
+  if (new Date(row.expires_at).getTime() <= Date.now()) return { status: "expired" };
 
   // Heartbeat, at most hourly, and deliberately not awaited: a failure to
   // record "last seen" must never fail the request it was observing.
@@ -167,7 +170,36 @@ export async function checkSession(token: string | undefined): Promise<SessionCh
       sessionId: row.id,
       settingsUnlockedUntil: row.settings_unlocked_until ?? null,
     },
+    expiresAt: row.expires_at,
   };
+}
+
+/**
+ * Give a session in use its full year again, once SESSION_RENEW_AFTER_SECONDS
+ * of it are gone. True when it was renewed: the caller then sets the cookie
+ * again too, whose age counts from when it was set.
+ *
+ * The update carries its own conditions, so a session signed out (or run out)
+ * since it was checked stays that way. Never throws: a renewal that fails is
+ * tried again at the next token, months before anything runs out.
+ */
+export async function renewSessionIfDue(sessionId: string, expiresAt: string, now: Date = new Date()): Promise<boolean> {
+  const left = new Date(expiresAt).getTime() - now.getTime();
+  if (left > (SESSION_MAX_AGE_SECONDS - SESSION_RENEW_AFTER_SECONDS) * 1000) return false;
+  try {
+    const { data, error } = await createAdminClient()
+      .from("device_sessions")
+      .update({ expires_at: new Date(now.getTime() + SESSION_MAX_AGE_SECONDS * 1000).toISOString() })
+      .eq("id", sessionId)
+      .is("revoked_at", null)
+      .gt("expires_at", now.toISOString())
+      .select("id");
+    if (error) throw new Error(error.message);
+    return (data ?? []).length === 1;
+  } catch (err) {
+    console.error("[session] could not renew a session:", err instanceof Error ? err.message : err);
+    return false;
+  }
 }
 
 /**

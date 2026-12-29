@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/require-session";
-import { familyHasPin, verifySettingsPin } from "@/lib/settings-pin";
+import { familyHasPin, pinRetryAfter, verifySettingsPin } from "@/lib/settings-pin";
 import { createAdminClient } from "@/lib/db/server";
 import { logApiError } from "@/lib/api-error";
 import { setAssistantTrust, type TrustDeps } from "@/lib/assistant-trust";
@@ -49,7 +49,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       { familyId: auth.session.familyId, deviceId: auth.session.deviceId, tokenId: id, body },
       liveTrustDeps,
     );
-    return NextResponse.json(result.body, { status: result.status });
+    return NextResponse.json(result.body, {
+      status: result.status,
+      headers: pinRetryAfter(auth.session.familyId, result.status),
+    });
   } catch (err) {
     await logApiError("assistants/trust", err);
     return NextResponse.json({ error: "Could not change the setting" }, { status: 500 });

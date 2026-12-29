@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/require-session";
 import { isInstallOperator } from "@/lib/install-operator";
-import { familyHasPin, verifySettingsPin } from "@/lib/settings-pin";
+import { familyHasPin, pinRetryAfter, verifySettingsPin } from "@/lib/settings-pin";
 import { currentConfig, readStatus, runBackup, writeStoredConfig } from "@/lib/scheduled-backup/runner";
 import { backupDataDir, listBackupFiles, resolveBackupDir } from "@/lib/scheduled-backup/store";
 import { issueTicket, scheduledBackupRequest } from "@/lib/scheduled-backup/request";
@@ -71,7 +71,10 @@ export async function POST(request: NextRequest) {
         log: (line) => console.info(`[scheduled-backup] ${line}`),
       },
     );
-    return NextResponse.json(result.body, { status: result.status });
+    return NextResponse.json(result.body, {
+      status: result.status,
+      headers: pinRetryAfter(auth.session.familyId, result.status),
+    });
   } catch (err) {
     console.error("scheduled-backup: request failed:", err);
     return NextResponse.json({ error: "failed" }, { status: 500 });

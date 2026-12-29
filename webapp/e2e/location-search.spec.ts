@@ -262,7 +262,7 @@ test("the search route is behind the session and rate-limited, so it is no open 
   expect(route).toMatch(/hitLimit\(`geocode:\$\{auth\.session\.sessionId\}`/);
 });
 
-test("the field leans towards the weather location the family set, never the weather widget's Hamburg fallback", () => {
+test("the field leans towards the weather location the family set, with no default of its own", () => {
   const field = codeOnly(read("src/components/location-autocomplete.tsx"));
   expect(field).toContain("useSetting<WeatherLocation | null>(SETTINGS_KEYS.weatherLocation, null)");
   expect(field).not.toContain("useWeatherLocation(");

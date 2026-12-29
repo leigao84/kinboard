@@ -15,7 +15,7 @@ import { PersonColorPicker } from "@/components/person-color-picker";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PERSON_COLORS } from "@/lib/person-color";
 import { toast } from "sonner";
-import { useCreatePerson } from "@/hooks";
+import { useCreatePerson, usePeople } from "@/hooks";
 import { safeRandomUUID } from "@/lib/uuid";
 import { personRoleLabel } from "@/lib/person-role";
 import { saveDraftsOnce } from "@/lib/setup-people-save";
@@ -47,7 +47,17 @@ export default function SetupPeoplePage() {
       years: (n) => t("ageYears", { count: n }),
     });
   const createPerson = useCreatePerson();
-  const [drafts, setDrafts] = useState<Draft[]>([makeDraft(0)]);
+  // Who the family has already, from an earlier visit to this step or from
+  // Settings: listed, so nobody is added a second time.
+  const { data: people, isLoading } = usePeople();
+  const already = people ?? [];
+  const [firstDraft] = useState(() => makeDraft(0));
+  // Null until something is changed here: one empty row for a family with
+  // nobody yet, none for one that has people.
+  const [edited, setEdited] = useState<Draft[] | null>(null);
+  const drafts = edited ?? (isLoading || already.length > 0 ? [] : [firstDraft]);
+  const setDrafts = (change: (ds: Draft[]) => Draft[]) => setEdited((ds) => change(ds ?? drafts));
+  const canRemove = drafts.length > 1 || already.length > 0;
   const [saving, setSaving] = useState(false);
   // Drafts already created, so pressing Continue again after a partial
   // failure sends only the ones that did not make it.
@@ -57,9 +67,9 @@ export default function SetupPeoplePage() {
     setDrafts((ds) => ds.map((d) => (d.id === id ? { ...d, ...patch } : d)));
   };
 
-  const addRow = () => setDrafts((ds) => [...ds, makeDraft(ds.length)]);
+  const addRow = () => setDrafts((ds) => [...ds, makeDraft(already.length + ds.length)]);
   const removeRow = (id: string) =>
-    setDrafts((ds) => (ds.length > 1 ? ds.filter((d) => d.id !== id) : ds));
+    setDrafts((ds) => (canRemove ? ds.filter((d) => d.id !== id) : ds));
 
   const handleSave = async () => {
     const valid = drafts.filter((d) => d.name.trim().length > 0);
@@ -75,6 +85,8 @@ export default function SetupPeoplePage() {
         }),
       );
       saved.current = round.saved;
+      // Whoever was saved is in the list above now.
+      setDrafts((ds) => ds.filter((d) => !round.saved.has(d.id)));
       if (round.errors.length > 0) throw round.errors[0];
     } catch (err) {
       console.error("setup/people: save failed:", err);
@@ -94,6 +106,24 @@ export default function SetupPeoplePage() {
         <CardContent className="p-4 sm:p-6 md:p-8">
           <WizardHeading icon={Users} title={t("title")} description={t("description")} />
 
+          {already.length > 0 && (
+            <div className="mb-4" data-testid="setup-people-already">
+              <h2 className="mb-2 text-sm font-medium text-muted-foreground">{t("alreadyHeading")}</h2>
+              <ul className="flex flex-col gap-2">
+                {already.map((p) => (
+                  <li key={p.id} className="flex items-center gap-3 rounded-2xl border border-border p-3">
+                    <PersonAvatar name={p.name} color={p.color} avatarUrl={p.avatar_url} size={36} />
+                    <div className="min-w-0">
+                      <p className="font-medium [overflow-wrap:anywhere]">{p.name}</p>
+                      <p className="text-xs text-muted-foreground">{tRole(p.is_child === true, p.birth_date ?? "")}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-muted-foreground">{t("alreadyHint")}</p>
+            </div>
+          )}
+
           <div className="flex flex-col gap-3">
             {drafts.map((d) => (
               <div
@@ -101,7 +131,7 @@ export default function SetupPeoplePage() {
                 className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 rounded-2xl border border-border bg-secondary/25 p-3 md:p-4"
               >
                 <PersonAvatar name={d.name || "?"} color={d.color} size={44} />
-                <div className={drafts.length > 1 ? "min-w-0" : "col-span-2 min-w-0"}>
+                <div className={canRemove ? "min-w-0" : "col-span-2 min-w-0"}>
                   <Input
                     aria-label={t("namePlaceholder")}
                     placeholder={t("namePlaceholder")}
@@ -114,7 +144,7 @@ export default function SetupPeoplePage() {
                     </p>
                   )}
                 </div>
-                {drafts.length > 1 && (
+                {canRemove && (
                   <Button
                     variant="ghost"
                     size="icon"

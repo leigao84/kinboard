@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useWeatherUnits } from "@/hooks";
 import { useHomeWeather } from "@/hooks/use-home-weather";
+import { NO_WEATHER_LOCATION } from "@/hooks/use-weather";
 import { rainChanceShown } from "@/lib/rain-chance";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { WeatherModal } from "./weather-modal";
@@ -93,6 +94,23 @@ function WeatherNotConfigured({ className = "" }: { className?: string }) {
   );
 }
 
+// The family has a key but never said where it lives. Not weather for some
+// other city, which nobody can tell apart from their own.
+function WeatherNoLocation({ className = "" }: { className?: string }) {
+  const t = useTranslations("weather");
+  return (
+    <WidgetCard icon={CloudSun} title={t("title")} className={`h-full ${className}`}>
+      <div className="flex flex-col items-center justify-center text-center py-2" data-testid="weather-no-location">
+        <p className="text-base font-medium">{t("noLocationTitle")}</p>
+        <p className="text-sm leading-snug text-muted-foreground mt-1 max-w-sm wall-portrait:text-base">{t("noLocationDescription")}</p>
+        <Button variant="outline" asChild className="mt-3 h-auto min-h-11 max-w-full whitespace-normal">
+          <Link href="/settings/weather">{t("noLocationAction")}</Link>
+        </Button>
+      </div>
+    </WidgetCard>
+  );
+}
+
 /*
  * The server's message is English and for a log ("Failed to fetch weather
  * data"); it was printed under the title as it came, so a German or French
@@ -102,6 +120,7 @@ function WeatherNotConfigured({ className = "" }: { className?: string }) {
 function WeatherError({ error, className = "" }: { error: Error | null; className?: string }) {
   const t = useTranslations("weather");
   const locationNotFound = error?.message === "Location not found";
+  if (error?.message === NO_WEATHER_LOCATION) return <WeatherNoLocation className={className} />;
   return (
     <WidgetCard icon={CloudSun} title={t("title")} className={`h-full ${className}`}>
       <div className="flex flex-col items-center justify-center text-center py-2" role="status">

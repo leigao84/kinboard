@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePageTitle } from "@/hooks/use-page-title";
+import { pinWaitMinutes } from "@/lib/sign-in-failures";
 
 interface ConsentDetails {
   clientName: string;
@@ -93,7 +94,7 @@ export default function ConsentPage({ params }: { params: Promise<{ request: str
       }
       setError(
         body.error === "pin_invalid" ? t("pinInvalid")
-          : body.error === "rate_limited" ? t("rateLimited")
+          : body.error === "rate_limited" ? t("rateLimited", { minutes: pinWaitMinutes(r) })
           : body.error === "no_scopes" ? t("noScopes")
           : body.error === "new_pin_invalid" ? t("newPinInvalid")
           : body.error === "pin_changed" ? t("pinChanged")

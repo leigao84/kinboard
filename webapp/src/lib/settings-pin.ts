@@ -48,6 +48,25 @@ function recentFailures(familyId: string, now: number): number[] {
   return fails;
 }
 
+/**
+ * Seconds until verifySettingsPin takes another try for this family, 0 when
+ * it would now. The longer of the two limits: the hour one can hold for most
+ * of an hour. A try refused while locked is not counted, so asking does not
+ * push this back.
+ */
+export function pinWaitSeconds(familyId: string, now: number = Date.now()): number {
+  const fails = recentFailures(familyId, now);
+  const minute = fails.at(-MAX_FAILS_PER_WINDOW);
+  const hour = fails.at(-MAX_FAILS_PER_HOUR);
+  const until = Math.max(minute === undefined ? 0 : minute + WINDOW_MS, hour === undefined ? 0 : hour + HOUR_MS);
+  return Math.max(0, Math.ceil((until - now) / 1000));
+}
+
+/** For the routes that answer a PIN check: how long to wait, on a 429. */
+export function pinRetryAfter(familyId: string, status: number): Record<string, string> {
+  return status === 429 ? { "Retry-After": String(Math.max(1, pinWaitSeconds(familyId))) } : {};
+}
+
 function timingSafeStringEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
   const bufB = Buffer.from(b);
@@ -325,6 +344,8 @@ export async function requireUnlockOrPin(
   if (typeof pin !== "string" || !PIN_FORMAT.test(pin)) return locked;
   const result = await (deps.verify ?? ((f, p) => verifySettingsPin(f, p)))(session.familyId, pin);
   if (result === "valid") return null;
-  if (result === "rate_limited") return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (result === "rate_limited") {
+    return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: pinRetryAfter(session.familyId, 429) });
+  }
   return NextResponse.json({ error: "pin_wrong" }, { status: 403 });
 }

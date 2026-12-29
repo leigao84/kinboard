@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import { isPinRequired, isUnlocked, grantUnlock, relockSettings, renewUnlock, RELOCK_EVENT, UNLOCK_EVENT } from "@/lib/pin-session";
 import { useReturnFocus } from "@/lib/return-focus";
 import { usePageTitle } from "@/hooks/use-page-title";
-import { readPinCheck } from "@/lib/sign-in-failures";
+import { pinWaitMinutes, readPinCheck } from "@/lib/sign-in-failures";
 
 const PIN_LENGTH = 4;
 
@@ -317,6 +317,7 @@ function PinEntryScreen({
   const Screen = cover ? "div" : "main";
   const Title = cover ? DialogPrimitive.Title : "h2";
   const [verifying, setVerifying] = useState(false);
+  const [waitMinutes, setWaitMinutes] = useState(1);
   // Focus first input on mount
   useEffect(() => {
     inputRefs.current[0]?.focus();
@@ -351,6 +352,7 @@ function PinEntryScreen({
         return;
       }
       if (outcome === "rateLimited" || outcome === "unavailable") {
+        if (outcome === "rateLimited") setWaitMinutes(pinWaitMinutes(res));
         setError(outcome);
         setDigits(Array(PIN_LENGTH).fill(""));
         return;
@@ -461,7 +463,7 @@ function PinEntryScreen({
                 className="text-sm text-destructive"
               >
                 {error === "rateLimited"
-                  ? t("pinRateLimited")
+                  ? t("pinRateLimited", { minutes: waitMinutes })
                   : error === "unavailable"
                     ? t("pinUnavailable")
                     : t("incorrect")}

@@ -114,6 +114,7 @@ test.describe("on screen", () => {
           high: 16, low: 9, visibility: 10, sunrise: "07:41", sunset: "16:22", timezoneOffset: 0, units: "metric", updatedAt: Date.now() - fastBy - ageMs, ageMs,
         });
       }
+      if (url.includes("weather_location")) return json([{ value: { type: "city", city: "Hamburg" } }]);
       if (url.includes("weather_effects")) return json([{ value: { enabled: true } }]);
       return json([]);
     }) as typeof fetch;

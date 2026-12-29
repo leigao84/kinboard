@@ -112,9 +112,8 @@ export function MoneyRequests({
         await send(pin);
         return "valid";
       } catch (err) {
-        const code = errorCode(err);
-        if (code === "pin_wrong") return "wrong";
-        if (code === "rate_limited") return "rateLimited";
+        if (errorCode(err) === "pin_wrong") return "wrong";
+        // Too many tries (PinLimitedError): the PIN dialog says how long to wait.
         throw err;
       }
     };

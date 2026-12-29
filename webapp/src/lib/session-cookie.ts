@@ -28,6 +28,13 @@ export const LEGACY_SESSION_COOKIES = ["kinboard_session"] as const;
  */
 export const SESSION_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 
+/**
+ * A session in use gets its full year back once it is this old, with its
+ * cookie (/api/session/token). A third of the year, so that a renewal whose
+ * answer got lost comes round again before the cookie runs out.
+ */
+export const SESSION_RENEW_AFTER_SECONDS = 120 * 24 * 60 * 60;
+
 /** The Set-Cookie attributes. Exported so the proxy and the routes can't drift. */
 export function sessionCookieOptions(secure: boolean) {
   return {

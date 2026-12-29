@@ -24,6 +24,7 @@ import type { Frequency } from "@/lib/scheduled-backup/schedule";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { useDraft } from "@/hooks/use-draft";
+import { pinWaitMinutes } from "@/lib/sign-in-failures";
 
 /** What the route's refusals mean, as the key of their words. */
 const ERRORS: Record<string, string> = {
@@ -123,7 +124,7 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
       });
       const out = (await res.json().catch(() => ({}))) as { error?: string; url?: string };
       if (!res.ok) {
-        setError(t(ERRORS[out.error ?? ""] ?? "failed"));
+        setError(t(ERRORS[out.error ?? ""] ?? "failed", { minutes: pinWaitMinutes(res) }));
         setPin("");
         return;
       }

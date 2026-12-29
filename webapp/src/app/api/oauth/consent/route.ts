@@ -7,7 +7,7 @@ import { isCimdClientId } from "@/lib/oauth/clients";
 import { unrequestedScopes } from "@/lib/oauth/scopes";
 import { createOAuthStore } from "@/lib/oauth/store";
 import { generateAuthorizationCode } from "@/lib/oauth/grants";
-import { familyHasPin, verifySettingsPin, setSettingsPinIfAbsent } from "@/lib/settings-pin";
+import { familyHasPin, pinRetryAfter, verifySettingsPin, setSettingsPinIfAbsent } from "@/lib/settings-pin";
 import { decideConsent, type ConsentDeps } from "@/lib/oauth/consent";
 import { logApiError } from "@/lib/api-error";
 import { assistantsEnabledFor } from "@/lib/oauth/enabled";
@@ -133,7 +133,10 @@ export async function POST(request: NextRequest) {
       now,
     });
     if (outcome.status === 200) return NextResponse.json({ redirect: outcome.redirect });
-    return NextResponse.json({ error: outcome.error }, { status: outcome.status });
+    return NextResponse.json(
+      { error: outcome.error },
+      { status: outcome.status, headers: pinRetryAfter(auth.session.familyId, outcome.status) },
+    );
   } catch (err) {
     await logApiError("oauth/consent", err);
     return NextResponse.json({ error: "internal_error" }, { status: 500 });

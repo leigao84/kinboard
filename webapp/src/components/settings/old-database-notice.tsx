@@ -19,6 +19,7 @@ import {
 import type { OldDatabaseStatus } from "@/lib/aio-old-database";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { useTimeFormat } from "@/hooks/use-time-format";
+import { pinWaitMinutes } from "@/lib/sign-in-failures";
 
 /** What the delete route's refusals mean, as the key of their words. */
 const DELETE_ERRORS: Record<string, string> = {
@@ -77,7 +78,7 @@ export function OldDatabaseNotice({ status }: { status: OldDatabaseStatus | null
       });
       const body = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setError(t(DELETE_ERRORS[body.error ?? ""] ?? "deleteFailed"));
+        setError(t(DELETE_ERRORS[body.error ?? ""] ?? "deleteFailed", { minutes: pinWaitMinutes(res) }));
         setPin("");
         return;
       }

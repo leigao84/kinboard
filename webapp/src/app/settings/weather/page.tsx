@@ -22,10 +22,12 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { PageHeader } from "@/components/page-header";
 import { WeatherKeyCard } from "@/components/settings/install-key-cards";
 import { CityLocationPicker } from "@/components/settings/city-location-picker";
+import { checkLocation } from "@/lib/weather-location";
 import { WeatherEffectsSettings } from "@/components/settings/weather-effects-settings";
 import { SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
-const DEFAULT_LOCATION: WeatherLocation = { type: "city", city: "Hamburg" };
+/** Nothing chosen yet: differs from every city, so any of them can be saved. */
+const UNSET: WeatherLocation = { type: "city", city: "" };
 
 // null/undefined lat/lon (unset) and NaN (in-progress coordinate input)
 // both mean "no value" here, so they compare equal to each other.
@@ -71,16 +73,17 @@ export default function WeatherSettingsPage() {
     }
   };
 
-  const [locationValue, setLocationValue] = useState<WeatherLocation>(DEFAULT_LOCATION);
+  const [locationValue, setLocationValue] = useState<WeatherLocation>(UNSET);
   // The last-saved value. Compared against locationValue to derive
   // hasChanges, so reverting an edit (or saving) disables the button again.
-  const [savedBaseline, setSavedBaseline] = useState<WeatherLocation>(DEFAULT_LOCATION);
+  const [savedBaseline, setSavedBaseline] = useState<WeatherLocation>(UNSET);
   const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   // Tracks the baseline as of the previous savedLocation arrival, read
   // (not written) inside the effect below so the sync decision always
   // compares against pre-update state rather than a stale closure.
-  const previousBaselineRef = useRef<WeatherLocation>(DEFAULT_LOCATION);
+  const previousBaselineRef = useRef<WeatherLocation>(UNSET);
+  const [incomplete, setIncomplete] = useState(false);
 
   // Load saved settings on hydration (and after a successful save's refetch).
   useEffect(() => {
@@ -103,9 +106,14 @@ export default function WeatherSettingsPage() {
   const handleLocationChange = (next: WeatherLocation) => {
     setLocationValue(next);
     setSaved(false);
+    setIncomplete(false);
   };
 
   const handleSave = async () => {
+    if (checkLocation(locationValue) !== "ok") {
+      setIncomplete(true);
+      return;
+    }
     setIsSaving(true);
 
     try {
@@ -142,7 +150,7 @@ export default function WeatherSettingsPage() {
         {weatherUnconfigured && <WeatherKeyCard id="api-key" />}
 
         <SettingsLoadGate queries={[locationQuery, unitsQuery]}>
-          <CityLocationPicker value={locationValue} onChange={handleLocationChange} />
+          <CityLocationPicker value={locationValue} onChange={handleLocationChange} incomplete={incomplete} />
 
           {/* Unit system */}
           <motion.div

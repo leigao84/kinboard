@@ -134,12 +134,14 @@ test.describe("weather effects on Home", () => {
     await page.context().addCookies([{ name: "NEXT_LOCALE", value: "en", url: baseURL ?? "http://localhost:3000" }]);
     await page.goto("/join", { waitUntil: "domcontentloaded" });
     const familyId = await createThrowawayFamily(page, familyName);
-    const setEffects = (value: Record<string, unknown>) =>
-      page.evaluate(async ({ familyId, value }) => {
-        const res = await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ family_id: familyId, key: "weather_effects", value }) });
+    const setEffects = (value: Record<string, unknown>, key = "weather_effects") =>
+      page.evaluate(async ({ familyId, value, key }) => {
+        const res = await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ family_id: familyId, key, value }) });
         return res.ok;
-      }, { familyId, value });
+      }, { familyId, value, key });
     try {
+      // The forecast is asked for only when the family has a location.
+      expect(await setEffects({ type: "coordinates", lat: 1, lon: 1 }, "weather_location")).toBe(true);
       expect(await setEffects({ enabled: true, intensity: "subtle", rainChanceAt: 50 })).toBe(true);
       await gotoAfterJoin(page, "/");
       // Under way: the dry slot (10%): no effects.

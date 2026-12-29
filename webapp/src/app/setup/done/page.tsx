@@ -6,15 +6,20 @@ import { useTranslations } from "next-intl";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, KeyRound, Loader2, RefreshCw } from "lucide-react";
-import { useMarkSetupCompleted } from "@/hooks";
+import { useMarkSetupCompleted, useSetupState } from "@/hooks";
 import { useFamilyStore } from "@/stores/family-store";
 import { usePageTitle } from "@/hooks/use-page-title";
+import { setupChecklist } from "@/lib/setup-checklist";
 
 export default function SetupDonePage() {
   const t = useTranslations("setup.done");
   usePageTitle(t("title"));
   const common = useTranslations("common");
   const { mutate, isSuccess, isError } = useMarkSetupCompleted();
+
+  const tList = useTranslations("setup.checklist");
+  const { data: state } = useSetupState();
+  const skipped = state ? setupChecklist(state).filter((i) => !i.done) : [];
 
   const { family } = useFamilyStore();
   // The family code itself only as the end of a first run, to whoever just
@@ -69,6 +74,24 @@ export default function SetupDonePage() {
           <ArrowRight className="size-5" aria-hidden="true" />
         </Link>
       </Button>
+      {skipped.length > 0 && (
+        <Card className="mt-6" data-testid="setup-skipped">
+          <CardContent className="p-5 text-left">
+            <h2 className="font-medium">{t("skippedTitle")}</h2>
+            <ul className="mt-2">
+              {skipped.map((i) => (
+                <li key={i.key}>
+                  <Link href={i.href} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm transition-colors hover:bg-secondary/40">
+                    <span className="flex-1">{tList(`item_${i.key}`)}</span>
+                    <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {state?.checklist_open && <p className="mt-2 text-sm text-muted-foreground">{t("skippedHint")}</p>}
+          </CardContent>
+        </Card>
+      )}
       <Card className="mt-6">
         <CardContent className="space-y-3 p-5 text-left">
           <h2 className="flex items-center gap-2 font-medium">

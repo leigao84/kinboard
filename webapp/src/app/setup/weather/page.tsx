@@ -8,31 +8,32 @@ import { CloudSun } from "lucide-react";
 import { WizardHeading } from "@/components/setup/wizard-heading";
 import { WizardProgress } from "@/components/setup/wizard-progress";
 import { WizardStepFooter } from "@/components/setup/wizard-step-footer";
-import { useUpdateSetting, useWeather, type WeatherLocation } from "@/hooks";
+import { useUpdateSetting, useWeather, useWeatherLocation, type WeatherLocation } from "@/hooks";
 import { WeatherKeyCard } from "@/components/settings/install-key-cards";
 import { CityLocationPicker } from "@/components/settings/city-location-picker";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { checkLocation } from "@/lib/weather-location";
+
+const NOTHING: WeatherLocation = { type: "city", city: "" };
 
 export default function SetupWeatherPage() {
   const t = useTranslations("setup.weather");
-  const [locationValue, setLocationValue] = useState<WeatherLocation>({
-    type: "city",
-    city: "",
-  });
+  const { data: savedLocation } = useWeatherLocation();
+  // Null until something is entered here: the step shows what is saved.
+  const [entered, setEntered] = useState<WeatherLocation | null>(null);
+  const [incomplete, setIncomplete] = useState(false);
+  const locationValue = entered ?? savedLocation ?? NOTHING;
   const update = useUpdateSetting<WeatherLocation>();
   const { data: weather } = useWeather();
   const apiKeyMissing = weather === null;
 
   const handleNext = async () => {
-    if (locationValue.type === "city" && !locationValue.city?.trim()) return;
-    if (
-      locationValue.type === "coordinates" &&
-      (locationValue.lat === undefined ||
-        locationValue.lon === undefined ||
-        Number.isNaN(locationValue.lat) ||
-        Number.isNaN(locationValue.lon))
-    ) {
-      return;
+    if (!entered) return;
+    const state = checkLocation(locationValue);
+    if (state === "empty") return;
+    if (state === "incomplete") {
+      setIncomplete(true);
+      throw new Error("Incomplete weather location");
     }
 
     const value: WeatherLocation =
@@ -62,7 +63,14 @@ export default function SetupWeatherPage() {
         {apiKeyMissing && <WeatherKeyCard />}
 
         <div className="mt-5 [overflow-wrap:anywhere] [&_button]:whitespace-normal">
-          <CityLocationPicker value={locationValue} onChange={setLocationValue} />
+          <CityLocationPicker
+            value={locationValue}
+            onChange={(next) => {
+              setEntered(next);
+              setIncomplete(false);
+            }}
+            incomplete={incomplete}
+          />
         </div>
       </CardContent></Card>
 

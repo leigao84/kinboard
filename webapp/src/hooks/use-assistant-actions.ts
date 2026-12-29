@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFamilyStore } from "@/stores/family-store";
 import type { ScreenRequest } from "@/lib/home/action-requests";
 import { isTerminal } from "@/lib/home/action-prompt";
+import { pinWaitMinutes } from "@/lib/sign-in-failures";
 import { invalidatePocketMoney } from "./use-pocket-money-accounts";
 import { POINT_PURCHASES_KEY, POINT_REDEMPTIONS_KEY, POINT_REWARDS_KEY } from "./use-point-rewards";
 
@@ -56,7 +57,12 @@ export function useAssistantAction(id: string) {
 }
 
 export class DecisionError extends Error {
-  constructor(readonly code: string, readonly request?: ScreenRequest) {
+  constructor(
+    readonly code: string,
+    readonly request?: ScreenRequest,
+    /** rate_limited: minutes until the PIN can be tried again. */
+    readonly waitMinutes = 1,
+  ) {
     super(code);
     this.name = "DecisionError";
   }
@@ -74,7 +80,7 @@ export function useDecideAssistantAction() {
         body: JSON.stringify(args.decision === "approve" ? { decision: "approve", pin: args.pin } : { decision: "deny" }),
       });
       const body = (await r.json().catch(() => null)) as { request?: ScreenRequest; error?: string } | null;
-      if (!r.ok || !body?.request) throw new DecisionError(body?.error ?? "generic", body?.request);
+      if (!r.ok || !body?.request) throw new DecisionError(body?.error ?? "generic", body?.request, pinWaitMinutes(r));
       return body.request;
     },
     onSuccess: (request) => {

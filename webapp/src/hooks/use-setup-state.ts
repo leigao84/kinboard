@@ -13,6 +13,8 @@ export interface SetupState {
   has_weather_location: boolean;
   /** Absent from a server older than RFC-024 §8's PIN step. */
   has_pin?: boolean;
+  /** Whether the list of skipped steps stays on Home after the wizard. */
+  checklist_open?: boolean;
 }
 
 export function useSetupState() {

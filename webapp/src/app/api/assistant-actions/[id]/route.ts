@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/require-session";
 import { publicOrigin } from "@/lib/oauth/origin";
 import { logApiError } from "@/lib/api-error";
+import { pinRetryAfter } from "@/lib/settings-pin";
 import { decideActionRequest, familyActionRequest } from "@/lib/home/action-requests";
 import { liveActionStore, liveDecideDeps } from "@/lib/home/action-requests-live";
 import { screenTranslator, withRooms } from "@/lib/home/action-requests-rooms";
@@ -78,7 +79,7 @@ export async function POST(
     if (outcome.status === 200) return NextResponse.json({ request: screen });
     return NextResponse.json(
       screen ? { error: outcome.error, request: screen } : { error: outcome.error },
-      { status: outcome.status },
+      { status: outcome.status, headers: pinRetryAfter(familyId, outcome.status) },
     );
   } catch (err) {
     await logApiError("assistant-actions/decide", err);

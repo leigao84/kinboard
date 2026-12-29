@@ -23,6 +23,7 @@ import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { copyText } from "@/lib/clipboard";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { errorMessageKey, requestErrorFrom } from "@/lib/user-error";
+import { PinLimitedError, pinWaitMinutes } from "@/lib/sign-in-failures";
 
 interface TokenRow {
   id: string;
@@ -40,7 +41,6 @@ interface TokenRow {
 /** What the trust route's refusals mean, as the key of their words. */
 const TRUST_ERRORS: Record<string, string> = {
   pin_invalid: "trustPinInvalid",
-  rate_limited: "trustRateLimited",
   pin_required: "trustPinRequired",
 };
 
@@ -140,6 +140,7 @@ export default function IntegrationsPage() {
         body: JSON.stringify(input.trusted ? { trusted: true, pin: input.pin } : { trusted: false }),
       });
       const body = (await r.json().catch(() => ({}))) as { error?: string };
+      if (body.error === "rate_limited") throw new PinLimitedError(pinWaitMinutes(r));
       if (!r.ok) throw new Error(TRUST_ERRORS[body.error ?? ""] ?? "trustFailed");
       return input;
     },
@@ -152,7 +153,7 @@ export default function IntegrationsPage() {
     },
     onError: (e: Error, input) => {
       setTrustPin("");
-      if (input.trusted) setTrustError(t(e.message));
+      if (input.trusted) setTrustError(e instanceof PinLimitedError ? t("trustRateLimited", { minutes: e.minutes }) : t(e.message));
       else toast.error(t(e.message));
     },
   });

@@ -111,7 +111,7 @@ test("the overlay takes the forecast's slot under way, and asks for the forecast
   expect(overlay).toContain("nextSlot: slot ? { chance: slot.precipProbability, conditionMain: slot.conditionMain } : undefined");
   const hook = codeOnly(read("src/hooks/use-weather.ts"));
   expect(hook).toContain("export function useWeatherForecast(options: { enabled?: boolean } = {}) {");
-  expect(hook).toContain("enabled: !locationLoading && !unitsLoading && options.enabled !== false,");
+  expect(hook).toContain("enabled: !!location && !locationLoading && !unitsLoading && options.enabled !== false,");
   expect(overlay).toContain("activeEffects(reading, settings, system)");
   const settings = codeOnly(read("src/components/settings/weather-effects-settings.tsx"));
   expect(settings).toContain('const THRESHOLDS: ThresholdKey[] = ["freezingAtC", "heatAtC", "windAtKmh", "rainChanceAt"];');

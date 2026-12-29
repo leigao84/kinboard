@@ -2,6 +2,7 @@ import { useFamilyStore } from "@/stores/family-store";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePocketMoneyAccounts } from "./use-pocket-money-accounts";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
+import { PinLimitedError, pinWaitMinutes } from "@/lib/sign-in-failures";
 import type {
   PocketMoneyWithdrawalRequest,
   PocketMoneyWithdrawalRequestInsert,
@@ -120,6 +121,7 @@ export function useDecideMoneyRequest() {
       });
       if (!r.ok) {
         const err = (await r.json().catch(() => ({}))) as { error?: string };
+        if (err.error === "rate_limited") throw new PinLimitedError(pinWaitMinutes(r));
         throw new Error(err.error ?? `decide: ${r.status}`);
       }
     },

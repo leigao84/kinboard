@@ -5,6 +5,7 @@ import { getMergedSetting } from "@/lib/integration-secrets";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import { parseRegionSetting } from "@/lib/holidays/region";
 import { familyHasPin } from "@/lib/settings-pin";
+import { SETTINGS_KEYS } from "@/lib/settings-keys";
 
 // Reports how far through setup a family is — which reveals whether a family
 // exists at that id, whether it has people and calendars, and whether Home
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
     sb.from("families").select("setup_completed").eq("id", familyId).maybeSingle(),
     sb.from("people").select("id", { count: "exact", head: true }).eq("family_id", familyId),
     sb.from("calendars").select("id", { count: "exact", head: true }).eq("family_id", familyId),
-    sb.from("settings").select("key, value").eq("family_id", familyId).in("key", ["weather_location", "holiday_region"]),
+    sb.from("settings").select("key, value").eq("family_id", familyId).in("key", ["weather_location", "holiday_region", SETTINGS_KEYS.setupChecklist]),
   ]);
 
   if (familyR.error) {
@@ -81,5 +82,7 @@ export async function GET(request: NextRequest) {
     // (equator / prime meridian) now that the wizard can save them.
     has_weather_location: !!(wx?.city || (wx?.lat != null && wx?.lon != null)),
     has_pin: hasPin,
+    checklist_open:
+      (settingsRows.find((s) => s.key === SETTINGS_KEYS.setupChecklist)?.value as { open?: unknown } | null | undefined)?.open === true,
   });
 }

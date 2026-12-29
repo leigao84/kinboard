@@ -773,7 +773,8 @@ export default function PhotoSettingsPage() {
           </>
         )}
 
-        {/* Info */}
+        {/* Info. The other sources say what there is to say in their own card. */}
+        {(photoSource === "immich" || photoSource === "unsplash") && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -802,6 +803,7 @@ export default function PhotoSettingsPage() {
             </div>
           </Card>
         </motion.div>
+        )}
       </div>
     </main>
   );

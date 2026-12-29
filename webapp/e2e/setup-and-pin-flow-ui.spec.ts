@@ -51,7 +51,7 @@ const pinBoxes = (page: Page) => page.locator('input[inputmode="numeric"]');
 
 /** A family with a PIN as the page sees it; counts what it asks the server. */
 async function stubPin(page: Page) {
-  const asked = { verify: 0, renew: 0, answer: { status: 200, json: { valid: true } as object } };
+  const asked = { verify: 0, renew: 0, answer: { status: 200, json: { valid: true } as object } as { status: number; json: object; headers?: Record<string, string> } };
   await page.route(/\/api\/pin(\?|$)/, (route) => {
     if (route.request().method() === "GET") return route.fulfill({ json: { set: true } });
     const action = route.request().postDataJSON().action as "verify" | "renew";
@@ -91,6 +91,41 @@ test("the wizard's PIN step stays until the PIN was typed twice, or is skipped",
   await gotoAfterJoin(page, "/setup/done");
   await expect(page.getByRole("link", { name: "Find the family code" })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("setup-join-code")).toHaveCount(0);
+});
+
+test("the wizard opened again: who is there is listed, half a location is said, and what was skipped stays on Home until hidden", async ({ page }) => {
+  await gotoAfterJoin(page, "/setup/people");
+  await page.getByRole("textbox", { name: "Name" }).fill("Mia");
+  const created = page.waitForResponse((r) => r.url().includes("/rest/v1/people") && r.request().method() === "POST");
+  await page.getByTestId("wizard-continue").click();
+  expect((await created).status()).toBe(201);
+  await expect(page).toHaveURL(/\/setup\/calendar$/, { timeout: 60_000 });
+  await page.getByTestId("wizard-back").click();
+  await expect(page.getByTestId("setup-people-already")).toContainText("Mia", { timeout: 60_000 });
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add another" }).click();
+  await shot(page, "people-again");
+
+  await gotoAfterJoin(page, "/setup/weather");
+  await page.locator("#coordinates").click({ timeout: 60_000 });
+  await page.locator("#lat-input").fill("45.76");
+  await page.getByTestId("wizard-continue").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Enter both coordinates" })).toBeVisible();
+  await expect(page).toHaveURL(/\/setup\/weather$/);
+  await shot(page, "weather-half");
+
+  const state = {
+    setup_completed: true, checklist_open: true, has_family: true, has_holiday_region: true, has_people: true,
+    has_calendar: false, has_home_assistant: false, has_weather_location: false, has_pin: false,
+  };
+  await page.route("**/api/setup/state?*", (r) => r.fulfill({ json: state }));
+  await page.route("**/api/setup/complete", (r) => r.fulfill({ json: { ok: true } }));
+  await gotoAfterJoin(page, "/");
+  const hide = page.getByRole("button", { name: "Hide this list" });
+  await expect(hide).toBeVisible({ timeout: 60_000 });
+  await shot(page, "home-list");
+  await hide.click();
+  await expect(hide).toHaveCount(0, { timeout: 60_000 });
 });
 
 test("Settings stays open while it is used; a lock covers it and keeps what was typed", async ({ page }) => {
@@ -175,9 +210,10 @@ test("a PIN that could not be checked: said aloud, and back in the first box", a
   await gotoAfterJoin(page, "/settings/local-calendars");
   await expect(pinBoxes(page)).toHaveCount(4, { timeout: 60_000 });
   for (const status of [429, 500]) {
-    asked.answer = { status, json: { error: "no" } };
+    // The hourly limit: how long it still holds, not "a minute".
+    asked.answer = { status, json: { error: "no" }, headers: status === 429 ? { "retry-after": "2340" } : {} };
     await typePin(page);
-    await expect(page.getByRole("alert").filter({ hasText: status === 429 ? "Too many attempts" : "Couldn't check the PIN" })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: status === 429 ? "Too many wrong tries. Try again in 39 minutes." : "Couldn't check the PIN" })).toBeVisible();
     await expect(pinBoxes(page).first()).toBeFocused();
   }
 });

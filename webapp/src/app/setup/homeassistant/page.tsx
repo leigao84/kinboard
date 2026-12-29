@@ -15,6 +15,7 @@ import { WizardHeading } from "@/components/setup/wizard-heading";
 import { WizardProgress } from "@/components/setup/wizard-progress";
 import { WizardStepFooter } from "@/components/setup/wizard-step-footer";
 import {
+  useHomeAssistantStatus,
   useSaveHomeAssistantSettings,
   useTestHomeAssistantConnection,
 } from "@/hooks";
@@ -22,7 +23,12 @@ import { errorMessageKey } from "@/lib/user-error";
 
 export default function SetupHomeAssistantPage() {
   const t = useTranslations("setup.homeassistant");
-  const [url, setUrl] = useState("");
+  // A connection made earlier: its address is shown, its token never leaves
+  // the server. Left as it is, Continue changes nothing.
+  const { data: status } = useHomeAssistantStatus();
+  const connectedUrl = status?.url && status.access_token ? status.url : null;
+  const [enteredUrl, setUrl] = useState<string | null>(null);
+  const url = enteredUrl ?? connectedUrl ?? "";
   const [token, setToken] = useState("");
   const [testResult, setTestResult] = useState<
     | { ok: true; locationName: string }
@@ -42,7 +48,9 @@ export default function SetupHomeAssistantPage() {
     setTestResult(null);
   };
 
-  const credentials = { url: url.trim().replace(/\/+$/, ""), access_token: token.trim() };
+  const withoutSlash = (address: string) => address.trim().replace(/\/+$/, "");
+  const credentials = { url: withoutSlash(url), access_token: token.trim() };
+  const unchanged = connectedUrl !== null && !token.trim() && credentials.url === withoutSlash(connectedUrl);
   const complete = !!credentials.url && !!credentials.access_token;
 
   const handleTest = async () => {
@@ -64,7 +72,7 @@ export default function SetupHomeAssistantPage() {
   };
 
   const handleNext = async () => {
-    if (!url.trim() && !token.trim()) return;
+    if (unchanged || (!url.trim() && !token.trim())) return;
     if (!complete) {
       setTestResult({ ok: false, message: t("incomplete") });
       throw new Error("Incomplete Home Assistant details");
@@ -87,6 +95,13 @@ export default function SetupHomeAssistantPage() {
       <WizardProgress current="homeassistant" />
       <Card><CardContent className="p-4 sm:p-6 md:p-8">
         <WizardHeading icon={House} title={t("title")} description={t("description")} />
+
+        {unchanged && (
+          <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-secondary/40 p-3 text-sm [overflow-wrap:anywhere]" data-testid="setup-ha-connected">
+            <CheckCircle2 className="size-4 shrink-0 text-success-strong" aria-hidden="true" />
+            {t("already")}
+          </p>
+        )}
 
         <fieldset disabled={save.isPending} className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-2">

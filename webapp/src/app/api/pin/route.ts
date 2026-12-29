@@ -6,6 +6,7 @@ import {
   PIN_KEY,
   clearSettingsUnlockForFamily,
   familyHasPin,
+  pinRetryAfter,
   renewSettingsUnlock,
   requireSettingsUnlock,
   setSettingsPin,
@@ -100,7 +101,9 @@ export async function POST(request: NextRequest) {
       console.error("pin: verify failed:", err);
       return NextResponse.json({ error: "Failed to verify PIN" }, { status: 500 });
     }
-    if (result === "rate_limited") return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+    if (result === "rate_limited") {
+      return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: pinRetryAfter(familyId, 429) });
+    }
     return NextResponse.json({ valid: result === "valid" });
   }
 

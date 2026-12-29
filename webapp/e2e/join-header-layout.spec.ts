@@ -276,8 +276,12 @@ test.describe("setup wizard header", () => {
       await page.goto(`/setup/${step}`, { waitUntil: "domcontentloaded" });
       await expect(page.getByTestId("wizard-progress")).toHaveAttribute("data-step", step);
       if (step === "people") {
+        // A family with people has them listed and starts without an empty row.
+        const rows = page.locator('input[type="date"]');
+        await expect(page.getByTestId("setup-people-already").or(rows).first()).toBeVisible();
+        const before = await rows.count();
         await page.getByRole("button", { name: "Add another" }).click();
-        await expect(page.locator('input[type="date"]')).toHaveCount(2);
+        await expect(rows).toHaveCount(before + 1);
         await page.getByRole("textbox", { name: "Name", exact: true }).last().fill("Mia");
       } else if (step === "weather") {
         await page.locator('label[for="coordinates"]').click();

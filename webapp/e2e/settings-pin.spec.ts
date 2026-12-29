@@ -2,8 +2,9 @@ import { test, expect } from "@playwright/test";
 import {
   familyHasPin, verifySettingsPin, setSettingsPin, setSettingsPinIfAbsent, PIN_FORMAT,
   settingsUnlocked, requireSettingsUnlock, SETTINGS_UNLOCK_TTL_S, clearSettingsUnlockForFamily,
-  settleAfterPinSet,
+  settleAfterPinSet, pinWaitSeconds, requireUnlockOrPin,
 } from "../src/lib/settings-pin";
+import { pinWaitMinutes } from "../src/lib/sign-in-failures";
 import type { SessionContext } from "../src/lib/session";
 
 const load = (pin: string | null) => async () => pin;
@@ -46,6 +47,55 @@ test("20 failures in a rolling hour lock the family out even spread well past th
   }
   expect(results.slice(0, 20)).toEqual(Array(20).fill("invalid"));
   expect(results.slice(20)).toEqual(Array(5).fill("rate_limited"));
+});
+
+test("how long the lock lasts: the minute limit, then the hour limit, never pushed back by asking", async () => {
+  let clock = 1_700_000_000_000;
+  const now = () => clock;
+  const wrong = (family: string) => verifySettingsPin(family, "0000", async () => "1234", now);
+
+  for (let i = 0; i < 5; i++) {
+    expect(pinWaitSeconds("fam-wait", clock)).toBe(0);
+    await wrong("fam-wait");
+    clock += 1_000;
+  }
+  // The first of the five falls out of the minute after 60 s; 5 s of it are gone.
+  expect(pinWaitSeconds("fam-wait", clock)).toBe(55);
+  clock += 20_000;
+  expect(await wrong("fam-wait")).toBe("rate_limited");
+  expect(pinWaitSeconds("fam-wait", clock)).toBe(35);
+  clock += 35_000;
+  expect(pinWaitSeconds("fam-wait", clock)).toBe(0);
+  expect(await wrong("fam-wait")).toBe("invalid");
+
+  const first = clock;
+  for (let i = 0; i < 20; i++) {
+    expect(await wrong("fam-wait-hour")).toBe("invalid");
+    clock += 61_000;
+  }
+  expect(await wrong("fam-wait-hour")).toBe("rate_limited");
+  const wait = pinWaitSeconds("fam-wait-hour", clock);
+  expect(wait).toBe((first + 60 * 60_000 - clock) / 1000);
+  expect(wait).toBeGreaterThan(39 * 60);
+  clock += wait * 1000 - 1;
+  expect(await wrong("fam-wait-hour")).toBe("rate_limited");
+  clock += 1;
+  expect(await wrong("fam-wait-hour")).toBe("invalid");
+});
+
+test("a locked PIN sent with a decision: the 429 says how long, and the screen reads it", async () => {
+  const session = { familyId: "fam-wait-route", deviceId: "d", sessionId: "s", settingsUnlockedUntil: null };
+  const verify = (f: string, p: string) => verifySettingsPin(f, p, load("1234"));
+  const answers = [];
+  for (let i = 0; i < 6; i++) answers.push(await requireUnlockOrPin(session, "0000", { hasPin: async () => true, verify }));
+  expect(answers.map((r) => r!.status)).toEqual([403, 403, 403, 403, 403, 429]);
+  expect(answers[0]!.headers.get("retry-after")).toBeNull();
+  const seconds = Number(answers[5]!.headers.get("retry-after"));
+  expect(seconds).toBeGreaterThan(50);
+  expect(seconds).toBeLessThanOrEqual(60);
+
+  const after = (value?: string) => pinWaitMinutes(new Response(null, { status: 429, headers: value ? { "Retry-After": value } : {} }));
+  expect([after("60"), after("61"), after("2340"), after(), after("soon")]).toEqual([1, 2, 39, 1, 1]);
 });
 
 test.describe("setSettingsPin", () => {

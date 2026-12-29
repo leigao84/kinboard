@@ -147,7 +147,7 @@ export function AssistantActionCard({
           setPin("");
           const code = err instanceof DecisionError ? err.code : "network";
           const messageKey = decisionErrorKey(code, decision);
-          setError(t(messageKey));
+          setError(t(messageKey, { minutes: err instanceof DecisionError ? err.waitMinutes : 1 }));
           if (isFinalError(code, decision)) onFinalError?.(request, messageKey);
           if (err instanceof DecisionError && err.request) onDecided?.(err.request);
         },

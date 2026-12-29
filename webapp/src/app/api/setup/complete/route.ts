@@ -5,6 +5,7 @@ import { isInstallOperator } from "@/lib/install-operator";
 import { readInstanceKey, writeInstanceKey } from "@/lib/instance-settings";
 import { INSTANCE_FIRST_RUN_KEY, firstRunRecord } from "@/lib/first-run";
 import { apiError, logApiError } from "@/lib/api-error";
+import { SETTINGS_KEYS } from "@/lib/settings-keys";
 
 // Marks the setup wizard finished. Small, but it writes to another family's
 // row if you let it name one, so it takes the same session check as the rest.
@@ -24,14 +25,26 @@ export async function POST(request: NextRequest) {
 
   const db = createAdminClient();
    
-  const { error } = await db
+  // Only the first time matches: opening the last page again changes nothing.
+  const { data: finished, error } = await db
     .from("families")
     .update({ setup_completed: true })
-    .eq("id", familyId);
+    .eq("id", familyId)
+    .eq("setup_completed", false)
+    .select("id");
 
   if (error) {
     await logApiError("setup/complete", error);
     return apiError("could not finish the setup", "internal_error");
+  }
+
+  // What was skipped stays listed on Home until it is done or hidden. Best
+  // effort, like the record below: the list is a help, not the setup.
+  if ((finished ?? []).length > 0) {
+    const { error: listError } = await db
+      .from("settings")
+      .upsert({ family_id: familyId, key: SETTINGS_KEYS.setupChecklist, value: { open: true } }, { onConflict: "family_id,key" });
+    if (listError) console.error("setup/complete: could not keep the checklist:", listError.message);
   }
 
   // Finishing the wizard also closes the install's own steps (RFC-024 §8),

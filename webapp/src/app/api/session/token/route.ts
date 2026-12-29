@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { checkSession, sessionTokenFrom } from "@/lib/session";
+import { checkSession, renewSessionIfDue, sessionTokenFrom } from "@/lib/session";
+import { setSessionCookie } from "@/lib/session-cookie";
 import { mintFamilyToken } from "@/lib/family-jwt";
 
 export const dynamic = "force-dynamic";
@@ -45,16 +46,25 @@ export async function GET(request: NextRequest) {
   //
   // `session` says which kind: "none" when no session cookie came with the
   // request, "revoked" when one did and it is no longer a session — the
-  // device was removed in Settings, signed out with the others, or its
-  // session ran out. The screen says so in those words (components/auth-guard.tsx).
+  // device was removed in Settings or signed out with the others. The screen
+  // says so in those words (components/auth-guard.tsx). A session that only
+  // ran out is "none" as well: like a screen whose browser lost the cookie,
+  // it is recognised by its hardware ID and signs itself back in.
   if (check.status !== "valid") {
     return NextResponse.json(
-      { token: null, expiresAt: null, familyId: null, session: check.status === "none" ? "none" : "revoked" },
+      { token: null, expiresAt: null, familyId: null, session: check.status === "ended" ? "revoked" : "none" },
       { headers },
     );
   }
 
   const { token, expiresAt } = mintFamilyToken(check.session.familyId, check.session.deviceId, askedAt);
 
-  return NextResponse.json({ token, expiresAt, familyId: check.session.familyId, session: "ok" }, { headers });
+  const response = NextResponse.json({ token, expiresAt, familyId: check.session.familyId, session: "ok" }, { headers });
+  // Every screen comes by here at least hourly, so this is where a session in
+  // use is renewed, together with its cookie.
+  const cookie = sessionTokenFrom(request.cookies);
+  if (cookie && (await renewSessionIfDue(check.session.sessionId, check.expiresAt))) {
+    setSessionCookie(request, response.cookies, cookie);
+  }
+  return response;
 }

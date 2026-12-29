@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/require-session";
-import { PIN_FORMAT, familyHasPin, verifySettingsPin } from "@/lib/settings-pin";
+import { PIN_FORMAT, familyHasPin, pinRetryAfter, verifySettingsPin } from "@/lib/settings-pin";
 
 // The desktop app's own PIN prompt (RFC-025 §5.4): on a wall screen the app
 // menu, quitting, leaving fullscreen and changing the server are behind the
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     const result = await verifySettingsPin(familyId, PIN_FORMAT.test(pin) ? pin : "x");
     return NextResponse.json(
       { result: result === "rate_limited" ? "rate-limited" : result },
-      { headers: NO_STORE },
+      { headers: { ...NO_STORE, ...(result === "rate_limited" ? pinRetryAfter(familyId, 429) : {}) } },
     );
   } catch (err) {
     console.error("desktop pin: verify failed:", err);

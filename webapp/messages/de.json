@@ -85,7 +85,7 @@
       "description": "Dieser Bereich ist geschützt",
       "incorrect": "Falscher PIN",
       "cancel": "Abbrechen",
-      "pinRateLimited": "Zu viele Versuche — warte eine Minute.",
+      "pinRateLimited": "Zu viele falsche Versuche. Versuche es in {minutes, plural, one {# Minute} other {# Minuten}} noch einmal.",
       "pinUnavailable": "Die PIN konnte nicht geprüft werden. Prüfe die Verbindung und versuche es erneut.",
       "digitAria": "Ziffer {position}",
       "statusUnavailableTitle": "Einstellungen nicht verfügbar",
@@ -1918,7 +1918,9 @@
         "heat": "Sonnenglanz in der Ecke und aufsteigendes warmes Licht, ab der Hitzetemperatur"
       },
       "locationNeedsHttps": "Der Browser gibt seinen Standort nur über https weiter. Gib die Koordinaten ein oder suche nach deiner Stadt.",
-      "locationFailed": "Der Standort dieses Geräts ließ sich nicht ermitteln. Gib die Koordinaten ein oder suche nach deiner Stadt."
+      "locationFailed": "Der Standort dieses Geräts ließ sich nicht ermitteln. Gib die Koordinaten ein oder suche nach deiner Stadt.",
+      "cityMissing": "Gib zuerst eine Stadt ein.",
+      "coordinatesIncomplete": "Gib beide Koordinaten ein: Breitengrad von -90 bis 90, Längengrad von -180 bis 180."
     },
     "notifications": {
       "title": "Benachrichtigungen",
@@ -3346,7 +3348,7 @@
       "deleted": "Die alte Datenbank ist gelöscht, {size} frei.",
       "pinInvalid": "Diese PIN stimmt nicht.",
       "pinNotSet": "Lege zuerst eine Einstellungs-PIN fest. Ohne sie kann die alte Datenbank hier nicht gelöscht werden.",
-      "rateLimited": "Zu viele falsche Versuche. Warte eine Minute und versuche es dann noch einmal.",
+      "rateLimited": "Zu viele falsche Versuche. Versuche es in {minutes, plural, one {# Minute} other {# Minuten}} noch einmal.",
       "stillInWindow": "Sie wird noch aufbewahrt, damit du zurückkehren kannst. Versuche es später noch einmal.",
       "upgradeInProgress": "Ein Update läuft noch. Versuche es noch einmal, wenn Tiedenwerk gestartet ist.",
       "nothingToDelete": "Es gibt nichts mehr zu löschen.",
@@ -3394,7 +3396,7 @@
       "started": "Die Sicherung hat begonnen.",
       "pinInvalid": "Diese PIN stimmt nicht.",
       "pinNotSet": "Lege zuerst eine Einstellungs-PIN fest. Ohne sie lassen sich Sicherungen hier weder ändern noch herunterladen.",
-      "rateLimited": "Zu viele falsche Versuche. Warte eine Minute und versuche es dann erneut.",
+      "rateLimited": "Zu viele falsche Versuche. Versuche es in {minutes, plural, one {# Minute} other {# Minuten}} noch einmal.",
       "busy": "Es läuft bereits eine Sicherung. Versuche es erneut, wenn sie fertig ist.",
       "setByServerError": "Der Server legt die Sicherungen fest; ändere sie in den Einstellungen des Containers.",
       "noBackup": "Es gibt noch keine Sicherung zum Herunterladen.",
@@ -3839,7 +3841,7 @@
       "trustOff": "{name} fragt wieder nach, bevor er etwas Heikles tut.",
       "trustFailed": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
       "trustPinInvalid": "Diese PIN stimmt nicht.",
-      "trustRateLimited": "Zu viele falsche Versuche. Warte eine Minute und versuche es dann noch einmal.",
+      "trustRateLimited": "Zu viele falsche Versuche. Versuche es in {minutes, plural, one {# Minute} other {# Minuten}} noch einmal.",
       "trustPinRequired": "Lege zuerst eine Einstellungs-PIN fest. Ohne sie kann keinem Assistenten vertraut werden."
     },
     "itemIntegrationTokensLabel": "Integrations-Tokens",
@@ -4835,7 +4837,10 @@
       "Mist": "Nebel",
       "Fog": "Nebel",
       "Haze": "Dunst"
-    }
+    },
+    "noLocationTitle": "Wo wohnt ihr?",
+    "noLocationDescription": "Wähle euren Ort, um das Wetter dort zu sehen.",
+    "noLocationAction": "Ort wählen"
   },
   "homeAutomation": {
     "title": "Hausautomation",
@@ -6120,7 +6125,9 @@
       "item_homeassistant": "Home Assistant verbinden (optional)",
       "resume": "Einrichtung fortsetzen",
       "finish": "Abschließen",
-      "item_pin": "Einstellungen mit einer PIN schützen"
+      "item_pin": "Einstellungen mit einer PIN schützen",
+      "hide": "Liste ausblenden",
+      "hideFailed": "Die Liste konnte nicht ausgeblendet werden. Versuche es noch einmal."
     },
     "region": {
       "title": "Wo wohnt ihr?",
@@ -6145,7 +6152,9 @@
       "roleParent": "Elternteil",
       "roleChild": "Kind",
       "ageYears": "{count, plural, one {# Jahr} other {# Jahre}}",
-      "isChildAria": "{name} ist ein Kind"
+      "isChildAria": "{name} ist ein Kind",
+      "alreadyHeading": "Schon in eurer Familie",
+      "alreadyHint": "Ändern kannst du sie unter Einstellungen → Personen."
     },
     "calendar": {
       "title": "Kalender hinzufügen",
@@ -6185,7 +6194,8 @@
       "incomplete": "Gib Adresse und Token ein oder überspringe diesen Schritt.",
       "saveFailed": "Die Verbindung konnte nicht gespeichert werden. Versuche es erneut.",
       "hideToken": "Token verbergen",
-      "showToken": "Token anzeigen"
+      "showToken": "Token anzeigen",
+      "already": "Home Assistant ist schon verbunden. Mit „Weiter“ bleibt alles, wie es ist; zum Ändern gib die Adresse und einen Token ein."
     },
     "weather": {
       "title": "Standort festlegen",
@@ -6202,7 +6212,9 @@
       "connectTitle": "Ein weiteres Gerät verbinden",
       "connectHint": "Öffnet dieselbe Tiedenwerk-Adresse auf dem Handy oder Tablet und wählt „Mit Code beitreten“. Den Familiencode findet ihr in den Einstellungen.",
       "connectHintCode": "Öffnet dieselbe Tiedenwerk-Adresse auf dem Handy oder Tablet, wählt „Mit Code beitreten“ und gebt diesen Code ein. Er steht auch in den Einstellungen.",
-      "connectAction": "Zum Familiencode"
+      "connectAction": "Zum Familiencode",
+      "skippedTitle": "Noch offen",
+      "skippedHint": "Diese Liste bleibt auf der Startseite, bis alles erledigt ist oder du sie ausblendest."
     },
     "install": {
       "title": "Diese Installation einrichten",
@@ -7209,7 +7221,7 @@
     "approve": "Erlauben",
     "deny": "Nicht erlauben",
     "pinInvalid": "Die PIN stimmt nicht.",
-    "rateLimited": "Zu viele falsche PINs. Versuche es später noch einmal.",
+    "rateLimited": "Zu viele falsche PINs. Versuche es in {minutes, plural, one {# Minute} other {# Minuten}} noch einmal.",
     "noScopes": "Wähle mindestens eine Berechtigung oder lehne ab.",
     "newPinInvalid": "Die PIN muss genau 4 Ziffern haben.",
     "expired": "Diese Anfrage ist abgelaufen oder wurde schon beantwortet. Starte die Verbindung im Assistenten neu.",
@@ -7233,7 +7245,7 @@
     "working": "Einen Moment …",
     "errors": {
       "pin_invalid": "Die PIN stimmt nicht.",
-      "rate_limited": "Zu viele falsche Versuche. Warte eine Minute und versuch es dann noch einmal.",
+      "rate_limited": "Zu viele falsche Versuche. Versuche es in {minutes, plural, one {# Minute} other {# Minuten}} noch einmal.",
       "expired": "Die Anfrage ist abgelaufen. Es ist nichts passiert.",
       "already_decided": "Jemand hat die Anfrage schon beantwortet.",
       "revoked": "Dieser Assistent wurde getrennt, deshalb ist nichts passiert.",
