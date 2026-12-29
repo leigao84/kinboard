@@ -40,6 +40,7 @@ test.beforeAll(() => {
   const id = `'${family.id}'`;
   // The day the pages show: current_date is UTC's, which is yesterday between midnight in Berlin and midnight UTC.
   const today = `public.family_today(${id})`;
+  // The event runs all day: Home drops one that is over, and the spec has to pass at any hour.
   const at = (time: string) => `(${today} + time '${time}') AT TIME ZONE public.family_time_zone(${id})`;
   execFileSync("docker", ["exec", "-i", dbContainer(), "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"], {
     input: `
@@ -48,7 +49,7 @@ test.beforeAll(() => {
       INSERT INTO calendars (family_id, person_id, name, color)
         SELECT ${id}, id, 'Family', '#3FA56B' FROM people WHERE family_id = ${id} AND name = 'Alex';
       INSERT INTO events (calendar_id, title, start_at, end_at)
-        SELECT id, 'Swimming', ${at("15:00")}, ${at("16:00")}
+        SELECT id, 'Swimming', ${at("00:00")}, ${at("23:59")}
         FROM calendars WHERE family_id = ${id};
       INSERT INTO todos (family_id, title, completed, due_date) VALUES
         (${id}, 'Water the plants', false, now()), (${id}, 'Return the books', false, now() - interval '3 days'),
