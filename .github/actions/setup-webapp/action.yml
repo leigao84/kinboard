@@ -20,7 +20,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: "22"
         cache: "npm"
@@ -58,7 +58,7 @@ runs:
     # a dependency bump does not download the browsers again.
     - name: Cache Playwright browsers
       if: inputs.browsers != ''
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
         key: pw-${{ runner.os }}-${{ steps.pw.outputs.engines }}-${{ steps.pw.outputs.v }}
@@ -70,7 +70,7 @@ runs:
     - name: Restore system packages
       id: apt-cache
       if: inputs.browsers != ''
-      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/apt-archives
         key: apt-${{ steps.pw.outputs.os }}-${{ steps.pw.outputs.engines }}-${{ steps.pw.outputs.v }}-${{ steps.pw.outputs.week }}
@@ -92,7 +92,7 @@ runs:
 
     - name: Save system packages
       if: always() && inputs.browsers != '' && steps.apt-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/apt-archives
         key: apt-${{ steps.pw.outputs.os }}-${{ steps.pw.outputs.engines }}-${{ steps.pw.outputs.v }}-${{ steps.pw.outputs.week }}

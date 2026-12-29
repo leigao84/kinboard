@@ -84,7 +84,7 @@ jobs:
         working-directory: webapp
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Node, the pinned npm, `npm ci`, and this job's browser with its system
       # packages (cached by Playwright version; the .debs by week):
@@ -312,7 +312,7 @@ jobs:
 
       - name: Upload Playwright report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ matrix.tier }}-${{ matrix.engine }}-${{ matrix.part }}-${{ github.run_attempt }}
           path: webapp/playwright-report/
@@ -320,7 +320,7 @@ jobs:
 
       - name: Upload Playwright traces + screenshots on failure
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-results-${{ matrix.tier }}-${{ matrix.engine }}-${{ matrix.part }}-${{ github.run_attempt }}
           path: webapp/e2e/results/
@@ -341,7 +341,7 @@ jobs:
 
       - name: Upload container logs on failure
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stack-logs-${{ matrix.tier }}-${{ matrix.engine }}-${{ matrix.part }}-${{ github.run_attempt }}
           path: /tmp/stack-logs/
@@ -369,7 +369,7 @@ jobs:
       PLAYWRIGHT_BASE_URL: http://localhost:3000
       TIEDENWERK_DB_CONTAINER: tiedenwerk-db
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-webapp
         with:
           browsers: chromium
@@ -418,7 +418,7 @@ jobs:
 
       - name: Upload Playwright traces, screenshots and the server's log on failure
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-results-dev-server-${{ github.run_attempt }}
           path: |
