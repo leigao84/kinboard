@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { logApiError } from "@/lib/api-error";
 import {
-  findStoredResult, fingerprintRequest, storeResult, validateIdempotencyKey,
+  fingerprintRequest, onceDb, rememberSuccess, validateIdempotencyKey, withIdempotency,
 } from "@/lib/integration-idempotency";
 import { addRecipeToShoppingList, isUuid, parseRecipeShoppingBody, parseRecipeShoppingInput } from "@/lib/integration-recipes";
 
@@ -48,30 +48,29 @@ export async function POST(
     // overwrite it: one key reused for another recipe is a 409, not a replay.
     const service = `recipes/${id.toLowerCase()}/shopping`;
     const hash = fingerprintRequest(service, body);
-    const previous = await findStoredResult(context.familyId, key.key);
-    if (previous) {
-      if (previous.request_hash !== hash) {
-        return NextResponse.json({ error: "Idempotency-Key reused with different arguments", code: "conflict" }, { status: 409 });
-      }
-      return NextResponse.json(previous.response, { status: previous.status, headers: { "idempotent-replay": "true" } });
-    }
 
     try {
-      const result = await addRecipeToShoppingList(context.familyId, id, input.value);
-      if (!result) {
-        return NextResponse.json({ error: "no such recipe", code: "not_found" }, { status: 404 });
-      }
-      if ("error" in result) {
-        return NextResponse.json(
-          { error: `these ingredient ids are not in this recipe: ${result.ids.join(", ")}`, code: "invalid_request" },
-          { status: 400 },
-        );
-      }
+      const result = await withIdempotency(
+        { familyId: context.familyId, key: key.key, service, requestHash: hash, remember: rememberSuccess },
+        async (markExecuting) => {
+          const out = await addRecipeToShoppingList(context.familyId, id, input.value, { db: onceDb(markExecuting) });
+          if (!out) {
+            return { status: 404, body: { error: "no such recipe", code: "not_found" } };
+          }
+          if ("error" in out) {
+            return {
+              status: 400,
+              body: { error: `these ingredient ids are not in this recipe: ${out.ids.join(", ")}`, code: "invalid_request" },
+            };
+          }
 
-      const response = { added: result.added };
-      await storeResult({ familyId: context.familyId, key: key.key, service, requestHash: hash, status: 201, response });
-      return NextResponse.json(response, { status: 201 });
+          return { status: 201, body: { added: out.added } };
+        },
+      );
+      return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/recipes/shopping");
+      if (unavailable) return unavailable;
       await logApiError("integration/recipes/shopping", err);
       return NextResponse.json({ error: "Could not add the ingredients", code: "internal_error" }, { status: 500 });
     }

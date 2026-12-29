@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { createAdminClient } from "@/lib/db/server";
 import { logApiError } from "@/lib/api-error";
 import { familyTimeZone } from "@/lib/family-time";
@@ -16,12 +16,13 @@ import {
   type ListItem,
 } from "@/lib/integration-lists";
 import {
-  findStoredResult,
   fingerprintRequest,
-  storeResult,
+  onceDb,
+  rememberSuccess,
   validateIdempotencyKey,
+  withIdempotency,
 } from "@/lib/integration-idempotency";
-import { addShoppingItemFromText } from "@/lib/shopping-enrich";
+import { addShoppingItemFromText, adminShoppingStore } from "@/lib/shopping-enrich";
 import { parseQuantityText, type Quantity } from "@/lib/shopping-merge";
 import { createListTask } from "@/lib/integration-tasks";
 import { liveShoppingSyncDeps, reconcileShoppingList } from "@/lib/integration-shopping-sync";
@@ -129,71 +130,51 @@ export async function POST(
     }
 
     const requestHash = fingerprintRequest(`lists/${list}`, body);
-    const previous = await findStoredResult(context.familyId, key.key);
-    if (previous) {
-      if (previous.request_hash !== requestHash) {
-        return NextResponse.json(
-          { error: "this Idempotency-Key was already used with different arguments", code: "conflict" },
-          { status: 409 },
-        );
-      }
-      return NextResponse.json(previous.response, {
-        status: previous.status,
-        headers: { "idempotent-replay": "true" },
-      });
-    }
 
     try {
-      // A shopping item gets what the shopping page gives a typed one:
-      // quantity and unit parsed out, a category, a catalogue picture and,
-      // with two-way sync on, a copy on Bring!. The stored name is the parsed
-      // one ("2 kg Bananen" is stored as "Bananen", 2 kg), and the answer
-      // reports what was stored. An explicit `quantity` wins over one in the
-      // text.
-      //
-      // When the same thing is already on the list, unticked, it is merged
-      // into that item — quantities added up where they can be — and the
-      // answer is 200 with `merged: true` and the item as it now stands, so
-      // an assistant can say "milk was already on the list, now 2".
-      if (list === "shopping") {
-        const out = await addShoppingItemFromText(context.familyId, { text: summary, quantity });
-        const status = out.merged ? 200 : 201;
-        const response = {
-          id: out.item.id,
-          summary: out.item.name,
-          status: "needs_action",
-          due: due.value,
-          merged: out.merged,
-          item: out.item,
-        };
-        await storeResult({
-          familyId: context.familyId,
-          key: key.key,
-          service: `lists/${list}`,
-          requestHash,
-          status,
-          response,
-        });
-        return NextResponse.json(response, { status });
-      }
+      const result = await withIdempotency(
+        { familyId: context.familyId, key: key.key, service: `lists/${list}`, requestHash, remember: rememberSuccess },
+        async (markExecuting) => {
+          // A shopping item gets what the shopping page gives a typed one:
+          // quantity and unit parsed out, a category, a catalogue picture and,
+          // with two-way sync on, a copy on Bring!. The stored name is the parsed
+          // one ("2 kg Bananen" is stored as "Bananen", 2 kg), and the answer
+          // reports what was stored. An explicit `quantity` wins over one in the
+          // text.
+          //
+          // When the same thing is already on the list, unticked, it is merged
+          // into that item — quantities added up where they can be — and the
+          // answer is 200 with `merged: true` and the item as it now stands, so
+          // an assistant can say "milk was already on the list, now 2".
+          if (list === "shopping") {
+            const store = adminShoppingStore(onceDb(markExecuting));
+            const out = await addShoppingItemFromText(context.familyId, { text: summary, quantity }, { store });
+            return {
+              status: out.merged ? 200 : 201,
+              body: {
+                id: out.item.id,
+                summary: out.item.name,
+                status: "needs_action",
+                due: due.value,
+                merged: out.merged,
+                item: out.item,
+              },
+            };
+          }
 
-      // A task may also carry an assignee (checked against this family),
-      // repetition, priority, icon and points (lib/integration-tasks.ts).
-      // A refusal there is a 400 and, like every 400, is not remembered
-      // against the key.
-      const result = await createListTask(createAdminClient({ actor: "integration" }), context.familyId, body);
-      if (result.status < 400) {
-        await storeResult({
-          familyId: context.familyId,
-          key: key.key,
-          service: `lists/${list}`,
-          requestHash,
-          status: result.status,
-          response: result.response,
-        });
-      }
-      return NextResponse.json(result.response, { status: result.status });
+          // A task may also carry an assignee (checked against this family),
+          // repetition, priority, icon and points (lib/integration-tasks.ts).
+          // A refusal there is a 400 and, like every 400, is not remembered
+          // against the key.
+          const db = onceDb(markExecuting, { actor: "integration" });
+          const out = await createListTask(db, context.familyId, body);
+          return { status: out.status, body: out.response };
+        },
+      );
+      return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, `integration/lists/${list}/create`);
+      if (unavailable) return unavailable;
       await logApiError(`integration/lists/${list}/create`, err);
       return NextResponse.json({ error: "Could not add the item", code: "internal_error" }, { status: 500 });
     }

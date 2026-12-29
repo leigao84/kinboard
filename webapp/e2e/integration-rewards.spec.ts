@@ -491,18 +491,18 @@ test.describe("scopes: reading is family:read, asking is pocket_money:write, app
     const spend = ask.indexOf("const limited = destructiveLimitResponse(context);");
     expect(spend).toBeGreaterThan(-1);
     expect(ask.match(/destructiveLimitResponse\(context\)/g)).toHaveLength(1);
-    // After the replay has been answered (free) ...
-    expect(spend).toBeGreaterThan(ask.indexOf('headers: { "idempotent-replay": "true" }'));
+    // Inside withIdempotency, which answers a replay (free) without running this ...
+    expect(spend).toBeGreaterThan(ask.indexOf("await withIdempotency("));
     // ... and before the request is made.
-    expect(spend).toBeLessThan(ask.indexOf("await requestReward("));
-    expect(ask.slice(spend)).toMatch(/^const limited = destructiveLimitResponse\(context\);\s*if \(limited\) return limited;/);
+    expect(spend).toBeLessThan(ask.indexOf("return requestReward("));
+    expect(ask.slice(spend)).toMatch(/^const limited = destructiveLimitResponse\(context\);\s*if \(limited\) \{\s*return \{/);
   });
 
   test("a replay with the same key answers the same request; only a 201 is remembered", () => {
     const ask = read("src", "app", "api", "integration", "v1", "rewards", "requests", "route.ts");
     expect(ask).toContain("validateIdempotencyKey(");
     expect(ask).toContain('fingerprintRequest("rewards/requests", body)');
-    expect(ask).toMatch(/if \(result\.status === 201\) \{\s*await storeResult/);
+    expect(ask).toContain("remember: (r) => r.status === 201");
   });
 });
 

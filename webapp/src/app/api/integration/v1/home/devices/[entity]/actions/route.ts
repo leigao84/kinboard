@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { logApiError } from "@/lib/api-error";
 import {
   fingerprintRequest, rememberHomeAction, markBefore, validateIdempotencyKey, withIdempotency,
@@ -64,6 +64,8 @@ export async function POST(
       );
       return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/home/devices/actions");
+      if (unavailable) return unavailable;
       await logApiError("integration/home/devices/actions", err);
       return NextResponse.json({ error: "Could not run the action", code: "internal_error" }, { status: 500 });
     }

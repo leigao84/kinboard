@@ -1,8 +1,9 @@
 import { test, expect } from "@playwright/test";
 import type { AuthInfo } from "@modelcontextprotocol/server";
-import { createTiedenwerkMcpServer, registeredTools, TOOL_SCOPES, toolScopes } from "../src/lib/mcp/server";
+import { assistantKey, createTiedenwerkMcpServer, ONCE_TOOLS, registeredTools, TOOL_SCOPES, toolScopes } from "../src/lib/mcp/server";
 import { addSecuritySchemes } from "../src/lib/mcp/security-schemes";
 import { IntegrationCallError, type CallOptions, type RouteHandler } from "../src/lib/mcp/call-integration";
+import { validateIdempotencyKey } from "../src/lib/integration-idempotency";
 import { POST as servicesRoute } from "../src/app/api/integration/v1/services/[service]/route";
 
 /**
@@ -2340,5 +2341,72 @@ test.describe("create_tasks", () => {
     const { server, calls } = buildServer(["tasks:write"]);
     await tool(server, "create_task").handler({ title: "Wash", due_date: "2026-10-08", person_id: CHILD, priority: "low" });
     expect(calls).toEqual([{ path: "/lists/tasks", params: { list: "tasks" }, body: { summary: "Wash", due: "2026-10-08", person_id: CHILD, priority: "low" } }]);
+  });
+});
+
+/**
+ * A chat client that lost an answer calls the tool again. Every call used to
+ * carry a key of its own, so the second one was a second task. A tool that
+ * makes something now takes an optional `idempotency_key` for that.
+ */
+test.describe("idempotency_key", () => {
+  const ALL = [...new Set(Object.values(TOOL_SCOPES))] as string[];
+  const PERSON = "4f1c2b8e-9a3d-4e2f-8b7a-1c2d3e4f5a6b";
+  const KEY = "9b2e4c1a-0d3f-4a5b-8c6d-7e8f9a0b1c2d";
+  const ARGS: Record<string, Record<string, unknown>> = {
+    create_calendar_event: { calendar_id: PERSON, title: "Dentist", all_day: true, start_date: "2026-12-30", end_date: "2026-12-30" },
+    create_task: { title: "Bins" },
+    create_tasks: { tasks: [{ title: "Bins" }] },
+    add_shopping_item: { name: "Milk" },
+    create_note: { text: "Hi" },
+    add_meal: { date: "2026-12-30", meal_type: "dinner", note: "Soup" },
+    create_recipe: { title: "Soup", ingredients: [{ name: "Water" }], instructions: ["Boil."] },
+    update_recipe: { recipe_id: PERSON, title: "Soup" },
+    add_recipe_to_shopping_list: { recipe_id: PERSON },
+    start_timer: { duration_seconds: 60 },
+    add_birthday: { name: "Nora", date: "1990-05-05" },
+    send_message: { text: "Hi" },
+    book_pocket_money: { person_id: PERSON, amount: 1, type: "deposit" },
+    request_reward: { child: "Enno", reward: "Cinema" },
+    decide_reward_request: { reward_request_id: PERSON, decision: "approve" },
+    add_countdown: { title: "Holiday", date: "2027-07-01" },
+    control_device: { entity_id: "light.kitchen", service: "turn_on" },
+  };
+  const written = (calls: RecordedCall[]) => calls.filter((c) => c.body !== undefined);
+
+  test("each of these tools passes it on, and without one leaves the call as it was", async () => {
+    expect(Object.keys(ARGS).sort()).toEqual([...ONCE_TOOLS].sort());
+    for (const [name, args] of Object.entries(ARGS)) {
+      const { server, calls } = buildServer(ALL);
+      const t = tool(server, name);
+      await t.handler(args);
+      await t.handler({ ...args, idempotency_key: KEY });
+      const [plain, keyed] = written(calls);
+      expect(plain, name).not.toHaveProperty("idempotencyKey");
+      expect(keyed, name).toEqual({ ...plain, idempotencyKey: assistantKey("test-client", name, KEY) });
+      // The route refuses a key it does not like the look of.
+      expect(validateIdempotencyKey(keyed.idempotencyKey).ok, name).toBe(true);
+    }
+  });
+
+  test("the schema offers it on exactly the tools that add or act each time", () => {
+    const { server } = buildServer(ALL);
+    for (const [name, registered] of Object.entries(registeredTools(server))) {
+      const shape = (registered.inputSchema as unknown as { shape: Record<string, unknown> }).shape;
+      expect("idempotency_key" in shape, name).toBe(ONCE_TOOLS.has(name as never));
+      const a = registered.annotations as { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean };
+      if (!a.readOnlyHint && !a.destructiveHint && !a.idempotentHint) expect(ONCE_TOOLS.has(name as never), name).toBe(true);
+    }
+  });
+
+  test("two apps, or two tools, with the same key stay apart", () => {
+    expect(assistantKey("a", "create_task", KEY)).not.toBe(assistantKey("b", "create_task", KEY));
+    expect(assistantKey("a", "create_task", KEY)).not.toBe(assistantKey("a", "create_note", KEY));
+  });
+
+  test("a tool with a request_id argument of its own still gets it", async () => {
+    const { server, calls } = buildServer(ALL);
+    await tool(server, "get_action_status").handler({ request_id: PERSON });
+    expect(calls).toEqual([{ path: `/actions/${PERSON}`, params: { id: PERSON } }]);
   });
 });

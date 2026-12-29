@@ -359,7 +359,7 @@ test.describe("the route", () => {
   test("an Idempotency-Key is required and tied to this recipe; a refusal is answered before anything is written", () => {
     const source = patch();
     expect(source).toContain("validateIdempotencyKey(");
-    expect(source).toContain("findStoredResult(");
+    expect(source).toContain("withIdempotency(");
     expect(source).toContain("fingerprintRequest(`recipes.update:${id}`, body)");
     const refused = source.indexOf("if (!parsed.ok)");
     expect(refused).toBeGreaterThan(-1);
@@ -371,6 +371,6 @@ test.describe("the route", () => {
     const source = patch();
     expect(source).toContain("destructiveLimitResponse(context)");
     expect(source).toContain("if (!isUuid(id))");
-    expect(source).toMatch(/if \(!recipe\) \{\s*return NextResponse\.json\(\{ error: "no such recipe", code: "not_found" \}, \{ status: 404 \}\)/);
+    expect(source).toMatch(/if \(!recipe\) \{\s*return \{ status: 404, body: \{ error: "no such recipe", code: "not_found" \} \};/);
   });
 });

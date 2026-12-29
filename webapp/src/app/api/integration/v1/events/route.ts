@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withIntegrationAuth } from "@/lib/integration-route";
-import { readEventsAfter, currentEventCursor, eventLogEnd, settledEvents } from "@/lib/integration-store";
-import { logApiError } from "@/lib/api-error";
+import { readEventsAfter, currentEventCursor, eventLogEnd, settledEvents, type StoredEvent } from "@/lib/integration-store";
+import { apiError, logApiError } from "@/lib/api-error";
 import { eventTypeFor, parseEventNames } from "@/lib/event-names";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +48,9 @@ export function parseLimit(raw: string | null): number {
  * An event is handed out a few seconds after it happened (settledEvents), so
  * one still being committed is not skipped.
  *
+ * A log that cannot be read is a 503, never an empty page: that would look
+ * the same as a quiet household.
+ *
  * An `after` beyond the newest event there is means the log went back, because
  * a backup was restored, or that everything up to it has expired. Echoed back
  * it would silence every event until the ids caught up, so the answer carries
@@ -78,7 +81,15 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const stored = await readEventsAfter(context.familyId, after.value, limit);
+    let stored: StoredEvent[];
+    let head = 0;
+    try {
+      stored = await readEventsAfter(context.familyId, after.value, limit);
+      if (after.value === null && stored.length === 0) head = await currentEventCursor(context.familyId);
+    } catch (err) {
+      await logApiError("integration/events", err);
+      return apiError("could not read the event log — try again", "unavailable", { headers: { "retry-after": "5" } });
+    }
     const settled = settledEvents(stored, new Date());
     const held = settled.length < stored.length;
     const events = settled.map((e) => ({ ...e, event_type: eventTypeFor(e.event_type, names.value) }));
@@ -89,7 +100,7 @@ export async function GET(request: NextRequest) {
       cursor = events[events.length - 1].id;
     } else if (after.value === null) {
       // Everything there is was held back: start before it, not after it.
-      cursor = held ? 0 : await currentEventCursor(context.familyId);
+      cursor = held ? 0 : head;
     } else {
       cursor = after.value;
       if (!held) {

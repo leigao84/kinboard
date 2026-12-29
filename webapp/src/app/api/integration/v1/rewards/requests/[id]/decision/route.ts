@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { logApiError } from "@/lib/api-error";
 import {
   fingerprintRequest, markBefore, rememberStoredRequest, validateIdempotencyKey, withIdempotency,
@@ -65,6 +65,8 @@ export async function POST(
       );
       return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/rewards/decision");
+      if (unavailable) return unavailable;
       await logApiError("integration/rewards/decision", err);
       return NextResponse.json({ error: "Could not ask for the decision", code: "internal_error" }, { status: 500 });
     }

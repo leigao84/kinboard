@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { logApiError } from "@/lib/api-error";
 import { familyDateKey, familyTimeZone } from "@/lib/family-time";
 import {
-  findStoredResult, fingerprintRequest, storeResult, validateIdempotencyKey,
+  fingerprintRequest, onceDb, rememberSuccess, validateIdempotencyKey, withIdempotency,
 } from "@/lib/integration-idempotency";
 import { addCountdown, listCountdowns } from "@/lib/countdowns";
 
@@ -58,26 +58,21 @@ export async function POST(request: NextRequest) {
     }
 
     const hash = fingerprintRequest("countdowns.create", body);
-    const previous = await findStoredResult(context.familyId, key.key);
-    if (previous) {
-      if (previous.request_hash !== hash) {
-        return NextResponse.json({ error: "Idempotency-Key reused with different arguments", code: "conflict" }, { status: 409 });
-      }
-      return NextResponse.json(previous.response, { status: previous.status, headers: { "idempotent-replay": "true" } });
-    }
 
     try {
-      const today = familyDateKey(new Date(), await familyTimeZone(context.familyId));
-      const result = await addCountdown(context.familyId, body, today);
-      // A refusal (400) or a lost write (409) is not remembered against the key.
-      if (result.status < 400) {
-        await storeResult({
-          familyId: context.familyId, key: key.key, service: "countdowns.create",
-          requestHash: hash, status: result.status, response: result.response,
-        });
-      }
-      return NextResponse.json(result.response, { status: result.status });
+      const result = await withIdempotency(
+        { familyId: context.familyId, key: key.key, service: "countdowns.create", requestHash: hash, remember: rememberSuccess },
+        async (markExecuting) => {
+          const today = familyDateKey(new Date(), await familyTimeZone(context.familyId));
+          const out = await addCountdown(context.familyId, body, today, onceDb(markExecuting));
+          // A refusal (400) or a lost write (409) is not remembered against the key.
+          return { status: out.status, body: out.response };
+        },
+      );
+      return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/countdowns/create");
+      if (unavailable) return unavailable;
       await logApiError("integration/countdowns/create", err);
       return NextResponse.json({ error: "Could not add the countdown", code: "internal_error" }, { status: 500 });
     }

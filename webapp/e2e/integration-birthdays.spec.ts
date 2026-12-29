@@ -345,6 +345,6 @@ test.describe("the routes", () => {
   test("POST requires an Idempotency-Key and remembers only successes", () => {
     const list = read("birthdays", "route.ts");
     expect(list).toContain("validateIdempotencyKey");
-    expect(list).toContain("result.status < 400");
+    expect(list).toContain("remember: rememberSuccess");
   });
 });

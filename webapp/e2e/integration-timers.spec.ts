@@ -335,11 +335,11 @@ test.describe("routes", () => {
     expect(list).toContain('withIntegrationAuth(request, "family:read"');
     expect(list).toContain('withIntegrationAuth(request, "timers:write"');
     expect(list).toContain("validateIdempotencyKey(");
-    expect(list).toContain("findStoredResult(");
+    expect(list).toContain("withIdempotency(");
     expect(list).toContain('code: "too_many_timers"');
     expect(list).toContain("status: 429");
     // The cap is an assistant's (RFC-012): a hand-made token is not counted.
-    expect(list).toContain("startIntegrationTimer(context.familyId, input.value, { capped: context.assistant })");
+    expect(list).toContain("startIntegrationTimer(context.familyId, input.value, { capped: context.assistant }");
     const item = read("integration", "v1", "timers", "[id]", "route.ts");
     expect(item).toContain('withIntegrationAuth(request, "timers:write"');
     expect(item).toContain("destructiveLimitResponse(context)");

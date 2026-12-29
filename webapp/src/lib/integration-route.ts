@@ -33,7 +33,8 @@ import {
 import { findTokenByHash, touchToken, TokenLookupUnavailable } from "@/lib/integration-store";
 import { hitLimit } from "@/lib/rate-limit";
 import { authFailuresExceeded, forgetValidToken, recordAuthFailure, rememberValidToken } from "@/lib/auth-failure-limit";
-import { apiError } from "@/lib/api-error";
+import { apiError, logApiError } from "@/lib/api-error";
+import { IdempotencyUnavailable } from "@/lib/integration-idempotency";
 
 /**
  * Rate limits for the Integration API, per TOKEN.
@@ -151,4 +152,17 @@ export async function withIntegrationAuth(
   if (matched) void touch(matched);
 
   return handler(auth.context);
+}
+
+/**
+ * The 503 for a write whose Idempotency-Key could not be checked, or
+ * undefined for any other error. Nothing ran, so the client may send the same
+ * request again with the same key.
+ */
+export async function idempotencyUnavailable(err: unknown, scope: string): Promise<NextResponse | undefined> {
+  if (!(err instanceof IdempotencyUnavailable)) return undefined;
+  await logApiError(scope, err);
+  return apiError("could not check the Idempotency-Key, so nothing was done — try again", "unavailable", {
+    headers: { "retry-after": "5" },
+  });
 }

@@ -36,6 +36,11 @@ export interface CallOptions {
    * new ingredient ids each time).
    */
   idempotent?: boolean;
+  /**
+   * The Idempotency-Key to send, for a call that may be a retry of an earlier
+   * one (a tool's `idempotency_key`). Without it every call gets a key of its own.
+   */
+  idempotencyKey?: string;
 }
 
 export class IntegrationCallError extends Error {
@@ -61,7 +66,7 @@ export async function callIntegration(handler: RouteHandler, opts: CallOptions):
   // same create happened twice" — it is a second edit or delete. The one
   // exception asks for it with `idempotent`.
   if (method === "POST" || opts.idempotent) {
-    headers.set("idempotency-key", randomUUID());
+    headers.set("idempotency-key", opts.idempotencyKey ?? randomUUID());
   }
   const request = new NextRequest(url, { method, headers, body });
   // It carries no client address; the MCP sign-in already ran for it.

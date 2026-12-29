@@ -296,7 +296,7 @@ test.describe("the route", () => {
     const source = route();
     const post = source.slice(source.indexOf("export async function POST"));
     expect(post).toContain("validateIdempotencyKey(");
-    expect(post).toContain("findStoredResult(");
+    expect(post).toContain("withIdempotency(");
     expect(post).toContain('fingerprintRequest("recipes.create", body)');
     const refused = post.indexOf("if (!parsed.ok)");
     expect(refused).toBeGreaterThan(-1);

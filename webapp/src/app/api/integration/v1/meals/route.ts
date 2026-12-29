@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { createAdminClient } from "@/lib/db/server";
 import { logApiError } from "@/lib/api-error";
 import {
-  findStoredResult, fingerprintRequest, storeResult, validateIdempotencyKey,
+  fingerprintRequest, onceDb, rememberSuccess, validateIdempotencyKey, withIdempotency,
 } from "@/lib/integration-idempotency";
 import { parseMealEntryInput, toMealEntry, type MealEntryRow } from "@/lib/integration-meal-input";
 import { familyWeekStartsOn, weekStartForDate } from "@/lib/meal-plan-week";
@@ -173,61 +173,61 @@ export async function POST(request: NextRequest) {
     const entry = input.value;
 
     const hash = fingerprintRequest("meals", body);
-    const previous = await findStoredResult(context.familyId, key.key);
-    if (previous) {
-      if (previous.request_hash !== hash) {
-        return NextResponse.json({ error: "Idempotency-Key reused with different arguments", code: "conflict" }, { status: 409 });
-      }
-      return NextResponse.json(previous.response, { status: previous.status, headers: { "idempotent-replay": "true" } });
-    }
 
     try {
-      const db = createAdminClient();
+      const result = await withIdempotency(
+        { familyId: context.familyId, key: key.key, service: "meals", requestHash: hash, remember: rememberSuccess },
+        async (markExecuting) => {
+          const db = onceDb(markExecuting);
 
-      if (entry.recipeId) {
-        const { data: recipe, error: recipeError } = await db
-          .from("recipes")
-          .select("id")
-          .eq("id", entry.recipeId)
-          .eq("family_id", context.familyId)
-          // A binned recipe is gone as far as an assistant is concerned.
-          .is("deleted_at", null)
-          .maybeSingle();
-        if (recipeError) throw recipeError;
-        if (!recipe) {
-          return NextResponse.json({ error: "no such recipe", code: "not_found" }, { status: 404 });
-        }
-      }
+          if (entry.recipeId) {
+            const { data: recipe, error: recipeError } = await db
+              .from("recipes")
+              .select("id")
+              .eq("id", entry.recipeId)
+              .eq("family_id", context.familyId)
+              // A binned recipe is gone as far as an assistant is concerned.
+              .is("deleted_at", null)
+              .maybeSingle();
+            if (recipeError) throw recipeError;
+            if (!recipe) {
+              return { status: 404, body: { error: "no such recipe", code: "not_found" } };
+            }
+          }
 
-      const weekStartsOn = await familyWeekStartsOn(context.familyId);
-      const weekStart = weekStartForDate(entry.date, weekStartsOn);
-      const mealPlanId = await getOrCreateMealPlanId(db, context.familyId, weekStart);
+          const weekStartsOn = await familyWeekStartsOn(context.familyId);
+          const weekStart = weekStartForDate(entry.date, weekStartsOn);
+          // Not marked: making the week twice makes one week.
+          const mealPlanId = await getOrCreateMealPlanId(createAdminClient(), context.familyId, weekStart);
 
-      const { data, error } = await db
-        .from("meal_plan_entries")
-        .insert({
-          meal_plan_id: mealPlanId,
-          date: entry.date,
-          meal_type: entry.mealType,
-          ...(entry.recipeId !== undefined ? { recipe_id: entry.recipeId } : {}),
-          ...(entry.note !== undefined ? { note: entry.note } : {}),
-          ...(entry.servings !== undefined ? { servings: entry.servings } : {}),
-        })
-        .select("id, date, meal_type, recipe_id, note, servings")
-        .single();
-      if (error) throw error;
+          const { data, error } = await db
+            .from("meal_plan_entries")
+            .insert({
+              meal_plan_id: mealPlanId,
+              date: entry.date,
+              meal_type: entry.mealType,
+              ...(entry.recipeId !== undefined ? { recipe_id: entry.recipeId } : {}),
+              ...(entry.note !== undefined ? { note: entry.note } : {}),
+              ...(entry.servings !== undefined ? { servings: entry.servings } : {}),
+            })
+            .select("id, date, meal_type, recipe_id, note, servings")
+            .single();
+          if (error) throw error;
 
-      let recipeTitle: string | null = null;
-      if (data.recipe_id) {
-        const { data: recipe } = await db
-          .from("recipes").select("title").eq("id", data.recipe_id).is("deleted_at", null).maybeSingle();
-        recipeTitle = recipe?.title ?? null;
-      }
+          let recipeTitle: string | null = null;
+          if (data.recipe_id) {
+            const { data: recipe } = await db
+              .from("recipes").select("title").eq("id", data.recipe_id).is("deleted_at", null).maybeSingle();
+            recipeTitle = recipe?.title ?? null;
+          }
 
-      const response = { entry: { ...data, recipe_title: recipeTitle } };
-      await storeResult({ familyId: context.familyId, key: key.key, service: "meals", requestHash: hash, status: 201, response });
-      return NextResponse.json(response, { status: 201 });
+          return { status: 201, body: { entry: { ...data, recipe_title: recipeTitle } } };
+        },
+      );
+      return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/meals/create");
+      if (unavailable) return unavailable;
       await logApiError("integration/meals/create", err);
       return NextResponse.json({ error: "Could not add the meal", code: "internal_error" }, { status: 500 });
     }

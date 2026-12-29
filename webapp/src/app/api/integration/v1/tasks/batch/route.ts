@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { createAdminClient } from "@/lib/db/server";
 import { logApiError } from "@/lib/api-error";
 import { fingerprintRequest, validateIdempotencyKey, withIdempotency } from "@/lib/integration-idempotency";
@@ -58,6 +58,8 @@ export async function POST(request: NextRequest) {
       );
       return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/tasks/batch");
+      if (unavailable) return unavailable;
       await logApiError("integration/tasks/batch", err);
       return NextResponse.json(
         {

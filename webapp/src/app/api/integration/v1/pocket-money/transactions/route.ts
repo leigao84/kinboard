@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { logApiError } from "@/lib/api-error";
 import { fingerprintRequest, validateIdempotencyKey, withIdempotency } from "@/lib/integration-idempotency";
 import {
@@ -89,6 +89,8 @@ export async function POST(request: NextRequest) {
       );
       return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/pocket-money/transactions/create");
+      if (unavailable) return unavailable;
       await logApiError("integration/pocket-money/transactions/create", err);
       return NextResponse.json({ error: "Could not book the entry. It is booked in one step: either it was booked or not; GET /pocket-money/transactions shows which.", code: "internal_error" }, { status: 500 });
     }

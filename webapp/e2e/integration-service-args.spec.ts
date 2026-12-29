@@ -303,8 +303,8 @@ test.describe("add_pocket_money", () => {
     order.length = 0;
     await SERVICES.add_pocket_money.handle({ familyId: OURS, assistant: false, body: { person_id: DAD, amount: 1 }, db: watched, markExecuting });
     expect(order).toEqual([]);
-    // And the route reserves the key for this service.
-    expect(SERVICES.add_pocket_money.reserveKey).toBe(true);
+    // And a failure after that keeps the key: this is not a service that may run twice.
+    expect(SERVICES.add_pocket_money.repeatable).toBeUndefined();
   });
 
   test("an assistant's (OAuth-issued) token is refused, even with the RFC payload", async () => {

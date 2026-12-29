@@ -76,7 +76,7 @@ function family(opts: { rpc?: Rpc; peopleFail?: boolean } = {}) {
   return { db, bookings, setRpc: (m: Rpc) => { opts.rpc = m; } };
 }
 
-function call(db: unknown, store: IdempotencyStore, body: Record<string, unknown>, key = "retry-key-1") {
+function call(db: object, store: IdempotencyStore, body: Record<string, unknown>, key = "retry-key-1") {
   return runReservedService(SERVICES.add_pocket_money, {
     familyId: FAMILY, key, service: "add_pocket_money", requestHash: JSON.stringify(body), body, assistant: false, db,
   }, store);

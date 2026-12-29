@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { ACTION_STATUS_SCOPES } from "../src/lib/home/action-requests";
 import yaml from "js-yaml";
 import { API_ERROR_CODES } from "../src/lib/api-error";
-import { INTEGRATION_SCOPES } from "../src/lib/integration-auth";
+import { NextRequest, NextResponse } from "next/server";
+import { hashIntegrationToken, INTEGRATION_SCOPES } from "../src/lib/integration-auth";
+import { withIntegrationAuth } from "../src/lib/integration-route";
 import { DOORBELL_DOMAINS, DOORBELL_ENTITY_PATTERN } from "../src/lib/camera-takeover";
 import {
   DEFERRED_SERVICES,
@@ -18,10 +20,13 @@ import {
  *
  * RFC-001 §11.1 decided the Home Assistant component ships from its own
  * repository. The counter-argument was drift, and the answer given was this
- * spec plus contract tests — the component pins a version and validates
- * against it, so drift fails a build rather than a household. The Bridge will
- * be a third consumer and cannot live in either repository, so the contract
- * has to stand alone regardless.
+ * spec plus contract tests. The Bridge will be a third consumer and cannot
+ * live in either repository, so the contract has to stand alone regardless.
+ *
+ * This file is the server's half: names, scopes and status codes. What the
+ * handlers really answer is checked in openapi-responses.spec.ts. The
+ * component's half — its test answers checked against this spec, in its own
+ * CI — does not exist yet, so a green run here says nothing about it.
  *
  * That promise is only worth anything if the spec matches the server. A spec
  * nobody checks is a spec that is wrong, usually within a month. So this file
@@ -76,6 +81,102 @@ test.describe("every route is documented and every document is a route", () => {
     // surface a consumer cannot use; a spec path with no route is a promise
     // that 404s.
     expect(routePaths()).toEqual(Object.keys(spec.paths).sort());
+  });
+});
+
+test.describe("every status a handler sends is documented", () => {
+  type Op = { responses: Record<string, unknown> };
+  const operations = Object.entries(spec.paths).flatMap(([path, item]) =>
+    Object.entries(item)
+      .filter(([method]) => ["get", "post", "put", "patch", "delete"].includes(method))
+      .map(([method, op]) => ({ path, method, op: op as unknown as Op })));
+  const handlerSource = (path: string, method: string) => {
+    const file = join(ROUTES_ROOT, ...path.split("/").filter(Boolean).map((p) => p.replace(/^\{(\w+)\}$/, "[$1]")), "route.ts");
+    const source = readFileSync(file, "utf8");
+    const start = source.indexOf(`export async function ${method.toUpperCase()}(`);
+    expect(start, `${method} ${path}`).toBeGreaterThan(-1);
+    const end = source.indexOf("\nexport ", start + 1);
+    return source.slice(start, end === -1 ? undefined : end);
+  };
+
+  test("the statuses written in the route files", () => {
+    const missing: string[] = [];
+    for (const { path, method, op } of operations) {
+      const source = handlerSource(path, method);
+      const sent = new Set([...source.matchAll(/status: (?:[^\n,]*\? (\d{3}) : )?(\d{3})/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean));
+      for (const status of sent) if (!(status in op.responses)) missing.push(`${method.toUpperCase()} ${path}: ${status}`);
+    }
+    expect(operations.length).toBeGreaterThan(60);
+    expect(missing).toEqual([]);
+  });
+
+  test("and the ones the sign-in around every route can answer", () => {
+    // withIntegrationAuth: 503 is "try again", which a client must be able to
+    // tell from a token that is no longer accepted.
+    const missing = operations.flatMap(({ path, method, op }) =>
+      ["401", "429", "500", "503"].filter((s) => !(s in op.responses)).map((s) => `${method.toUpperCase()} ${path}: ${s}`));
+    expect(missing).toEqual([]);
+  });
+
+  test("every error written in a route file has a code", () => {
+    const missing: string[] = [];
+    for (const { path, method } of operations) {
+      for (const m of handlerSource(path, method).matchAll(/\{\s*error:/g)) {
+        const source = handlerSource(path, method);
+        // To the end of this object: the bracket that closes the one just opened.
+        let depth = 0;
+        let end = m.index;
+        do { if (source[end] === "{") depth++; if (source[end] === "}") depth--; end++; } while (depth > 0 && end < source.length);
+        // `const { error: x } = …` takes one apart rather than sending one.
+        if (/^\s*=[^=]/.test(source.slice(end))) continue;
+        if (!/\bcode:/.test(source.slice(m.index, end))) missing.push(`${method.toUpperCase()} ${path}: ${source.slice(m.index, end).slice(0, 80)}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
+test.describe("the guide in the wiki", () => {
+  const guide = readFileSync(join(__dirname, "..", "..", "docs", "wiki", "Integration-API.md"), "utf8");
+  type Op = { summary: string; "x-required-scope"?: string | string[] };
+
+  test("lists every call, with its permission and what it does", () => {
+    const listed = new Map([...guide.matchAll(/^\| `([A-Z]+ \/\S*)` \| (.+?) \| (.+?) \|$/gm)].map((m) => [m[1], { permission: m[2], text: m[3] }]));
+    const calls = Object.entries(spec.paths).flatMap(([path, item]) =>
+      Object.entries(item).filter(([m]) => m !== "parameters").map(([m, op]) => ({ call: `${m.toUpperCase()} ${path}`, op: op as unknown as Op })));
+    expect([...listed.keys()].sort()).toEqual(calls.map((c) => c.call).sort());
+    for (const { call, op } of calls) {
+      expect(listed.get(call)?.text, call).toBe(op.summary);
+      const scopes = [op["x-required-scope"] ?? []].flat();
+      if (scopes.length > 0) expect(listed.get(call)?.permission, call).toBe(scopes.map((s) => `\`${s}\``).join(" or "));
+    }
+  });
+
+  test("explains every permission, and uses the port an install publishes", () => {
+    const table = guide.slice(guide.indexOf("## Create a token"), guide.indexOf("## Read the day"));
+    expect([...table.matchAll(/^\| `([a-z_]+:[a-z]+)` \|/gm)].map((m) => m[1]).sort()).toEqual([...INTEGRATION_SCOPES].sort());
+    const ports = [...guide.matchAll(/http:\/\/[\d.]+:(\d+)/g)].map((m) => m[1]);
+    expect(new Set(ports)).toEqual(new Set(["3001"]));
+  });
+
+  test("names a missing permission under the status the server gives it", async () => {
+    const token = "kbi_guide-test";
+    const res = await withIntegrationAuth(
+      new NextRequest("http://localhost/api/integration/v1/lists/shopping", { method: "POST", headers: { authorization: `Bearer ${token}` } }),
+      "shopping:write",
+      async () => NextResponse.json({}),
+      {
+        lookup: async () => ({
+          id: "t", family_id: "f", name: "t", scopes: ["family:read"], token_hash: hashIntegrationToken(token),
+          expires_at: null, revoked_at: null, last_used_at: null, oauth_client_id: null, resource: null,
+        }),
+        touch: async () => {},
+      },
+    );
+    const errors = guide.slice(guide.indexOf("## When something goes wrong"), guide.indexOf("## All calls"));
+    const rows = [...errors.matchAll(/^\| `(\d{3})` \| (.+?) \|/gm)];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.filter((m) => /permission/.test(m[2])).map((m) => Number(m[1]))).toEqual([res.status]);
   });
 });
 

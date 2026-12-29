@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { logApiError } from "@/lib/api-error";
 import { destructiveLimitResponse } from "@/lib/integration-limits";
-import { createAdminClient } from "@/lib/db/server";
 import {
-  findStoredResult, fingerprintRequest, storeResult, validateIdempotencyKey,
+  fingerprintRequest, onceDb, validateIdempotencyKey, withIdempotency,
 } from "@/lib/integration-idempotency";
 import { requestReward } from "@/lib/integration-rewards";
 import { liveRewardNotifier } from "@/lib/notifications/rewards";
@@ -50,27 +49,25 @@ export async function POST(request: NextRequest) {
 
     try {
       const hash = fingerprintRequest("rewards/requests", body);
-      const previous = await findStoredResult(context.familyId, key.key);
-      if (previous) {
-        if (previous.request_hash !== hash) {
-          return NextResponse.json({ error: "Idempotency-Key reused with different arguments", code: "conflict" }, { status: 409 });
-        }
-        return NextResponse.json(previous.response, { status: previous.status, headers: { "idempotent-replay": "true" } });
-      }
-      // Spent only now: a replay asks for nothing new, so it costs nothing.
-      const limited = destructiveLimitResponse(context);
-      if (limited) return limited;
-
-      const db = createAdminClient();
-      const result = await requestReward({ familyId: context.familyId, body }, { db, notifier: liveRewardNotifier(db) });
-      if (result.status === 201) {
-        await storeResult({
-          familyId: context.familyId, key: key.key, service: "rewards/requests",
-          requestHash: hash, status: result.status, response: result.body,
-        });
-      }
-      return NextResponse.json(result.body, { status: result.status });
+      const result = await withIdempotency(
+        { familyId: context.familyId, key: key.key, service: "rewards/requests", requestHash: hash, remember: (r) => r.status === 201 },
+        async (markExecuting) => {
+          // Spent only now: a replay asks for nothing new, so it costs nothing.
+          const limited = destructiveLimitResponse(context);
+          if (limited) {
+            return {
+              status: limited.status, body: await limited.json(),
+              headers: { "retry-after": limited.headers.get("retry-after") ?? "1" },
+            };
+          }
+          const db = onceDb(markExecuting);
+          return requestReward({ familyId: context.familyId, body }, { db, notifier: liveRewardNotifier(db) });
+        },
+      );
+      return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/rewards/requests");
+      if (unavailable) return unavailable;
       await logApiError("integration/rewards/requests", err);
       return NextResponse.json({ error: "Could not ask for the reward", code: "internal_error" }, { status: 500 });
     }

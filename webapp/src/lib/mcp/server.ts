@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { McpServer, type AuthInfo, type RegisteredTool } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { IMAGE_INPUT_HINT, MAX_IMAGE_INPUT, validRecipeImage } from "@/lib/integration-recipe-image";
@@ -198,7 +199,8 @@ export type ToolAnnotations = {
 // only the family's own configured sensors and catalogue are reachable, never
 // an open-ended set of entities or the web.
 const readOnly: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-// Adds something new; each call adds another, so not idempotent.
+// Adds something new; each call adds another, so not idempotent (unless it
+// carries an `idempotency_key`, see ONCE_TOOLS).
 const createAction: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 // Edits and deletes (RFC-011 task constraints): destructiveHint: true even
 // where the action is recoverable (a task's delete goes to the recycle bin,
@@ -410,6 +412,25 @@ export function unexpectedFailure(name: string, annotations: ToolAnnotations): s
     : `Tiedenwerk could not finish ${name} because of an unexpected error on the server, so it is not known whether the change was made. Reading the current state shows whether it was, before trying again.`;
 }
 
+/**
+ * The tools whose call makes something new, or acts, each time. They take an
+ * optional `idempotency_key`, so that a call repeated because its answer got lost
+ * can be told from a second, separate one.
+ */
+export const ONCE_TOOLS: ReadonlySet<ToolName> = new Set<ToolName>([
+  "create_calendar_event", "create_task", "create_tasks", "add_shopping_item", "create_note",
+  "add_meal", "create_recipe", "update_recipe", "add_recipe_to_shopping_list", "start_timer",
+  "add_birthday", "send_message", "book_pocket_money", "request_reward", "decide_reward_request",
+  "add_countdown", "control_device",
+]);
+const onceKey = z.string().trim().min(8).max(100)
+  .describe("Optional key for this one request, such as a UUID. The same call repeated with the same key within a day, because the first answer got lost, is done only once and answered as the first time. A separate request has a key of its own; without a key, each call counts as a new one.");
+
+/** The Idempotency-Key for a tool's `idempotency_key`: one per connected app and tool, so two of them picking the same key stay apart. */
+export function assistantKey(clientId: string, tool: string, key: string): string {
+  return `mcp-${createHash("sha256").update(JSON.stringify([clientId, tool, key])).digest("hex")}`;
+}
+
 /** The arguments a tool was given, without the ones it was not. */
 function definedOnly(args: Record<string, unknown>) {
   return Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined));
@@ -484,6 +505,9 @@ export function createTiedenwerkMcpServer(
     callFn(handler, { ...opts, origin, token: authInfo.token });
 
   /**
+   * `run` also gets `once`: `call` with the tool's `idempotency_key`, when one was
+   * sent, as the Idempotency-Key (ONCE_TOOLS).
+   *
    * `title` is the short, human-readable name a client shows for the tool
    * ("Create task"); both directories require one. It goes out as the tool's
    * own `title` and as `annotations.title`, which clients from before the
@@ -491,10 +515,17 @@ export function createTiedenwerkMcpServer(
    */
   const register = <S extends z.ZodType>(
     name: ToolName, title: string, description: string, inputSchema: S,
-    annotations: ToolAnnotations, run: (args: z.infer<S>) => Promise<unknown>,
+    annotations: ToolAnnotations, run: (args: z.infer<S>, once: typeof call) => Promise<unknown>,
   ) => {
     const anyOf = toolScopes(name);
-    const handle = async (args: z.infer<S>) => {
+    const takesKey = ONCE_TOOLS.has(name);
+    const schema = takesKey && inputSchema instanceof z.ZodObject
+      ? inputSchema.safeExtend({ idempotency_key: onceKey.optional() })
+      : inputSchema;
+    const handle = async (input: z.infer<S> & { idempotency_key?: string }) => {
+      const { idempotency_key: key, ...args } = input;
+      const once: typeof call = (handler, opts) =>
+        call(handler, key ? { ...opts, idempotencyKey: assistantKey(authInfo.clientId, name, key) } : opts);
       if (!anyOf.some((s) => authInfo.scopes.includes(s))) {
         // ChatGPT reads this to offer re-linking with the missing scope. A
         // tool any of several scopes unlocks names them all, in the text and
@@ -508,7 +539,7 @@ export function createTiedenwerkMcpServer(
         };
       }
       try {
-        return { content: [{ type: "text" as const, text: JSON.stringify(await run(args)) }] };
+        return { content: [{ type: "text" as const, text: JSON.stringify(await run(args as z.infer<S>, once)) }] };
       } catch (error) {
         // Only an IntegrationCallError's message is safe to hand back: it is
         // the route's own apiError text, already written for an external
@@ -531,7 +562,7 @@ export function createTiedenwerkMcpServer(
     // is exactly the shape the SDK documents and expects at runtime. Cast the
     // handler past that mismatch; `inputSchema` above stays fully typed as
     // `S`, so argument validation is unaffected.
-    tools[name] = server.registerTool(name, { title, description, inputSchema, annotations: { title, ...annotations } }, handle as never);
+    tools[name] = server.registerTool(name, { title, description, inputSchema: schema, annotations: { title, ...annotations } }, handle as never);
   };
 
   /**
@@ -589,8 +620,8 @@ export function createTiedenwerkMcpServer(
       description: z.string().max(2000).optional(), location: z.string().max(300).optional(),
       person_id: z.uuid().optional(),
     }), externalCreateAction,
-    async (args) => {
-      const created = await call(createCalendarEvent, { path: "/calendar/events", body: args });
+    async (args, once) => {
+      const created = await once(createCalendarEvent, { path: "/calendar/events", body: args });
       const event = (created as { event?: { person_id?: unknown } } | null)?.event;
       const followUp = event ? eventFollowUp(event.person_id) : null;
       return followUp && created && typeof created === "object" ? { ...created, follow_up: followUp } : created;
@@ -616,16 +647,16 @@ export function createTiedenwerkMcpServer(
     () => call(listGet, { path: "/lists/tasks", params: { list: "tasks" } }));
   register("create_task", "Create task", `Create a family task with a title and, optionally, a due date, an assignee, a repetition, a priority, an icon and points. Only a title is required, so a task can be created before who or when is known. When useful details are missing, the answer includes follow_up: unset lists them (assignee, due_date, points) and suggestion is a question about them, which update_task can save with this task's id. No follow_up means nothing is missing. ${TASK_FIELDS_NOTE} ${TASK_TURNS_NOTE}`,
     taskCreateItem, createAction,
-    async ({ title, due_date, ...fields }) => {
-      const created = await call(listPost, { path: "/lists/tasks", params: { list: "tasks" }, body: taskCreateBody({ title, due_date, ...fields }) });
+    async ({ title, due_date, ...fields }, once) => {
+      const created = await once(listPost, { path: "/lists/tasks", params: { list: "tasks" }, body: taskCreateBody({ title, due_date, ...fields }) });
       const [assigneeIsChild] = await assigneesAreChildren([fields]);
       const followUp = taskFollowUp({ due_date, ...fields }, assigneeIsChild);
       return followUp && created && typeof created === "object" ? { ...created, follow_up: followUp } : created;
     });
   register("create_tasks", "Create several tasks", `Create several family tasks at once, ${MAX_BATCH_TASKS} at most: all are created or none. Each task takes the same fields as create_task (title, and optionally due_date, person_id or rotation_person_ids, recurrence, priority, icon, points, track_completion) and is checked the same way; a refused task is named by its position (1-based) and title, and then nothing is created. The answer has created, the new tasks in the order sent, each with its id for update_task, and follow_up when useful details are missing on some of them: tasks lists each such task's position, id and unset fields, and suggestion is one question about all of them. Each call creates new tasks, even ones already in list_tasks. ${TASK_FIELDS_NOTE}`,
     z.object({ tasks: z.array(taskCreateItem).min(1).max(MAX_BATCH_TASKS) }), createAction,
-    async ({ tasks }) => {
-      const created = (await call(tasksBatch, { path: "/tasks/batch", body: { tasks: tasks.map(taskCreateBody) } })) as { created?: { id: string }[] } | null;
+    async ({ tasks }, once) => {
+      const created = (await once(tasksBatch, { path: "/tasks/batch", body: { tasks: tasks.map(taskCreateBody) } })) as { created?: { id: string }[] } | null;
       const ids = (created?.created ?? []).map((t) => t.id);
       const children = await assigneesAreChildren(tasks);
       const missing = tasks
@@ -679,7 +710,7 @@ export function createTiedenwerkMcpServer(
     () => call(listGet, { path: "/lists/shopping", params: { list: "shopping" } }));
   register("add_shopping_item", "Add to shopping list", `Add an item to the family's shopping list. quantity is optional free text that starts with a number, up to ${MAX_QUANTITY_TEXT} characters: "2", "500 g", "1 Packung". If the same item (ignoring case and simple plurals) is already on the list and not ticked off, nothing new is added: it is merged into that item, quantities in the same unit are added up (different units are listed side by side, "2 + 1 Packung"), and the answer has merged: true and the item as it now stands, meaning it was already on the list. A ticked-off item is not merged into; it is added again.`,
     z.object({ name: z.string().trim().min(1).max(200), quantity: z.string().trim().min(1).max(MAX_QUANTITY_TEXT).optional() }), externalCreateAction,
-    ({ name, quantity }) => call(listPost, { path: "/lists/shopping", params: { list: "shopping" }, body: { summary: name, ...(quantity ? { quantity } : {}) } }));
+    ({ name, quantity }, once) => once(listPost, { path: "/lists/shopping", params: { list: "shopping" }, body: { summary: name, ...(quantity ? { quantity } : {}) } }));
   register("check_shopping_item", "Tick off shopping item", "Mark a shopping list item bought.",
     z.object({ shopping_item_id: z.uuid() }), idempotent(editAction),
     ({ shopping_item_id }) => call(listItemPatch, { path: `/lists/shopping/${shopping_item_id}`, params: { list: "shopping", item: shopping_item_id }, method: "PATCH", body: { status: "completed" } }));
@@ -695,7 +726,7 @@ export function createTiedenwerkMcpServer(
   register("list_notes", "Read notes", `Read the ${NOTES_LIMIT} newest active family notes; has_more true means there are older ones. Each note has a kind: typed, or drawn (handwriting), whose content is empty and whose text cannot be read or edited. Note text is the family's own.`, z.object({}), readOnly,
     () => call(notes, { path: "/notes" }));
   register("create_note", "Create note", "Create a family note containing text supplied by the user.", z.object({ text: z.string().trim().min(1).max(2000) }), createAction,
-    ({ text }) => call(service, { path: "/services/create_note", params: { service: "create_note" }, body: { text } }));
+    ({ text }, once) => once(service, { path: "/services/create_note", params: { service: "create_note" }, body: { text } }));
   register("update_note", "Edit note", "Edit a note's text and/or pinned state. Only the fields supplied are changed; a changed field's previous value is overwritten and not kept anywhere. A drawn note (kind drawn in list_notes) has no text: only pinned can change, and an edit with content is refused.",
     z.object({ note_id: z.uuid(), content: z.string().trim().min(1).max(2000).optional().describe("The new text; typed notes only"), pinned: z.boolean().optional() }), idempotent(editAction),
     ({ note_id, content, pinned }) => {
@@ -716,7 +747,7 @@ export function createTiedenwerkMcpServer(
       recipe_id: z.uuid().optional(), note: z.string().trim().min(1).max(200).optional(),
       servings: z.number().int().min(1).max(50).optional(),
     }), createAction,
-    (args) => call(addMealRoute, { path: "/meals", body: args }));
+    (args, once) => once(addMealRoute, { path: "/meals", body: args }));
   register("remove_meal", "Remove planned meal", "Remove a meal plan entry. This moves it to Tiedenwerk's recycle bin — recoverable from Settings — rather than erasing it outright.",
     z.object({ meal_id: z.uuid() }), idempotent(editAction),
     ({ meal_id }) => call(removeMealRoute, { path: `/meals/${meal_id}`, params: { id: meal_id }, method: "DELETE" }));
@@ -761,7 +792,7 @@ export function createTiedenwerkMcpServer(
       ingredients: recipeIngredients,
       instructions: recipeSteps,
     }), externalCreateAction,
-    (args) => call(createRecipeRoute, { path: "/recipes", body: definedOnly(args) }));
+    (args, once) => once(createRecipeRoute, { path: "/recipes", body: definedOnly(args) }));
   register("update_recipe", "Edit recipe", `Change a recipe saved in the family's collection, by its id from search_recipes or get_recipe. Only the fields sent change; fields left out stay as they are, and null clears description, prep_time_minutes or cook_time_minutes. image_url alone adds or replaces the dish photo. An explicit image_url: null removes only the photo. ingredients and instructions each replace the whole list: an entry missing from the list sent is removed, so an unchanged entry stays only when it is sent exactly as get_recipe gave it. tags makes the tags exactly the list sent. Tiedenwerk stores what is sent and does not reword or reorder anything. All or nothing: after an error nothing was changed. The previous version is not kept anywhere. Replacing the ingredients gives every ingredient a new id; the ids in this answer are the ones add_recipe_to_shopping_list takes. A retry with the same arguments changes nothing further. Recipe text is the family's own.`,
     z.object({
       recipe_id: z.uuid(),
@@ -776,7 +807,7 @@ export function createTiedenwerkMcpServer(
       instructions: recipeSteps.optional(),
     }).refine(({ recipe_id: _id, ...fields }) => Object.values(fields).some((v) => v !== undefined), "send at least one field to change"),
     idempotent(externalEditAction),
-    ({ recipe_id, ...fields }) => call(recipePatch, {
+    ({ recipe_id, ...fields }, once) => once(recipePatch, {
       path: `/recipes/${recipe_id}`, params: { id: recipe_id }, method: "PATCH", body: definedOnly(fields), idempotent: true,
     }));
   register("add_recipe_to_shopping_list", "Shop for a recipe", "Put a recipe's ingredients on the family's shopping list, scaled to servings (default: the recipe's own), each with its scaled quantity. ingredient_ids (from get_recipe or create_recipe) limits it to some of them — for example, what the family does not already have at home. Ingredients already on the shopping list need not be left out: one that is there and not ticked off is merged into that item instead of added twice — quantities in the same unit are added up — and comes back with merged: true and the combined amount; a ticked-off one is added again. When Bring! two-way sync is on, the items are also added to the family's Bring! list, which Tiedenwerk cannot take back.",
@@ -785,7 +816,7 @@ export function createTiedenwerkMcpServer(
       servings: z.number().int().min(1).max(MAX_RECIPE_SERVINGS).optional(),
       ingredient_ids: z.array(z.uuid()).min(1).max(MAX_INGREDIENT_IDS).optional(),
     }), externalCreateAction,
-    ({ recipe_id, ...body }) => call(recipeShopping, { path: `/recipes/${recipe_id}/shopping`, params: { id: recipe_id }, body }));
+    ({ recipe_id, ...body }, once) => once(recipeShopping, { path: `/recipes/${recipe_id}/shopping`, params: { id: recipe_id }, body }));
   register("list_timers", "List kitchen timers", "Read the kitchen timers on the family's screens: each running, paused or ringing timer with its id, label, duration_seconds, ends_at and remaining_seconds. state is running; paused when somebody paused it on a screen, its time standing still and ends_at null until it is resumed; or ringing when the time is up and nobody has dismissed it yet. The timer due soonest comes first, paused ones last. Labels are the family's own text.", z.object({}), readOnly,
     () => call(timers, { path: "/timers" }));
   register("start_timer", "Start kitchen timer", `Start a kitchen timer. It counts down on the family's Tiedenwerk screens that show the timers card, rings there when it runs out, and notifies phones. duration_seconds from 1 to ${MAX_TIMER_SECONDS} (24 hours); label optional, up to ${MAX_TIMER_LABEL} characters, for example "Pasta". Each call starts a new timer. Refused with too_many_timers once the family has ${MAX_ACTIVE_TIMERS} running, paused or ringing (a paused timer counts) until one is stopped; one that has rung unanswered for over an hour no longer counts.`,
@@ -793,7 +824,7 @@ export function createTiedenwerkMcpServer(
       duration_seconds: z.number().int().min(1).max(MAX_TIMER_SECONDS),
       label: z.string().trim().max(MAX_TIMER_LABEL).optional(),
     }), createAction,
-    ({ duration_seconds, label }) => call(startTimerRoute, { path: "/timers", body: { duration_seconds, ...(label ? { label } : {}) } }));
+    ({ duration_seconds, label }, once) => once(startTimerRoute, { path: "/timers", body: { duration_seconds, ...(label ? { label } : {}) } }));
   register("stop_timer", "Stop kitchen timer", "Stop a timer, running, paused or ringing, and take it off the screens; its phone notification is cancelled. A stopped timer cannot be resumed — start a new one instead.",
     z.object({ timer_id: z.uuid() }), idempotent(editAction),
     ({ timer_id }) => call(stopTimerRoute, { path: `/timers/${timer_id}`, params: { id: timer_id }, method: "DELETE" }));
@@ -823,7 +854,7 @@ export function createTiedenwerkMcpServer(
       person_id: z.uuid().optional(),
       notify_days_before: notifyDays.optional(),
     }), createAction,
-    (args) => call(addBirthdayRoute, { path: "/birthdays", body: definedOnly(args) }));
+    (args, once) => once(addBirthdayRoute, { path: "/birthdays", body: definedOnly(args) }));
   register("update_birthday", "Edit birthday", `Edit a birthday's name, date, linked person or reminder. Only the fields supplied change; person_id null links nobody. The previous value of a changed field is overwritten and not kept anywhere. date is YYYY-MM-DD with a birth year before this one, or --MM-DD when the birth year is unknown or is this year. ${BIRTHDAY_PERSON_NOTE} birthday_id comes from list_birthdays.`,
     z.object({
       birthday_id: z.uuid(),
@@ -844,7 +875,7 @@ export function createTiedenwerkMcpServer(
     });
   register("send_message", "Show message on screens", "Show a short message on every Tiedenwerk screen and notify the family's phones. It interrupts whoever is looking at a screen, so it suits things worth an interruption, not a log. At most 5 messages per 10 minutes.",
     z.object({ text: z.string().trim().min(1).max(200) }), createAction,
-    ({ text }) => call(sendMessageRoute, { path: "/messages", body: { text } }));
+    ({ text }, once) => once(sendMessageRoute, { path: "/messages", body: { text } }));
   register("list_home_devices", "List home devices", "List the Home Assistant devices in the family's Tiedenwerk catalogue: entity_id, the household's name for it, room, current state, a few attributes, and allowed_actions — the only services control_device accepts for that device, each marked sensitive or not. Devices outside the catalogue are not visible. Names and attribute values are the family's and Home Assistant's own text.", z.object({}), readOnly,
     () => call(homeDevices, { path: "/home/devices" }));
   register("get_device_state", "Read device state", "Read one catalogue device's current state, attributes and allowed_actions. A device outside the family's catalogue is reported as not found.",
@@ -856,7 +887,7 @@ export function createTiedenwerkMcpServer(
       service: z.string().min(1).max(64).regex(/^[a-z_]+$/, "a bare service name such as turn_on"),
       data: z.record(z.string(), z.unknown()).optional(),
     }), externalEditAction,
-    ({ entity_id, service, data }) => call(homeDeviceAction, {
+    ({ entity_id, service, data }, once) => once(homeDeviceAction, {
       path: `${devicePath(entity_id)}/actions`, params: { entity: entity_id },
       body: data === undefined ? { service } : { service, data },
     }));
@@ -872,7 +903,7 @@ export function createTiedenwerkMcpServer(
       type: z.enum(["deposit", "withdrawal"]),
       note: z.string().trim().max(BOOKING_NOTE_MAX).optional(),
     }), createAction,
-    (args) => call(bookPocketMoneyRoute, { path: "/pocket-money/bookings", body: definedOnly(args) }));
+    (args, once) => once(bookPocketMoneyRoute, { path: "/pocket-money/bookings", body: definedOnly(args) }));
   register("get_rewards", "Read points and rewards", "Read the children's points, creatures and rewards. Points are earned by doing tasks in Tiedenwerk and spent on rewards the family set up themselves; they are not money and cannot be bought or paid out. For each child with a creature switched on, person_id, name, points (balance, earned, owed — points spent beyond what was earned, paid back first — pending, held by requests waiting for a parent, and available, what a new request may still use) and their creature's species, stage (1 to 8) with stage_name in the family's language, and next_stage (its threshold at, in points earned, or for a creature that grows with saved money in the account's currency; null at the top). Also the family's rewards (id, title, icon, cost_points) and pending, the requests waiting for a parent (id, child_name, title, cost_points, requested_at). Names and titles are the family's own text.", z.object({}), readOnly,
     () => call(rewardsRoute, { path: "/rewards" }));
   register("request_reward", "Request a reward", "Request one of the family's rewards for a child in exchange for the child's Tiedenwerk points, as the child's own Redeem button does — it only asks. Points are not money and no money is involved. Nothing is spent and nothing happens until a parent approves it on a Tiedenwerk screen with the settings PIN, and a parent may decline it; the parents' phones are told. The answer means the request is waiting for a parent, not that it was granted. child is a person_id or a child's name, reward a reward's id or title, both from get_rewards. Refused when the child has no creature switched on or not enough available points (requests already waiting count). Each call makes a new request; get_rewards' pending lists those already waiting. This tool cannot approve or decline a request; decide_reward_request asks a parent to.",
@@ -880,13 +911,13 @@ export function createTiedenwerkMcpServer(
       child: z.string().trim().min(1).max(REWARD_REF_MAX).describe("The child's person_id, or their name as get_rewards lists it."),
       reward: z.string().trim().min(1).max(REWARD_REF_MAX).describe("The reward's id, or its title as get_rewards lists it."),
     }), createAction,
-    (args) => call(requestRewardRoute, { path: "/rewards/requests", body: args }));
+    (args, once) => once(requestRewardRoute, { path: "/rewards/requests", body: args }));
   register("decide_reward_request", "Ask a parent to decide a reward", "Ask a parent to approve or decline a child's reward request — one of get_rewards' pending, by its id. This tool does not decide it on its own: unless the family trusts this assistant, nothing changes until a parent confirms it on a Tiedenwerk screen with the settings PIN, and anyone there may refuse it; it expires after 2 minutes. When the family trusts this assistant, the decision is made at once, through the same checks, and the answer says done with allowed_by_trust and result.decided; otherwise the answer says pending_confirmation. Rewards are paid in the child's Tiedenwerk points, not money. The answer has a request_id, and get_action_status reports the outcome; only status done means the reward request was decided. Refused when the request was already approved or declined in Tiedenwerk, when a decision on it is already waiting, or, to approve, when the child no longer has the points. Titles and names are the family's own text. An assistant may have at most 2 requests waiting and 5 per 10 minutes, together with control_device's and book_pocket_money's.",
     z.object({
       reward_request_id: z.uuid().describe("The id of a request in get_rewards' pending."),
       decision: z.enum(["approve", "decline"]),
     }), createAction,
-    ({ reward_request_id, decision }) => call(rewardDecisionRoute, {
+    ({ reward_request_id, decision }, once) => once(rewardDecisionRoute, {
       path: `/rewards/requests/${reward_request_id}/decision`, params: { id: reward_request_id }, body: { decision },
     }));
   register("list_countdowns", "List countdowns", "Read the countdowns on the family's countdown widget (\"12 days until the holidays\"): each with its id, title, date (YYYY-MM-DD), icon and days_until, counted from today in the family's time zone (0 is today). Passed dates are not listed. The soonest comes first. Titles are the family's own text.", z.object({}), readOnly,
@@ -897,7 +928,7 @@ export function createTiedenwerkMcpServer(
       date,
       icon: z.enum(COUNTDOWN_ICONS).optional(),
     }), createAction,
-    (args) => call(addCountdownRoute, { path: "/countdowns", body: definedOnly(args) }));
+    (args, once) => once(addCountdownRoute, { path: "/countdowns", body: definedOnly(args) }));
   register("delete_countdown", "Delete countdown", "Delete a countdown from the family's countdown widget, by its id from list_countdowns. This is permanent: countdowns have no recycle bin.",
     z.object({ countdown_id: z.uuid() }), idempotent(editAction),
     ({ countdown_id }) => call(countdownDelete, { path: `/countdowns/${countdown_id}`, params: { id: countdown_id }, method: "DELETE" }));

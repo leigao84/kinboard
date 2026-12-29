@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { createAdminClient } from "@/lib/db/server";
 import { VISIBLE_CALENDARS } from "@/lib/google-calendar-reconcile";
 import { logApiError } from "@/lib/api-error";
 import {
-  findStoredResult, fingerprintRequest, storeResult, validateIdempotencyKey,
+  fingerprintRequest, onceDb, rememberSuccess, validateIdempotencyKey, withIdempotency,
 } from "@/lib/integration-idempotency";
 import { calendarWriteMode, syncCreatedCalendarEvent, type WritableCalendar } from "@/lib/calendar-write-through";
 import { parseEventInput } from "@/lib/integration-event-input";
@@ -154,63 +154,62 @@ export async function POST(request: NextRequest) {
     const event = input.value;
 
     const hash = fingerprintRequest("calendar/events", body);
-    const previous = await findStoredResult(context.familyId, key.key);
-    if (previous) {
-      if (previous.request_hash !== hash) {
-        return NextResponse.json({ error: "Idempotency-Key reused with different arguments", code: "conflict" }, { status: 409 });
-      }
-      return NextResponse.json(previous.response, { status: previous.status, headers: { "idempotent-replay": "true" } });
-    }
 
     try {
-      const db = createAdminClient();
-      if (typeof event.personId === "string") {
-        const person = await familyPersonId(db, context.familyId, event.personId);
-        if (!person.ok) {
-          return NextResponse.json({ error: person.error, code: "invalid_request" }, { status: 400 });
-        }
-      }
-      const { data: calendar, error: calendarError } = await db
-        .from("calendars")
-        .select("id, google_calendar_id, ics_url, caldav_url, caldav_server_url, caldav_read_only")
-        .eq("id", event.calendarId)
-        .eq("family_id", context.familyId)
-        // An unticked Google calendar is not offered, so not writable either.
-        .or(VISIBLE_CALENDARS)
-        .maybeSingle();
-      if (calendarError) throw calendarError;
-      if (!calendar || calendarWriteMode(calendar as WritableCalendar) === "read_only") {
-        return NextResponse.json({ error: "No writable calendar with that ID", code: "not_found" }, { status: 404 });
-      }
-      const { data, error } = await db
-        .from("events")
-        .insert({
-          calendar_id: event.calendarId,
-          title: event.title,
-          start_at: event.startAt,
-          end_at: event.endAt,
-          all_day: event.allDay,
-          // The days themselves (#733); the database sets the timestamps from them.
-          ...(event.allDay ? { starts_on: event.startsOn, ends_on: event.endsOn } : {}),
-          ...(event.description !== undefined ? { description: event.description } : {}),
-          ...(event.location !== undefined ? { location: event.location } : {}),
-          ...(event.personId !== undefined ? { person_id: event.personId } : {}),
-        })
-        .select("id, calendar_id, title, description, start_at, end_at, all_day, starts_on, ends_on, location, person_id")
-        .single();
-      if (error) throw error;
-      const sync = await syncCreatedCalendarEvent(
-        context.familyId,
-        calendar as WritableCalendar,
-        // all_day is nullable in the table; this insert just set it.
-        { ...data, all_day: data.all_day ?? event.allDay },
-        event.allDayDates,
-        timeZone,
+      const result = await withIdempotency(
+        { familyId: context.familyId, key: key.key, service: "calendar/events", requestHash: hash, remember: rememberSuccess },
+        async (markExecuting) => {
+          const db = onceDb(markExecuting);
+          if (typeof event.personId === "string") {
+            const person = await familyPersonId(db, context.familyId, event.personId);
+            if (!person.ok) {
+              return { status: 400, body: { error: person.error, code: "invalid_request" } };
+            }
+          }
+          const { data: calendar, error: calendarError } = await db
+            .from("calendars")
+            .select("id, google_calendar_id, ics_url, caldav_url, caldav_server_url, caldav_read_only")
+            .eq("id", event.calendarId)
+            .eq("family_id", context.familyId)
+            // An unticked Google calendar is not offered, so not writable either.
+            .or(VISIBLE_CALENDARS)
+            .maybeSingle();
+          if (calendarError) throw calendarError;
+          if (!calendar || calendarWriteMode(calendar as WritableCalendar) === "read_only") {
+            return { status: 404, body: { error: "No writable calendar with that ID", code: "not_found" } };
+          }
+          const { data, error } = await db
+            .from("events")
+            .insert({
+              calendar_id: event.calendarId,
+              title: event.title,
+              start_at: event.startAt,
+              end_at: event.endAt,
+              all_day: event.allDay,
+              // The days themselves (#733); the database sets the timestamps from them.
+              ...(event.allDay ? { starts_on: event.startsOn, ends_on: event.endsOn } : {}),
+              ...(event.description !== undefined ? { description: event.description } : {}),
+              ...(event.location !== undefined ? { location: event.location } : {}),
+              ...(event.personId !== undefined ? { person_id: event.personId } : {}),
+            })
+            .select("id, calendar_id, title, description, start_at, end_at, all_day, starts_on, ends_on, location, person_id")
+            .single();
+          if (error) throw error;
+          const sync = await syncCreatedCalendarEvent(
+            context.familyId,
+            calendar as WritableCalendar,
+            // all_day is nullable in the table; this insert just set it.
+            { ...data, all_day: data.all_day ?? event.allDay },
+            event.allDayDates,
+            timeZone,
+          );
+          return { status: 201, body: { event: data, sync } };
+        },
       );
-      const response = { event: data, sync };
-      await storeResult({ familyId: context.familyId, key: key.key, service: "calendar/events", requestHash: hash, status: 201, response });
-      return NextResponse.json(response, { status: 201 });
+      return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/calendar/events/create");
+      if (unavailable) return unavailable;
       await logApiError("integration/calendar/events/create", err);
       return NextResponse.json({ error: "Could not create event", code: "internal_error" }, { status: 500 });
     }

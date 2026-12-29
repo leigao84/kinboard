@@ -128,8 +128,9 @@ You don't need Bring at all — the built-in shopping list works fully on its ow
 
 Another app can keep its shopping list on the board through the Integration
 API: `PUT /api/integration/v1/lists/shopping` with a token that has
-`shopping:write` (Settings → Integrations; details in
-`webapp/openapi/integration-v1.yaml`). The app sends its whole list each
+`shopping:write` (Settings → Smart home & connections → Integration tokens; the
+[Integration API guide](Integration-API) shows how to call it, and the details
+are in `webapp/openapi/integration-v1.yaml`). The app sends its whole list each
 time, `{ "items": [{ "id": "…", "name": "Milk", "checked": false }] }`, and
 Tiedenwerk keeps the items it added in step: adds new ones, renames, ticks
 and removes its own.

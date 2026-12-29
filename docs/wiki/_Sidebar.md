@@ -22,6 +22,7 @@
 - [[Bring! shopping|Bring]]
 - [[OpenWeatherMap|OpenWeatherMap]]
 - [[Cameras (go2rtc)|Cameras]]
+- [[Your own programs (API)|Integration-API]]
 
 **AI assistants**
 - [[Overview & quick start|AI-Assistants]]

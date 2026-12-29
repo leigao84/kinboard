@@ -35,7 +35,7 @@ Not on this list, and never offered to an assistant: **`pocket_money:manage`**,
 which books and reverses pocket money with nobody confirming each entry (an
 outside ledger kept in step, see [Pocket Money](Pocket-Money#keeping-a-ledger-from-another-app-in-step),
 and Home Assistant's `add_pocket_money` action).
-Only a token made by hand in Settings → Integrations can carry it; a token an
+Only a token made by hand in Settings → Smart home & connections → Integration tokens can carry it; a token an
 assistant was given is refused even if its record somehow lists it.
 
 Which tool needs which permission: [What assistants can do](AI-Assistants-Capabilities#all-tools-by-permission).
@@ -161,7 +161,8 @@ What trust changes, and what it doesn't:
   **Got it**, and an assistant can't tap it away for you. The record of
   each action stays in Tiedenwerk either way, marked as allowed by trust.
 - **A retry doesn't run it twice.** If the assistant's request times out
-  and it sends the same request again, Tiedenwerk recognises it and answers
+  and it sends the same request again with the same `idempotency_key`,
+  Tiedenwerk recognises it and answers
   with what happened the first time, or says it's still running, instead
   of opening the door or booking the money a second time.
 - **Turning it on needs the PIN, typed right then.** An unlocked settings

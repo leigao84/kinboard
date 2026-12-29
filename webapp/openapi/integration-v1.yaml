@@ -5,8 +5,9 @@ openapi: 3.1.0
 # This file is the contract, not documentation of it. RFC-001 §11.1 decided
 # that the Home Assistant component ships from its own repository, and the
 # counter-argument to that — the two drifting apart — is answered here rather
-# than by co-location: the component pins a version of this spec and its CI
-# validates against it, so drift fails a build instead of a household.
+# than by co-location: the component's CI can check its test answers against
+# this spec, so drift fails a build instead of a household. It does not yet;
+# until then only the server's side is checked.
 #
 # The same applies to the Bridge, which will be a third consumer and cannot
 # live in either repository. That is why the version is in the URL path.
@@ -14,7 +15,8 @@ openapi: 3.1.0
 # `e2e/openapi-contract.spec.ts` checks this file against the code on every
 # run: every documented path must exist as a route, every route must be
 # documented, and every scope and service name must match the server's own
-# lists. A spec nobody checks is a spec that is wrong.
+# lists. `e2e/openapi-responses.spec.ts` checks what the handlers really
+# answer against the schemas. A spec nobody checks is a spec that is wrong.
 
 info:
   title: Tiedenwerk Integration API
@@ -22,10 +24,22 @@ info:
   description: |
     Machine-to-machine access to a Tiedenwerk household.
 
-    Authentication is a bearer token created in **Settings → Integrations**.
+    Authentication is a bearer token created in **Settings → Smart home &
+    connections → Integration tokens**.
     Tokens carry explicit scopes; no scope implies another, and every failure
     to authorise answers `401` — including "valid token, wrong scope", so a
     caller probing an endpoint cannot learn that its token is real.
+
+    `401` is the only answer about the token. `500` and `503` mean Tiedenwerk
+    could not answer: keep the token and ask again.
+
+    A request that creates something takes an `Idempotency-Key` header, 8 to
+    255 characters, new for each new request. Send the same request again
+    with the same key when the answer got lost: it is done once, and the
+    repeat gets the first answer with an `idempotent-replay: true` header. A
+    key is remembered for a day. A refusal (`4xx`) gives the key back.
+
+    A guide with examples is in the wiki, under Integration API.
   license:
     name: GNU Affero General Public License v3.0 only
     identifier: AGPL-3.0-only
@@ -83,9 +97,11 @@ paths:
                     items: { $ref: "#/components/schemas/Scope" }
                   cursor:
                     type: integer
-                    description: Highest event id currently stored for this family.
+                    description: Highest event id currently stored for this family; 0 when there are none yet.
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /family/summary:
     get:
@@ -127,6 +143,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /energy/current:
     get:
@@ -207,6 +224,8 @@ paths:
         "429": { $ref: "#/components/responses/RateLimited" }
         "404": { description: "Energy, or every one of its sensors, is not configured. Retrying will not help until they are." }
         "502": { description: Home Assistant could not be reached. }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /home/devices:
     get:
@@ -241,7 +260,8 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "502": { description: Home Assistant could not be reached or answered with an error. }
-        "503": { description: "Home Assistant is not connected to Tiedenwerk, or the catalogue could not be read." }
+        "503": { description: "Home Assistant is not connected to Tiedenwerk, or the catalogue could not be read. Also when the token could not be checked: try again." }
+        "500": { $ref: "#/components/responses/InternalError" }
 
   /home/devices/{entity}:
     get:
@@ -268,7 +288,8 @@ paths:
         "404": { description: No such device in this family's catalogue. }
         "429": { $ref: "#/components/responses/RateLimited" }
         "502": { description: Home Assistant could not be reached or answered with an error. }
-        "503": { description: "Home Assistant is not connected to Tiedenwerk, or the catalogue could not be read." }
+        "503": { description: "Home Assistant is not connected to Tiedenwerk, or the catalogue could not be read. Also when the token could not be checked: try again." }
+        "500": { $ref: "#/components/responses/InternalError" }
 
   /home/devices/{entity}/actions:
     post:
@@ -371,10 +392,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { description: "Sensitive, and the family has no settings PIN, so nobody could allow it (`reason: pin_required`). Nothing was done." }
         "404": { description: No such device in this family's catalogue. }
-        "409": { description: Idempotency key reused with different arguments. }
+        "409": { $ref: "#/components/responses/KeyConflict" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "502": { description: "Home Assistant did not confirm the action. It may or may not have happened." }
-        "503": { description: "Home Assistant is not connected, or the device's state could not be read. Nothing was done." }
+        "503": { description: "Home Assistant is not connected, or the device's state could not be read. Nothing was done. Also when the token or the Idempotency-Key could not be checked: nothing was done, try again." }
+        "500": { $ref: "#/components/responses/InternalError" }
 
   /home/actions/{id}:
     get:
@@ -412,6 +434,8 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: No such request of this assistant. }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /actions/{id}:
     get:
@@ -468,6 +492,8 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: No such request of this assistant. }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /notes:
     get:
@@ -498,6 +524,8 @@ paths:
                     description: More than 100 active notes exist; the oldest were left out.
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /notes/{id}:
     patch:
@@ -534,6 +562,8 @@ paths:
         "404": { description: "No such note in this family, including one already in the recycle bin." }
         "409": { description: "The note is drawn, so it has no text to edit; only `pinned` can change." }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     delete:
       tags: [state]
       summary: Delete a note
@@ -554,6 +584,8 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: "No such note in this family, including one already in the recycle bin." }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /meals:
     get:
@@ -593,6 +625,8 @@ paths:
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     post:
       tags: [state]
       summary: Add a meal to the plan
@@ -639,9 +673,10 @@ paths:
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: recipe_id does not name a recipe in this family. }
-        "409": { description: Idempotency key reused with different arguments. }
+        "409": { $ref: "#/components/responses/KeyConflict" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The entry could not be stored. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /meals/{id}:
     delete:
@@ -664,6 +699,8 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: "No such meal in this family, including one already in the recycle bin." }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /messages:
     get:
@@ -691,6 +728,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The messages could not be read. }
+        "503": { $ref: "#/components/responses/Unavailable" }
     post:
       tags: [state]
       summary: Put a message on every Tiedenwerk screen and push it to every phone
@@ -732,7 +770,7 @@ paths:
                   id: { type: string, format: uuid }
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "409": { description: Idempotency key reused with different arguments. }
+        "409": { $ref: "#/components/responses/KeyConflict" }
         "429":
           description: |
             Too many requests. Two separate budgets guard this route: the
@@ -751,6 +789,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { description: The message could not be sent. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /messages/{id}/acknowledge:
     post:
@@ -785,6 +824,8 @@ paths:
         "404": { description: "No such message in this family." }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The message could not be acknowledged. }
+        "403": { description: "The message records an action a trusted assistant ran. Only a person can acknowledge it, on a screen." }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /vehicles:
     get:
@@ -819,6 +860,8 @@ paths:
                   fetched_at: { type: string, format: date-time }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /weather:
     get:
@@ -875,6 +918,8 @@ paths:
                       reason: { type: string, enum: [weather_not_configured, location_not_found] }
         "429": { $ref: "#/components/responses/RateLimited" }
         "502": { description: The weather provider could not be reached. }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /week-summary:
     get:
@@ -935,6 +980,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The review could not be put together. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /cameras:
     get:
@@ -966,6 +1012,8 @@ paths:
                     items: { $ref: "#/components/schemas/CameraListing" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /recipes:
     get:
@@ -1008,6 +1056,8 @@ paths:
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     post:
       tags: [state]
       summary: Save a recipe to the family's collection
@@ -1081,10 +1131,10 @@ paths:
                   recipe: { $ref: "#/components/schemas/RecipeDetail" }
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "409": { description: Idempotency key reused with different arguments. }
+        "409": { $ref: "#/components/responses/KeyConflict" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The recipe could not be saved. }
-        "503": { description: Recipe image storage unavailable. }
+        "503": { description: "Recipe image storage unavailable. Also when the token or the Idempotency-Key could not be checked: nothing was done, try again." }
 
   /recipes/{id}:
     get:
@@ -1113,6 +1163,8 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: No such recipe in this family. }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     patch:
       tags: [state]
       summary: Change a saved recipe
@@ -1206,10 +1258,10 @@ paths:
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: No such recipe in this family. }
-        "409": { description: Idempotency key reused with different arguments. }
+        "409": { $ref: "#/components/responses/KeyConflict" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The recipe could not be changed; nothing was. }
-        "503": { description: Recipe image storage unavailable. }
+        "503": { description: "Recipe image storage unavailable. Also when the token or the Idempotency-Key could not be checked: nothing was done, try again." }
 
   /recipes/{id}/shopping:
     post:
@@ -1278,9 +1330,10 @@ paths:
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: No such recipe in this family. }
-        "409": { description: Idempotency key reused with different arguments. }
+        "409": { $ref: "#/components/responses/KeyConflict" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The items could not be stored. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /timers:
     get:
@@ -1306,6 +1359,8 @@ paths:
                     items: { $ref: "#/components/schemas/Timer" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     post:
       tags: [state]
       summary: Start a kitchen timer
@@ -1352,7 +1407,7 @@ paths:
                   timer: { $ref: "#/components/schemas/Timer" }
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "409": { description: Idempotency key reused with different arguments. }
+        "409": { $ref: "#/components/responses/KeyConflict" }
         "429":
           description: |
             `too_many_timers` — an assistant's token, and the family already
@@ -1362,6 +1417,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { description: The timer could not be started. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /timers/{id}:
     delete:
@@ -1394,6 +1450,7 @@ paths:
         "404": { description: "No such running or ringing timer in this family." }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The timer could not be stopped. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /schedule:
     get:
@@ -1445,6 +1502,7 @@ paths:
         "404": { description: No such person in this family. }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The timetable could not be read. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /holidays:
     get:
@@ -1491,6 +1549,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The holidays could not be read. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /recycle-bin:
     get:
@@ -1529,6 +1588,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The recycle bin could not be read. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /recycle-bin/{type}/{id}/restore:
     post:
@@ -1572,6 +1632,7 @@ paths:
         "404": { description: No such item of this type in the family's recycle bin, or an unknown type. }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The item could not be restored. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /birthdays:
     get:
@@ -1608,6 +1669,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The birthdays could not be read. }
+        "503": { $ref: "#/components/responses/Unavailable" }
     post:
       tags: [state]
       summary: Add a birthday
@@ -1650,9 +1712,10 @@ paths:
                   birthday: { $ref: "#/components/schemas/Birthday" }
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "409": { description: Idempotency key reused with different arguments. }
+        "409": { $ref: "#/components/responses/KeyConflict" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The birthday could not be added. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /birthdays/{id}:
     patch:
@@ -1696,6 +1759,7 @@ paths:
         "404": { description: "No such birthday in this family, including one already in the recycle bin." }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The birthday could not be updated. }
+        "503": { $ref: "#/components/responses/Unavailable" }
     delete:
       tags: [state]
       summary: Delete a birthday
@@ -1728,6 +1792,7 @@ paths:
         "404": { description: "No such birthday in this family, including one already in the recycle bin." }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The birthday could not be deleted. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /countdowns:
     get:
@@ -1755,6 +1820,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The countdowns could not be read. }
+        "503": { $ref: "#/components/responses/Unavailable" }
     post:
       tags: [state]
       summary: Add a countdown
@@ -1807,6 +1873,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The countdown could not be added. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /countdowns/{id}:
     delete:
@@ -1843,6 +1910,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The countdown could not be deleted. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /attention:
     get:
@@ -1889,6 +1957,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The hints could not be read. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /pocket-money:
     get:
@@ -1917,6 +1986,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: Pocket money could not be read. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /pocket-money/bookings:
     post:
@@ -2017,7 +2087,8 @@ paths:
         "409": { description: "Idempotency key reused with different arguments; or a trusted assistant's booking refused before it ran (`allowed_by_trust`, `reason`), nothing booked." }
         "429": { $ref: "#/components/responses/RateLimited" }
         "502": { description: "A trusted assistant's request ran, but Tiedenwerk could not tell whether it took effect (`allowed_by_trust`, `reason`). It may or may not have happened." }
-        "503": { description: "Tiedenwerk could not check the PIN or this assistant's pending requests. Nothing was done." }
+        "503": { description: "Tiedenwerk could not check the PIN or this assistant's pending requests. Nothing was done. Also when the token or the Idempotency-Key could not be checked: nothing was done, try again." }
+        "500": { $ref: "#/components/responses/InternalError" }
 
   /pocket-money/ledger-sync:
     post:
@@ -2061,7 +2132,7 @@ paths:
         something is recorded on the server with the token's name.
 
         `pocket_money:manage` books with no parent confirming each entry,
-        so it is for tokens made by hand in Settings → Integrations only;
+        so it is for tokens made by hand in Settings only;
         an assistant's token never carries it.
 
         No Idempotency-Key: the push asserts a state, so a repeat changes
@@ -2146,6 +2217,8 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /pocket-money/transactions:
     get:
@@ -2198,6 +2271,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The entries could not be read. }
+        "503": { $ref: "#/components/responses/Unavailable" }
     post:
       tags: [state]
       summary: Book a pocket-money entry directly
@@ -2205,7 +2279,7 @@ paths:
         Books one entry at once, on the day it belongs to, with no
         parent confirming it — for an app of the family's own that keeps
         a ledger. It needs `pocket_money:manage`, which only a token made
-        by hand in Settings → Integrations can carry: an assistant's
+        by hand in Settings can carry: an assistant's
         token never holds it, even when asked for. An assistant asks
         through the booking requests (`POST /pocket-money/bookings`,
         `pocket_money:write`) instead, which book nothing until a family
@@ -2270,6 +2344,7 @@ paths:
         "409": { description: "Idempotency key reused with different arguments, or still in progress." }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The entry could not be booked. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /pocket-money/transactions/{id}:
     delete:
@@ -2312,6 +2387,7 @@ paths:
         "409": { description: "Not removable: `reason` `not_reversible`, `ledger_sync` or `insufficient_funds`. Nothing was changed." }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The entry could not be removed. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /rewards:
     get:
@@ -2352,6 +2428,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: Points and rewards could not be read. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /rewards/requests:
     post:
@@ -2414,6 +2491,8 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "409": { description: "The child has no creature switched on (`reason: no_creature`) or not enough available points (`reason: insufficient_points`), or the idempotency key was reused with different arguments. Nothing was asked." }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /rewards/requests/{id}/decision:
     post:
@@ -2526,7 +2605,8 @@ paths:
         "409": { description: "Already approved or declined (`reason: already_decided`), not enough points to approve (`reason: insufficient_points`), a decision already waiting (`reason: already_asked`), or the idempotency key reused with different arguments. Nothing was asked." }
         "429": { $ref: "#/components/responses/RateLimited" }
         "502": { description: "A trusted assistant's request ran, but Tiedenwerk could not tell whether it took effect (`allowed_by_trust`, `reason`). It may or may not have happened." }
-        "503": { description: "Tiedenwerk could not check the PIN or this assistant's pending requests. Nothing was asked." }
+        "503": { description: "Tiedenwerk could not check the PIN or this assistant's pending requests. Nothing was asked. Also when the token or the Idempotency-Key could not be checked: nothing was done, try again." }
+        "500": { $ref: "#/components/responses/InternalError" }
 
   /people:
     get:
@@ -2556,6 +2636,8 @@ paths:
                     items: { $ref: "#/components/schemas/Person" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /calendar/events:
     get:
@@ -2623,6 +2705,8 @@ paths:
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     post:
       tags: [state]
       summary: Create a family event with Google or CalDAV write-through
@@ -2697,9 +2781,10 @@ paths:
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: Calendar is not writable or in this family. }
-        "409": { description: Idempotency key reused with different arguments. }
+        "409": { $ref: "#/components/responses/KeyConflict" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The event could not be stored. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /calendar/events/{id}:
     parameters:
@@ -2780,6 +2865,7 @@ paths:
         "409": { description: One occurrence of a repeating CalDAV event; edit the series in the calendar app. }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: The event could not be updated. }
+        "503": { $ref: "#/components/responses/Unavailable" }
     delete:
       tags: [state]
       summary: Delete an event, from Google or CalDAV first
@@ -2810,6 +2896,7 @@ paths:
         "429": { $ref: "#/components/responses/RateLimited" }
         "502": { description: The provider could not delete the event. The event is kept. }
         "500": { description: The event could not be deleted. }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /calendars:
     get:
@@ -2836,6 +2923,8 @@ paths:
                         provider: { type: string, enum: [local, google, caldav] }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /events:
     get:
@@ -2910,6 +2999,8 @@ paths:
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /lists/{list}:
     get:
@@ -2950,6 +3041,8 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: No such list. }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     post:
       tags: [state]
       summary: Add an item
@@ -3061,8 +3154,11 @@ paths:
                   - { $ref: "#/components/schemas/ShoppingAddResult" }
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "409": { description: The Idempotency-Key was used with different arguments. }
+        "409": { $ref: "#/components/responses/KeyConflict" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "404": { description: "No such list." }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     put:
       tags: [state]
       summary: Mirror a shopping list kept in an outside app
@@ -3150,6 +3246,8 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /tasks/batch:
     post:
@@ -3235,6 +3333,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { description: "The tasks could not be created. They are written in one step: either all of them were created or none." }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /lists/{list}/{item}:
     patch:
@@ -3358,6 +3457,8 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     delete:
       tags: [state]
       summary: Remove an item
@@ -3387,6 +3488,8 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: "No such item in this family, including an id that is not a UUID and (tasks) one already in the recycle bin." }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /services/{service}:
     post:
@@ -3491,17 +3594,18 @@ paths:
         "429": { $ref: "#/components/responses/RateLimited" }
         "404":
           description: No such service.
-        "409":
-          description: The Idempotency-Key was already used with different arguments.
+        "409": { $ref: "#/components/responses/KeyConflict" }
         "501":
           description: A service in this contract that this version does not implement yet.
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
 components:
   securitySchemes:
     integrationToken:
       type: http
       scheme: bearer
-      description: A token from Settings → Integrations. Shown once; stored only as a hash.
+      description: A token from Settings → Smart home & connections → Integration tokens. Shown once; stored only as a hash.
 
   responses:
     Unauthenticated:
@@ -3509,6 +3613,43 @@ components:
         No token, an unknown/revoked/expired token, or a token without the
         required scope. Deliberately one answer for all four — distinguishing
         them would tell a caller probing an endpoint that its token is real.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    InternalError:
+      description: |
+        Something failed on Tiedenwerk's side. For a read, ask again at the
+        next poll. For a write it may not be known whether it happened: a
+        retry with the same `Idempotency-Key` is either run (nothing had
+        started) or answered `409` with `reason: in_progress`, never done
+        twice.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unavailable:
+      description: |
+        Tiedenwerk cannot answer right now, usually because its database is
+        restarting: the token, the `Idempotency-Key` or the event log could
+        not be read. Nothing was done. Keep the token and try again, with the
+        same `Idempotency-Key` for a write.
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    KeyConflict:
+      description: |
+        The `Idempotency-Key` was already used with different arguments. Or,
+        with `reason: in_progress`, a request with it is still running or
+        failed before its result was recorded; it was not run again. After
+        `Retry-After` seconds the same request answers with the result, if
+        there is one. If it stays at `in_progress`, look whether it went
+        through before sending it with a new key.
+      headers:
+        Retry-After:
+          description: Only with `reason` `in_progress`.
+          schema: { type: integer, minimum: 1 }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -4328,7 +4469,7 @@ components:
 
     Error:
       type: object
-      required: [error]
+      required: [error, code]
       properties:
         error:
           type: string
@@ -4348,6 +4489,9 @@ components:
             - internal_error
             - too_many_timers
             - not_implemented
+        reason:
+          type: string
+          description: What exactly was refused, where a response names one. Some answers carry further fields beside it.
         correlationId:
           type: string
           description: Also sent as the `x-correlation-id` header, and printed on every log line for this request.

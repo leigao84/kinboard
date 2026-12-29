@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { logApiError } from "@/lib/api-error";
 import {
   fingerprintRequest, markBefore, rememberStoredRequest, validateIdempotencyKey, withIdempotency,
@@ -57,6 +57,8 @@ export async function POST(request: NextRequest) {
       );
       return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/pocket-money/bookings");
+      if (unavailable) return unavailable;
       await logApiError("integration/pocket-money/bookings", err);
       return NextResponse.json({ error: "Could not ask for the booking", code: "internal_error" }, { status: 500 });
     }

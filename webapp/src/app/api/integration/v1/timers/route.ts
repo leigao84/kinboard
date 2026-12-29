@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { logApiError } from "@/lib/api-error";
 import {
-  findStoredResult, fingerprintRequest, storeResult, validateIdempotencyKey,
+  fingerprintRequest, onceDb, rememberSuccess, validateIdempotencyKey, withIdempotency,
 } from "@/lib/integration-idempotency";
 import { MAX_ACTIVE_TIMERS, parseTimerInput, readActiveTimers, startIntegrationTimer } from "@/lib/timers";
 
@@ -64,29 +64,28 @@ export async function POST(request: NextRequest) {
     }
 
     const hash = fingerprintRequest("timers.start", body);
-    const previous = await findStoredResult(context.familyId, key.key);
-    if (previous) {
-      if (previous.request_hash !== hash) {
-        return NextResponse.json({ error: "Idempotency-Key reused with different arguments", code: "conflict" }, { status: 409 });
-      }
-      return NextResponse.json(previous.response, { status: previous.status, headers: { "idempotent-replay": "true" } });
-    }
 
     try {
-      const outcome = await startIntegrationTimer(context.familyId, input.value, { capped: context.assistant });
-      if (outcome.status === "too_many") {
-        return NextResponse.json(
-          {
-            error: `The family already has ${outcome.active} timers running, paused or ringing; at most ${MAX_ACTIVE_TIMERS}. Stop one first.`,
-            code: "too_many_timers",
-          },
-          { status: 429 },
-        );
-      }
-      const response = { timer: outcome.timer };
-      await storeResult({ familyId: context.familyId, key: key.key, service: "timers.start", requestHash: hash, status: 201, response });
-      return NextResponse.json(response, { status: 201 });
+      const result = await withIdempotency(
+        { familyId: context.familyId, key: key.key, service: "timers.start", requestHash: hash, remember: rememberSuccess },
+        async (markExecuting) => {
+          const outcome = await startIntegrationTimer(context.familyId, input.value, { capped: context.assistant }, onceDb(markExecuting));
+          if (outcome.status === "too_many") {
+            return {
+              status: 429,
+              body: {
+                error: `The family already has ${outcome.active} timers running, paused or ringing; at most ${MAX_ACTIVE_TIMERS}. Stop one first.`,
+                code: "too_many_timers",
+              },
+            };
+          }
+          return { status: 201, body: { timer: outcome.timer } };
+        },
+      );
+      return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/timers/start");
+      if (unavailable) return unavailable;
       await logApiError("integration/timers/start", err);
       return NextResponse.json({ error: "Could not start the timer", code: "internal_error" }, { status: 500 });
     }

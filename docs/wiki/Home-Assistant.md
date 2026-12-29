@@ -354,4 +354,5 @@ add it later) and your automation would both fire.
 The integration is one consumer of a documented API, not a special case. The
 contract is `webapp/openapi/integration-v1.yaml` in this repository, checked
 against the implementation on every CI run — so anything you build against it
-is building against the same promises.
+is building against the same promises. [Integration API](Integration-API) is the
+guide to it: a token, three examples, and every call.

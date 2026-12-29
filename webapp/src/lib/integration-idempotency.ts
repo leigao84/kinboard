@@ -6,7 +6,7 @@
  * the list twice and has no way to know why.
  *
  * The rules are pure functions here so they can be tested exhaustively; the
- * storage is three small queries.
+ * storage is a few small queries.
  */
 
 import { createHash } from "node:crypto";
@@ -72,57 +72,6 @@ export interface StoredResult {
   request_hash: string;
 }
 
-/** Look for a previous result for this family and key. */
-export async function findStoredResult(
-  familyId: string,
-  key: string,
-): Promise<StoredResult | null> {
-  const db = createAdminClient();
-
-  const { data, error } = await db
-    .from("integration_idempotency")
-    .select("status, response, request_hash")
-    .eq("family_id", familyId)
-    .eq("idempotency_key", key)
-    .maybeSingle();
-
-  if (error || !data) return null;
-  return data as StoredResult;
-}
-
-/**
- * Remember a result.
- *
- * Conflicts are ignored: two concurrent retries can both reach here, and the
- * loser storing nothing is correct — the stored response is already the right
- * one, since both did the same work with the same key.
- */
-export async function storeResult(params: {
-  familyId: string;
-  key: string;
-  service: string;
-  requestHash: string;
-  status: number;
-  response: Record<string, unknown>;
-}): Promise<void> {
-  try {
-    const db = createAdminClient();
-
-    await db.from("integration_idempotency").insert({
-      family_id: params.familyId,
-      idempotency_key: params.key,
-      service: params.service,
-      request_hash: params.requestHash,
-      status: params.status,
-      response: asJson(params.response),
-    });
-  } catch {
-    // A failure to remember means at worst the work happens twice on a retry —
-    // which is the behaviour without this table at all. It must never fail the
-    // write that already succeeded.
-  }
-}
-
 // ── reserving a key before the work ─────────────────────────────────────────
 
 /**
@@ -130,6 +79,14 @@ export async function storeResult(params: {
  * whose outcome was never written down. No HTTP answer has status 0.
  */
 export const IN_PROGRESS = 0;
+
+/**
+ * The key could not be checked, because the database could not be asked.
+ * Nothing ran. Running anyway could do twice what the key is there to do
+ * once, so the routes answer 503 (lib/integration-route.ts,
+ * `idempotencyUnavailable`).
+ */
+export class IdempotencyUnavailable extends Error {}
 
 export interface IdempotencyStore {
   /**
@@ -194,14 +151,13 @@ export interface IdempotentResult {
 }
 
 /**
- * Run `run` at most once per (family, Idempotency-Key) — for the routes whose
- * work may happen at once without a person: a trusted assistant's lock, booking
- * or reward decision (lib/home/action-requests.ts, submitActionRequest).
+ * Run `run` at most once per (family, Idempotency-Key), for every route that
+ * takes one.
  *
- * `findStoredResult` → work → `storeResult` cannot promise that: two requests
- * with one key can both find nothing and both do the work, and a result that
- * fails to store lets the next retry do it again. Here the key is taken
- * first, with one INSERT the primary key decides:
+ * Looking the key up, doing the work and then storing the result cannot
+ * promise that: two requests with one key can both find nothing and both do
+ * the work, and a result that fails to store lets the next retry do it again.
+ * Here the key is taken first, with one INSERT the primary key decides:
  *
  * - won: the work runs. A result `remember` keeps is written over the
  *   reservation; any other (a refusal, after which nothing ran) gives the key
@@ -218,6 +174,8 @@ export interface IdempotentResult {
  * - lost to a reservation: 409 `in_progress`, nothing run, with Retry-After.
  *
  * A reservation that was never completed is purged with the rest after a day.
+ *
+ * Throws `IdempotencyUnavailable` when the key cannot be checked.
  */
 export async function withIdempotency(
   params: {
@@ -228,7 +186,12 @@ export async function withIdempotency(
   store: IdempotencyStore = liveIdempotencyStore,
 ): Promise<IdempotentResult> {
   const { familyId, key, service, requestHash } = params;
-  const taken = await store.reserve({ familyId, key, service, requestHash });
+  let taken: Awaited<ReturnType<IdempotencyStore["reserve"]>>;
+  try {
+    taken = await store.reserve({ familyId, key, service, requestHash });
+  } catch (err) {
+    throw new IdempotencyUnavailable(err instanceof Error ? err.message : String(err));
+  }
   if (taken.kind === "taken") {
     const stored = taken.stored;
     if (stored.request_hash !== requestHash) {
@@ -238,7 +201,7 @@ export async function withIdempotency(
       return {
         status: 409,
         body: {
-          error: "A request with this Idempotency-Key is still running, or its outcome was not recorded. It was not run again. Check get_action_status, or use a new key.",
+          error: "A request with this Idempotency-Key is still running, or its outcome was not recorded. It was not run again. Check whether it went through, or use a new key.",
           code: "conflict", reason: "in_progress",
         },
         headers: { "retry-after": "2" },
@@ -285,6 +248,12 @@ export async function withIdempotency(
 }
 
 /**
+ * What a plain create or edit remembers: that it happened. A refusal ran
+ * nothing, so a corrected retry may use the key.
+ */
+export const rememberSuccess = (result: IdempotentResult): boolean => result.status < 400;
+
+/**
  * What the routes that ask for a person remember: a 202 (the request is
  * stored) and every answer about a request that exists (`request_id`) — a
  * trusted assistant's request has already run, and a retry must replay that
@@ -320,4 +289,34 @@ export function markBefore<T extends object>(deps: T, names: readonly (keyof T)[
     };
   }
   return out;
+}
+
+const WRITES = new Set<PropertyKey>(["insert", "upsert", "update", "delete"]);
+
+/**
+ * `db` with every write (`insert`, `upsert`, `update`, `delete`, `rpc`)
+ * calling `mark` before it is sent: the execution boundary for
+ * `withIdempotency` where the work is this database's own. Reads leave the
+ * key free, so a lookup that fails can be retried with it; the first write
+ * keeps it, because one whose answer got lost may have happened.
+ */
+export function markWrites<T extends object>(db: T, mark: () => void): T {
+  const watched = (target: object, on: (name: PropertyKey, call: (...args: unknown[]) => unknown) => (...args: unknown[]) => unknown) =>
+    new Proxy(target, {
+      get(obj, name) {
+        const value: unknown = Reflect.get(obj, name, obj);
+        return typeof value === "function" ? on(name, value.bind(obj)) : value;
+      },
+    });
+  const marking = (call: (...args: unknown[]) => unknown) => (...args: unknown[]) => { mark(); return call(...args); };
+  return watched(db, (name, call) => {
+    if (name === "rpc") return marking(call);
+    if (name !== "from") return call;
+    return (...args) => watched(call(...args) as object, (method, run) => (WRITES.has(method) ? marking(run) : run));
+  }) as T;
+}
+
+/** The database client a route's create works with: `createAdminClient` under `markWrites`. */
+export function onceDb(mark: () => void, options?: Parameters<typeof createAdminClient>[0]) {
+  return markWrites(createAdminClient(options), mark);
 }

@@ -101,7 +101,8 @@ export async function touchToken(token: StoredToken, now: Date = new Date()): Pr
  * Read domain events after a cursor.
  *
  * Ordered by id, which is BIGSERIAL: that is what makes "everything after N"
- * a meaningful question. `limit` is capped by the caller.
+ * a meaningful question. `limit` is capped by the caller. Throws when the
+ * log cannot be read.
  */
 export interface StoredEvent {
   id: number;
@@ -130,8 +131,9 @@ export async function readEventsAfter(
   if (afterId !== null) query = query.gt("id", afterId);
 
   const { data, error } = await query;
-  if (error || !data) return [];
-  return data as StoredEvent[];
+  // An empty page means nothing happened. "Could not look" must not read the same.
+  if (error) throw error;
+  return (data ?? []) as StoredEvent[];
 }
 
 /**
@@ -141,7 +143,8 @@ export async function readEventsAfter(
  * it the current head — rather than 0 — means it does not replay the entire
  * retained history on first connect, which for a household that has been
  * running for a month is thousands of events describing things that already
- * happened.
+ * happened. Throws when it cannot be read, rather than answering the 0 that
+ * would ask for exactly that.
  */
 export async function currentEventCursor(familyId: string): Promise<number> {
   const db = createAdminClient();
@@ -154,8 +157,8 @@ export async function currentEventCursor(familyId: string): Promise<number> {
     .limit(1)
     .maybeSingle();
 
-  if (error || !data) return 0;
-  return Number(data.id) || 0;
+  if (error) throw error;
+  return data ? Number(data.id) || 0 : 0;
 }
 
 /** How long an event waits before it is handed out. */

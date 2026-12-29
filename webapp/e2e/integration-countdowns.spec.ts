@@ -290,7 +290,7 @@ test.describe("routes", () => {
 
   test("adding needs an Idempotency-Key, and a refusal is not remembered", () => {
     expect(list).toContain('validateIdempotencyKey(request.headers.get("idempotency-key"))');
-    expect(list).toContain("if (result.status < 400)");
+    expect(list).toContain("remember: rememberSuccess");
   });
 });
 

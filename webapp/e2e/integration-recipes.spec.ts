@@ -575,12 +575,12 @@ test.describe("scopes", () => {
     const shopping = read("[id]/shopping/route.ts");
     expect(shopping).toContain('withIntegrationAuth(request, "shopping:write"');
     expect(shopping).toContain("validateIdempotencyKey(");
-    expect(shopping).toContain("findStoredResult(");
+    expect(shopping).toContain("withIdempotency(");
     // A garbled body answers 400 before anything is looked up or added.
     const refused = shopping.indexOf("if (!parsedBody.ok)");
     expect(refused).toBeGreaterThan(-1);
     expect(shopping).not.toContain("request.json()");
-    expect(refused).toBeLessThan(shopping.indexOf("findStoredResult("));
+    expect(refused).toBeLessThan(shopping.indexOf("withIdempotency("));
     expect(refused).toBeLessThan(shopping.indexOf("addRecipeToShoppingList("));
     // The path id is part of the fingerprint's service string.
     expect(shopping).toContain("const service = `recipes/${id.toLowerCase()}/shopping`");

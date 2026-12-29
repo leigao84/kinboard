@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { recipeImageError } from "@/lib/integration-recipe-image";
 import { logApiError } from "@/lib/api-error";
 import { publicOrigin } from "@/lib/oauth/origin";
@@ -7,7 +7,7 @@ import { absoluteStorageUrl } from "@/lib/db/public-url";
 import { createRecipe, parseRecipeCreate, parseRecipeSearch, searchRecipes } from "@/lib/integration-recipes";
 import { familyContentLanguage } from "@/lib/family-language";
 import {
-  findStoredResult, fingerprintRequest, storeResult, validateIdempotencyKey,
+  fingerprintRequest, onceDb, rememberSuccess, validateIdempotencyKey, withIdempotency,
 } from "@/lib/integration-idempotency";
 
 export const dynamic = "force-dynamic";
@@ -84,24 +84,20 @@ export async function POST(request: NextRequest) {
     }
 
     const hash = fingerprintRequest("recipes.create", body);
-    const previous = await findStoredResult(context.familyId, key.key);
-    if (previous) {
-      if (previous.request_hash !== hash) {
-        return NextResponse.json({ error: "Idempotency-Key reused with different arguments", code: "conflict" }, { status: 409 });
-      }
-      return NextResponse.json(previous.response, { status: previous.status, headers: { "idempotent-replay": "true" } });
-    }
 
     try {
-      const recipe = await createRecipe(context.familyId, parsed.value);
-      const origin = publicOrigin(request.headers, request.nextUrl.origin);
-      const response = { recipe: { ...recipe, image_url: absoluteStorageUrl(recipe.image_url, origin) } };
-      await storeResult({
-        familyId: context.familyId, key: key.key, service: "recipes.create",
-        requestHash: hash, status: 201, response,
-      });
-      return NextResponse.json(response, { status: 201 });
+      const result = await withIdempotency(
+        { familyId: context.familyId, key: key.key, service: "recipes.create", requestHash: hash, remember: rememberSuccess },
+        async (markExecuting) => {
+          const recipe = await createRecipe(context.familyId, parsed.value, onceDb(markExecuting));
+          const origin = publicOrigin(request.headers, request.nextUrl.origin);
+          return { status: 201, body: { recipe: { ...recipe, image_url: absoluteStorageUrl(recipe.image_url, origin) } } };
+        },
+      );
+      return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/recipes/create");
+      if (unavailable) return unavailable;
       const imageError = recipeImageError(err);
       if (imageError) return imageError;
       await logApiError("integration/recipes/create", err);

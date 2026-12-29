@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { createAdminClient } from "@/lib/db/server";
 import { logApiError } from "@/lib/api-error";
 import type { IntegrationScope } from "@/lib/integration-auth";
 import {
-  findStoredResult,
   fingerprintRequest,
-  storeResult,
+  markWrites,
+  rememberSuccess,
   validateIdempotencyKey,
   withIdempotency,
   liveIdempotencyStore,
@@ -22,7 +22,7 @@ import {
   resolveCamera,
   resolveTargetDevices,
 } from "@/lib/camera-takeover";
-import { addShoppingItemFromText } from "@/lib/shopping-enrich";
+import { addShoppingItemFromText, adminShoppingStore } from "@/lib/shopping-enrich";
 import { createServiceTask } from "@/lib/integration-tasks";
 import { addPocketMoneyService } from "@/lib/pocket-money/service";
 import { UUID_RE } from "@/lib/uuid";
@@ -63,9 +63,10 @@ type Handler = (args: {
    */
   admit?: () => HandlerResult | null;
   /**
-   * For a service that reserves its Idempotency-Key (`ServiceDef.reserveKey`):
-   * called right before its first write, so a throw before it gives the key
-   * back and one after it keeps it (withIdempotency).
+   * Called right before the first write, so a throw before it gives the
+   * Idempotency-Key back and one after it keeps it (withIdempotency). `db`
+   * calls it for its own writes; a handler that writes in another way calls
+   * it itself.
    */
   markExecuting?: () => void;
 }) => Promise<HandlerResult>;
@@ -82,13 +83,10 @@ export interface ServiceDef {
    */
   rateLimit?: { limit: number; windowMs: number };
   /**
-   * Take the Idempotency-Key before the work rather than looking it up and
-   * storing the result after (withIdempotency): two retries of one call
-   * arriving together run it once, and once its work has started a failure
-   * keeps the key (runReservedService). For a service whose double run
-   * costs something real, like booking money twice.
+   * Running it twice leaves what running it once does, so a failure always
+   * gives the Idempotency-Key back and a retry runs it again.
    */
-  reserveKey?: boolean;
+  repeatable?: boolean;
 }
 
 /**
@@ -123,7 +121,7 @@ function text(value: unknown, max = 500): string | null {
 export const SERVICES: Record<string, ServiceDef> = {
   add_shopping_item: {
     scope: "shopping:write",
-    handle: async ({ familyId, body }) => {
+    handle: async ({ familyId, body, db }) => {
       const name = text(body.name, 200);
       if (!name) {
         return { status: 400, response: { error: "`name` is required", code: "invalid_request" } };
@@ -133,7 +131,7 @@ export const SERVICES: Record<string, ServiceDef> = {
       // shopping page does it (lib/shopping-enrich.ts); `name` in the answer
       // is the name as stored. Already on the list, unticked: merged into
       // that item, 200 and `merged: true`.
-      const { merged, item } = await addShoppingItemFromText(familyId, { text: name });
+      const { merged, item } = await addShoppingItemFromText(familyId, { text: name }, { store: adminShoppingStore(db) });
       return { status: merged ? 200 : 201, response: { id: item.id, name: item.name, merged } };
     },
   },
@@ -177,7 +175,6 @@ export const SERVICES: Record<string, ServiceDef> = {
    */
   add_pocket_money: {
     scope: "pocket_money:manage",
-    reserveKey: true,
     handle: ({ familyId, body, assistant, db, markExecuting }) =>
       addPocketMoneyService({ familyId, body, assistant }, db, markExecuting),
   },
@@ -191,6 +188,7 @@ export const SERVICES: Record<string, ServiceDef> = {
    */
   dismiss_attention: {
     scope: "tasks:write",
+    repeatable: true,
     handle: async ({ familyId, body, db }) => {
       // RFC-001 §5.2 calls the argument `attention_id`, and that is what the
       // Home Assistant component sends; this handler first shipped reading only
@@ -231,7 +229,7 @@ export const SERVICES: Record<string, ServiceDef> = {
 
       const { data, error } = await query.select("item_key");
       if (error) {
-        return { status: 500, response: { error: "Could not dismiss" } };
+        return { status: 500, response: { error: "Could not dismiss", code: "internal_error" } };
       }
       return {
         status: 200,
@@ -260,6 +258,7 @@ export const SERVICES: Record<string, ServiceDef> = {
    */
   show_camera: {
     scope: "announcements:write",
+    repeatable: true,
     rateLimit: { limit: SHOW_CAMERA_RATE_LIMIT, windowMs: SHOW_CAMERA_RATE_WINDOW_MS },
     handle: async ({ familyId, body, db, admit }) => {
       const duration = parseTakeoverDuration(body.duration);
@@ -336,6 +335,7 @@ export const SERVICES: Record<string, ServiceDef> = {
    */
   refresh_integration: {
     scope: "family:read",
+    repeatable: true,
     handle: async ({ familyId }) => {
       const { runAttentionForFamily } = await import("@/lib/attention/runner");
       const result = await runAttentionForFamily(familyId);
@@ -371,15 +371,15 @@ export const IMPLEMENTED_SERVICES = Object.keys(SERVICES);
 export const DEFERRED_SERVICES = [...NOT_YET_IMPLEMENTED];
 
 /**
- * A service that reserves its Idempotency-Key (`ServiceDef.reserveKey`), run
- * under withIdempotency; `store` is the live table unless a spec hands in
- * its own.
+ * One service call, run under withIdempotency: two retries arriving together
+ * run it once, and once it has written something a failure keeps the key.
+ * `store` is the live table unless a spec hands in its own.
  */
 export async function runReservedService(
   def: ServiceDef,
   args: {
     familyId: string; key: string; service: string; requestHash: string;
-    body: Record<string, unknown>; assistant: boolean; db: unknown;
+    body: Record<string, unknown>; assistant: boolean; db: object;
     admit?: () => HandlerResult | null;
   },
   store: IdempotencyStore = liveIdempotencyStore,
@@ -388,14 +388,15 @@ export async function runReservedService(
   return withIdempotency(
     {
       familyId, key, service, requestHash,
-      // What happened is remembered and replayed. So is any 5xx: for these
-      // services one may come after the work started, and giving the key
-      // back would let a retry run it twice. A 4xx is a refusal decided
-      // before anything ran; the key goes back for a corrected retry.
-      remember: (r) => r.status < 400 || r.status >= 500,
+      // A refusal was decided before anything ran; the key goes back for a
+      // corrected retry.
+      remember: rememberSuccess,
     },
-    async (markExecuting) => {
-      const out = await def.handle({ familyId, body, assistant, db, admit, markExecuting });
+    async (mark) => {
+      const markExecuting = def.repeatable ? () => {} : mark;
+      const out = await def.handle({
+        familyId, body, assistant, db: markWrites(db, markExecuting), admit, markExecuting,
+      });
       return { status: out.status, body: out.response, headers: out.headers };
     },
     store,
@@ -454,75 +455,23 @@ export async function POST(
 
     const requestHash = fingerprintRequest(service, body);
 
-    if (def.reserveKey) {
-      try {
-        const result = await runReservedService(def, {
-          familyId: context.familyId, key: key.key, service, requestHash, body,
-          assistant: context.assistant,
-          db: createAdminClient({ actor: "integration" }),
-          admit: serviceAdmission(def, context.tokenId, service),
-        });
-        return NextResponse.json(result.body, { status: result.status, headers: result.headers });
-      } catch (err) {
-        await logApiError(`integration/services/${service}`, err);
-        return NextResponse.json(
-          {
-            error: "the service call failed. If it had already started, its outcome is not known, and a retry with the same Idempotency-Key is answered 409 rather than run again; for a booking, GET /pocket-money/transactions shows whether it went through",
-            code: "internal_error",
-          },
-          { status: 500 },
-        );
-      }
-    }
-
-    const previous = await findStoredResult(context.familyId, key.key);
-    if (previous) {
-      // Same key, different arguments: two different operations sharing one
-      // key. Returning the first response would silently discard this request,
-      // so say so instead.
-      if (previous.request_hash !== requestHash) {
-        return NextResponse.json(
-          {
-            error: "this Idempotency-Key was already used with different arguments",
-            code: "conflict",
-          },
-          { status: 409 },
-        );
-      }
-      return NextResponse.json(previous.response, {
-        status: previous.status,
-        headers: { "idempotent-replay": "true" },
-      });
-    }
-
     try {
-      const result = await def.handle({
-        familyId: context.familyId,
-        body,
+      const result = await runReservedService(def, {
+        familyId: context.familyId, key: key.key, service, requestHash, body,
         assistant: context.assistant,
         db: createAdminClient({ actor: "integration" }),
         admit: serviceAdmission(def, context.tokenId, service),
       });
-
-      // Only successful work is remembered. A 400 is a client mistake, and
-      // replaying it would mean a corrected retry with the same key kept
-      // getting the old error.
-      if (result.status < 400) {
-        await storeResult({
-          familyId: context.familyId,
-          key: key.key,
-          service,
-          requestHash,
-          status: result.status,
-          response: result.response,
-        });
-      }
-
-      return NextResponse.json(result.response, { status: result.status, headers: result.headers });
+      return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, `integration/services/${service}`);
+      if (unavailable) return unavailable;
       await logApiError(`integration/services/${service}`, err);
       return NextResponse.json(
-        { error: "the service call failed", code: "internal_error" },
+        {
+          error: "the service call failed. If it had already started, its outcome is not known, and a retry with the same Idempotency-Key is answered 409 rather than run again; for a booking, GET /pocket-money/transactions shows whether it went through",
+          code: "internal_error",
+        },
         { status: 500 },
       );
     }

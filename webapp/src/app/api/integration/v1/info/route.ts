@@ -3,7 +3,7 @@ import { withIntegrationAuth } from "@/lib/integration-route";
 import { createAdminClient } from "@/lib/db/server";
 import { readCurrentVersion } from "@/lib/app-version";
 import { currentEventCursor } from "@/lib/integration-store";
-import { logApiError } from "@/lib/api-error";
+import { apiError, logApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +41,15 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       await logApiError("integration/info", error);
-      return NextResponse.json({ error: "Could not read the family" }, { status: 500 });
+      return NextResponse.json({ error: "Could not read the family", code: "internal_error" }, { status: 500 });
+    }
+
+    let cursor: number;
+    try {
+      cursor = await currentEventCursor(context.familyId);
+    } catch (err) {
+      await logApiError("integration/info/cursor", err);
+      return apiError("could not read the event log — try again", "unavailable", { headers: { "retry-after": "5" } });
     }
 
     return NextResponse.json({
@@ -50,7 +58,7 @@ export async function GET(request: NextRequest) {
       family_name: family?.name ?? null,
       token_name: context.name,
       scopes: context.scopes,
-      cursor: await currentEventCursor(context.familyId),
+      cursor,
     });
   });
 }

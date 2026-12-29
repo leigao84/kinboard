@@ -257,14 +257,14 @@ test.describe("both Integration API writers go through it, for the token's own f
 
   test("POST /lists/shopping enriches with the authenticated family, not one from the body", () => {
     const src = read("src/app/api/integration/v1/lists/[list]/route.ts");
-    expect(src).toMatch(/addShoppingItemFromText\(context\.familyId,\s*\{\s*text:\s*summary,\s*quantity\s*\}\)/);
+    expect(src).toMatch(/addShoppingItemFromText\(context\.familyId,\s*\{\s*text:\s*summary,\s*quantity\s*\}, \{ store \}\)/);
   });
 
   test("the add_shopping_item service does too, and no longer inserts a bare row itself", () => {
     const src = read("src/app/api/integration/v1/services/[service]/route.ts");
     // familyId here is the handler's argument, which POST fills from context.familyId.
-    expect(src).toMatch(/addShoppingItemFromText\(familyId,\s*\{\s*text:\s*name\s*\}\)/);
-    expect(src).toMatch(/def\.handle\(\{\s*familyId:\s*context\.familyId/);
+    expect(src).toMatch(/addShoppingItemFromText\(familyId,\s*\{\s*text:\s*name\s*\}, \{ store: adminShoppingStore\(db\) \}\)/);
+    expect(src).toMatch(/runReservedService\(def, \{\s*familyId:\s*context\.familyId/);
     expect(src).not.toMatch(/from\("shopping_items"\)/);
   });
 });

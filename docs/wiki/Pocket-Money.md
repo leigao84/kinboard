@@ -149,7 +149,7 @@ small ledger app of your own), that app can push its entries to Tiedenwerk
 and keep them in step: `POST /api/integration/v1/pocket-money/ledger-sync`.
 The full request and answer are in `webapp/openapi/integration-v1.yaml`.
 
-- **The token.** Make one in **Settings → Integrations** with the
+- **The token.** Make one in **Settings → Smart home & connections → Integration tokens** with the
   **`pocket_money:manage`** permission. It books money with no parent
   confirming each entry, so only a token you make by hand can carry it:
   AI assistants are never offered it, and a token an assistant was given

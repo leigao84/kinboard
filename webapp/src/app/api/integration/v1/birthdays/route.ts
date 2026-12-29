@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { logApiError } from "@/lib/api-error";
 import { familyDateKey, familyTimeZone } from "@/lib/family-time";
 import {
-  findStoredResult, fingerprintRequest, storeResult, validateIdempotencyKey,
+  fingerprintRequest, onceDb, rememberSuccess, validateIdempotencyKey, withIdempotency,
 } from "@/lib/integration-idempotency";
 import { createBirthday, listBirthdays } from "@/lib/integration-birthdays";
 
@@ -57,26 +57,21 @@ export async function POST(request: NextRequest) {
     }
 
     const hash = fingerprintRequest("birthdays.create", body);
-    const previous = await findStoredResult(context.familyId, key.key);
-    if (previous) {
-      if (previous.request_hash !== hash) {
-        return NextResponse.json({ error: "Idempotency-Key reused with different arguments", code: "conflict" }, { status: 409 });
-      }
-      return NextResponse.json(previous.response, { status: previous.status, headers: { "idempotent-replay": "true" } });
-    }
 
     try {
-      const today = familyDateKey(new Date(), await familyTimeZone(context.familyId));
-      const result = await createBirthday(context.familyId, body, today);
-      // A refusal is a 400 and, like every 400, is not remembered against the key.
-      if (result.status < 400) {
-        await storeResult({
-          familyId: context.familyId, key: key.key, service: "birthdays.create",
-          requestHash: hash, status: result.status, response: result.response,
-        });
-      }
-      return NextResponse.json(result.response, { status: result.status });
+      const result = await withIdempotency(
+        { familyId: context.familyId, key: key.key, service: "birthdays.create", requestHash: hash, remember: rememberSuccess },
+        async (markExecuting) => {
+          const today = familyDateKey(new Date(), await familyTimeZone(context.familyId));
+          const out = await createBirthday(context.familyId, body, today, onceDb(markExecuting));
+          // A refusal is a 400 and, like every 400, is not remembered against the key.
+          return { status: out.status, body: out.response };
+        },
+      );
+      return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/birthdays/create");
+      if (unavailable) return unavailable;
       await logApiError("integration/birthdays/create", err);
       return NextResponse.json({ error: "Could not add the birthday", code: "internal_error" }, { status: 500 });
     }

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withIntegrationAuth } from "@/lib/integration-route";
+import { idempotencyUnavailable, withIntegrationAuth } from "@/lib/integration-route";
 import { logApiError } from "@/lib/api-error";
 import {
-  findStoredResult, fingerprintRequest, storeResult, validateIdempotencyKey, type StoredResult,
+  fingerprintRequest, rememberSuccess, validateIdempotencyKey, withIdempotency,
 } from "@/lib/integration-idempotency";
 import { MAX_MESSAGE_BODY, listRecentMessages, parseMessageText, sendFamilyMessage } from "@/lib/family-messages";
 import { hitLimit } from "@/lib/rate-limit";
@@ -27,28 +27,6 @@ export const MESSAGE_RATE_WINDOW_MS = 10 * 60_000;
 
 export function messageRateLimitKey(tokenId: string): string {
   return `integration:${tokenId}:messages`;
-}
-
-export type MessageIdempotencyDisposition = "send" | "replay" | "conflict";
-
-/**
- * What a (body, stored-result) pair means for this request — pure, so it is
- * tested without a database.
- *
- * Only `"send"` is a request that will actually attempt to put a message on
- * a screen and must therefore pay for it: `"replay"` is the *original*
- * attempt's budget being spent again under a different name — the
- * Idempotency-Key store exists precisely so a retried "add milk" does not
- * add milk twice, and charging the retry a second time against the message
- * budget would undermine that guarantee — and `"conflict"` never reaches a
- * screen at all.
- */
-export function classifyMessageIdempotency(
-  previous: StoredResult | null,
-  hash: string,
-): MessageIdempotencyDisposition {
-  if (!previous) return "send";
-  return previous.request_hash === hash ? "replay" : "conflict";
 }
 
 /**
@@ -115,45 +93,38 @@ export async function POST(request: NextRequest) {
     }
 
     const hash = fingerprintRequest("messages", body);
-    const previous = await findStoredResult(context.familyId, key.key);
-    const disposition = classifyMessageIdempotency(previous, hash);
-
-    if (disposition === "conflict") {
-      return NextResponse.json({ error: "Idempotency-Key reused with different arguments", code: "conflict" }, { status: 409 });
-    }
-    if (disposition === "replay") {
-      return NextResponse.json(previous!.response, { status: previous!.status, headers: { "idempotent-replay": "true" } });
-    }
-
-    // Only a genuine send reaches here — validated, and neither a replay nor
-    // a conflict — so this is the one place this budget is ever spent.
-    const limit = hitLimit(messageRateLimitKey(context.tokenId), MESSAGE_RATE_LIMIT, MESSAGE_RATE_WINDOW_MS);
-    if (limit.limited) {
-      return NextResponse.json(
-        { error: "too many messages — slow down", code: "rate_limited" },
-        {
-          status: 429,
-          // At least 1: a Retry-After of 0 invites the immediate retry being throttled.
-          headers: { "retry-after": String(Math.max(1, Math.ceil(limit.retryAfterMs / 1000))) },
-        },
-      );
-    }
 
     try {
-      const result = await sendFamilyMessage({
-        familyId: context.familyId,
-        body: text.value!,
-        senderDeviceId: null,
-        senderLabel: context.name,
-      });
-      if (!result.ok) {
-        return NextResponse.json({ error: "Could not send the message", code: "internal_error" }, { status: 500 });
-      }
-
-      const response = { id: result.message.id };
-      await storeResult({ familyId: context.familyId, key: key.key, service: "messages", requestHash: hash, status: 201, response });
-      return NextResponse.json(response, { status: 201 });
+      const result = await withIdempotency(
+        { familyId: context.familyId, key: key.key, service: "messages", requestHash: hash, remember: rememberSuccess },
+        async (markExecuting) => {
+          // Only a genuine send reaches here — validated, and neither a replay
+          // nor a conflict — so this is the one place this budget is ever spent.
+          const limit = hitLimit(messageRateLimitKey(context.tokenId), MESSAGE_RATE_LIMIT, MESSAGE_RATE_WINDOW_MS);
+          if (limit.limited) {
+            return {
+              status: 429,
+              body: { error: "too many messages — slow down", code: "rate_limited" },
+              // At least 1: a Retry-After of 0 invites the immediate retry being throttled.
+              headers: { "retry-after": String(Math.max(1, Math.ceil(limit.retryAfterMs / 1000))) },
+            };
+          }
+          markExecuting();
+          const sent = await sendFamilyMessage({
+            familyId: context.familyId,
+            body: text.value!,
+            senderDeviceId: null,
+            senderLabel: context.name,
+          });
+          // Thrown, so the key stays taken: whether it reached a screen is not known.
+          if (!sent.ok) throw new Error(sent.error);
+          return { status: 201, body: { id: sent.message.id } };
+        },
+      );
+      return NextResponse.json(result.body, { status: result.status, headers: result.headers });
     } catch (err) {
+      const unavailable = await idempotencyUnavailable(err, "integration/messages/create");
+      if (unavailable) return unavailable;
       await logApiError("integration/messages/create", err);
       return NextResponse.json({ error: "Could not send the message", code: "internal_error" }, { status: 500 });
     }
