@@ -199,7 +199,7 @@ test.describe("useEntityAction", () => {
     await mount(statesOf(entity("lock.door", "locked")));
     let fired: Promise<boolean> | undefined;
     await act(async () => {
-      fired = action.run("lock.door", "unlocked", unlock, "Front door");
+      fired = action.run("lock.door", "unlocking", unlock, "Front door");
     });
     await until(() => dialogButton(en.common.cancel) !== undefined);
     expect(dialogButton(en.common.cancel), "the confirmation is up").toBeDefined();
@@ -215,16 +215,99 @@ test.describe("useEntityAction", () => {
     await mount(statesOf(entity("lock.door", "locked")));
     let fired: Promise<boolean> | undefined;
     await act(async () => {
-      fired = action.run("lock.door", "unlocked", unlock, "Front door");
+      fired = action.run("lock.door", "unlocking", unlock, "Front door");
     });
     await until(() => dialogButton(en.homeAutomation.unlock) !== undefined);
     expect(shown("lock.door")).toBe("locked");
     await act(async () => dialogButton(en.homeAutomation.unlock)!.click());
     expect(await fired).toBe(true);
-    await until(() => shown("lock.door") === "unlocked");
-    expect(shown("lock.door")).toBe("unlocked");
+    await until(() => shown("lock.door") === "unlocking");
+    expect(shown("lock.door")).toBe("unlocking");
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject(unlock);
+  });
+
+  test.describe("a lock or alarm command", () => {
+    const lock = { domain: "lock", service: "lock", entity_id: "lock.door" };
+    let fired: Promise<boolean> | undefined;
+    const tapLock = () => act(async () => void (await action.run("lock.door", "locking", lock, "Front door")));
+
+    test("reads Locking until Home Assistant says Locked", async () => {
+      await mount(statesOf(entity("lock.door", "unlocked")));
+      await tapLock();
+      expect(shown("lock.door")).toBe("locking");
+      expect(action.unconfirmed("lock.door")).toBe(false);
+      await mount(statesOf(entity("lock.door", "locked", "2026-12-07T10:00:03Z")));
+      await until(() => shown("lock.door") === "locked");
+      expect(shown("lock.door")).toBe("locked");
+      expect(settles).toHaveLength(1);
+      await act(async () => settles[0]());
+      expect(action.unconfirmed("lock.door")).toBe(false);
+    });
+
+    test("nothing moves within the settle: the old reading, marked not confirmed until it moves", async () => {
+      await mount(statesOf(entity("lock.door", "unlocked")));
+      await tapLock();
+      await act(async () => settles[0]());
+      expect(shown("lock.door")).toBe("unlocked");
+      expect(action.unconfirmed("lock.door")).toBe(true);
+      // The same reading polled again confirms nothing.
+      await mount(statesOf(entity("lock.door", "unlocked")));
+      expect(action.unconfirmed("lock.door")).toBe(true);
+      // Late, but there.
+      await mount(statesOf(entity("lock.door", "locked", "2026-12-07T10:01:00Z")));
+      await until(() => !action.unconfirmed("lock.door"));
+      expect(action.unconfirmed("lock.door")).toBe(false);
+      expect(shown("lock.door")).toBe("locked");
+    });
+
+    test("a second try starts over, and a refusal is not left as not confirmed", async () => {
+      await mount(statesOf(entity("lock.door", "unlocked")));
+      await tapLock();
+      await act(async () => settles[0]());
+      serviceStatus = 500;
+      await tapLock();
+      expect(action.unconfirmed("lock.door")).toBe(false);
+      expect(shown("lock.door")).toBe("unlocked");
+    });
+
+    test("locking a locked door waits for nothing", async () => {
+      await mount(statesOf(entity("lock.door", "locked")));
+      await tapLock();
+      expect(calls).toHaveLength(1);
+      expect(shown("lock.door")).toBe("locked");
+      expect(settles).toHaveLength(0);
+    });
+
+    test("Lock right after Unlock reads Locking, and a door that never moved is simply Locked", async () => {
+      await mount(statesOf(entity("lock.door", "locked")));
+      await act(async () => void (fired = action.run("lock.door", "unlocking", unlock, "Front door")));
+      await until(() => dialogButton(en.homeAutomation.unlock) !== undefined);
+      await act(async () => dialogButton(en.homeAutomation.unlock)!.click());
+      await until(() => shown("lock.door") === "unlocking");
+      expect(await fired).toBe(true);
+      await tapLock();
+      expect(shown("lock.door")).toBe("locking");
+      await act(async () => settles.at(-1)!());
+      expect(shown("lock.door")).toBe("locked");
+      expect(action.unconfirmed("lock.door")).toBe(false);
+    });
+
+    test("a command with no state to wait for clears the old mark", async () => {
+      await mount(statesOf(entity("lock.door", "unlocked")));
+      await tapLock();
+      await act(async () => settles[0]());
+      expect(action.unconfirmed("lock.door")).toBe(true);
+      await act(async () => void (await action.run("lock.door", null, { ...lock, service: "refresh" }, "Front door")));
+      expect(action.unconfirmed("lock.door")).toBe(false);
+    });
+
+    test("a lamp that did nothing is not marked", async () => {
+      await mount(statesOf(entity("light.a", "off")));
+      await act(async () => void (await action.run("light.a", "on", turnOn, "Lamp")));
+      await act(async () => settles[0]());
+      expect(action.unconfirmed("light.a")).toBe(false);
+    });
   });
 
   test("an entity with no reading and no guess shows nothing, never a state", async () => {

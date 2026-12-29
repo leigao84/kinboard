@@ -12,6 +12,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Scheduled jobs that stop working are noticed.** Every job now records its last run. Settings → About → Diagnostics names the ones that have not succeeded for a while, and `/api/health` reports `"jobs": false` and `degraded` (still with a 200). The internal scheduler writes one log line per run instead of three.
 - **A guide for connecting your own programs.** The wiki has a new page, *Integration API*: how to make a token, what each permission allows, three examples to copy (read the day, add a shopping item, follow what happens), what to do about errors, and a list of every call.
 
+### Changed
+
+- **A lock says "Locked" only when it is.** After a tap the tile and the details read *Locking…* or *Unlocking…* (an alarm panel: *Arming…*) until Home Assistant reports it done. If nothing has changed after about 15 seconds, *Not confirmed* stands beside the state it still has. Until now the tile showed the end result at once.
+- **Opening a camera no longer makes your screen ask a Google server.** Live video used Google's STUN server on every connection, even at home. Now none is asked unless you enter one in the camera's settings; if live video stops starting away from home, that is the field to fill in. go2rtc itself still asks public servers unless you configure it not to: see [Cameras](docs/wiki/Cameras.md).
+- **The smaller camera stream for away from home is set per camera.** If you use the go2rtc streams `hikvision` or `amcrest_hd` by name, add `&away=hikvision_wan` or `&away=amcrest_wan` to that camera's stream URL to keep getting the smaller stream when you are out. The switch was fixed to those two names, which failed for a household without the smaller ones.
+
 ### Fixed
 
 - **Calendar sync no longer hides events it could not save.** If the database refused an event during an ICS or CalDAV sync, the sync still counted as complete and the event could be missing for a week. It is now tried again at the next runs and shown in Settings; Google calendars with unsaved events are named there as well. If the database cannot read a family's person rules or sync range, that family's calendars wait for the next run instead of losing their people; other families sync as usual.

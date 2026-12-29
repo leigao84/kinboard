@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import en from "../messages/en.json";
 import { domRender, type DomRender } from "./helpers/dom-render";
+import { catchSettles } from "./helpers/settle";
 import { useFamilyStore } from "../src/stores/family-store";
 import { CONTROL_FAILED_TOAST_ID } from "../src/components/home-assistant/dangerous-action-gate";
 import type { Vehicle } from "../src/types/database";
@@ -343,6 +344,27 @@ test.describe("the vehicle card", () => {
     expect(confirmation()).toBeNull();
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ domain: "lock", service: "lock", entity_id: "lock.my_car" });
+  });
+
+  test("control on: Lock, and the car never reports it: Not confirmed on the tile and in its sheet", async () => {
+    entities = READINGS();
+    entities[2] = ent("lock.my_car", "unlocked");
+    const settles = catchSettles();
+    try {
+      await show(vehicle("tesla", { ...CONFIG, allow_control: true }));
+      await click(buttonNamed("Lock"));
+      expect(calls).toHaveLength(1);
+      const tile = () => tileOpen(c.lock)?.closest("[data-tile]")?.textContent;
+      expect(tile()).toContain(en.homeAutomation.lockState.locking);
+      expect(tile()).not.toContain(en.homeAutomation.notConfirmed);
+      expect(settles.count()).toBe(1);
+      await act(async () => settles.runOut());
+      expect(tile()).toContain(en.homeAutomation.notConfirmed);
+      await click(tileOpen(c.lock));
+      expect(sheet()?.textContent).toContain(en.homeAutomation.notConfirmed);
+    } finally {
+      settles.restore();
+    }
   });
 
   test("control on: the air conditioning's switch sends climate.turn_on", async () => {

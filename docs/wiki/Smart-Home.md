@@ -75,17 +75,9 @@ Unsupported types show their name and state, with the details a tap away.
 
 **Alarm panels and codes.** Tiedenwerk never sends a code. An alarm panel or a lock that needs one can only be used from Tiedenwerk if a default code is saved for it in Home Assistant, which Home Assistant then fills in itself (see [Home Assistant](Home-Assistant)). Without a default code, use Home Assistant or the panel itself. A panel without a code can: the arm buttons act at once, and **disarm asks you to confirm** first.
 
+**Locks and alarms wait for Home Assistant.** After a tap the tile reads *Locking…*, *Unlocking…* or *Arming…* until Home Assistant reports that it is done. If nothing has changed after about 15 seconds, the state it still has is shown with *Not confirmed* beside it, until the lock moves or you try again.
+
 State updates are real-time — toggle a light from the kiosk, the actual bulb changes within ~200 ms.
-
-### Dashboards (custom card grids)
-
-Beyond rooms, [dashboards](Home-Assistant#3-configure-dashboards) let you curate a flat grid of cards across rooms. Use cases:
-
-- A "morning routine" dashboard with the bedroom light, coffee maker, and weather
-- A "media room" dashboard with TV media player + ambient lights + Roku scenes
-- A "security check" dashboard with all locks + alarm + cameras
-
-Dashboards are the legacy surface (predates rooms in the codebase). The room screen is the recommended primary surface; dashboards still work and aren't going away, just not the first thing to reach for.
 
 ## Smoke, leak and gas alerts
 

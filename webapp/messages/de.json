@@ -2196,6 +2196,10 @@
       "snapshotUrlLabel": "Snapshot URL (optional)",
       "snapshotUrlPlaceholder": "http://192.168.1.100/snapshot.jpg",
       "snapshotUrlHint": "Optional. Nur nötig, wenn deine Kamera ein HTTP-Standbild liefert, das du lieber verwenden möchtest — RTSP-Kameras beziehen ihr Bild aus dem Stream.",
+      "stunServerLabel": "STUN-Server (optional)",
+      "stunServerPlaceholder": "stun.example.com:3478",
+      "stunServerHint": "Normalerweise leer: So fragt dieses Gerät keinen fremden Server, wenn du eine Kamera öffnest. Nur nötig, wenn das Live-Bild unterwegs nicht startet; der Server sieht dann bei jedem Öffnen die Internetadresse des Geräts.",
+      "errorStunServer": "Gib den STUN-Server als Host oder Host:Port ein, zum Beispiel stun.example.com:3478.",
       "scanlinesLabel": "Scanline-Effekt",
       "scanlinesHint": "Feine waagerechte Linien über der Kachel dieser Kamera, wie bei einem Überwachungsmonitor. In der Vollbildansicht nie.",
       "authLabel": "Authentifizierung",
@@ -4874,6 +4878,7 @@
     "controlFailedVehicleOffUnnamed": "Die Steuerung über Bildschirme ist für dieses Auto aus – schalte sie in den Einstellungen des Autos ein",
     "controlFailedNotAllowed": "Diesen Befehl können Bildschirme nicht senden",
     "unavailable": "Nicht erreichbar",
+    "notConfirmed": "Nicht bestätigt",
     "lock": "Abschließen",
     "unlock": "Aufschließen",
     "open": "Öffnen",
@@ -4883,7 +4888,6 @@
     "toastUpdateFailed": "Dashboard konnte nicht aktualisiert werden",
     "toastDeleteFailed": "Dashboard konnte nicht gelöscht werden",
     "selector": {
-      "newDashboard": "Neues Dashboard"
     },
     "entityState": {
       "on": "Ein",
@@ -4990,8 +4994,8 @@
     "lockState": {
       "locked": "Verriegelt",
       "unlocked": "Entriegelt",
-      "locking": "Verriegelt…",
-      "unlocking": "Entriegelt…",
+      "locking": "Wird verriegelt…",
+      "unlocking": "Wird entriegelt…",
       "jammed": "Klemmt"
     },
     "hvacMode": {
@@ -5018,8 +5022,8 @@
       "armed_vacation": "Urlaub",
       "armed_custom_bypass": "Benutzerdefiniert",
       "pending": "Ausstehend",
-      "arming": "Aktiviert…",
-      "disarming": "Deaktiviert…",
+      "arming": "Wird aktiviert…",
+      "disarming": "Wird deaktiviert…",
       "triggered": "Ausgelöst"
     },
     "coverState": {
@@ -5366,34 +5370,13 @@
       "stepUpAria": "{label} erhöhen",
       "entityIdLabel": "Entitäts-ID"
     },
-    "entityBrowser": {
-      "searchPlaceholder": "Geräte suchen…",
-      "filterAria": "Nach Art filtern",
-      "filterAll": "Alle",
-      "filterSensor": "Sensoren",
-      "filterSwitch": "Schalter",
-      "filterLight": "Lichter",
-      "filterClimate": "Klima",
-      "filterCover": "Rollläden",
-      "filterMediaPlayer": "Medien",
-      "filterCamera": "Kameras",
-      "filterAutomation": "Automatisierung",
-      "loading": "Lade Geräte…",
-      "noResults": "Keine Geräte gefunden",
-      "searchHint": "Versuche einen anderen Suchbegriff",
-      "selectedCount": "{count} ausgewählt",
-      "addCount": "{count, plural, one {# hinzufügen} other {# hinzufügen}}",
-      "domainHeading": "{label} ({count})",
-      "addAria": "{name} hinzufügen"
-    },
     "roomEntityBrowser": {
       "title": "Entitäten auswählen",
       "searchPlaceholder": "Suchen…",
       "filterAll": "Alle",
       "selectedCount": "{count} ausgewählt",
       "loading": "Lade Entitäten…",
-      "noResults": "Keine Entitäten gefunden",
-      "addCount": "{count, plural, one {# hinzufügen} other {# hinzufügen}}"
+      "noResults": "Keine Entitäten gefunden"
     },
     "domainLabels": {
       "sensor": "Sensoren",

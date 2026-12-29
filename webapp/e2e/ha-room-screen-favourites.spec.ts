@@ -144,6 +144,7 @@ test.describe("the favourites and scenes rows", () => {
               entityId: item.entity_id!,
               entity: byId.get(item.entity_id!),
               displayState: action.displayState(item.entity_id!),
+              unconfirmed: action.unconfirmed(item.entity_id!),
               name: item.name,
               size: "regular",
               loading: false,

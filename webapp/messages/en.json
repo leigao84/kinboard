@@ -2196,6 +2196,10 @@
       "snapshotUrlLabel": "Snapshot URL (optional)",
       "snapshotUrlPlaceholder": "http://192.168.1.100/snapshot.jpg",
       "snapshotUrlHint": "Optional. Only needed if your camera publishes an HTTP still image you would rather use — RTSP cameras get their picture from the stream.",
+      "stunServerLabel": "STUN server (optional)",
+      "stunServerPlaceholder": "stun.example.com:3478",
+      "stunServerHint": "Empty by default: this device asks no outside server when it opens a camera. Only needed if live video doesn't start away from home; that server then sees each view's internet address.",
+      "errorStunServer": "Enter the STUN server as host or host:port, for example stun.example.com:3478.",
       "scanlinesLabel": "Scanline effect",
       "scanlinesHint": "Faint horizontal lines over this camera's tile, like a security monitor. The full-screen view never has them.",
       "authLabel": "Authentication",
@@ -4874,6 +4878,7 @@
     "controlFailedVehicleOffUnnamed": "Control from screens is off for this car — switch it on in the car's settings",
     "controlFailedNotAllowed": "Screens can't send that command",
     "unavailable": "Not reachable",
+    "notConfirmed": "Not confirmed",
     "lock": "Lock",
     "unlock": "Unlock",
     "open": "Open",
@@ -4883,7 +4888,6 @@
     "toastUpdateFailed": "Failed to update dashboard",
     "toastDeleteFailed": "Failed to delete dashboard",
     "selector": {
-      "newDashboard": "New dashboard"
     },
     "entityState": {
       "on": "On",
@@ -5366,34 +5370,13 @@
       "stepUpAria": "Raise {label}",
       "entityIdLabel": "Entity ID"
     },
-    "entityBrowser": {
-      "searchPlaceholder": "Search devices…",
-      "filterAria": "Filter by kind",
-      "filterAll": "All",
-      "filterSensor": "Sensors",
-      "filterSwitch": "Switches",
-      "filterLight": "Lights",
-      "filterClimate": "Climate",
-      "filterCover": "Covers",
-      "filterMediaPlayer": "Media",
-      "filterCamera": "Cameras",
-      "filterAutomation": "Automation",
-      "loading": "Loading devices…",
-      "noResults": "No devices found",
-      "searchHint": "Try a different search term",
-      "selectedCount": "{count} selected",
-      "addCount": "{count, plural, one {Add #} other {Add #}}",
-      "domainHeading": "{label} ({count})",
-      "addAria": "Add {name}"
-    },
     "roomEntityBrowser": {
       "title": "Select entities",
       "searchPlaceholder": "Search…",
       "filterAll": "All",
       "selectedCount": "{count} selected",
       "loading": "Loading entities…",
-      "noResults": "No entities found",
-      "addCount": "{count, plural, one {Add #} other {Add #}}"
+      "noResults": "No entities found"
     },
     "domainLabels": {
       "sensor": "Sensors",

@@ -99,6 +99,7 @@ test.describe("EntityTile", () => {
         entity: e,
         // What useEntityAction.displayState answers: no reading is undefined.
         displayState: e && !["unavailable", "unknown", ""].includes(e.state) ? e.state : undefined,
+        unconfirmed: false,
         name: `Name of ${id}`,
         size: "regular",
         loading: false,
@@ -202,6 +203,21 @@ test.describe("EntityTile", () => {
     expect(button(en.homeAutomation.lock)).toBeUndefined();
     await click(button(en.homeAutomation.unlock)!);
     expect(calls).toEqual([{ domain: "lock", service: "unlock", entity_id: "lock.front" }]);
+  });
+
+  test("a lock command nothing confirmed says so beside the reading, uncut, and can be tried again", async () => {
+    await mount(entity("lock.front", "unlocked"), "lock.front", { unconfirmed: true });
+    const words = `${en.homeAutomation.lockState.unlocked} · ${en.homeAutomation.notConfirmed}`;
+    const line = Array.from(tile().querySelectorAll("p")).find((p) => p.textContent === words)!;
+    expect(line, words).toBeTruthy();
+    expect(line.className).not.toContain("truncate");
+    expect(button(en.homeAutomation.lock)!.disabled).toBe(false);
+  });
+
+  test("Locking… is never cut short", async () => {
+    await mount(entity("lock.front", "locking"), "lock.front");
+    const line = Array.from(tile().querySelectorAll("p")).find((p) => p.textContent === en.homeAutomation.lockState.locking)!;
+    expect(line.className).not.toContain("truncate");
   });
 
   test("an unlocked lock offers Lock", async () => {
@@ -632,6 +648,7 @@ test.describe("EntityTile with the real runner", () => {
           entityId: subject.entity_id,
           entity: subject,
           displayState: action.displayState(subject.entity_id),
+          unconfirmed: action.unconfirmed(subject.entity_id),
           name: "Subject",
           size: "regular",
           loading: false,

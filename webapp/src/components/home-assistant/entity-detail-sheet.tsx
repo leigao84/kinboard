@@ -110,6 +110,7 @@ interface EntityDetailModalProps {
   action: {
     run: SurfaceRun;
     displayState(entityId: string): string | undefined;
+    unconfirmed(entityId: string): boolean;
   };
   /**
    * Show the device, not drive it: no actions block; the state, history and
@@ -796,6 +797,9 @@ export function EntityDetailSheet({
                 )}
               </span>
             </div>
+            {action.unconfirmed(polled.entity_id) && (
+              <p className="text-sm text-muted-foreground mt-1 text-right">{tHomeAutomation("notConfirmed")}</p>
+            )}
             {stateDetail && (
               <p className="text-sm text-muted-foreground mt-1 text-right">{stateDetail}</p>
             )}

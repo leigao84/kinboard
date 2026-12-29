@@ -28,6 +28,7 @@ import {
   type RtspLiveTracker,
   type RtspRecovery,
 } from "@/lib/camera-live";
+import { iceServersFor } from "@/lib/camera-stun";
 import type { CameraConfig } from "@/types/home-assistant";
 import { pressable } from "@/lib/pressable";
 
@@ -146,6 +147,7 @@ export function CameraViewer({
   const { stream_type, stream_url, snapshot_url, name, id: cameraId } = camera;
   // The scanline look is each camera's own choice, off unless ticked.
   const showScanlines = camera.scanlines === true;
+  const stunServer = camera.webrtc_config?.stun_server;
 
   // Always proxy through the webapp's /api/cameras endpoint when we
   // have a family context. Two reasons:
@@ -242,11 +244,7 @@ export function CameraViewer({
       }
       cleanupWebRTC();
 
-      const pc = new RTCPeerConnection({
-        iceServers: [
-          { urls: "stun:stun.l.google.com:19302" },
-        ],
-      });
+      const pc = new RTCPeerConnection({ iceServers: iceServersFor(stunServer) });
       pcRef.current = pc;
       attempt = pc;
 
@@ -369,7 +367,7 @@ export function CameraViewer({
         recoveryRef.current?.failed();
       }
     }
-  }, [stream_type, signalingUrl, cleanupWebRTC, t]);
+  }, [stream_type, signalingUrl, stunServer, cleanupWebRTC, t]);
 
   // Handle video loaded
   const handleVideoLoaded = () => {

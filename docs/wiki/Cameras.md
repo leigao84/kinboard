@@ -77,6 +77,8 @@ Used when your go2rtc instance is already configured with named camera entries (
 
 Most people do not need this: an RTSP camera reaches WebRTC on its own now. Named streams are still worth it when several viewers watch one camera that only allows a single RTSP session, or when you want ffmpeg options such as hardware transcoding on a specific stream.
 
+A camera can name a second, smaller stream for when you are away from home: add `&away=<name>`, for example `/api/cameras/webrtc?src=hikvision&away=hikvision_wan`. Devices outside your home network then get that one. Up to 1.52 the names `hikvision` and `amcrest_hd` were switched to `hikvision_wan` and `amcrest_wan` without it.
+
 The shipped go2rtc.yaml has placeholder entries you customize for your hardware:
 
 ```yaml
@@ -120,6 +122,12 @@ entryPoints:
 For UDP WebRTC (lower latency, the preferred path), the go2rtc container exposes UDP 8555 directly — no Traefik involvement. Make sure your firewall lets it through.
 
 Set `WEBRTC_LAN_IP` and `WEBRTC_PUBLIC_HOST` in `.env` so go2rtc announces correct ICE candidates to clients on the LAN vs WAN.
+
+### STUN: which outside servers are asked
+
+A STUN server tells a device its own public address, and so learns of each view. The screen that plays a camera asks none. If live video doesn't start away from home, and forwarding port 8555 is not an option, enter one under **STUN server** in that camera's settings.
+
+go2rtc has a list of its own: unless its config says otherwise, it asks Cloudflare's and Google's servers for your home's public address, also for the `stun:8555` candidate. To change that, set `ice_servers` under `webrtc:` in go2rtc's config. With `ice_servers: []`, remove the `stun:8555` candidate and set `WEBRTC_PUBLIC_HOST` if you watch from outside.
 
 ## The go2rtc console is on loopback
 

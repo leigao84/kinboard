@@ -2196,6 +2196,10 @@
       "snapshotUrlLabel": "快照网址（可选）",
       "snapshotUrlPlaceholder": "http://192.168.1.100/snapshot.jpg",
       "snapshotUrlHint": "可选。仅当你的摄像头发布了你更愿意使用的 HTTP 静态图片时才需要 — RTSP 摄像头从视频流中获取画面。",
+      "stunServerLabel": "STUN 服务器（可选）",
+      "stunServerPlaceholder": "stun.example.com:3478",
+      "stunServerHint": "默认留空：打开摄像头时，本设备不会联系任何外部服务器。仅当在外时实时画面无法启动才需要；该服务器会在每次打开时看到设备的公网地址。",
+      "errorStunServer": "请以 主机 或 主机:端口 的形式输入 STUN 服务器，例如 stun.example.com:3478。",
       "scanlinesLabel": "扫描线效果",
       "scanlinesHint": "在此摄像头的图块上叠加淡淡的水平线，像安防监视器。全屏视图从不显示。",
       "authLabel": "身份验证",
@@ -4874,6 +4878,7 @@
     "controlFailedVehicleOffUnnamed": "此车辆已关闭屏幕控制——请在车辆设置中开启",
     "controlFailedNotAllowed": "屏幕无法发送此命令",
     "unavailable": "无法访问",
+    "notConfirmed": "未确认",
     "lock": "锁定",
     "unlock": "解锁",
     "open": "打开",
@@ -4883,7 +4888,6 @@
     "toastUpdateFailed": "更新仪表盘失败",
     "toastDeleteFailed": "删除仪表盘失败",
     "selector": {
-      "newDashboard": "新仪表盘"
     },
     "entityState": {
       "on": "开",
@@ -5366,34 +5370,13 @@
       "stepUpAria": "提高{label}",
       "entityIdLabel": "实体 ID"
     },
-    "entityBrowser": {
-      "searchPlaceholder": "搜索设备…",
-      "filterAria": "按类型筛选",
-      "filterAll": "全部",
-      "filterSensor": "传感器",
-      "filterSwitch": "开关",
-      "filterLight": "灯",
-      "filterClimate": "空调",
-      "filterCover": "遮盖物",
-      "filterMediaPlayer": "媒体",
-      "filterCamera": "摄像头",
-      "filterAutomation": "自动化",
-      "loading": "正在加载设备…",
-      "noResults": "未找到设备",
-      "searchHint": "试试其他搜索词",
-      "selectedCount": "已选 {count} 个",
-      "addCount": "{count, plural, one {添加 #} other {添加 #}}",
-      "domainHeading": "{label}（{count}）",
-      "addAria": "添加{name}"
-    },
     "roomEntityBrowser": {
       "title": "选择实体",
       "searchPlaceholder": "搜索…",
       "filterAll": "全部",
       "selectedCount": "已选 {count} 个",
       "loading": "正在加载实体…",
-      "noResults": "未找到实体",
-      "addCount": "{count, plural, one {添加 #} other {添加 #}}"
+      "noResults": "未找到实体"
     },
     "domainLabels": {
       "sensor": "传感器",

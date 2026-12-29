@@ -8,13 +8,6 @@ import { cameraLogin } from "@/lib/camera-login";
 import { redactForLog, redactUrlCredentials } from "@/lib/redact-url";
 import type { CameraSettings, CameraConfig } from "@/types/home-assistant";
 
-// Map streams to their WAN-optimized variants
-const WAN_STREAM_MAP: Record<string, string> = {
-  "hikvision": "hikvision_wan",
-  "amcrest_hd": "amcrest_wan",
-  // amcrest (substream) is already low bandwidth, no mapping needed
-};
-
 /**
  * Look up one of the family's cameras. The family comes from the session, so
  * a caller cannot ask about somebody else's.
@@ -40,15 +33,20 @@ const STREAM_NAME = /^[A-Za-z0-9_-]+$/;
  * Whether one of the family's cameras plays this named stream: a WebRTC
  * camera whose URL is this route with `src=<name>`, the documented way to
  * use a stream defined in go2rtc.yaml. A name no camera uses is not one the
- * household set up, so it is not asked for.
+ * household set up, so it is not asked for. `away` is the stream the same URL
+ * names for a device outside the home (`&away=<name>`), if it names one.
  */
-async function familyUsesStream(familyId: string, name: string): Promise<boolean> {
+async function familyUsesStream(familyId: string, name: string, away: string | null = null): Promise<boolean> {
   const settings = await getMergedSetting<CameraSettings>(familyId, SETTINGS_KEYS.cameras);
   return (settings?.cameras ?? []).some((c: CameraConfig) => {
     if (c.stream_type !== "webrtc" || !c.enabled || typeof c.stream_url !== "string") return false;
     try {
       const url = new URL(c.stream_url, "http://localhost");
-      return url.pathname.replace(/\/+$/, "").endsWith("/api/cameras/webrtc") && url.searchParams.get("src") === name;
+      return (
+        url.pathname.replace(/\/+$/, "").endsWith("/api/cameras/webrtc") &&
+        url.searchParams.get("src") === name &&
+        (away === null || url.searchParams.get("away") === away)
+      );
     } catch {
       return false;
     }
@@ -105,11 +103,16 @@ export async function POST(request: NextRequest) {
   const clientIP = clientAddress(request.headers) ?? "unknown";
   const isLAN = clientIP !== "unknown" && !isPublicAddress(clientIP);
 
-  // Switch to WAN-optimized stream if client is on WAN. Named streams only —
-  // a camera_id resolves to one URL and there is no second one to swap to.
-  if (!cameraId && !isLAN && WAN_STREAM_MAP[src]) {
+  // Away from home, the stream the camera's URL names for that, if it does
+  // (usually the camera's smaller one). Named streams only — a camera_id
+  // resolves to one URL and there is no second one to swap to.
+  const away = searchParams.get("away");
+  if (
+    !cameraId && !isLAN && away && STREAM_NAME.test(away) &&
+    (await familyUsesStream(auth.session.familyId, src, away))
+  ) {
     const originalSrc = src;
-    src = WAN_STREAM_MAP[src];
+    src = away;
     console.log(`[WebRTC Proxy] WAN client (${clientIP}), switching ${redactUrlCredentials(originalSrc)} → ${redactUrlCredentials(src)}`);
   } else {
     console.log(

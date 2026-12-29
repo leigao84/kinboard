@@ -193,6 +193,31 @@ test("an address on another host asks for the password again before anything is 
   expect(served.saves[0].cameras[0].auth).toEqual({ ...auth, password: "typed" });
 });
 
+test("a live camera can name a STUN server, and an address that is none is refused", async ({ page }, testInfo) => {
+  await establishSession(page, familyCode!, DEVICE(testInfo.project.name));
+  const served = await serve(page, { haConnected: false });
+
+  await openEdit(page, "E2E garden");
+  const dialog = page.getByRole("dialog");
+  const field = dialog.getByLabel("STUN server (optional)");
+  await expect(field, "MJPEG has no use for one").toHaveCount(0);
+  await dialog.locator("#stream-type").click();
+  await page.getByRole("option", { name: "RTSP" }).click();
+  await field.fill("https://stun.example.com");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText(/Enter the STUN server as host/)).toBeVisible();
+  expect(served.saves).toHaveLength(0);
+  await field.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("stun-field.png") });
+
+  await field.fill("stun.example.com:3478");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  const saved = served.saves.at(-1)!.cameras;
+  expect(saved.find((c) => c.id === "cam-e2e-garden")?.webrtc_config).toEqual({ stun_server: "stun.example.com:3478" });
+  expect(saved.find((c) => c.id === "cam-e2e-door")).not.toHaveProperty("webrtc_config");
+});
+
 test("the camera that has a bell keeps it, and None clears it", async ({ page }, testInfo) => {
   await establishSession(page, familyCode!, DEVICE(testInfo.project.name));
   const served = await serve(page, { haConnected: true });

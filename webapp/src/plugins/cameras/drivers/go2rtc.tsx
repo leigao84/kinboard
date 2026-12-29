@@ -56,6 +56,7 @@ import { useHomeAssistantEntities, useHomeAssistantStatus } from "@/hooks/use-ho
 import { EntitySelector } from "@/components/home-assistant/entity-selector";
 import { addressProblem, passwordNeededAgain } from "@/lib/camera-login";
 import { DOORBELL_DOMAINS, doorbellEntityId, takenDoorbells } from "@/lib/camera-takeover";
+import { normalizeStunServer } from "@/lib/camera-stun";
 import type { CameraConfig, CameraSettings, CameraStreamType, HAEntity } from "@/types/home-assistant";
 
 /** The wiki section the doorbell field's help links to. */
@@ -184,6 +185,7 @@ function Go2rtcConfigForm() {
   const [scanlines, setScanlines] = useState(false);
   /** Addresses whose own login (`stream_auth`, `snapshot_auth`) goes with this save. */
   const [removedLogins, setRemovedLogins] = useState<("stream" | "snapshot")[]>([]);
+  const [stunServer, setStunServer] = useState("");
 
   const cameras = settings?.cameras || [];
 
@@ -220,6 +222,7 @@ function Go2rtcConfigForm() {
     setDoorbellId(null);
     setScanlines(false);
     setRemovedLogins([]);
+    setStunServer("");
     setError("");
     setEditingCamera(null);
   };
@@ -243,6 +246,7 @@ function Go2rtcConfigForm() {
     setDoorbellId(doorbellEntityId(camera.doorbell_entity_id));
     setScanlines(camera.scanlines === true);
     setRemovedLogins([]);
+    setStunServer(camera.webrtc_config?.stun_server ?? "");
     setError("");
     setDialogOpen(true);
   };
@@ -273,6 +277,16 @@ function Go2rtcConfigForm() {
       return;
     }
 
+    const stun = stunServer.trim();
+    if (streamType !== "mjpeg" && stun && !normalizeStunServer(stun)) {
+      setError(t("errorStunServer"));
+      return;
+    }
+    const webrtcConfig =
+      stun || editingCamera?.webrtc_config
+        ? { ...editingCamera?.webrtc_config, stun_server: stun || undefined }
+        : undefined;
+
     const authConfig = authEnabled
       ? { username: username.trim(), password: password.trim(), type: authType }
       : undefined;
@@ -282,6 +296,7 @@ function Go2rtcConfigForm() {
       stream_url: streamUrl.trim(),
       snapshot_url: snapshotUrl.trim() || undefined,
       auth: authConfig,
+      webrtc_config: webrtcConfig,
       ...Object.fromEntries(removedLogins.map((name) => [`${name}_auth`, undefined])),
       room_id: roomId,
       doorbell_entity_id: doorbellId,
@@ -305,6 +320,7 @@ function Go2rtcConfigForm() {
           stream_url: streamUrl.trim(),
           snapshot_url: snapshotUrl.trim() || undefined,
           auth: authConfig,
+          webrtc_config: webrtcConfig,
           room_id: roomId,
           doorbell_entity_id: doorbellId,
           scanlines,
@@ -652,6 +668,19 @@ function Go2rtcConfigForm() {
               </p>
               <OwnLoginHint login={editingCamera?.snapshot_auth} removed={removedLogins.includes("snapshot")} onRemove={() => setRemovedLogins((l) => [...l, "snapshot"])} />
             </div>
+
+            {streamType !== "mjpeg" && (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="stun-server">{t("stunServerLabel")}</Label>
+                <Input
+                  id="stun-server"
+                  placeholder={t("stunServerPlaceholder")}
+                  value={stunServer}
+                  onChange={(e) => setStunServer(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">{t("stunServerHint")}</p>
+              </div>
+            )}
 
             {/* A look, not a feature: off unless someone wants it. */}
             <div className="flex flex-col gap-2">

@@ -1090,7 +1090,7 @@ test.describe("dangerous actions ask first — RFC-008 §6", () => {
     */
     expect(actionHookSource).toContain("useDangerousActionRunner()");
     expect(roomsHookSource).toContain("useEntityAction(stateByEntity)");
-    expect(pageSource).toContain("const { run, runMany, displayState, dialog: confirmDialog } = ha.action;");
+    expect(pageSource).toContain("const { run, runMany, displayState, unconfirmed, dialog: confirmDialog } = ha.action;");
     expect(pageSource).toContain("{confirmDialog}");
     // `run` states the service. The §6 row sends the descriptor itself; the
     // harmless ones may still delegate to their hook.
@@ -1105,8 +1105,8 @@ test.describe("dangerous actions ask first — RFC-008 §6", () => {
     // The sends themselves, guess and service together. A bare `"unlock")` was
     // matched by the button's own label, `t("unlock")`, and so pinned nothing.
     for (const send of [
-      'send("locked", "lock")',
-      'send("unlocked", "unlock")',
+      'send("locking", "lock")',
+      'send("unlocking", "unlock")',
       'send("open", "open_cover")',
       'send("closed", "close_cover")',
       'send(null, "stop_cover")',

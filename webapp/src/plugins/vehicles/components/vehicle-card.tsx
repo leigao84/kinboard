@@ -260,6 +260,7 @@ export function VehicleCard({ vehicle }: { vehicle: Vehicle }) {
                 entityId={id}
                 entity={entities.get(id)}
                 displayState={action.displayState(id)}
+                unconfirmed={action.unconfirmed(id)}
                 name={tileName(label)}
                 size="regular"
                 loading={false}

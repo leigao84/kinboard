@@ -153,7 +153,7 @@ export default function HausautomationPage() {
    * `hooks/use-entity-action.ts`. `confirmDialog` is that confirmation,
    * rendered once for the page.
    */
-  const { run, runMany, displayState, dialog: confirmDialog } = ha.action;
+  const { run, runMany, displayState, unconfirmed, dialog: confirmDialog } = ha.action;
   const intlLocale = useIntlLocale();
 
   /**
@@ -263,6 +263,7 @@ export default function HausautomationPage() {
         entityId={item.entity_id}
         entity={stateByEntity.get(item.entity_id)}
         displayState={displayState(item.entity_id)}
+        unconfirmed={unconfirmed(item.entity_id)}
         name={item.name}
         imageUrl={item.image_url}
         size="regular"

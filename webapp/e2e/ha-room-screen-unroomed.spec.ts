@@ -7,6 +7,7 @@ import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.share
 import en from "../messages/en.json";
 import { useFamilyStore } from "../src/stores/family-store";
 import { domRender, type DomRender } from "./helpers/dom-render";
+import { catchSettles } from "./helpers/settle";
 import type { CatalogueItem, Family, Room } from "../src/types/database";
 import type { HAEntity } from "../src/types/home-assistant";
 
@@ -18,7 +19,8 @@ import type { HAEntity } from "../src/types/home-assistant";
   them no way to switch the lot off.
 
   The page is rendered for real in jsdom over stubbed endpoints; "All off" is
-  checked by the calls that go out.
+  checked by the calls that go out. A lock there that never moves is marked
+  "Not confirmed" on its tile and in its details.
 */
 
 const FAMILY = "fam-ha-unroomed";
@@ -77,6 +79,7 @@ const CATALOGUE: CatalogueItem[] = [
   row("c-loose-c", "Shelf lamp", { entity_id: "light.loose_c", position: 2 }),
   row("c-heater", "Heater", { entity_id: "switch.heater", position: 3, all_off: true }),
   row("c-fridge", "Fridge", { entity_id: "switch.fridge", position: 4 }),
+  row("c-door", "Back door", { entity_id: "lock.back", position: 5 }),
 ];
 const STATES: HAEntity[] = [
   state("light.ceiling", "on"),
@@ -85,6 +88,7 @@ const STATES: HAEntity[] = [
   state("light.loose_c", "off"),
   state("switch.heater", "on"),
   state("switch.fridge", "on"),
+  state("lock.back", "unlocked"),
 ];
 
 test.describe("the room screen's No room group", () => {
@@ -130,7 +134,12 @@ test.describe("the room screen's No room group", () => {
     useFamilyStore.setState({ family: null });
   });
 
-  test("has the status line and All off a room has: one call for its lit lamps, one for its ticked switches", async () => {
+  const group = () =>
+    Array.from(dom.document.querySelectorAll("[data-room-card]")).find((el) =>
+      Array.from(el.querySelectorAll("h2")).some((h) => h.textContent === en.homeAutomation.unroomed),
+    );
+
+  async function mountPage() {
     const Page = (require("../src/app/home-automation/page") as typeof import("../src/app/home-automation/page")).default;
     const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} };
     await dom.render(
@@ -152,11 +161,11 @@ test.describe("the room screen's No room group", () => {
         ),
       ),
     );
-    const group = () =>
-      Array.from(dom.document.querySelectorAll("[data-room-card]")).find((el) =>
-        Array.from(el.querySelectorAll("h2")).some((h) => h.textContent === en.homeAutomation.unroomed),
-      );
     for (let waited = 0; !group()?.querySelector("[data-room-status]") && waited < 3_000; waited += 25) await dom.wait(25);
+  }
+
+  test("has the status line and All off a room has: one call for its lit lamps, one for its ticked switches", async () => {
+    await mountPage();
     const unroomed = group()!;
     expect(unroomed, "the No room group").toBeTruthy();
     const status = unroomed.querySelector("[data-room-status]");
@@ -172,5 +181,28 @@ test.describe("the room screen's No room group", () => {
       { domain: "light", service: "turn_off", entity_id: ["light.loose_a", "light.loose_b"] },
       { domain: "switch", service: "turn_off", entity_id: ["switch.heater"] },
     ]);
+  });
+
+  test("a lock that never moves after Lock: Not confirmed on its tile and in its details", async () => {
+    const settles = catchSettles();
+    try {
+      await mountPage();
+      const open = () => group()!.querySelector<HTMLElement>('[data-tile-open][aria-label="Back door"]')!;
+      const tile = () => open().closest("[data-tile]")!;
+      const lock = Array.from(tile().querySelectorAll("button")).find((b) => b.textContent?.trim() === en.homeAutomation.lock)!;
+      await act(async () => void lock.click());
+      await dom.wait(50);
+      expect(calls).toMatchObject([{ domain: "lock", service: "lock", entity_id: "lock.back" }]);
+      expect(tile().textContent).toContain(en.homeAutomation.lockState.locking);
+      expect(tile().textContent).not.toContain(en.homeAutomation.notConfirmed);
+      expect(settles.count()).toBe(1);
+      await act(async () => settles.runOut());
+      expect(tile().textContent).toContain(en.homeAutomation.notConfirmed);
+      await act(async () => void open().click());
+      await dom.wait(50);
+      expect(dom.document.querySelector('[role="dialog"]')?.textContent).toContain(en.homeAutomation.notConfirmed);
+    } finally {
+      settles.restore();
+    }
   });
 });

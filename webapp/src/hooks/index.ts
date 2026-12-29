@@ -216,24 +216,6 @@ export {
   // Entity Queries
   useHomeAssistantEntities,
   useHomeAssistantEntityStates,
-  // Dashboard Management
-  useDashboards,
-  useDashboard,
-  useCreateDashboard,
-  useUpdateDashboard,
-  useDeleteDashboard,
-  useReorderDashboards,
-  // Card Management (for specific dashboard)
-  useAddCardToDashboard,
-  useRemoveCardFromDashboard,
-  useUpdateCardInDashboard,
-  useReorderCardsInDashboard,
-  // Legacy (backwards-compatible)
-  useDashboardCards,
-  useAddDashboardCard,
-  useRemoveDashboardCard,
-  useUpdateDashboardCard,
-  useReorderDashboardCards,
   // Energy Config
   useEnergyConfig,
   useSaveEnergyConfig,

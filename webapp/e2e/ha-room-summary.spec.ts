@@ -210,6 +210,7 @@ test.describe("Room heading", () => {
             entityId: e.entity_id,
             entity: e,
             displayState: action.displayState(e.entity_id),
+            unconfirmed: action.unconfirmed(e.entity_id),
             name: e.entity_id,
             size: "regular",
             loading: false,

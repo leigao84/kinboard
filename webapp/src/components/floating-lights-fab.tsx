@@ -66,7 +66,7 @@ export function FloatingLightsFab() {
   const [isOpen, setIsOpen] = useState(false);
   const ha = useHaRooms();
   const { rooms, byRoom, unroomed, catalogue, favourites, scenes, allOffSwitches, stateByEntity, isConnected, statesError } = ha;
-  const { run, runMany, displayState, dialog: confirmDialog } = ha.action;
+  const { run, runMany, displayState, unconfirmed, dialog: confirmDialog } = ha.action;
   const intlLocale = useIntlLocale();
   const cars = useConfiguredCars();
   const energy = useEnergyConfigured();
@@ -138,6 +138,7 @@ export function FloatingLightsFab() {
         entityId={item.entity_id}
         entity={stateByEntity.get(item.entity_id)}
         displayState={displayState(item.entity_id)}
+        unconfirmed={unconfirmed(item.entity_id)}
         name={item.name}
         imageUrl={item.image_url}
         size="compact"

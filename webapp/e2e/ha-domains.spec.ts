@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { binarySensorStateKey } from "../src/lib/ha-entity-display";
 import {
   domainOf,
+  confirmedStateOf,
   expectedStateOf,
   iconFor,
   sensorClassKey,
@@ -247,6 +248,39 @@ test("iconFor tells a moisture sensor from a door", () => {
   expect(iconFor(e("binary_sensor.a", "off", { device_class: "moisture" }))).not.toBe(
     iconFor(e("binary_sensor.b", "off", { device_class: "door" })),
   );
+});
+
+test("a lock or alarm command guesses only that it is on its way, and names where it ends", () => {
+  const cases: [string, string, string, string][] = [
+    ["lock", "lock", "locking", "locked"],
+    ["lock", "unlock", "unlocking", "unlocked"],
+    ["alarm_control_panel", "alarm_disarm", "disarming", "disarmed"],
+    ...["home", "away", "night", "vacation", "custom_bypass"].map(
+      (mode) => ["alarm_control_panel", `alarm_arm_${mode}`, "arming", `armed_${mode}`] as [string, string, string, string],
+    ),
+  ];
+  for (const [domain, service, guess, end] of cases) {
+    const call = { domain, service, entity_id: `${domain}.x` };
+    expect(expectedStateOf(call), service).toBe(guess);
+    expect(confirmedStateOf(call), service).toBe(end);
+  }
+  expect(confirmedStateOf({ domain: "light", service: "turn_on" })).toBeNull();
+});
+
+test("in every language a lock or alarm on its way reads differently from one that is there", () => {
+  for (const locale of ["de", "en", "fr", "zh"]) {
+    const { homeAutomation } = JSON.parse(readFileSync(join(process.cwd(), "messages", `${locale}.json`), "utf8"));
+    const { lockState, alarmState } = homeAutomation;
+    // "Verriegelt…" for a bolt still turning is "Verriegelt" to anyone walking past.
+    const bare = (text: string) => text.replace(/…$/, "").toLowerCase();
+    for (const [going, there] of [
+      [lockState.locking, lockState.locked],
+      [lockState.unlocking, lockState.unlocked],
+      [alarmState.disarming, alarmState.disarmed],
+    ]) {
+      expect(bare(going), locale).not.toBe(bare(there));
+    }
+  }
 });
 
 test("expectedStateOf: a light dimmed to nothing is off, not on", () => {

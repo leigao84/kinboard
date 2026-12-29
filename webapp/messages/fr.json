@@ -2196,6 +2196,10 @@
       "snapshotUrlLabel": "URL d'instantané (optionnel)",
       "snapshotUrlPlaceholder": "http://192.168.1.100/snapshot.jpg",
       "snapshotUrlHint": "Facultatif. Utile uniquement si votre caméra publie une image fixe HTTP que vous préférez utiliser — les caméras RTSP tirent leur image du flux.",
+      "stunServerLabel": "Serveur STUN (facultatif)",
+      "stunServerPlaceholder": "stun.example.com:3478",
+      "stunServerHint": "Vide par défaut : cet appareil n'interroge aucun serveur extérieur à l'ouverture d'une caméra. Utile seulement si la vidéo en direct ne démarre pas hors de la maison ; ce serveur voit alors l'adresse Internet de l'appareil à chaque ouverture.",
+      "errorStunServer": "Saisissez le serveur STUN sous la forme hôte ou hôte:port, par exemple stun.example.com:3478.",
       "scanlinesLabel": "Effet de lignes de balayage",
       "scanlinesHint": "De fines lignes horizontales sur la vignette de cette caméra, comme sur un moniteur de surveillance. Jamais en plein écran.",
       "authLabel": "Authentification",
@@ -4874,6 +4878,7 @@
     "controlFailedVehicleOffUnnamed": "Le contrôle depuis les écrans est désactivé pour cette voiture — activez-le dans les réglages de la voiture",
     "controlFailedNotAllowed": "Les écrans ne peuvent pas envoyer cette commande",
     "unavailable": "Injoignable",
+    "notConfirmed": "Non confirmé",
     "lock": "Verrouiller",
     "unlock": "Déverrouiller",
     "open": "Ouvrir",
@@ -4883,7 +4888,6 @@
     "toastUpdateFailed": "Échec de la mise à jour du tableau de bord",
     "toastDeleteFailed": "Échec de la suppression du tableau de bord",
     "selector": {
-      "newDashboard": "Nouveau tableau de bord"
     },
     "entityState": {
       "on": "Allumé",
@@ -5366,34 +5370,13 @@
       "stepUpAria": "Augmenter : {label}",
       "entityIdLabel": "ID de l'entité"
     },
-    "entityBrowser": {
-      "searchPlaceholder": "Rechercher des appareils…",
-      "filterAria": "Filtrer par type",
-      "filterAll": "Tous",
-      "filterSensor": "Capteurs",
-      "filterSwitch": "Interrupteurs",
-      "filterLight": "Lumières",
-      "filterClimate": "Climatisation",
-      "filterCover": "Volets",
-      "filterMediaPlayer": "Médias",
-      "filterCamera": "Caméras",
-      "filterAutomation": "Automatisation",
-      "loading": "Chargement des appareils…",
-      "noResults": "Aucun appareil trouvé",
-      "searchHint": "Essayez un autre terme de recherche",
-      "selectedCount": "{count} sélectionné(s)",
-      "addCount": "{count, plural, one {Ajouter #} other {Ajouter #}}",
-      "domainHeading": "{label} ({count})",
-      "addAria": "Ajouter {name}"
-    },
     "roomEntityBrowser": {
       "title": "Sélectionner des entités",
       "searchPlaceholder": "Rechercher…",
       "filterAll": "Tous",
       "selectedCount": "{count} sélectionné(s)",
       "loading": "Chargement des entités…",
-      "noResults": "Aucune entité trouvée",
-      "addCount": "{count, plural, one {Ajouter #} other {Ajouter #}}"
+      "noResults": "Aucune entité trouvée"
     },
     "domainLabels": {
       "sensor": "Capteurs",

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { NextRequest } from "next/server";
 import { POST as webrtcPost } from "../src/app/api/cameras/webrtc/route";
 import { STUB_FAMILY, routeDbAnswer, rows, stubCookie, installRouteDbStub } from "./helpers/route-db-stub";
+import { lanPeer } from "./helpers/test-peer";
 
 /**
  * /api/cameras/webrtc has two forms. `camera_id` looks the camera up in the
@@ -39,6 +40,7 @@ test.beforeEach(() => {
     value: {
       cameras: [
         { id: "cam-named", name: "Driveway", stream_type: "webrtc", stream_url: "/api/cameras/webrtc?src=hikvision", enabled: true, position: 0 },
+        { id: "cam-away", name: "Yard", stream_type: "webrtc", stream_url: "/api/cameras/webrtc?src=yard&away=yard_small", enabled: true, position: 4 },
         { id: "cam-off", name: "Old", stream_type: "webrtc", stream_url: "/api/cameras/webrtc?src=garage_old", enabled: false, position: 1 },
         { id: "cam-rtsp", name: "Door", stream_type: "rtsp", stream_url: "rtsp://10.0.0.5:554/door", auth: { username: "u", password: "p", type: "basic" }, enabled: true, position: 2 },
         { id: "cam-direct", name: "Direct", stream_type: "webrtc", stream_url: "http://10.0.0.9:1984/api/webrtc?src=direct_cam", enabled: true, position: 3 },
@@ -57,11 +59,11 @@ test.afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-const offer = (query: string, cookie: string | null = stubCookie) =>
+const offer = (query: string, cookie: string | null = stubCookie, headers: Record<string, string> = {}) =>
   webrtcPost(
     new NextRequest(`http://localhost/api/cameras/webrtc?${query}`, {
       method: "POST",
-      headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+      headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}), ...headers },
       body: JSON.stringify({ type: "offer", sdp: "v=0" }),
     }),
   );
@@ -70,9 +72,32 @@ test("a stream name one of the family's cameras uses reaches go2rtc", async () =
   const res = await offer("src=hikvision");
   expect(res.status).toBe(200);
   expect(bridge).toHaveLength(1);
-  // A request without a trusted address counts as WAN, which swaps in the WAN variant.
-  expect(["hikvision", "hikvision_wan"]).toContain(bridge[0].searchParams.get("src"));
+  // No address counts as away from home; a name alone is still never swapped.
+  expect(bridge[0].searchParams.get("src")).toBe("hikvision");
 });
+
+test("away from home a camera plays the stream its own URL names for that", async () => {
+  const res = await offer("src=yard&away=yard_small");
+  expect(res.status).toBe(200);
+  expect(bridge.map((u) => u.searchParams.get("src"))).toEqual(["yard_small"]);
+});
+
+test("at home it plays the usual one", async () => {
+  const res = await offer("src=yard&away=yard_small", stubCookie, lanPeer());
+  expect(res.status).toBe(200);
+  expect(bridge.map((u) => u.searchParams.get("src"))).toEqual(["yard"]);
+});
+
+for (const [what, query] of [
+  ["a stream the camera does not name", "src=yard&away=garage_old"],
+  ["an address", `src=yard&away=${encodeURIComponent("rtsp://10.0.0.1/x")}`],
+  ["one another camera names", "src=hikvision&away=yard_small"],
+]) {
+  test(`an away stream that is ${what} is not asked for`, async () => {
+    expect((await offer(query)).status).toBe(200);
+    expect(bridge.map((u) => u.searchParams.get("src"))).toEqual([new URLSearchParams(query).get("src")]);
+  });
+}
 
 test("camera_id still resolves the camera's own URL on the server", async () => {
   const res = await offer("camera_id=cam-rtsp");

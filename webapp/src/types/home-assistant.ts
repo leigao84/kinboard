@@ -544,7 +544,7 @@ export interface CameraConfig {
   stream_auth?: { username: string; password: string };
   snapshot_auth?: { username: string; password: string };
   webrtc_config?: {
-    stun_server?: string;      // STUN server URL
+    stun_server?: string;      // STUN server URL; none is asked without it (lib/camera-stun.ts)
     turn_server?: string;      // TURN server URL
     turn_username?: string;
     turn_password?: string;

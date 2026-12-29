@@ -695,7 +695,7 @@ function LockActions({ entity }: DomainProps) {
   const busy = isPending || servicePending;
 
   const id = entity.entity_id;
-  const isLocked = entity.state === "locked";
+  const isLocked = entity.state === "locked" || entity.state === "locking";
   /*
     Locking is one tap; unlocking and the latch are not.
 

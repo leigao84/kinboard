@@ -6,7 +6,7 @@ Tiedenwerk talks to Home Assistant via its REST + WebSocket API to display entit
 
 ## What it does
 
-- Browse all your HA entities, group them into Tiedenwerk "Rooms" + "Dashboards", or fill the rooms in from your Home Assistant areas
+- Browse all your HA entities, group them into Tiedenwerk "Rooms", or fill the rooms in from your Home Assistant areas
 - Real-time entity state (lights, switches, sensors, climate, covers, locks, alarms, media players, scenes, vacuums, weather, person trackers)
 - One tile per device with the right control on it (slider for lights, set-point for climate, etc.), favourites and your own order
 - A red banner on every page (except the join and setup pages) when a smoke, leak or gas sensor goes off
@@ -36,13 +36,9 @@ In Home Assistant: your profile (bottom-left avatar) → **Long-Lived Access Tok
 
 <img src="images/settings-homeassistant.png" alt="Settings — Home Assistant: connection status, dashboards and entity browser" width="420"/>
 
-### 3. Configure dashboards
+### 3. Choose what the screens show
 
-A **dashboard** is a curated grid of entity cards. Tiedenwerk auto-creates a default one on first connect. To customize:
-
-- Settings → Home Assistant → **Add** (next to the dashboard selector)
-- Browse / search HA entities; tap to add. Each card uses the appropriate domain control.
-- Reorder by dragging the grip handle.
+**Settings → Things in your house** is the one list of devices the room screen, the Home menu and the favourites read. **Add things** there picks a room and adds several devices at once. The older dashboards with their own cards are gone; cards they held are already in this list.
 
 ### 4. Configure rooms
 

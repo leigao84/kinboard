@@ -248,12 +248,17 @@ function useRunControl({
   return { runPhase, runNow, tapRun };
 }
 
+/** A lock or an alarm panel between two states. */
+const ON_ITS_WAY = new Set(["locking", "unlocking", "arming", "disarming"]);
+
 export interface EntityTileProps {
   entityId: string;
   /** The poll's reading, or undefined when the poll does not carry this entity. */
   entity: HAEntity | undefined;
   /** What `useEntityAction.displayState` says: the guess, the reading, or undefined for none. */
   displayState: string | undefined;
+  /** What `useEntityAction.unconfirmed` says: a lock or alarm command nothing confirmed. */
+  unconfirmed: boolean;
   name: string;
   imageUrl?: string | null;
   size: TileSize;
@@ -288,6 +293,7 @@ export function EntityTile({
   entityId,
   entity,
   displayState,
+  unconfirmed,
   name,
   imageUrl,
   size,
@@ -541,11 +547,11 @@ export function EntityTile({
     // The one action the state calls for; both while it is in no plain state (jammed, no reading).
     const offerLock = displayState !== "locked" && displayState !== "locking";
     const offerUnlock = displayState !== "unlocked" && displayState !== "unlocking" && displayState !== "open";
-    const lockBtn = actionButton(t("lock"), <Lock className={iconCls} aria-hidden="true" />, () => void send("locked", "lock"), offerUnlock);
+    const lockBtn = actionButton(t("lock"), <Lock className={iconCls} aria-hidden="true" />, () => void send("locking", "lock"), offerUnlock);
     const unlockBtn = actionButton(
       t("unlock"),
       <LockOpen className={iconCls} aria-hidden="true" />,
-      () => void send("unlocked", "unlock"),
+      () => void send("unlocking", "unlock"),
       offerLock,
     );
     if (offerLock && offerUnlock) below = [lockBtn, unlockBtn];
@@ -702,10 +708,11 @@ export function EntityTile({
             // Empty only for a number or a list, whose value is in the control below.
             line.text !== "" && (
               <p
-                className={`truncate font-medium ${f.line} ${line.value ? "" : "italic"}`}
+                // "Not confirmed" and "Locking…" wrap: cut short, neither can be told from the state itself.
+                className={`${unconfirmed || ON_ITS_WAY.has(displayState ?? "") ? "break-words" : "truncate"} font-medium ${f.line} ${line.value ? "" : "italic"}`}
                 style={{ color: TONE_TOKEN[tone] }}
               >
-                {line.text}
+                {unconfirmed ? `${line.text} · ${t("notConfirmed")}` : line.text}
               </p>
             )
           )}

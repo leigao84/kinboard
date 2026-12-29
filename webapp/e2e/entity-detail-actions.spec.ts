@@ -9,6 +9,7 @@ import { TONE_TOKEN } from "../src/lib/ha/domains";
 import { CONTROL_FAILED_TOAST_ID } from "../src/components/home-assistant/dangerous-action-gate";
 import { domRender, type DomRender } from "./helpers/dom-render";
 import { detailSheetAtOnce } from "./helpers/on-demand";
+import { catchSettles } from "./helpers/settle";
 import type { CatalogueItem, Family, Room } from "../src/types/database";
 import type { HAEntity, HAServiceCall } from "../src/types/home-assistant";
 
@@ -161,6 +162,7 @@ test.describe("the detail sheet acts through the surface's runner", () => {
         return true;
       },
       displayState: (entityId: string) => guesses[entityId] ?? (entityId === entity.entity_id ? entity.state : undefined),
+      unconfirmed: () => false,
     };
     await renderTree(
       createElement(EntityDetailSheet, {
@@ -352,7 +354,7 @@ test.describe("the detail sheet acts through the surface's runner", () => {
           open: true,
           onOpenChange: () => {},
           entity,
-          action: { run: async () => true, displayState: () => entity.state },
+          action: { run: async () => true, displayState: () => entity.state, unconfirmed: () => false },
         }),
       );
     }
@@ -389,7 +391,7 @@ test.describe("the detail sheet acts through the surface's runner", () => {
       expect(sheet().querySelector(".text-2xl")!.textContent).toBe(en.homeAutomation.entityState.off);
     });
 
-    test("Unlock in the sheet asks once, sends nothing until confirmed, then the tile reads Unlocked", async () => {
+    test("Unlock in the sheet asks once, sends nothing until confirmed, then the tile reads Unlocking…", async () => {
       await openSheet("Front door");
       await click(button(sheet(), en.homeAutomation.unlock));
       await until(() => alertDialogs().length > 0);
@@ -403,7 +405,31 @@ test.describe("the detail sheet acts through the surface's runner", () => {
       await until(() => calls.length > 0);
       expect(calls).toEqual([{ family_id: FAMILY, domain: "lock", service: "unlock", entity_id: "lock.front" }]);
       await dom.wait(20);
-      expect(tileOf("Front door").textContent).toContain(en.homeAutomation.lockState.unlocked);
+      expect(tileOf("Front door").textContent).toContain(en.homeAutomation.lockState.unlocking);
+    });
+
+    test("Lock in the sheet, and the lock never moves: Not confirmed in the sheet and on the tile behind it", async () => {
+      polled = [LIGHT, state("lock.front", "unlocked"), COVER, CLIMATE];
+      const settles = catchSettles();
+      try {
+        await openSheet("Front door");
+        await click(button(sheet(), en.homeAutomation.lock));
+        await until(() => calls.length > 0);
+        await dom.wait(50);
+        expect(calls).toMatchObject([{ domain: "lock", service: "lock", entity_id: "lock.front" }]);
+        for (const surface of [tileOf("Front door"), sheet()]) {
+          expect(surface.textContent).toContain(en.homeAutomation.lockState.locking);
+          expect(surface.textContent).not.toContain(en.homeAutomation.notConfirmed);
+        }
+        expect(settles.count()).toBe(1);
+        await act(async () => settles.runOut());
+        for (const surface of [tileOf("Front door"), sheet()]) {
+          expect(surface.textContent).toContain(en.homeAutomation.lockState.unlocked);
+          expect(surface.textContent).toContain(en.homeAutomation.notConfirmed);
+        }
+      } finally {
+        settles.restore();
+      }
     });
 
     for (const [status, code_format, reason] of [

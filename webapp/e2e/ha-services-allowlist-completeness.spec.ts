@@ -525,7 +525,7 @@ test.describe("rendered: what the room-screen tile sends", () => {
             attributes: { friendly_name: id, ...ATTRIBUTES },
             last_changed: "2026-12-07T10:00:00Z",
           };
-          const common = { entityId: id, entity: e, displayState: state === "unknown" ? undefined : state, name: id, loading: false, run, runTapTwice: false };
+          const common = { entityId: id, entity: e, displayState: state === "unknown" ? undefined : state, unconfirmed: false, name: id, loading: false, run, runTapTwice: false };
           // A chip is drawn only for what the scenes row takes (room-rows.ts scenesOf).
           const chip = scenesOf([{ entity_id: id, name: id, position: 0 } as unknown as CatalogueItem], []).length > 0;
           for (const node of [

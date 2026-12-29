@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useDangerousActionRunner } from "@/components/home-assistant/dangerous-action-gate";
 import { dangerousAction } from "@/lib/ha-dangerous-actions";
+import { confirmedStateOf } from "@/lib/ha/domains";
 import { OPTIMISTIC_SETTLE_MS } from "@/lib/home-assistant-optimism";
 import type { HAEntity, HAServiceCall, HAServiceCallMany } from "@/types/home-assistant";
 
@@ -28,6 +29,11 @@ export interface EntityAction {
     displayName: string
   ): Promise<boolean>;
   displayState(entityId: string): string | undefined;
+  /**
+   * A lock or alarm command that Home Assistant took and never reported done:
+   * true from the settle until the entity moves or is commanded again.
+   */
+  unconfirmed(entityId: string): boolean;
   /** The §6 confirmation; the caller renders it once, anywhere — it is a modal. */
   dialog: ReactNode;
 }
@@ -66,7 +72,7 @@ export function useEntityAction(states: ReadonlyMap<string, HAEntity>): EntityAc
    * states alone cannot tell those two apart.
    */
   const [optimistic, setOptimistic] = useState<
-    Record<string, { expected: string; seen: { state?: string; changedAt?: string } }>
+    Record<string, { expected: string; seen: { state?: string; changedAt?: string }; expired?: boolean }>
   >({});
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
@@ -84,13 +90,29 @@ export function useEntityAction(states: ReadonlyMap<string, HAEntity>): EntityAc
     });
   }, []);
 
+  /** The settle on a lock or an alarm: the guess goes, that nothing confirmed it stays. */
+  const expire = useCallback((entityId: string) => {
+    delete timers.current[entityId];
+    setOptimistic((prev) =>
+      prev[entityId] ? { ...prev, [entityId]: { ...prev[entityId], expired: true } } : prev
+    );
+  }, []);
+
   const expectState = useCallback(
-    (entityId: string, expected: string, seen: { state?: string; changedAt?: string }) => {
+    (
+      entityId: string,
+      expected: string,
+      seen: { state?: string; changedAt?: string },
+      needsConfirming = false
+    ) => {
       setOptimistic((prev) => ({ ...prev, [entityId]: { expected, seen } }));
       if (timers.current[entityId]) clearTimeout(timers.current[entityId]);
-      timers.current[entityId] = setTimeout(() => forget(entityId), OPTIMISTIC_SETTLE_MS);
+      timers.current[entityId] = setTimeout(
+        () => (needsConfirming ? expire : forget)(entityId),
+        OPTIMISTIC_SETTLE_MS
+      );
     },
-    [forget]
+    [expire, forget]
   );
 
   // Reconcile against the poll: an entity whose reading has moved at all — to
@@ -172,10 +194,21 @@ export function useEntityAction(states: ReadonlyMap<string, HAEntity>): EntityAc
       // does not carry has none, and then the row asks.
       const attributes = polled?.attributes;
       const asksFirst = dangerousAction(call, attributes) !== undefined;
-      if (expected !== null && !asksFirst) expectState(entityId, expected, seen);
+      const end = confirmedStateOf(call);
+      const guess = () => {
+        const alreadyThere = end !== null && end === seen.state;
+        // Locking a locked door moves nothing, so there is nothing to wait for,
+        // unless another command is still on its way: then this one replaces it.
+        if ((expected === null || alreadyThere) && !timers.current[entityId]) {
+          forget(entityId);
+          return;
+        }
+        if (expected !== null) expectState(entityId, expected, seen, end !== null && !alreadyThere);
+      };
+      if (!asksFirst) guess();
       const fired = await runGuarded(call, via, displayName, attributes);
       if (!fired) forget(entityId);
-      else if (expected !== null && asksFirst) expectState(entityId, expected, seen);
+      else if (asksFirst) guess();
       // Whether it went out: the run button's tick waits for this.
       return fired;
     },
@@ -225,7 +258,7 @@ export function useEntityAction(states: ReadonlyMap<string, HAEntity>): EntityAc
   const displayState = useCallback(
     (entityId: string): string | undefined => {
       const guess = optimistic[entityId];
-      if (guess !== undefined) return guess.expected;
+      if (guess !== undefined && !guess.expired) return guess.expected;
       const entity = states.get(entityId);
       if (!entity || NO_READING.has(entity.state)) return undefined;
       return entity.state;
@@ -233,5 +266,10 @@ export function useEntityAction(states: ReadonlyMap<string, HAEntity>): EntityAc
     [optimistic, states]
   );
 
-  return { run, runMany, displayState, dialog };
+  const unconfirmed = useCallback(
+    (entityId: string): boolean => optimistic[entityId]?.expired === true,
+    [optimistic]
+  );
+
+  return { run, runMany, displayState, unconfirmed, dialog };
 }
