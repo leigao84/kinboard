@@ -18,7 +18,6 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/page-header";
 import { SecretField } from "@/components/settings/secret-field";
 import {
@@ -47,10 +46,12 @@ import {
   useBringSync,
 } from "@/hooks";
 import { toast } from "sonner";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 export default function BringSettingsPage() {
   const t = useTranslations("settings.bring");
-  const { data: settings, isLoading: loadingSettings } = useBringSettings();
+  const settingsQuery = useBringSettings();
+  const { data: settings } = settingsQuery;
   const { data: lists, isLoading: loadingLists, refetch: refetchLists } = useBringLists();
   const { data: itemsData, refetch: refetchItems, isRefetching } = useBringItems();
   const loginMutation = useBringLogin();
@@ -119,7 +120,7 @@ export default function BringSettingsPage() {
 
   const selectedList = lists?.find((l) => l.id === selectedListId);
 
-  if (loadingSettings) {
+  if (isUnread(settingsQuery)) {
     return (
       <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
         <div className="relative z-10 max-w-2xl mx-auto">
@@ -129,12 +130,7 @@ export default function BringSettingsPage() {
             subtitle={t("subtitle")}
             className="mb-6"
           />
-          <Card className="p-6">
-            <Skeleton className="h-5 w-32 mb-4" />
-            <Skeleton className="h-10 w-full mb-3" />
-            <Skeleton className="h-10 w-full mb-4" />
-            <Skeleton className="h-10 w-32" />
-          </Card>
+          <SettingsLoadGate queries={[settingsQuery]} />
         </div>
       </main>
     );
@@ -152,7 +148,8 @@ export default function BringSettingsPage() {
           />
 
           <IntegrationStatusBanner
-            connected={isConnected}
+            connected={isConnected && !settings?.needs_reauth}
+            needsReauth={isConnected && !!settings?.needs_reauth}
             icon={<ShoppingCart className="size-6" strokeWidth={1.75} />}
             serviceName={t("accountTitle")}
             connectedLabel={t("connectedBadge")}
@@ -163,6 +160,9 @@ export default function BringSettingsPage() {
             disconnectLabel={t("disconnectButton")}
             disconnectDialogTitle={t("disconnectDialogTitle")}
             disconnectDialogDescription={t("disconnectDialogDescription")}
+            reauthLabel={t("reauthButton")}
+            reauthTitle={t("reauthTitle")}
+            reauthBody={t("reauthBody")}
             disconnectedTitle={t("notConnectedTitle")}
             disconnectedBody={t("notConnectedDescription")}
             className="mb-6"

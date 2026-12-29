@@ -9,7 +9,6 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useSetting, useUpdateSetting, useTextScale, type TextScale, useMotionPreference } from "@/hooks";
 import { MOTION_PREFERENCES } from "@/lib/motion";
 import { useTheme } from "next-themes";
@@ -32,6 +31,8 @@ import {
   type FontStyleCjkSettings,
 } from "@/lib/font-style-cjk";
 import { useDateFnsLocale } from "@/hooks/use-intl-locale";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 // Month names are computed per-locale via date-fns; these are the
 // theme metadata only. The "name" is decorative branding kept in
@@ -126,23 +127,22 @@ export default function ThemeSettingsPage() {
   };
 
   // Load settings from the database
-  const { data: settings, isLoading } = useSetting<ThemeSettings>("theme", DEFAULT_SETTINGS);
-  const updateSetting = useUpdateSetting<ThemeSettings>();
+  const themeQuery = useSetting<ThemeSettings>("theme", DEFAULT_SETTINGS);
+  const { data: settings } = themeQuery;
+  const updateSetting = useUpdateSetting<ThemeSettings>({ meta: ANNOUNCE_FAILURE });
 
   // Font style: a family setting of its own (lib/font-style.ts), applied
   // app-wide by useFontStyle in ThemeSettingsProvider.
-  const { data: fontStyleSettings, isLoading: isLoadingFontStyle } =
-    useSetting<FontStyleSettings>(SETTINGS_KEYS.fontStyle, DEFAULT_FONT_STYLE_SETTINGS);
-  const updateFontStyle = useUpdateSetting<FontStyleSettings>();
-  const fontStyle = fontStyleOf(fontStyleSettings);
+  const fontStyleQuery = useSetting<FontStyleSettings>(SETTINGS_KEYS.fontStyle, DEFAULT_FONT_STYLE_SETTINGS);
+  const updateFontStyle = useUpdateSetting<FontStyleSettings>({ meta: ANNOUNCE_FAILURE });
+  const fontStyle = fontStyleOf(fontStyleQuery.data);
 
   // In a Chinese UI the same picker offers the Chinese typefaces and edits
   // this setting instead (lib/font-style-cjk.ts): one picker, and each
   // language remembers its own choice.
-  const { data: fontStyleCjkSettings, isLoading: isLoadingFontStyleCjk } =
-    useSetting<FontStyleCjkSettings>(SETTINGS_KEYS.fontStyleCjk, DEFAULT_FONT_STYLE_CJK_SETTINGS);
-  const updateFontStyleCjk = useUpdateSetting<FontStyleCjkSettings>();
-  const fontStyleCjk = fontStyleCjkOf(fontStyleCjkSettings);
+  const fontStyleCjkQuery = useSetting<FontStyleCjkSettings>(SETTINGS_KEYS.fontStyleCjk, DEFAULT_FONT_STYLE_CJK_SETTINGS);
+  const updateFontStyleCjk = useUpdateSetting<FontStyleCjkSettings>({ meta: ANNOUNCE_FAILURE });
+  const fontStyleCjk = fontStyleCjkOf(fontStyleCjkQuery.data);
   const isZh = locale === "zh";
 
   // Per-device text scale — localStorage, not the database settings above.
@@ -160,25 +160,25 @@ export default function ThemeSettingsPage() {
 
   // Apply theme class to document
   useEffect(() => {
-    if (isLoading) return;
+    if (settings === undefined) return;
 
     const html = document.documentElement;
     // Remove all theme classes
     MONTHLY_THEMES.forEach((t) => html.classList.remove(t.class));
     // Add active theme class
     html.classList.add(MONTHLY_THEMES[activeTheme].class);
-  }, [activeTheme, isLoading]);
+  }, [activeTheme, settings]);
 
   // Apply neutral-palette class to document (instant feedback while on this page)
   useEffect(() => {
-    if (isLoading) return;
+    if (settings === undefined) return;
     const html = document.documentElement;
     // The hook's list, not a copy: a palette missing here would stay on the
     // page after switching away from it, until the next reload.
     html.classList.remove(...ALL_PALETTE_CLASSES);
     const cls = PALETTE_CLASSES[palette];
     if (cls) html.classList.add(cls);
-  }, [palette, isLoading]);
+  }, [palette, settings]);
 
   const currentSettings: ThemeSettings = {
     themeOverride: settings?.themeOverride ?? null,
@@ -250,12 +250,8 @@ export default function ThemeSettingsPage() {
           className="mb-5 [&_h1]:whitespace-normal [&_h1]:[overflow-wrap:anywhere] [&_h1+div]:whitespace-normal"
         />
 
-        {isLoading || isLoadingFontStyle || isLoadingFontStyleCjk ? (
-          <div className="flex flex-col gap-6">
-            <Skeleton className="h-48 w-full rounded-xl" />
-            <Skeleton className="h-48 w-full rounded-xl" />
-            <Skeleton className="h-24 w-full rounded-xl" />
-          </div>
+        {[themeQuery, fontStyleQuery, fontStyleCjkQuery].some(isUnread) ? (
+          <SettingsLoadGate queries={[themeQuery, fontStyleQuery, fontStyleCjkQuery]} />
         ) : (
           <>
             {/* Theme Section */}

@@ -14,13 +14,16 @@ export interface HolidayRegionState {
   isLoading: boolean;
   /** The setting could not be read (offline start, a failed request): the region is unknown, not unset. */
   isError: boolean;
+  /** The read itself, for the page that sets it (SettingsLoadGate). */
+  query: ReturnType<typeof useSetting<unknown>>;
 }
 
 /** The family's holiday region (RFC-014 §4.2). Nothing reads the UI locale to choose it. */
 export function useHolidayRegion(): HolidayRegionState {
-  const { data, isLoading, isError } = useSetting<unknown>(SETTINGS_KEYS.holidayRegion, null);
+  const query = useSetting<unknown>(SETTINGS_KEYS.holidayRegion, null);
+  const { data, isLoading, isError } = query;
   const setting = parseRegionSetting(data);
-  return { region: setting?.code ?? null, setting, isLoading, isError };
+  return { region: setting?.code ?? null, setting, isLoading, isError, query };
 }
 
 /**

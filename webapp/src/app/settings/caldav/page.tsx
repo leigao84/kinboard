@@ -21,7 +21,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -54,6 +53,7 @@ import { EVENTS_NOT_SAVED } from "@/lib/ics-failure";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { errorMessageKey, RequestError } from "@/lib/user-error";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 /** The discovery failures the page has a sentence for (api/caldav/discover). */
 const CALDAV_DISCOVER_REASONS: Record<string, string> = {
@@ -115,7 +115,8 @@ export default function CaldavSettingsPage() {
   const tComponents = useTranslations("components");
   const { clockLocale } = useTimeFormat();
 
-  const { data: allCalendars = [], isLoading } = useCalendars();
+  const calendarsQuery = useCalendars();
+  const { data: allCalendars = [] } = calendarsQuery;
   const { data: people = [] } = usePeople();
   const discover = useCaldavDiscover();
   const createCalendar = useCreateCaldavCalendar();
@@ -338,12 +339,8 @@ export default function CaldavSettingsPage() {
           }
         />
 
-        {isLoading ? (
-          <Card className="p-4 space-y-3">
-            {[1, 2].map((i) => (
-              <Skeleton key={i} className="h-16 w-full rounded-lg" />
-            ))}
-          </Card>
+        {isUnread(calendarsQuery) ? (
+          <SettingsLoadGate queries={[calendarsQuery]} />
         ) : caldavCalendars.length === 0 ? (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
             <Card className="p-10 text-center">

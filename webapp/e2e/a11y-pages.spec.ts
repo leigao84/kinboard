@@ -38,6 +38,9 @@ let family: OwnFamily;
 test.beforeAll(() => {
   family = createOwnFamily(PREFIX);
   const id = `'${family.id}'`;
+  // The day the pages show: current_date is UTC's, which is yesterday between midnight in Berlin and midnight UTC.
+  const today = `public.family_today(${id})`;
+  const at = (time: string) => `(${today} + time '${time}') AT TIME ZONE public.family_time_zone(${id})`;
   execFileSync("docker", ["exec", "-i", dbContainer(), "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"], {
     input: `
       INSERT INTO settings (family_id, key, value) VALUES (${id}, 'festivals', '{"enabled": false, "chosen": null}');
@@ -45,14 +48,14 @@ test.beforeAll(() => {
       INSERT INTO calendars (family_id, person_id, name, color)
         SELECT ${id}, id, 'Family', '#3FA56B' FROM people WHERE family_id = ${id} AND name = 'Alex';
       INSERT INTO events (calendar_id, title, start_at, end_at)
-        SELECT id, 'Swimming', date_trunc('day', now()) + interval '15 hours', date_trunc('day', now()) + interval '16 hours'
+        SELECT id, 'Swimming', ${at("15:00")}, ${at("16:00")}
         FROM calendars WHERE family_id = ${id};
       INSERT INTO todos (family_id, title, completed, due_date) VALUES
         (${id}, 'Water the plants', false, now()), (${id}, 'Return the books', false, now() - interval '3 days'),
         (${id}, 'Book the dentist', false, now() + interval '5 days'), (${id}, 'Take out the bins', true, now());
       INSERT INTO shopping_items (family_id, name, checked) VALUES (${id}, 'Milk', false), (${id}, 'Bread', true);
       INSERT INTO birthdays (family_id, name, date) VALUES
-        (${id}, 'Grandma', (current_date + 3) - interval '70 years'), (${id}, 'Ben', (current_date + 90) - interval '9 years');
+        (${id}, 'Grandma', (${today} + 3) - interval '70 years'), (${id}, 'Ben', (${today} + 90) - interval '9 years');
       INSERT INTO recipes (family_id, title, difficulty, total_time_minutes) VALUES
         (${id}, 'Pancakes', 'einfach', 20), (${id}, 'Lasagne', 'mittel', 90), (${id}, 'Beef Wellington', 'schwer', 180);
     `,

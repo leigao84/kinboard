@@ -15,13 +15,15 @@ import { useTickers, useCreateTicker, useDeleteTicker, useUpdateTicker } from "@
 import { useSymbolSearch } from "@/hooks/use-stonks";
 import { getDriver } from "@/plugins/stonks/drivers/registry";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 const driver = getDriver("yahoo-finance");
 const DriverConfigForm = driver?.ConfigForm;
 
 export default function StonksSettingsPage() {
   const t = useTranslations("settings.stonks");
-  const { data: tickers = [], isPending } = useTickers();
+  const tickersQuery = useTickers();
+  const { data: tickers = [] } = tickersQuery;
   const createTicker = useCreateTicker();
   const updateTicker = useUpdateTicker();
   const deleteTicker = useDeleteTicker();
@@ -115,8 +117,8 @@ export default function StonksSettingsPage() {
         {/* Watchlist */}
         <div id="watchlist" data-setting="watchlist" className="space-y-2">
           <h3 className="font-medium">{t("watchlistHeading")}</h3>
-          {isPending ? (
-            <Skeleton className="h-20 w-full" />
+          {isUnread(tickersQuery) ? (
+            <SettingsLoadGate queries={[tickersQuery]} />
           ) : tickers.length === 0 ? (
             <Card className="p-6 text-center text-sm text-muted-foreground">
               {t("emptyWatchlist")}

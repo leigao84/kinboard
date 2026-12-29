@@ -4,6 +4,7 @@ import { useSetting, useUpdateSetting } from "./use-queries";
 import type { ScreensaverSettings } from "@/types/screensaver";
 import { DEFAULT_SCREENSAVER_SETTINGS } from "@/types/screensaver";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
 
 /**
  * Hook to get screensaver settings for the current family
@@ -31,7 +32,7 @@ export function useScreensaverSettings() {
  * Hook to update screensaver settings
  */
 export function useUpdateScreensaverSettings() {
-  return useUpdateSetting<ScreensaverSettings>();
+  return useUpdateSetting<ScreensaverSettings>({ meta: ANNOUNCE_FAILURE });
 }
 
 export { DEFAULT_SCREENSAVER_SETTINGS };

@@ -27,6 +27,8 @@ import { LOCALES, isSupportedLocale } from "@/i18n/locales";
 import { queryKeys } from "@/hooks/use-queries";
 import { postLocale } from "@/lib/locale-client";
 import { useFamilyStore } from "@/stores/family-store";
+import { SettingsLoadGate } from "@/components/settings/settings-load-gate";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
 
 export default function LanguageSettingsPage() {
   const t = useTranslations("settings.language");
@@ -56,7 +58,8 @@ export default function LanguageSettingsPage() {
   // The family's language (RFC-015 §4.1): pushes, assistants and holiday
   // names. Its own control, so switching this screen leaves it alone.
   const queryClient = useQueryClient();
-  const { data: savedFamilyLocale } = useSetting<unknown>(SETTINGS_KEYS.locale, null);
+  const familyLocaleQuery = useSetting<unknown>(SETTINGS_KEYS.locale, null);
+  const { data: savedFamilyLocale } = familyLocaleQuery;
   const familyLocale = isSupportedLocale(savedFamilyLocale) ? savedFamilyLocale : null;
   const [familySaving, setFamilySaving] = useState(false);
 
@@ -74,17 +77,18 @@ export default function LanguageSettingsPage() {
     }
   }
 
-  const { data: savedWeekStart } = useSetting<WeekStartPreference>(
+  const weekStartQuery = useSetting<WeekStartPreference>(
     SETTINGS_KEYS.weekStart,
     DEFAULT_WEEK_START,
   );
-  const weekStart: WeekStartPreference = savedWeekStart ?? DEFAULT_WEEK_START;
-  const updateWeekStart = useUpdateSetting<WeekStartPreference>();
+  const weekStart: WeekStartPreference = weekStartQuery.data ?? DEFAULT_WEEK_START;
+  const updateWeekStart = useUpdateSetting<WeekStartPreference>({ meta: ANNOUNCE_FAILURE });
   const [weekStartSaving, setWeekStartSaving] = useState(false);
 
   // The family's time zone: absent is automatic, the server's own, which
   // /api/time-zone names. Automatic deletes the setting (lib/family-time.ts).
-  const { data: savedZone } = useSetting<unknown>(SETTINGS_KEYS.timezone, null);
+  const zoneQuery = useSetting<unknown>(SETTINGS_KEYS.timezone, null);
+  const { data: savedZone } = zoneQuery;
   const familyZone = isValidTimeZone(savedZone) ? savedZone : null;
   const { data: serverZone } = useQuery({
     queryKey: ["server-time-zone"],
@@ -95,8 +99,8 @@ export default function LanguageSettingsPage() {
     },
     staleTime: Infinity,
   });
-  const updateZone = useUpdateSetting<string>();
-  const deleteZone = useDeleteSetting();
+  const updateZone = useUpdateSetting<string>({ meta: ANNOUNCE_FAILURE });
+  const deleteZone = useDeleteSetting({ meta: ANNOUNCE_FAILURE });
   const [zoneSaving, setZoneSaving] = useState(false);
 
   async function pickZone(zone: string | null) {
@@ -175,20 +179,22 @@ export default function LanguageSettingsPage() {
                 <p className="font-medium text-sm">{t("familyLanguageLabel")}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{t("familyLanguageDescription")}</p>
               </div>
-              <Select
-                value={familyLocale ?? undefined}
-                onValueChange={pickFamilyLocale}
-                disabled={familySaving || !family?.id}
-              >
-                <SelectTrigger className="h-auto min-h-11 w-full whitespace-normal text-left [&>span]:line-clamp-none" aria-label={t("familyLanguageLabel")}>
-                  <SelectValue placeholder={t("familyLanguageUnset")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {LOCALES.map(({ code, native }) => (
-                    <SelectItem key={code} value={code}>{native}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SettingsLoadGate queries={[familyLocaleQuery]}>
+                <Select
+                  value={familyLocale ?? undefined}
+                  onValueChange={pickFamilyLocale}
+                  disabled={familySaving || !family?.id}
+                >
+                  <SelectTrigger className="h-auto min-h-11 w-full whitespace-normal text-left [&>span]:line-clamp-none" aria-label={t("familyLanguageLabel")}>
+                    <SelectValue placeholder={t("familyLanguageUnset")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LOCALES.map(({ code, native }) => (
+                      <SelectItem key={code} value={code}>{native}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </SettingsLoadGate>
             </Card>
           </motion.div>
 
@@ -222,20 +228,22 @@ export default function LanguageSettingsPage() {
                   {t("weekStartDescription")}
                 </p>
               </div>
-              <Select
-                value={weekStart}
-                onValueChange={(v) => pickWeekStart(v as WeekStartPreference)}
-                disabled={weekStartSaving}
-              >
-                <SelectTrigger className="h-auto min-h-11 w-full whitespace-normal text-left [&>span]:line-clamp-none" aria-label={t("weekStartLabel")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="locale">{t("weekStart_locale")}</SelectItem>
-                  <SelectItem value="monday">{t("weekStart_monday")}</SelectItem>
-                  <SelectItem value="sunday">{t("weekStart_sunday")}</SelectItem>
-                </SelectContent>
-              </Select>
+              <SettingsLoadGate queries={[weekStartQuery]}>
+                <Select
+                  value={weekStart}
+                  onValueChange={(v) => pickWeekStart(v as WeekStartPreference)}
+                  disabled={weekStartSaving}
+                >
+                  <SelectTrigger className="h-auto min-h-11 w-full whitespace-normal text-left [&>span]:line-clamp-none" aria-label={t("weekStartLabel")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="locale">{t("weekStart_locale")}</SelectItem>
+                    <SelectItem value="monday">{t("weekStart_monday")}</SelectItem>
+                    <SelectItem value="sunday">{t("weekStart_sunday")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </SettingsLoadGate>
             </Card>
           </motion.div>
 
@@ -251,12 +259,14 @@ export default function LanguageSettingsPage() {
                   {t("timeZoneDescription")}
                 </p>
               </div>
-              <TimeZonePicker
-                value={familyZone}
-                serverZone={serverZone}
-                onPick={pickZone}
-                disabled={zoneSaving}
-              />
+              <SettingsLoadGate queries={[zoneQuery]}>
+                <TimeZonePicker
+                  value={familyZone}
+                  serverZone={serverZone}
+                  onPick={pickZone}
+                  disabled={zoneSaving}
+                />
+              </SettingsLoadGate>
             </Card>
           </motion.div>
         </motion.div>

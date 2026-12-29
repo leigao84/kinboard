@@ -16,7 +16,7 @@ const keyOf = (m: Meal) => m.id;
 /** Today's meals in the order of the day, as many as fit. A row opens that meal; "+n" and the title open /meals. */
 export function MealPlanHomeWidget({ editing }: HomeWidgetProps) {
   const t = useTranslations("mealPlanWidget");
-  const { todayMeals, mealTypeLabels } = useTodayMeals();
+  const { todayMeals, mealTypeLabels, isError, unread } = useTodayMeals();
   const prepTimeLabel = usePrepTimeLabel();
 
   const renderItem = (entry: Meal) => {
@@ -63,7 +63,9 @@ export function MealPlanHomeWidget({ editing }: HomeWidgetProps) {
       badge={<CountBadge count={todayMeals.length} />}
       editing={editing}
     >
-      <HomeList items={todayMeals} keyOf={keyOf} renderItem={renderItem} empty={<HomeEmptyLine text={t("emptyTitle")} />} href="/meals" />
+      <HomeList items={todayMeals} keyOf={keyOf} renderItem={renderItem}
+        read={{ loading: unread, failed: isError && unread }}
+        empty={<HomeEmptyLine text={t("emptyTitle")} />} href="/meals" />
     </HomeCard>
   );
 }

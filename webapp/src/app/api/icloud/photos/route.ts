@@ -36,12 +36,17 @@ export async function GET(request: NextRequest) {
   }
 
   const db = createAdminClient();
-  const { data } = await db
+  const { data, error } = await db
     .from("settings")
     .select("value")
     .eq("family_id", familyId)
     .eq("key", "icloud")
     .maybeSingle();
+  if (error) {
+    // Not the same as no album: an empty list would send the family to connect one.
+    console.error("[icloud] reading the album setting failed:", error.message);
+    return NextResponse.json({ error: "Failed to read the iCloud settings" }, { status: 500 });
+  }
 
   const settings = (data as { value: IcloudSettings | null } | null)?.value ?? null;
   if (!settings?.token) {
@@ -99,7 +104,8 @@ export async function GET(request: NextRequest) {
     // An album whose sharing was switched off should empty the screensaver,
     // not fill the log with stack traces every rotation.
     console.warn("[icloud] album read failed:", e instanceof Error ? e.message : e);
-    if (e instanceof IcloudAlbumNotFound) return NextResponse.json({ photos: [] });
+    // `notFound` is for the Photos page, which says why nothing is there.
+    if (e instanceof IcloudAlbumNotFound) return NextResponse.json({ photos: [], notFound: true });
     // Apple not answering says nothing about the album: the screensaver keeps
     // the photos it has, and the Photos page says it could not load them.
     return NextResponse.json({ error: "Failed to read the iCloud album" }, { status: 502 });

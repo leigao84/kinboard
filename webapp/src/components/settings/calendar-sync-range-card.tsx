@@ -17,6 +17,8 @@ import {
   DEFAULT_CALENDAR_SYNC_RANGE_DAYS,
   type CalendarSyncRangeDays,
 } from "@/lib/calendar-sync-range";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
+import { SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 /**
  * Settings -> Calendar: how far ahead ICS and CalDAV calendars sync
@@ -27,12 +29,12 @@ import {
  */
 export function CalendarSyncRangeCard() {
   const t = useTranslations("settings.calendarSyncRange");
-  const { data } = useSetting<CalendarSyncRangeDays>(
+  const query = useSetting<CalendarSyncRangeDays>(
     SETTINGS_KEYS.calendarSyncRange,
     DEFAULT_CALENDAR_SYNC_RANGE_DAYS,
   );
-  const current: CalendarSyncRangeDays = data ?? DEFAULT_CALENDAR_SYNC_RANGE_DAYS;
-  const update = useUpdateSetting<CalendarSyncRangeDays>();
+  const current: CalendarSyncRangeDays = query.data ?? DEFAULT_CALENDAR_SYNC_RANGE_DAYS;
+  const update = useUpdateSetting<CalendarSyncRangeDays>({ meta: ANNOUNCE_FAILURE });
 
   const pick = (value: string) =>
     update.mutate({
@@ -51,20 +53,22 @@ export function CalendarSyncRangeCard() {
           <p className="text-sm text-muted-foreground">{t("description")}</p>
         </div>
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="calendar-sync-range">{t("label")}</Label>
-        <Select value={String(current)} onValueChange={pick} disabled={update.isPending}>
-          <SelectTrigger id="calendar-sync-range" className="h-auto min-h-11 w-full whitespace-normal text-left [&>span]:line-clamp-none">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="60">{t("option60")}</SelectItem>
-            <SelectItem value="180">{t("option180")}</SelectItem>
-            <SelectItem value="365">{t("option365")}</SelectItem>
-          </SelectContent>
-        </Select>
-        <p className="text-xs text-muted-foreground">{t("hint")}</p>
-      </div>
+      <SettingsLoadGate queries={[query]}>
+        <div className="space-y-1.5">
+          <Label htmlFor="calendar-sync-range">{t("label")}</Label>
+          <Select value={String(current)} onValueChange={pick} disabled={update.isPending}>
+            <SelectTrigger id="calendar-sync-range" className="h-auto min-h-11 w-full whitespace-normal text-left [&>span]:line-clamp-none">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="60">{t("option60")}</SelectItem>
+              <SelectItem value="180">{t("option180")}</SelectItem>
+              <SelectItem value="365">{t("option365")}</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{t("hint")}</p>
+        </div>
+      </SettingsLoadGate>
     </Card>
   );
 }

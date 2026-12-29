@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ChevronRight } from "lucide-react";
 import { ListBox } from "@/components/layouts/list-box";
+import { HomeEmptyLine } from "./frame";
 
 /**
  * What Home's list widgets share in a box (RFC-022 §3.1, §3.3): a themed card
@@ -47,22 +48,40 @@ export function useHomeMoreLabel() {
   return useCallback((count: number) => t("more", { count }), [t]);
 }
 
+/** Where the data of a list stands. */
+export interface HomeListRead {
+  loading: boolean;
+  /** Failed with nothing read before: an earlier read, even an empty one, wins over a failed refresh. */
+  failed: boolean;
+}
+
+/** In place of a list without entries: that it could not be read or is still loading, else `empty`. */
+export function HomeReadLine({ read, empty }: { read: HomeListRead; empty: ReactNode }) {
+  const t = useTranslations("common");
+  if (read.failed) return <HomeEmptyLine text={t("loadFailed")} />;
+  if (read.loading) return <HomeEmptyLine text={t("loading")} busy />;
+  return empty;
+}
+
 /**
  * As many whole entries as fit, then "+n": a 48px link to `href`, or plain
  * text when the widget has no page of its own. When not even one entry fits,
  * the "+n" line is hidden too (it would be cut): the title still links to
- * the page and its badge carries the count.
+ * the page and its badge carries the count. `empty` is said only once `read`
+ * says the list has been read.
  */
 export function HomeList<T>({
   items,
   keyOf,
   renderItem,
+  read,
   empty,
   href,
 }: {
   items: T[];
   keyOf: (t: T) => string;
   renderItem: (t: T) => ReactNode;
+  read: HomeListRead;
   empty: ReactNode;
   href?: string;
 }) {
@@ -87,7 +106,7 @@ export function HomeList<T>({
   );
   return (
     <div className="size-full [&_[data-list-shown='0']_[data-testid=list-more]]:hidden">
-      <ListBox items={items} keyOf={keyOf} renderItem={renderItem} empty={empty} moreLabel={moreLabel} renderMore={renderMore} gap={HOME_ROW_GAP} />
+      <ListBox items={items} keyOf={keyOf} renderItem={renderItem} empty={<HomeReadLine read={read} empty={empty} />} moreLabel={moreLabel} renderMore={renderMore} gap={HOME_ROW_GAP} />
     </div>
   );
 }
@@ -96,7 +115,7 @@ export function HomeList<T>({
 export const HOME_ROW_GAP = 6;
 
 /** A list with nothing in it: the shared empty line (frame.tsx). */
-export { HomeEmptyLine } from "./frame";
+export { HomeEmptyLine };
 
 /** An entry's card, on the app's theme. */
 export const HOME_ROW = "flex items-center gap-[0.5em] rounded-[0.6em] border border-border bg-card px-[0.6em] py-[0.3em] elev-sm";

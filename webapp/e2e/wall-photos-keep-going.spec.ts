@@ -273,7 +273,15 @@ test.describe("the routes say a failure is one", () => {
     stub(album, () => json({}, 404));
     const gone = await icloudGet(ask("icloud"));
     expect(gone.status).toBe(200);
-    expect(await gone.json()).toEqual({ photos: [] });
+    expect(await gone.json()).toEqual({ photos: [], notFound: true });
+
+    // The setting itself could not be read: not "no album connected".
+    const answered = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      /\/settings\?.*key=eq\.icloud/.test(String(input instanceof Request ? input.url : input))
+        ? json({ message: "down" }, 500)
+        : answered(input, init)) as typeof fetch;
+    expect((await icloudGet(ask("icloud"))).status).toBe(500);
   });
 
   // The read itself, not the route: a list that succeeds goes on to ask for the

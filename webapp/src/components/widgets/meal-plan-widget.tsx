@@ -99,7 +99,7 @@ export function useTodayMeals() {
       });
   }, [data, today]);
 
-  return { todayMeals, mealTypeLabels, isLoading, isError };
+  return { todayMeals, mealTypeLabels, isLoading, isError, unread: data === undefined };
 }
 
 /** "25 Min.", "1 Std. 30 Min.": a recipe's total time, written as the recipes and the meal plan write it. */

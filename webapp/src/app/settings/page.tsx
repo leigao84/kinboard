@@ -71,6 +71,7 @@ import { copyText } from "@/lib/clipboard";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
+import { isUnread, readFailed, type SettingRead } from "@/components/settings/settings-load-gate";
 
 /** Where Tiedenwerk's source lives, linked from the version line at the foot of the page. */
 const SOURCE_CODE_URL = "https://github.com/svenger87/tiedenwerk";
@@ -166,24 +167,33 @@ export default function SettingsPage() {
   const { updateServiceWorker } = usePWA();
   const bundleIsStale =
     !!version?.current && bundleVersion !== "—" && bundleVersion !== version.current;
-  const { data: haStatus } = useHomeAssistantStatus();
+  const haQuery = useHomeAssistantStatus();
+  const { data: haStatus } = haQuery;
   const haConnected = !!haStatus?.url && !!haStatus?.access_token;
   const haCheck = useHomeAssistantConnectionCheck(haConnected);
   const haNeedsReauth = haConnected && haCheck.data === "unauthorized";
   const haUnreachable = haConnected && isHaUnreachable(haCheck);
-  const { data: googleStatus } = useGoogleCalendarStatus();
+  const googleQuery = useGoogleCalendarStatus();
+  const { data: googleStatus } = googleQuery;
   // Any source counts, not just Google. Reported by a tester on discussion
   // #18: a household syncing via CalDAV — or ICS before that — saw "not
   // connected" permanently, with nothing wrong at their end and no way to
   // tell the label was lying.
-  const { data: calendarRows } = useCalendars();
+  const calendarsQuery = useCalendars();
+  const { data: calendarRows } = calendarsQuery;
   const calendarStatus = calendarSourceStatus(googleStatus, calendarRows);
-  const { data: bringSettings } = useBringSettings();
+  const bringQuery = useBringSettings();
+  const { data: bringSettings } = bringQuery;
   const bringConnected = !!bringSettings?.credentials;
-  const { data: immichStatus } = useImmichStatus();
-  const { data: unsplashStatus } = useUnsplashStatus();
-  const { data: dlnaSettings } = useDlnaStatus();
-  const { data: icloudSettings } = useIcloudStatus();
+  const bringNeedsReauth = bringConnected && !!bringSettings?.needs_reauth;
+  const immichQuery = useImmichStatus();
+  const { data: immichStatus } = immichQuery;
+  const unsplashQuery = useUnsplashStatus();
+  const { data: unsplashStatus } = unsplashQuery;
+  const dlnaQuery = useDlnaStatus();
+  const { data: dlnaSettings } = dlnaQuery;
+  const icloudQuery = useIcloudStatus();
+  const { data: icloudSettings } = icloudQuery;
   // "Photos are set up", from what the browser can actually see. The keys for
   // Immich and Unsplash live in `integration_secrets` and are merged in
   // server-side, so testing for them here is false on every correctly
@@ -195,6 +205,7 @@ export default function SettingsPage() {
     !!unsplashStatus ||
     !!dlnaSettings?.control_url ||
     !!icloudSettings?.token;
+  const photoQueries = [immichQuery, unsplashQuery, dlnaQuery, icloudQuery];
   const [copied, setCopied] = useState(false);
   const queryClient = useQueryClient();
   const { data: pinStatus } = useQuery({
@@ -336,7 +347,9 @@ export default function SettingsPage() {
   const integrationStatus = (
     connected: boolean,
     needsReauth: boolean,
-    unreachable = false
+    unreachable = false,
+    /** What the answer was read from: "Not connected" is only said once all of it was. */
+    reads: SettingRead[] = []
   ): { node: React.ReactNode; right: React.ReactNode } => {
     if (needsReauth) {
       return {
@@ -354,6 +367,13 @@ export default function SettingsPage() {
       return {
         node: <span className="text-success-strong font-medium">{t("statusConnected")}</span>,
         right: statusDot("bg-success"),
+      };
+    }
+    if (reads.some(isUnread)) {
+      const failed = reads.some(readFailed);
+      return {
+        node: <span className="text-muted-foreground">{failed ? t("statusUnknown") : tCommon("loading")}</span>,
+        right: statusDot(failed ? "bg-warning" : "bg-muted-foreground/40"),
       };
     }
     return {
@@ -499,11 +519,11 @@ export default function SettingsPage() {
     () => (device?.name ? { devices: device.name } : ({} as Record<string, string>)),
     [device?.name],
   );
-  const integrationStatusByHref: Record<string, { connected: boolean; needsReauth: boolean; unreachable?: boolean }> = {
-    "/settings/calendar": { connected: calendarStatus.connected, needsReauth: calendarStatus.failing },
-    "/settings/bring": { connected: bringConnected, needsReauth: false },
-    "/settings/photos": { connected: photosConnected, needsReauth: false },
-    "/settings/homeassistant": { connected: haConnected, needsReauth: haNeedsReauth, unreachable: haUnreachable },
+  const integrationStatusByHref: Record<string, { connected: boolean; needsReauth: boolean; unreachable?: boolean; reads: SettingRead[] }> = {
+    "/settings/calendar": { connected: calendarStatus.connected, needsReauth: calendarStatus.failing, reads: [googleQuery, calendarsQuery] },
+    "/settings/bring": { connected: bringConnected, needsReauth: bringNeedsReauth, reads: [bringQuery] },
+    "/settings/photos": { connected: photosConnected, needsReauth: false, reads: photoQueries },
+    "/settings/homeassistant": { connected: haConnected, needsReauth: haNeedsReauth, unreachable: haUnreachable, reads: [haQuery] },
   };
 
   // A page's link in its category, from the registry: the same rule (and
@@ -523,7 +543,7 @@ export default function SettingsPage() {
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {items.map((item) => {
           const status = integrationStatusByHref[item.href];
-          const connection = status && integrationStatus(status.connected, status.needsReauth, status.unreachable);
+          const connection = status && integrationStatus(status.connected, status.needsReauth, status.unreachable, status.reads);
           return (
             <Link key={item.id} href={item.href} className="settings-entry">
               <SettingsEntryContent
@@ -916,10 +936,10 @@ export default function SettingsPage() {
         />
       )}
       {(() => {
-        const ha = integrationStatus(haConnected, haNeedsReauth, haUnreachable);
-        const calendars = integrationStatus(calendarStatus.connected, calendarStatus.failing);
-        const bring = integrationStatus(bringConnected, false);
-        const photos = integrationStatus(photosConnected, false);
+        const ha = integrationStatus(haConnected, haNeedsReauth, haUnreachable, [haQuery]);
+        const calendars = integrationStatus(calendarStatus.connected, calendarStatus.failing, false, [googleQuery, calendarsQuery]);
+        const bring = integrationStatus(bringConnected, bringNeedsReauth, false, [bringQuery]);
+        const photos = integrationStatus(photosConnected, false, false, photoQueries);
         return (
           <>
             {diagRow(t("itemHomeAssistantLabel"), ha.node, ha.right)}

@@ -157,11 +157,12 @@ test.describe("cooking mode", () => {
   });
 
   test("a meal planned for six cooks for six, whatever was on the go", async ({ page }) => {
+    // The family's day, not UTC's current_date: the page shows its week.
     const entry = psql(`WITH plan AS (INSERT INTO meal_plans (family_id, week_start)
-        SELECT id, current_date FROM families WHERE join_code = '${FAMILY_CODE}'
-        ON CONFLICT (family_id, week_start) DO UPDATE SET week_start = EXCLUDED.week_start RETURNING id)
+        SELECT id, public.family_today(id) FROM families WHERE join_code = '${FAMILY_CODE}'
+        ON CONFLICT (family_id, week_start) DO UPDATE SET week_start = EXCLUDED.week_start RETURNING id, family_id)
       INSERT INTO meal_plan_entries (meal_plan_id, date, meal_type, recipe_id, servings)
-      SELECT id, current_date, 'dinner', '${recipeId}', 6 FROM plan RETURNING id`).split("\n")[0];
+      SELECT id, public.family_today(family_id), 'dinner', '${recipeId}', 6 FROM plan RETURNING id`).split("\n")[0];
 
     await page.goto(`/recipes/${recipeId}`, { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "Cook", exact: true }).click({ timeout: 60_000 });

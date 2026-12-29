@@ -5,7 +5,10 @@
  * (lib/bring-sync.ts).
  */
 
-import { getMergedSetting, upsertSecrets } from "@/lib/integration-secrets";
+import { jsonObject } from "@/lib/db/json";
+import { createAdminClient } from "@/lib/db/server";
+import { getMergedSetting, splitSecrets, upsertSecrets } from "@/lib/integration-secrets";
+import type { Json } from "@/types/database";
 
 export const BRING_API_URL = "https://api.getbring.com/rest/v2";
 export const BRING_API_KEY = "cof4Nc6D8saplXjE3h3HXqHH8m7VU2i1Gs0g85Sp";
@@ -29,6 +32,7 @@ export interface ServerBringSettings {
   autoSync?: boolean;
   twoWaySync?: boolean;
   syncCategories?: boolean;
+  needs_reauth?: boolean;
 }
 
 /**
@@ -168,7 +172,9 @@ export async function getBringList({
  * logged, never shown — until somebody signed in again.
  *
  * Returns the new access token, or null when there is no refresh token or
- * Bring! will not renew it (the user has to sign in again).
+ * Bring! will not renew it (the user has to sign in again). Any other failure
+ * (Bring! is down, answers nonsense, limits requests) throws: it says nothing
+ * about the sign-in, and the next sync tries again.
  */
 export async function refreshBringToken(familyId: string, refreshToken: string | undefined): Promise<string | null> {
   if (!refreshToken) return null;
@@ -178,13 +184,14 @@ export async function refreshBringToken(familyId: string, refreshToken: string |
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken }),
     cache: "no-store",
   });
-  if (!response.ok) {
+  if ([400, 401, 403].includes(response.status)) {
     console.error(`[bring] refreshing the access token failed: ${response.status}`);
     return null;
   }
+  if (!response.ok) throw new Error(`Bring! could not renew the access token: ${response.status}`);
   const data = await response.json();
   const accessToken: unknown = data?.access_token;
-  if (typeof accessToken !== "string" || !accessToken) return null;
+  if (typeof accessToken !== "string" || !accessToken) throw new Error("Bring! renewed the access token without sending one");
   await upsertSecrets(familyId, "bring_settings", {
     credentials: {
       accessToken,
@@ -196,12 +203,44 @@ export async function refreshBringToken(familyId: string, refreshToken: string |
 }
 
 /**
+ * Record in `bring_settings` whether the family has to sign in again, which
+ * Settings shows. Written over the row as it is stored now: the family can
+ * change a switch while a sync runs. No row means Bring! was disconnected
+ * meanwhile. Failing to record it never fails the caller.
+ */
+async function saveBringNeedsReauth(familyId: string, needsReauth: boolean): Promise<void> {
+  try {
+    const db = createAdminClient();
+    const { data, error } = await db
+      .from("settings")
+      .select("value")
+      .eq("family_id", familyId)
+      .eq("key", "bring_settings")
+      .maybeSingle();
+    if (error) throw error;
+    const stored = jsonObject(data?.value as Json);
+    // The scheduled sync comes by every two minutes: written once, not each time.
+    if (!stored?.credentials || (stored.needs_reauth === true) === needsReauth) return;
+    const { publicValue } = splitSecrets("bring_settings", { ...stored, needs_reauth: needsReauth });
+    const { error: writeError } = await db
+      .from("settings")
+      .update({ value: publicValue as Json, updated_at: new Date().toISOString() })
+      .eq("family_id", familyId)
+      .eq("key", "bring_settings");
+    if (writeError) throw writeError;
+  } catch (err) {
+    console.error("[bring] recording the sign-in state failed:", err instanceof Error ? err.message : (err as { message?: string })?.message);
+  }
+}
+
+/**
  * Run `call` with the family's access token, and once more with a renewed
  * one when Bring! answers 401. A refresh that fails re-reads the stored
  * token first: a concurrent request may have just renewed it, and with a
  * rotating refresh token only the first renewal succeeds.
  *
- * Throws BringAuthError when there is no token or it cannot be renewed.
+ * Throws BringAuthError when there is no token or it cannot be renewed; the
+ * latter is also recorded for Settings, until a call goes through again.
  */
 export async function withBringAccess<T>(
   familyId: string,
@@ -210,8 +249,12 @@ export async function withBringAccess<T>(
 ): Promise<T> {
   const tried = settings?.credentials?.accessToken;
   if (!tried) throw new BringAuthError("Bring! is not connected");
+  const done = async (result: T): Promise<T> => {
+    if (settings?.needs_reauth) await saveBringNeedsReauth(familyId, false);
+    return result;
+  };
   try {
-    return await call(tried);
+    return await done(await call(tried));
   } catch (err) {
     if (!(err instanceof BringAuthError)) throw err;
   }
@@ -222,6 +265,9 @@ export async function withBringAccess<T>(
     const stored = latest?.credentials?.accessToken;
     if (stored && stored !== tried) renewed = stored;
   }
-  if (!renewed) throw new BringAuthError("Bring! rejected the access token and it could not be renewed");
-  return call(renewed);
+  if (!renewed) {
+    await saveBringNeedsReauth(familyId, true);
+    throw new BringAuthError("Bring! rejected the access token and it could not be renewed");
+  }
+  return done(await call(renewed));
 }

@@ -38,7 +38,10 @@ interface EntitySelectorProps {
   description: string;
   value: string | undefined;
   onChange: (value: string) => void;
+  /** The sensors offered for this slot. */
   entities: HAEntity[];
+  /** Everything Home Assistant has, to tell a sensor of another kind from one that is gone. Empty: not read. */
+  known: HAEntity[];
   filterDomain?: string;
   filterDeviceClass?: string;
 }
@@ -49,6 +52,7 @@ export function EntitySelector({
   value,
   onChange,
   entities,
+  known,
   filterDomain,
   filterDeviceClass,
 }: EntitySelectorProps) {
@@ -67,6 +71,13 @@ export function EntitySelector({
     }
     return true;
   });
+
+  const listed = filteredEntities.filter((entity) => entity.entity_id).slice(0, 50);
+  // The saved sensor is always one of the options, or the picker shows an
+  // empty field for it: it may be past the fiftieth, hidden by the search or
+  // the slot's filter, or gone from Home Assistant.
+  const saved = value && !listed.some((entity) => entity.entity_id === value) ? value : null;
+  const savedName = known.find((entity) => entity.entity_id === saved)?.name;
 
   const handleChange = (newValue: string) => {
     onChange(newValue === "__none__" ? "" : newValue);
@@ -91,19 +102,26 @@ export function EntitySelector({
             />
           </div>
           <SelectItem value="__none__">{t("noneOption")}</SelectItem>
-          {filteredEntities
-            .filter((entity) => entity.entity_id)
-            .slice(0, 50)
-            .map((entity) => (
-              <SelectItem key={entity.entity_id} value={entity.entity_id}>
-                <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
-                  <span>{entity.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {entity.entity_id}
-                  </span>
-                </div>
-              </SelectItem>
-            ))}
+          {saved && (
+            <SelectItem value={saved}>
+              <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
+                <span>{savedName ?? saved}</span>
+                {(savedName || known.length > 0) && (
+                  <span className="text-xs text-muted-foreground">{savedName ? saved : t("entityNotFound")}</span>
+                )}
+              </div>
+            </SelectItem>
+          )}
+          {listed.map((entity) => (
+            <SelectItem key={entity.entity_id} value={entity.entity_id}>
+              <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
+                <span>{entity.name}</span>
+                <span className="text-xs text-muted-foreground">
+                  {entity.entity_id}
+                </span>
+              </div>
+            </SelectItem>
+          ))}
           {filteredEntities.length > 50 && (
             <div className="px-2 py-1 text-xs text-muted-foreground">
               {t("moreCount", { count: filteredEntities.length - 50 })}

@@ -16,6 +16,7 @@ import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { queryKeys } from "@/hooks/use-queries";
 import { useFamilyStore } from "@/stores/family-store";
 import type { GameId } from "@/plugins/games/catalog";
+import { SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 /**
  * Settings → Games: the shelf list, and which games are on it (#282).
@@ -27,7 +28,7 @@ import type { GameId } from "@/plugins/games/catalog";
 export default function GamesSettingsPage() {
   const t = useTranslations("settings.games");
   const tg = useTranslations("games");
-  const { hidden, ready } = useHiddenGames();
+  const { hidden, query } = useHiddenGames();
   const update = useUpdateHiddenGames();
   const queryClient = useQueryClient();
   const familyId = useFamilyStore((s) => s.family?.id ?? "");
@@ -66,47 +67,49 @@ export default function GamesSettingsPage() {
         <Card id="library" data-setting="library" className="gap-0 p-2 sm:p-3">
           <h3 className="px-2 pt-2 font-medium">{t("libraryHeading")}</h3>
           <p className="px-2 pb-2 text-sm text-muted-foreground">{t("libraryHint")}</p>
-          {GAMES.map((game) => {
-            const shown = !hidden.includes(game.id);
-            const name = tg(`${game.id}.name`);
-            const body = (
-              <>
-                <span
-                  aria-hidden="true"
-                  className={`flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl sm:size-16 [&>svg]:size-[88%] ${shown ? "" : "opacity-40 grayscale"}`}
-                  style={{ backgroundColor: GAME_ART_BG[game.id] }}
-                >
-                  <GameArt id={game.id} />
-                </span>
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  <span className={`block font-medium ${shown ? "" : "text-muted-foreground"}`}>{name}</span>
-                  <span className="mt-0.5 block text-sm text-muted-foreground">
-                    {shown ? tg(`${game.id}.tagline`) : t("hiddenGame")}
-                  </span>
-                </span>
-              </>
-            );
-            return (
-              <div key={game.id} className="flex items-center gap-2 rounded-xl pr-2" data-game={game.id}>
-                {shown ? (
-                  <Link
-                    href={game.href}
-                    className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-primary"
+          <SettingsLoadGate queries={[query]}>
+            {GAMES.map((game) => {
+              const shown = !hidden.includes(game.id);
+              const name = tg(`${game.id}.name`);
+              const body = (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl sm:size-16 [&>svg]:size-[88%] ${shown ? "" : "opacity-40 grayscale"}`}
+                    style={{ backgroundColor: GAME_ART_BG[game.id] }}
                   >
-                    {body}
-                  </Link>
-                ) : (
-                  <div className="flex min-w-0 flex-1 items-center gap-3 px-2 py-3">{body}</div>
-                )}
-                <Switch
-                  checked={shown}
-                  disabled={!ready || update.isPending}
-                  aria-label={t("showGame", { name })}
-                  onCheckedChange={(next) => void setShown(game.id, next)}
-                />
-              </div>
-            );
-          })}
+                    <GameArt id={game.id} />
+                  </span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    <span className={`block font-medium ${shown ? "" : "text-muted-foreground"}`}>{name}</span>
+                    <span className="mt-0.5 block text-sm text-muted-foreground">
+                      {shown ? tg(`${game.id}.tagline`) : t("hiddenGame")}
+                    </span>
+                  </span>
+                </>
+              );
+              return (
+                <div key={game.id} className="flex items-center gap-2 rounded-xl pr-2" data-game={game.id}>
+                  {shown ? (
+                    <Link
+                      href={game.href}
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      {body}
+                    </Link>
+                  ) : (
+                    <div className="flex min-w-0 flex-1 items-center gap-3 px-2 py-3">{body}</div>
+                  )}
+                  <Switch
+                    checked={shown}
+                    disabled={update.isPending}
+                    aria-label={t("showGame", { name })}
+                    onCheckedChange={(next) => void setShown(game.id, next)}
+                  />
+                </div>
+              );
+            })}
+          </SettingsLoadGate>
           <p className="px-2 pt-2 pb-1 text-xs text-muted-foreground">{t("allOffHint")}</p>
         </Card>
       </div>

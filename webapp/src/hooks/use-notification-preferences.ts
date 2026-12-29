@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFamilyStore } from "@/stores/family-store";
 import { createClient } from "@/lib/db/client";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
 import type { NotificationPreferences } from "@/types/database";
 
 export const notificationQueryKeys = {
@@ -85,6 +86,7 @@ export function useUpdateNotificationPreferences() {
   const db = createClient();
 
   return useMutation({
+    meta: ANNOUNCE_FAILURE,
     mutationFn: async (updates: NotificationPreferencesUpdate) => {
       if (!family?.id || !device?.id) {
         throw new Error("No family or device");

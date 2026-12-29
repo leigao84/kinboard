@@ -31,7 +31,7 @@ export function NotesHomeWidget({ editing }: HomeWidgetProps) {
   const t = useTranslations("notesWidget");
   const tNotes = useTranslations("notes");
   const dateLocale = useDateFnsLocale();
-  const { data: notes } = useNotes();
+  const { data: notes, isError } = useNotes();
   const { data: people } = usePeople();
   // Drawn notes show their ink here, on the family's paper (Settings → Notes).
   const { data: savedDress } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
@@ -112,7 +112,9 @@ export function NotesHomeWidget({ editing }: HomeWidgetProps) {
           </Button>
         }
       >
-        <HomeList items={all} keyOf={keyOf} renderItem={renderItem} empty={<HomeEmptyLine text={t("emptyAction")} />} href="/notes" />
+        <HomeList items={all} keyOf={keyOf} renderItem={renderItem}
+          read={{ loading: !notes, failed: isError && !notes }}
+          empty={<HomeEmptyLine text={t("emptyAction")} />} href="/notes" />
       </HomeCard>
       <NoteSheet sheet={sheet} actions={actions} />
       {actions.deleteDialog}

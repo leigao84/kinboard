@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFamilyStore } from "@/stores/family-store";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
 import type { GoogleReturn } from "@/lib/google-return";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 
@@ -312,6 +313,10 @@ export function useUpdateMappingRules() {
       });
 
       if (!response.ok) {
+        if (await isPinRequired(response)) {
+          relockSettings();
+          throw new Error("pin_required");
+        }
         throw new Error("Failed to update mapping rules");
       }
 
@@ -329,6 +334,7 @@ export function useUpdateAutoSync() {
   const { family } = useFamilyStore();
 
   return useMutation({
+    meta: ANNOUNCE_FAILURE,
     mutationFn: async (enabled: boolean) => {
       if (!family?.id) throw new Error("No family");
 
@@ -352,6 +358,10 @@ export function useUpdateAutoSync() {
       });
 
       if (!response.ok) {
+        if (await isPinRequired(response)) {
+          relockSettings();
+          throw new Error("pin_required");
+        }
         throw new Error("Failed to update auto-sync setting");
       }
 

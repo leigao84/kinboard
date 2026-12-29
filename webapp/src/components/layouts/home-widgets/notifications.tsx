@@ -56,11 +56,11 @@ export function NotificationsHomeWidget({ editing }: HomeWidgetProps) {
     );
   };
 
-  const empty = on.data === false
+  // A screen that gets none says so whatever became of the list.
+  const off = on.data === false;
+  const empty = off
     ? <HomeEmptyLine text={t("offWallShort")} href="/settings/notifications" />
-    : isError && !data
-      ? <HomeEmptyLine text={t("errorMessage")} />
-      : <HomeEmptyLine text={t("widgetEmpty")} />;
+    : <HomeEmptyLine text={t("widgetEmpty")} />;
 
   return (
     <HomeCard list
@@ -70,7 +70,7 @@ export function NotificationsHomeWidget({ editing }: HomeWidgetProps) {
       badge={<CountBadge count={unread} />}
       editing={editing}
     >
-      <HomeList items={rows} keyOf={keyOf} renderItem={renderItem} empty={empty} />
+      <HomeList items={rows} keyOf={keyOf} renderItem={renderItem} read={{ loading: !off && !data, failed: !off && isError && !data }} empty={empty} />
     </HomeCard>
   );
 }

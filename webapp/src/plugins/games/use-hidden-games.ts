@@ -11,9 +11,14 @@ import type { GameId } from "./catalog";
  * until the saved choice has loaded; a failed load counts as ready with
  * nothing hidden, so a network error never takes the shelf away.
  */
-export function useHiddenGames(options: { enabled?: boolean } = {}): { hidden: GameId[]; ready: boolean } {
-  const { data, isPending, isError } = useSetting<unknown>(SETTINGS_KEYS.hiddenGames, [], options);
-  return { hidden: parseHiddenGames(data), ready: !isPending || isError };
+export function useHiddenGames(options: { enabled?: boolean } = {}): {
+  hidden: GameId[];
+  ready: boolean;
+  /** The read itself, for the page that saves the whole list (SettingsLoadGate). */
+  query: ReturnType<typeof useSetting<unknown>>;
+} {
+  const query = useSetting<unknown>(SETTINGS_KEYS.hiddenGames, [], options);
+  return { hidden: parseHiddenGames(query.data), ready: !query.isPending || query.isError, query };
 }
 
 export function useUpdateHiddenGames() {

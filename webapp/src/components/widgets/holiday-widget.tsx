@@ -30,12 +30,13 @@ export function useNextHolidays(count: number) {
   const locale = useLocale();
   // Re-render at midnight so the countdown moves on without a reload.
   const today = useToday();
-  const { region, isLoading, isError } = useHolidayRegion();
+  const { region, isError, query } = useHolidayRegion();
   const holidays = useMemo(
     () => (region ? nextHolidays(region, new Date(today), count, locale) : []),
     [region, today, count, locale],
   );
-  return { today, region, isLoading, isError, holidays };
+  // Until the region has been read it is unknown, not unset.
+  return { today, region, unread: query.data === undefined, isError, holidays };
 }
 
 /** A holiday's day, "Mon, 27. Dec", in one piece. */
@@ -55,7 +56,7 @@ export function HolidayWidget({ maxItems = 3, className = "" }: HolidayWidgetPro
   const entrance = useEntrance({ y: 20, delay: 0.5, duration: 0.5 });
   const t = useTranslations("holidayWidget");
   const tHolidays = useTranslations("holidays");
-  const { today, region, isLoading, isError, holidays } = useNextHolidays(maxItems);
+  const { today, region, unread, holidays } = useNextHolidays(maxItems);
 
   const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.1 } } };
   const item = { hidden: { opacity: 0, x: -10 }, show: { opacity: 1, x: 0 } };
@@ -123,7 +124,7 @@ export function HolidayWidget({ maxItems = 3, className = "" }: HolidayWidgetPro
           )}
           {/* Only when the region is known to be unset: a read that failed says
               nothing about it, and must not ask a family that chose one to choose. */}
-          {region === null && !isLoading && !isError && (
+          {region === null && !unread && (
             <Link
               href="/settings/holidays"
               className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-muted/40 px-3 py-2 text-center text-primary hover:bg-accent"

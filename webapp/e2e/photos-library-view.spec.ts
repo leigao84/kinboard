@@ -146,6 +146,11 @@ test.describe("loading, failing and a NAS asleep are not 'no photos'", () => {
     expect(photoLibraryState({ ...base, isError: true, count: 12 })).toBe("ready");
   });
 
+  test("an album that is no longer shared says so, unless its photos are still here", () => {
+    expect(photoLibraryState({ ...base, notFound: true })).toBe("notFound");
+    expect(photoLibraryState({ ...base, notFound: true, count: 3 })).toBe("ready");
+  });
+
   test("really empty, and Unsplash", () => {
     expect(photoLibraryState(base)).toBe("empty");
     expect(photoLibraryState({ ...base, screensaverOnly: true, isError: true })).toBe("screensaverOnly");

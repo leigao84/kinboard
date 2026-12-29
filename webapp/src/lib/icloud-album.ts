@@ -167,6 +167,8 @@ export function parseWebstream(body: unknown, host: string): IcloudAlbum {
         const photo = p as Record<string, unknown>;
         const guid = typeof photo.photoGuid === "string" ? photo.photoGuid : null;
         if (!guid) return null;
+        // A video's derivatives are the clip itself, which no image tag can show.
+        if (typeof photo.mediaAssetType === "string" && photo.mediaAssetType.toLowerCase() === "video") return null;
         const derivatives = parseDerivatives(photo.derivatives);
         if (derivatives.length === 0) return null;
         return {

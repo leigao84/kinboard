@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -36,6 +35,7 @@ import {
 import { isLocalCalendar } from "@/lib/local-calendars";
 import type { Calendar } from "@/types/database";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 // The same swatches as the ICS page, so a household's calendars share one set.
 const PRESET_COLORS = [
@@ -75,7 +75,8 @@ export default function LocalCalendarsSettingsPage() {
   const t = useTranslations("settings.localCalendars");
   const tCommon = useTranslations("common");
 
-  const { data: allCalendars = [], isLoading } = useCalendars();
+  const calendarsQuery = useCalendars();
+  const { data: allCalendars = [] } = calendarsQuery;
   const { data: people = [] } = usePeople();
   const createCalendar = useCreateCalendar();
   const updateCalendar = useUpdateCalendar();
@@ -159,12 +160,8 @@ export default function LocalCalendarsSettingsPage() {
           }
         />
 
-        {isLoading ? (
-          <Card className="p-4 space-y-3">
-            {[1, 2].map((i) => (
-              <Skeleton key={i} className="h-16 w-full rounded-lg" />
-            ))}
-          </Card>
+        {isUnread(calendarsQuery) ? (
+          <SettingsLoadGate queries={[calendarsQuery]} />
         ) : localCalendars.length === 0 ? (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
             <Card className="p-10 text-center">

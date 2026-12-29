@@ -58,7 +58,7 @@ Each item remembers whether it was ticked the last time the two lists agreed. Th
 
 With **Two-way sync** off, Tiedenwerk only mirrors Bring!. Nothing is pushed, and when the two lists disagree, Bring! wins. Items you add only in Tiedenwerk stay on Tiedenwerk's list.
 
-The Bring! sign-in renews itself. If Bring! won't renew it (for example after you change your Bring! password), sign in again under Settings → Bring!.
+The Bring! sign-in renews itself. If Bring! won't renew it (for example after you change your Bring! password), Settings → Bring! says so and has a button to sign in again. Your chosen list stays.
 
 ## Disconnecting
 

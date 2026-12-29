@@ -12,6 +12,7 @@ import { useTimeFormat } from "@/hooks/use-time-format";
 import { ruleEnabled } from "@/lib/attention/engine";
 import { RULES } from "@/lib/attention/rules";
 import type { Rule, RuleSetting } from "@/lib/attention/types";
+import { SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 /**
  * The choices a setting offers: its hours, a level in steps of 5, or the minutes or days it names. A stored
@@ -56,7 +57,8 @@ export default function HintsSettingsPage() {
   const t = useTranslations("settings.hints");
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
-  const { data: rules } = useContextRules();
+  const rulesQuery = useContextRules();
+  const { data: rules } = rulesQuery;
   const setEnabled = useSetRuleEnabled();
   const setConfig = useSetRuleConfig();
   const format = useFormatter();
@@ -91,74 +93,76 @@ export default function HintsSettingsPage() {
         />
 
         <SettingsListFilter value={query} onChange={setQuery} empty={!rulesToShow.length} />
-        <Card className="gap-0 divide-y divide-border/60 py-0 empty:hidden">
-          {rulesToShow.map(({ rule, title, description }) => {
-            const row = rows.get(rule.id);
-            const isOn = ruleEnabled(rule, row && { enabled: row.enabled !== false });
-            const values = settingValues(rule, row?.config);
-            return (
-              <div key={rule.id} className="p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0 [overflow-wrap:anywhere]">
-                    <label className="cursor-pointer font-medium" htmlFor={`rule-${rule.id}`}>{title}</label>
-                    <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-                    <code className="mt-1 block text-xs text-muted-foreground">{rule.id}</code>
+        <SettingsLoadGate queries={[rulesQuery]}>
+          <Card className="gap-0 divide-y divide-border/60 py-0 empty:hidden">
+            {rulesToShow.map(({ rule, title, description }) => {
+              const row = rows.get(rule.id);
+              const isOn = ruleEnabled(rule, row && { enabled: row.enabled !== false });
+              const values = settingValues(rule, row?.config);
+              return (
+                <div key={rule.id} className="p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
+                      <label className="cursor-pointer font-medium" htmlFor={`rule-${rule.id}`}>{title}</label>
+                      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+                      <code className="mt-1 block text-xs text-muted-foreground">{rule.id}</code>
+                    </div>
+                    <Switch
+                      checked={isOn}
+                      id={`rule-${rule.id}`}
+                      aria-label={title}
+                      className="hit-44 mt-1"
+                      onCheckedChange={(next) =>
+                        setEnabled.mutate({ ruleId: rule.id, enabled: next })
+                      }
+                    />
                   </div>
-                  <Switch
-                    checked={isOn}
-                    id={`rule-${rule.id}`}
-                    aria-label={title}
-                    className="hit-44 mt-1"
-                    onCheckedChange={(next) =>
-                      setEnabled.mutate({ ruleId: rule.id, enabled: next })
-                    }
-                  />
+                  {rule.settings && rule.settings.length > 0 && (
+                    // Changeable while the rule is off, so a family can set it up
+                    // before switching it on. The save writes `enabled` as it is
+                    // (useSetRuleConfig): choosing an hour never switches it on.
+                    <div className="mt-3 grid gap-3 rounded-xl bg-muted/40 p-3 sm:grid-cols-2">
+                      {rule.settings.map((setting) => {
+                        const id = `hint-${rule.id}-${setting.key}`;
+                        const current = values[setting.key];
+                        return (
+                          <label key={setting.key} htmlFor={id} className="flex min-w-0 flex-col gap-1.5 text-sm">
+                            <span className="text-muted-foreground">{t(`rules.${rule.id}.${setting.key}`)}</span>
+                            <select
+                              id={id}
+                              name={`${rule.id}.${setting.key}`}
+                              className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-background px-2"
+                              value={String(current)}
+                              onChange={(e) =>
+                                setConfig.mutate({
+                                  ruleId: rule.id,
+                                  enabled: isOn,
+                                  config: { ...(row?.config ?? {}), ...values, [setting.key]: Number(e.target.value) },
+                                })
+                              }
+                            >
+                              {choices(setting, current).map((v) => (
+                                <option key={v} value={String(v)}>
+                                  {setting.kind === "hour"
+                                    ? formatHourLabel(v)
+                                    : setting.kind === "minutes"
+                                      ? format.number(v, { style: "unit", unit: "minute" })
+                                      : setting.kind === "days"
+                                        ? format.number(v, { style: "unit", unit: "day", unitDisplay: "long" })
+                                        : format.number(v / 100, { style: "percent" })}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-                {rule.settings && rule.settings.length > 0 && (
-                  // Changeable while the rule is off, so a family can set it up
-                  // before switching it on. The save writes `enabled` as it is
-                  // (useSetRuleConfig): choosing an hour never switches it on.
-                  <div className="mt-3 grid gap-3 rounded-xl bg-muted/40 p-3 sm:grid-cols-2">
-                    {rule.settings.map((setting) => {
-                      const id = `hint-${rule.id}-${setting.key}`;
-                      const current = values[setting.key];
-                      return (
-                        <label key={setting.key} htmlFor={id} className="flex min-w-0 flex-col gap-1.5 text-sm">
-                          <span className="text-muted-foreground">{t(`rules.${rule.id}.${setting.key}`)}</span>
-                          <select
-                            id={id}
-                            name={`${rule.id}.${setting.key}`}
-                            className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-background px-2"
-                            value={String(current)}
-                            onChange={(e) =>
-                              setConfig.mutate({
-                                ruleId: rule.id,
-                                enabled: isOn,
-                                config: { ...(row?.config ?? {}), ...values, [setting.key]: Number(e.target.value) },
-                              })
-                            }
-                          >
-                            {choices(setting, current).map((v) => (
-                              <option key={v} value={String(v)}>
-                                {setting.kind === "hour"
-                                  ? formatHourLabel(v)
-                                  : setting.kind === "minutes"
-                                    ? format.number(v, { style: "unit", unit: "minute" })
-                                    : setting.kind === "days"
-                                      ? format.number(v, { style: "unit", unit: "day", unitDisplay: "long" })
-                                      : format.number(v / 100, { style: "percent" })}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </Card>
+              );
+            })}
+          </Card>
+        </SettingsLoadGate>
       </div>
     </main>
   );

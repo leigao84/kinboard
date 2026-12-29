@@ -20,15 +20,14 @@ test("the widget and the calendar read holiday_region, never holiday_country or 
 });
 
 test("the widget asks for a region only when the region is known to be unset, not when it failed to load", () => {
-  const hook = read("src/hooks/use-holiday-region.ts");
-  expect(hook).toContain("const { data, isLoading, isError } = useSetting");
-  expect(hook).toContain("return { region: setting?.code ?? null, setting, isLoading, isError }");
   const widget = read("src/components/widgets/holiday-widget.tsx");
-  expect(widget).toContain("const { region, isLoading, isError } = useHolidayRegion()");
+  expect(widget).toContain("const { region, isError, query } = useHolidayRegion()");
   // The link to Settings -> Holidays is the only thing gated on a null region,
   // and it is gated on a read that succeeded.
   expect(widget.match(/region === null/g)).toHaveLength(1);
-  expect(widget).toContain("{region === null && !isLoading && !isError && (");
+  // (e2e/failed-loads.spec.ts renders Home's card with a failed one).
+  expect(widget).toContain("unread: query.data === undefined");
+  expect(widget).toContain("{region === null && !unread && (");
 });
 
 test("the calendar asks for holidays in the UI language, and for none without a region", () => {

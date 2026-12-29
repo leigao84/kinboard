@@ -16,6 +16,7 @@ import { nextHolidays } from "@/lib/holidays";
 import { holidayLabel } from "@/lib/holidays/label";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
+import { SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 const external = (href: string) =>
   function ExternalLink(chunks: React.ReactNode) {
@@ -38,7 +39,7 @@ export default function HolidaySettingsPage() {
   const locale = useLocale();
   const intlLocale = useIntlLocale();
   const today = useToday();
-  const { setting, region } = useHolidayRegion();
+  const { setting, region, query: regionQuery } = useHolidayRegion();
   const saveRegion = useSaveHolidayRegion();
 
   async function save(code: string) {
@@ -75,7 +76,9 @@ export default function HolidaySettingsPage() {
               {t("regionLabel")}
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5 mb-4">{t("regionDescription")}</p>
-            <HolidayRegionPicker value={setting?.code ?? null} onChange={save} disabled={saveRegion.isPending} />
+            <SettingsLoadGate queries={[regionQuery]}>
+              <HolidayRegionPicker value={setting?.code ?? null} onChange={save} disabled={saveRegion.isPending} />
+            </SettingsLoadGate>
 
             {setting && !setting.chosen && setting.code && (
               <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-muted/40 p-3">

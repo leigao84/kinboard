@@ -338,8 +338,11 @@ export function Providers({ children }: { children: ReactNode }) {
   const common = useTranslations("common");
   const [queryClient] = useState(
     () =>
-      // One toast however many saves were refused.
-      new AppQueryClient(() => toast.error(common("settingsNotReadToast"), { id: "setting-not-read" }))
+      // One toast however many saves were refused or failed.
+      new AppQueryClient(
+        () => toast.error(common("settingsNotReadToast"), { id: "setting-not-read" }),
+        () => toast.error(common("saveFailedToast"), { id: "save-failed" }),
+      )
   );
 
   return (

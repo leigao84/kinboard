@@ -18,6 +18,7 @@ import {
   useDisconnectDlna,
   type DlnaSettings,
 } from "@/hooks/use-dlna";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 /**
  * Connecting a DLNA media server, and choosing which folder the photos come
@@ -32,9 +33,9 @@ import {
  */
 export function DlnaSection() {
   const t = useTranslations("settings.photos.dlna");
-  const tCommon = useTranslations("common");
 
-  const { data: settings, isLoading } = useDlnaStatus();
+  const settingsQuery = useDlnaStatus();
+  const { data: settings } = settingsQuery;
   const connected = Boolean(settings?.control_url);
 
   const testConnection = useTestDlnaConnection();
@@ -55,20 +56,25 @@ export function DlnaSection() {
     const trimmed = url.trim();
     if (!trimmed) return;
 
-    const result = await testConnection.mutateAsync(trimmed);
+    const result = await testConnection.mutateAsync(trimmed).catch(() => null);
+    if (!result) return setError(t("connectFailed"));
     if (!result.ok || !result.controlUrl) {
       setError(t("connectFailed"));
       return;
     }
 
-    await saveSettings.mutateAsync({
-      description_url: trimmed,
-      control_url: result.controlUrl,
-      friendly_name: result.friendlyName || t("defaultName"),
-      // No folder chosen yet — the root is the honest default, and the picker
-      // below is right underneath.
-      selected_container: "0",
-    });
+    try {
+      await saveSettings.mutateAsync({
+        description_url: trimmed,
+        control_url: result.controlUrl,
+        friendly_name: result.friendlyName || t("defaultName"),
+        // No folder chosen yet — the root is the honest default, and the picker
+        // below is right underneath.
+        selected_container: "0",
+      });
+    } catch {
+      return; // Said by the query client (ANNOUNCE_FAILURE); the address stays in the field.
+    }
     setUrl("");
     toast.success(t("connected", { name: result.friendlyName || t("defaultName") }));
   };
@@ -80,18 +86,10 @@ export function DlnaSection() {
       selected_container: id,
       selected_container_title: title,
     };
-    await saveSettings.mutateAsync(next);
-    toast.success(t("folderChosen", { folder: title }));
+    await saveSettings.mutateAsync(next).then(() => toast.success(t("folderChosen", { folder: title })), () => undefined);
   };
 
-  if (isLoading) {
-    return (
-      <Card className="p-6 flex items-center gap-2 text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
-        {tCommon("loading")}
-      </Card>
-    );
-  }
+  if (isUnread(settingsQuery)) return <SettingsLoadGate queries={[settingsQuery]} />;
 
   return (
     <motion.div
@@ -167,7 +165,7 @@ export function DlnaSection() {
                   void disconnect.mutateAsync().then(() => {
                     setPath([]);
                     toast.success(t("disconnected"));
-                  });
+                  }, () => undefined);
                 }}
               >
                 <Button variant="outline" className="min-h-[44px]">

@@ -20,7 +20,7 @@ const keyOf = (m: Message) => m.id;
  */
 export function MessagesHomeWidget({ editing }: HomeWidgetProps) {
   const t = useTranslations("messages");
-  const { waiting, isMine, acknowledge } = useWaitingMessages();
+  const { waiting, read, isMine, acknowledge } = useWaitingMessages();
 
   const renderItem = (message: Message) => {
     const mine = isMine(message);
@@ -67,7 +67,7 @@ export function MessagesHomeWidget({ editing }: HomeWidgetProps) {
         />
       }
     >
-      <HomeList items={waiting} keyOf={keyOf} renderItem={renderItem} empty={<HomeEmptyLine text={t("empty")} />} />
+      <HomeList items={waiting} keyOf={keyOf} renderItem={renderItem} read={read} empty={<HomeEmptyLine text={t("empty")} />} />
     </HomeCard>
   );
 }

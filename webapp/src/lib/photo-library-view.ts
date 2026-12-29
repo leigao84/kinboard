@@ -123,7 +123,7 @@ export function groupPhotosByMonth<T extends DatedPhoto>(
   return sections;
 }
 
-export type PhotoLibraryState = "loading" | "screensaverOnly" | "asleep" | "error" | "empty" | "ready";
+export type PhotoLibraryState = "loading" | "screensaverOnly" | "asleep" | "notFound" | "error" | "empty" | "ready";
 
 /**
  * Which of the page's states to show.
@@ -138,6 +138,8 @@ export function photoLibraryState(input: {
   isError: boolean;
   /** The NAS (DLNA) did not answer; the route says so rather than failing. */
   unreachable: boolean;
+  /** Apple no longer knows the connected album. */
+  notFound?: boolean;
   count: number;
   screensaverOnly: boolean;
 }): PhotoLibraryState {
@@ -146,6 +148,7 @@ export function photoLibraryState(input: {
   if (input.isLoading) return "loading";
   if (input.unreachable) return "asleep";
   if (input.isError) return "error";
+  if (input.notFound) return "notFound";
   return "empty";
 }
 

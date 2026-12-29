@@ -110,13 +110,15 @@ export function useWeatherUnits(): {
   system: UnitSystem;
   labels: UnitLabels;
   isLoading: boolean;
+  /** The read itself, for the page that sets it (SettingsLoadGate). */
+  query: ReturnType<typeof useSetting<UnitSystem>>;
 } {
-  const { data, isLoading } = useSetting<UnitSystem>(
+  const query = useSetting<UnitSystem>(
     SETTINGS_KEYS.weatherUnits,
     DEFAULT_UNIT_SYSTEM,
   );
-  const system = data ?? DEFAULT_UNIT_SYSTEM;
-  return { system, labels: unitLabels(system), isLoading };
+  const system = query.data ?? DEFAULT_UNIT_SYSTEM;
+  return { system, labels: unitLabels(system), isLoading: query.isLoading, query };
 }
 
 export function useWeatherLocation() {

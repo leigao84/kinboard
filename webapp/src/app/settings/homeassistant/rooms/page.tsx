@@ -37,6 +37,7 @@ import type { Room } from "@/types/database";
 import type { RoomIcon } from "@/types/home-assistant";
 import { ICON_MAP, iconFor } from "@/components/home-assistant/room-icon";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 // Room icon options for picker — labels come from translations via ICON_LABEL_KEYS
 const ROOM_ICONS: readonly RoomIcon[] = [
@@ -482,7 +483,9 @@ export default function RoomsSettingsPage() {
         </div>
 
         {/* Room list */}
-        {order.length === 0 ? (
+        {isUnread(roomsQuery) ? (
+          <SettingsLoadGate queries={[roomsQuery]} />
+        ) : order.length === 0 ? (
           <div className="text-center py-12">
             <Home className="size-12 mx-auto mb-4 text-muted-foreground/30" />
             <p className="text-muted-foreground mb-4">

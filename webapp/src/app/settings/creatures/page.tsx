@@ -48,6 +48,7 @@ import { moneyAvailable, type GrowsWith } from "@/lib/creatures/rules";
 import type { Creature, Person, PocketMoneyAccount, PointPurchase } from "@/types/database";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 /**
  * Settings -> Creatures & rewards (RFC-017). A child's creature, switched on
@@ -79,9 +80,13 @@ function useCurrencyName(currency: string): string {
 export default function CreaturesSettingsPage() {
   const t = useTranslations("settings.creatures");
   const tRewards = useTranslations("settings.pocketMoney");
-  const { data: people = [] } = usePeople();
-  const { data: creatures = [] } = useCreatures();
-  const { data: accounts = [] } = usePocketMoneyAccounts();
+  const peopleQuery = usePeople();
+  const { data: people = [] } = peopleQuery;
+  const creaturesQuery = useCreatures();
+  const { data: creatures = [] } = creaturesQuery;
+  const accountsQuery = usePocketMoneyAccounts();
+  const { data: accounts = [] } = accountsQuery;
+  const childrenQueries = [peopleQuery, creaturesQuery, accountsQuery];
   const pocketMoneyOn = useIsPluginEnabled("pocket-money");
   const kids = people.filter((p) => p.is_child);
   const nameOf = (personId: string) => people.find((p) => p.id === personId)?.name ?? "";
@@ -113,7 +118,9 @@ export default function CreaturesSettingsPage() {
         <RedemptionInbox nameOf={nameOf} />
 
         <div id="children" data-setting="children" className="scroll-mt-24 space-y-3">
-          {kids.length === 0 ? (
+          {childrenQueries.some(isUnread) ? (
+            <SettingsLoadGate queries={childrenQueries} />
+          ) : kids.length === 0 ? (
             <Card className="p-6 text-center text-sm text-muted-foreground">{t("noKidsHint")}</Card>
           ) : (
             kids.map((kid) => (

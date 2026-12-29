@@ -60,15 +60,21 @@ export interface ScreensaverPhoto {
  * honoured once and then ignored. A second cache entry for a row that already
  * has one can only ever drift from it.
  */
-export function usePhotoSourceSetting(): { data: PhotoSourceId; isLoading: boolean } {
-  const { data, isLoading } = useSetting<{ source?: PhotoSourceId } | null>(
+export function usePhotoSourceSetting(): {
+  data: PhotoSourceId;
+  isLoading: boolean;
+  /** The choice could not be read: `data` is then only the default. */
+  isError: boolean;
+  refetch: () => unknown;
+} {
+  const { data, isLoading, isError, refetch } = useSetting<{ source?: PhotoSourceId } | null>(
     SETTINGS_KEYS.photoSource,
     null,
   );
 
   // Immich is the default for a family that has never chosen, which is what
   // the screensaver assumed before any of these sources existed.
-  return { data: data?.source ?? "immich", isLoading };
+  return { data: data?.source ?? "immich", isLoading, isError: isError && data === undefined, refetch };
 }
 
 export function usePhotoSource(): {

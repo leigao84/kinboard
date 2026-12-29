@@ -20,7 +20,7 @@ const keyOf = (b: Entry) => b.id;
 export function BirthdayHomeWidget({ editing }: HomeWidgetProps) {
   const t = useTranslations("birthdayWidget");
   const intlLocale = useIntlLocale();
-  const { birthdays, people, today } = useHomeDataContext();
+  const { birthdays, birthdaysError, people, today } = useHomeDataContext();
   const entries = useMemo(() => birthdaysAhead(birthdays, people, today), [birthdays, people, today]);
 
   const renderItem = (b: Entry) => {
@@ -55,7 +55,9 @@ export function BirthdayHomeWidget({ editing }: HomeWidgetProps) {
 
   return (
     <HomeCard list testId="home-widget-birthday" icon={Cake} title={t("title")} href="/birthdays" editing={editing}>
-      <HomeList items={entries} keyOf={keyOf} renderItem={renderItem} empty={<HomeEmptyLine text={t("emptyState")} />} href="/birthdays" />
+      <HomeList items={entries} keyOf={keyOf} renderItem={renderItem}
+        read={{ loading: !birthdays, failed: birthdaysError && !birthdays }}
+        empty={<HomeEmptyLine text={t("emptyState")} />} href="/birthdays" />
     </HomeCard>
   );
 }

@@ -26,7 +26,11 @@ export const CURRENCIES = [
   "EUR", "USD", "GBP", "CHF", "SEK", "NOK", "DKK", "PLN", "CZK", "CAD", "AUD", "NZD",
 ] as const;
 
-export function useCurrency(): { currency: string } {
-  const { data } = useSetting<string>(SETTINGS_KEYS.currency, DEFAULT_CURRENCY);
-  return { currency: data ?? DEFAULT_CURRENCY };
+export function useCurrency(): {
+  currency: string;
+  /** The read itself, for the page that sets it (SettingsLoadGate). */
+  query: ReturnType<typeof useSetting<string>>;
+} {
+  const query = useSetting<string>(SETTINGS_KEYS.currency, DEFAULT_CURRENCY);
+  return { currency: query.data ?? DEFAULT_CURRENCY, query };
 }

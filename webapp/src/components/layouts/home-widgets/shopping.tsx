@@ -21,7 +21,7 @@ const keyOf = (i: Item) => i.id;
  */
 export function ShoppingHomeWidget({ editing }: HomeWidgetProps) {
   const t = useTranslations("shoppingWidget");
-  const { items } = useShoppingItemsWithQueue();
+  const { items, isError } = useShoppingItemsWithQueue();
   const tick = useTickShoppingItem();
   const open = useMemo(() => openShoppingItems(items), [items]);
 
@@ -47,7 +47,9 @@ export function ShoppingHomeWidget({ editing }: HomeWidgetProps) {
       badge={<CountBadge count={open.length} />}
       editing={editing}
     >
-      <HomeList items={open} keyOf={keyOf} renderItem={renderItem} empty={<HomeEmptyLine text={t("emptyState")} />} href="/shopping" />
+      <HomeList items={open} keyOf={keyOf} renderItem={renderItem}
+        read={{ loading: !items, failed: isError && !items }}
+        empty={<HomeEmptyLine text={t("emptyState")} />} href="/shopping" />
     </HomeCard>
   );
 }

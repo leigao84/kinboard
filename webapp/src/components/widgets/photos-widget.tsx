@@ -41,7 +41,9 @@ export function useRotatingPhoto() {
   const enabled = useIsPluginEnabled("photos");
   // The newest dozen, as before the redesign: enough to rotate through, and
   // the page finds any of them (it looks a ?photo= link up page by page).
-  const { photos, isLoading, isError, screensaverOnly } = usePhotoLibrary({ first: 12 });
+  const { photos, isLoading, state, screensaverOnly } = usePhotoLibrary({ first: 12 });
+  // Connected, but with nothing to give right now: never "connect a source".
+  const isError = state === "error" || state === "asleep" || state === "notFound";
   const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {

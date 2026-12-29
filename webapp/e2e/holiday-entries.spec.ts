@@ -211,7 +211,7 @@ test("Settings → Calendar has the switch, on unless switched off", () => {
   const card = read("src/components/settings/calendar-display-card.tsx");
   expect(card).toContain('id: "calendar-holidays-as-events"');
   expect(card).toContain("checked: current.holidaysAsEvents");
-  expect(card).toContain("{ ...DEFAULT_CALENDAR_DISPLAY, ...(data ?? {}) }");
+  expect(card).toContain("{ ...DEFAULT_CALENDAR_DISPLAY, ...(query.data ?? {}) }");
   expect(read("src/lib/calendar-markers.ts")).toMatch(/holidaysAsEvents: true,/);
   for (const locale of ["en", "de", "fr"]) {
     // Raw: read() strips comments, and would mangle a "//" in a JSON string.

@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/db/client";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
 import { useFamilyStore } from "@/stores/family-store";
 import type { Json } from "@/types/database";
 
@@ -200,6 +201,7 @@ export function useSetRuleEnabled() {
   const { family } = useFamilyStore();
 
   return useMutation({
+    meta: ANNOUNCE_FAILURE,
     mutationFn: async ({ ruleId, enabled }: { ruleId: string; enabled: boolean }) => {
       const { error } = await db
         .from("context_rules")
@@ -235,6 +237,7 @@ export function useSetRuleConfig() {
   const { family } = useFamilyStore();
 
   return useMutation({
+    meta: ANNOUNCE_FAILURE,
     mutationFn: async ({
       ruleId,
       enabled,

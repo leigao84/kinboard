@@ -15,11 +15,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
+import { SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 export default function MediaPlayersSettingsPage() {
   const t = useTranslations("media");
-  const { data: players = [] } = useMediaPlayers();
-  const { data: haStatus } = useHomeAssistantStatus();
+  const playersQuery = useMediaPlayers();
+  const { data: players = [] } = playersQuery;
+  const haStatusQuery = useHomeAssistantStatus();
+  const { data: haStatus } = haStatusQuery;
   const haConnected = !!haStatus?.url && !!haStatus?.access_token;
   const { data: entities = [] } = useHomeAssistantEntities("media_player", haConnected);
   const save = useSaveMediaPlayer();
@@ -37,82 +40,84 @@ export default function MediaPlayersSettingsPage() {
         <PageHeader icon={Music} title={t("settingsTitle")} subtitle={t("settingsDescription")} />
 
         <Card className="p-3 sm:p-5">
-          <ul className="mb-5 flex flex-col gap-3 empty:hidden">
-            {players.map((p) => (
-              <li
-                key={p.id}
-                className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-muted/30 p-3"
-              >
-                <Music className="size-9 shrink-0 rounded-xl bg-primary/10 p-2 text-primary" aria-hidden="true" />
-                <span id={`player-name-${p.id}`} className="min-w-0 flex-1 basis-32 font-semibold">{p.nickname}</span>
-                <ConfirmDestructive
-                  title={t("removeDialogTitle")}
-                  description={t("confirmRemove", { name: p.nickname })}
-                  pending={remove.isPending}
-                  onConfirm={async () => {
-                    try {
-                      await remove.mutateAsync(p.id);
-                    } catch {
-                      // The dialog closes either way, so without this a
-                      // failed DELETE looked exactly like a successful one.
-                      toast.error(t("removeFailed"));
-                    }
-                  }}
+          <SettingsLoadGate queries={[playersQuery, haStatusQuery]}>
+            <ul className="mb-5 flex flex-col gap-3 empty:hidden">
+              {players.map((p) => (
+                <li
+                  key={p.id}
+                  className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-muted/30 p-3"
                 >
-                  <Button
-                    variant="ghost"
-                    aria-describedby={`player-name-${p.id}`}
-                    className="ml-auto min-h-11 text-destructive hover:text-destructive"
+                  <Music className="size-9 shrink-0 rounded-xl bg-primary/10 p-2 text-primary" aria-hidden="true" />
+                  <span id={`player-name-${p.id}`} className="min-w-0 flex-1 basis-32 font-semibold">{p.nickname}</span>
+                  <ConfirmDestructive
+                    title={t("removeDialogTitle")}
+                    description={t("confirmRemove", { name: p.nickname })}
+                    pending={remove.isPending}
+                    onConfirm={async () => {
+                      try {
+                        await remove.mutateAsync(p.id);
+                      } catch {
+                        // The dialog closes either way, so without this a
+                        // failed DELETE looked exactly like a successful one.
+                        toast.error(t("removeFailed"));
+                      }
+                    }}
                   >
-                    {t("remove")}
-                  </Button>
-                </ConfirmDestructive>
-              </li>
-            ))}
-          </ul>
-
-          {players.length === 0 && (
-            <div className="mb-6 rounded-xl border border-border bg-background/50 p-4 text-center">
-              <p className="font-medium">{t("noPlayers")}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{t("noPlayersHint")}</p>
-            </div>
-          )}
-
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <select
-              className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm"
-              aria-label={t("pickEntity")}
-              disabled={save.isPending}
-              value={picked}
-              onChange={(e) => setPicked(e.target.value)}
-            >
-              <option value="">{t("pickEntity")}</option>
-              {available.map((e) => (
-                <option key={e.entity_id} value={e.entity_id}>
-                  {String(e.attributes?.friendly_name ?? e.entity_id)}
-                </option>
+                    <Button
+                      variant="ghost"
+                      aria-describedby={`player-name-${p.id}`}
+                      className="ml-auto min-h-11 text-destructive hover:text-destructive"
+                    >
+                      {t("remove")}
+                    </Button>
+                  </ConfirmDestructive>
+                </li>
               ))}
-            </select>
-            <Button
-              className="h-auto min-h-11 whitespace-normal"
-              disabled={!picked || save.isPending}
-              onClick={() => {
-                const entity = entities.find((e) => e.entity_id === picked);
-                save.mutate({
-                  driver: "home_assistant",
-                  nickname: String(entity?.attributes?.friendly_name ?? picked),
-                  position: players.length,
-                  config: { entity_id: picked },
-                }, {
-                  onSuccess: () => setPicked(""),
-                  onError: () => toast.error(t("commandFailed")),
-                });
-              }}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              {t("addPlayer")}
-            </Button>
-          </div>
+            </ul>
+
+            {players.length === 0 && (
+              <div className="mb-6 rounded-xl border border-border bg-background/50 p-4 text-center">
+                <p className="font-medium">{t("noPlayers")}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{t("noPlayersHint")}</p>
+              </div>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <select
+                className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm"
+                aria-label={t("pickEntity")}
+                disabled={save.isPending}
+                value={picked}
+                onChange={(e) => setPicked(e.target.value)}
+              >
+                <option value="">{t("pickEntity")}</option>
+                {available.map((e) => (
+                  <option key={e.entity_id} value={e.entity_id}>
+                    {String(e.attributes?.friendly_name ?? e.entity_id)}
+                  </option>
+                ))}
+              </select>
+              <Button
+                className="h-auto min-h-11 whitespace-normal"
+                disabled={!picked || save.isPending}
+                onClick={() => {
+                  const entity = entities.find((e) => e.entity_id === picked);
+                  save.mutate({
+                    driver: "home_assistant",
+                    nickname: String(entity?.attributes?.friendly_name ?? picked),
+                    position: players.length,
+                    config: { entity_id: picked },
+                  }, {
+                    onSuccess: () => setPicked(""),
+                    onError: () => toast.error(t("commandFailed")),
+                  });
+                }}
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                {t("addPlayer")}
+              </Button>
+            </div>
+          </SettingsLoadGate>
         </Card>
       </div>
     </main>

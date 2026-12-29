@@ -68,6 +68,8 @@ import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 import { ImmichError } from "@/lib/immich/album-list";
 import { monthAlbum } from "@/lib/immich/screensaver-album";
 import { pressable } from "@/lib/pressable";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 export default function PhotoSettingsPage() {
   const t = useTranslations("settings.photos");
@@ -80,13 +82,15 @@ export default function PhotoSettingsPage() {
   };
 
   // ── Photo source toggle ──
-  const { data: photoSourceRaw, isLoading: loadingSource } = useSetting<{ source: string } | null>("photo_source", null);
-  const updateSetting = useUpdateSetting();
+  const sourceQuery = useSetting<{ source: string } | null>("photo_source", null);
+  const { data: photoSourceRaw } = sourceQuery;
+  const updateSetting = useUpdateSetting({ meta: ANNOUNCE_FAILURE });
   const photoSource: "immich" | "unsplash" | "dlna" | "icloud" | "upload" =
     (photoSourceRaw?.source as "immich" | "unsplash" | "dlna" | "icloud" | "upload") || "immich";
 
   // ── Immich hooks ──
-  const { data: immichSettings, isLoading: loadingImmich } = useImmichStatus();
+  const immichQuery = useImmichStatus();
+  const { data: immichSettings } = immichQuery;
   const saveImmichSettings = useSaveImmichSettings();
   const testImmichConnection = useTestImmichConnection();
   const disconnectImmichMutation = useDisconnectImmich();
@@ -102,7 +106,8 @@ export default function PhotoSettingsPage() {
   const [immichTestSuccess, setImmichTestSuccess] = useState(false);
 
   // ── Unsplash hooks ──
-  const { data: unsplashSettings, isLoading: loadingUnsplash } = useUnsplashStatus();
+  const unsplashQuery = useUnsplashStatus();
+  const { data: unsplashSettings } = unsplashQuery;
   const saveUnsplashSettings = useSaveUnsplashSettings();
   const testUnsplashConnection = useTestUnsplashConnection();
   const disconnectUnsplashMutation = useDisconnectUnsplash();
@@ -111,8 +116,10 @@ export default function PhotoSettingsPage() {
   // server-side — the browser never sees it, so the row existing is the
   // strongest signal available here.
   const unsplashConnected = !!unsplashSettings;
-  const { data: dlnaSettings } = useDlnaStatus();
-  const { data: icloudSettings } = useIcloudStatus();
+  const dlnaQuery = useDlnaStatus();
+  const icloudQuery = useIcloudStatus();
+  const { data: dlnaSettings } = dlnaQuery;
+  const { data: icloudSettings } = icloudQuery;
   const dlnaConnected = !!dlnaSettings?.control_url;
   const icloudConnected = !!icloudSettings?.token;
 
@@ -131,25 +138,18 @@ export default function PhotoSettingsPage() {
   const [newTermInputs, setNewTermInputs] = useState<Record<string, string>>({});
 
   // ── Loading state ──
-  const isLoading = loadingSource || loadingImmich || loadingUnsplash;
+  const pageQueries = [sourceQuery, immichQuery, unsplashQuery];
 
-  if (isLoading) {
+  if (pageQueries.some(isUnread)) {
     return (
       <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
         <div className="relative z-10 max-w-3xl mx-auto [overflow-wrap:anywhere] [&_h1]:whitespace-normal [&_h1+div]:whitespace-normal max-[400px]:[&_h1]:text-lg flex flex-col gap-6">
           <PageHeader
             icon={Camera}
             title={t("title")}
-            subtitle={t("subtitleLoading")}
+            subtitle={t("subtitle")}
           />
-          <Card>
-            <div className="p-4 sm:p-6">
-              <div className="flex items-center gap-3">
-                <Loader2 className="size-5 animate-spin text-muted-foreground" />
-                <span className="text-muted-foreground">{t("loadingHint")}</span>
-              </div>
-            </div>
-          </Card>
+          <SettingsLoadGate queries={pageQueries} />
         </div>
       </main>
     );
@@ -300,8 +300,9 @@ export default function PhotoSettingsPage() {
         {/* "Nothing is set up yet" has to mean all four, or a family who
             connected a NAS is told they have no photo source — and the
             uploaded library needs no connection at all: choosing it is
-            setting it up. */}
-        {photoSource !== "upload" && !immichConnected && !unsplashConnected && !dlnaConnected && !icloudConnected && (
+            setting it up. One that could not be read is not known to be
+            unset; its own section says so. */}
+        {photoSource !== "upload" && !isUnread(dlnaQuery) && !isUnread(icloudQuery) && !immichConnected && !unsplashConnected && !dlnaConnected && !icloudConnected && (
           <IntegrationConfigHint
             title={t("notConfiguredTitle")}
             description={t("notConfiguredDescription")}

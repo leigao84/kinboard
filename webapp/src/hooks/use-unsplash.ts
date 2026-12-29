@@ -45,9 +45,9 @@ export function useUnsplashStatus() {
         const data = await response.json();
         return data.value as UnsplashSettings | null;
       } catch (error) {
-        // Network errors or other issues - return null to show unconfigured state
+        // Rethrown: a read that failed is not "never set up".
         console.warn("[Unsplash] Status fetch error:", error);
-        return null;
+        throw error;
       }
     },
     enabled: !!family?.id,

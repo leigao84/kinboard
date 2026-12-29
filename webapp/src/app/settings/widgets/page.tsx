@@ -49,6 +49,7 @@ import type { WidgetVisibility, ScheduleWidgetSettings, PocketMoneyWidgetSetting
 import { useWidgetOrder, mergeWidgetOrder } from "@/hooks/use-widget-order";
 import { TimerPresetsEditor } from "@/components/settings/timer-presets-editor";
 import { HomeLayoutNote } from "@/components/layouts/home-layout-note";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
 
 interface WidgetConfig {
   key: keyof WidgetVisibility;
@@ -92,7 +93,7 @@ export default function WidgetSettingsPage() {
   const [savedOrder, saveOrder] = useWidgetOrder();
   const taskDisplayQuery = useSetting<{ large: boolean }>(SETTINGS_KEYS.taskDisplay, { large: false });
   const { data: taskDisplay } = taskDisplayQuery;
-  const updateTaskDisplay = useUpdateSetting<{ large: boolean }>();
+  const updateTaskDisplay = useUpdateSetting<{ large: boolean }>({ meta: ANNOUNCE_FAILURE });
   const orderedConfigs = mergeWidgetOrder(WIDGET_CONFIGS.map((widget) => widget.key), savedOrder)
     .map((key) => WIDGET_CONFIGS.find((widget) => widget.key === key)!);
 
@@ -101,7 +102,7 @@ export default function WidgetSettingsPage() {
     DEFAULT_WIDGET_VISIBILITY
   );
   const { data: visibility, isLoading } = visibilityQuery;
-  const updateSetting = useUpdateSetting<WidgetVisibility>();
+  const updateSetting = useUpdateSetting<WidgetVisibility>({ meta: ANNOUNCE_FAILURE });
 
   // ── Stundenplan: one card per child (discussion #264) ──
   // Its own settings row, not another key in `widget_visibility` — that blob
@@ -112,7 +113,7 @@ export default function WidgetSettingsPage() {
     DEFAULT_SCHEDULE_WIDGET_SETTINGS,
   );
   const { data: scheduleWidget } = scheduleWidgetQuery;
-  const updateScheduleWidget = useUpdateSetting<ScheduleWidgetSettings>();
+  const updateScheduleWidget = useUpdateSetting<ScheduleWidgetSettings>({ meta: ANNOUNCE_FAILURE });
   const perChild = scheduleWidget?.perChild ?? DEFAULT_SCHEDULE_WIDGET_SETTINGS.perChild;
 
   // The pocket-money widget's layout and its recent-activity list.
@@ -121,7 +122,7 @@ export default function WidgetSettingsPage() {
     DEFAULT_POCKET_MONEY_WIDGET_SETTINGS,
   );
   const { data: pocketMoneyWidget } = pocketMoneyWidgetQuery;
-  const updatePocketMoneyWidget = useUpdateSetting<PocketMoneyWidgetSettings>();
+  const updatePocketMoneyWidget = useUpdateSetting<PocketMoneyWidgetSettings>({ meta: ANNOUNCE_FAILURE });
   const pmMode = pocketMoneyWidget?.displayMode ?? DEFAULT_POCKET_MONEY_WIDGET_SETTINGS.displayMode;
   const pmRecent =
     pocketMoneyWidget?.recentTransactions ?? DEFAULT_POCKET_MONEY_WIDGET_SETTINGS.recentTransactions;

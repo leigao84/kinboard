@@ -8,6 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { useSetting, useUpdateSetting } from "@/hooks";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { DEFAULT_CALENDAR_DISPLAY, type CalendarDisplaySettings } from "@/lib/calendar-markers";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
+import { SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 /**
  * Settings -> Calendar: what the calendar marks on a day besides events.
@@ -15,12 +17,12 @@ import { DEFAULT_CALENDAR_DISPLAY, type CalendarDisplaySettings } from "@/lib/ca
  */
 export function CalendarDisplayCard() {
   const t = useTranslations("settings.calendarDisplay");
-  const { data } = useSetting<CalendarDisplaySettings>(
+  const query = useSetting<CalendarDisplaySettings>(
     SETTINGS_KEYS.calendarDisplay,
     DEFAULT_CALENDAR_DISPLAY,
   );
-  const update = useUpdateSetting<CalendarDisplaySettings>();
-  const current: CalendarDisplaySettings = { ...DEFAULT_CALENDAR_DISPLAY, ...(data ?? {}) };
+  const update = useUpdateSetting<CalendarDisplaySettings>({ meta: ANNOUNCE_FAILURE });
+  const current: CalendarDisplaySettings = { ...DEFAULT_CALENDAR_DISPLAY, ...(query.data ?? {}) };
 
   const set = (patch: Partial<CalendarDisplaySettings>) =>
     update.mutate({ key: SETTINGS_KEYS.calendarDisplay, value: { ...current, ...patch } });
@@ -74,23 +76,25 @@ export function CalendarDisplayCard() {
           <p className="text-sm text-muted-foreground">{t("description")}</p>
         </div>
       </div>
-      {rows.map((row) => (
-        <div key={row.id} className="flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <Label htmlFor={row.id} className="font-medium">
-              {row.label}
-            </Label>
-            <p className="text-xs text-muted-foreground mt-0.5">{row.hint}</p>
+      <SettingsLoadGate queries={[query]}>
+        {rows.map((row) => (
+          <div key={row.id} className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <Label htmlFor={row.id} className="font-medium">
+                {row.label}
+              </Label>
+              <p className="text-xs text-muted-foreground mt-0.5">{row.hint}</p>
+            </div>
+            <Switch
+              id={row.id}
+              checked={row.checked}
+              onCheckedChange={row.onChange}
+              disabled={update.isPending}
+              aria-label={row.label}
+            />
           </div>
-          <Switch
-            id={row.id}
-            checked={row.checked}
-            onCheckedChange={row.onChange}
-            disabled={update.isPending}
-            aria-label={row.label}
-          />
-        </div>
-      ))}
+        ))}
+      </SettingsLoadGate>
     </Card>
   );
 }

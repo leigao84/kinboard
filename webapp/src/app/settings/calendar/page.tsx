@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { useGoogleCalendarStatus, useCalendars } from "@/hooks";
 import { calendarSourceStatus } from "@/lib/calendar-source-status";
 import { isLocalCalendar } from "@/lib/local-calendars";
+import { isUnread, readFailed, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 /**
  * Calendar settings landing — unified entry point for the three calendar
@@ -31,8 +32,10 @@ import { isLocalCalendar } from "@/lib/local-calendars";
  */
 export default function CalendarSettingsPage() {
   const t = useTranslations("settings.calendar");
-  const { data: googleStatus, isLoading: googleLoading } = useGoogleCalendarStatus();
-  const { data: allCalendars = [], isLoading: calendarsLoading } = useCalendars();
+  const googleQuery = useGoogleCalendarStatus();
+  const { data: googleStatus } = googleQuery;
+  const calendarsQuery = useCalendars();
+  const { data: allCalendars = [] } = calendarsQuery;
 
   // The same status the settings index shows for "Calendar".
   const { google, ics, caldav } = calendarSourceStatus(googleStatus, allCalendars);
@@ -63,6 +66,12 @@ export default function CalendarSettingsPage() {
       {/* How far ahead ICS and CalDAV calendars sync */}
       <CalendarSyncRangeCard />
 
+      {/* Which sources are connected could not be read: said once, and the
+          cards below then claim neither. */}
+      {(readFailed(googleQuery) || readFailed(calendarsQuery)) && (
+        <SettingsLoadGate queries={[googleQuery, calendarsQuery]} />
+      )}
+
       {/* Google Calendar */}
       <motion.div
         initial={{ opacity: 0, y: 8 }}
@@ -80,8 +89,8 @@ export default function CalendarSettingsPage() {
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                 <h2 className="font-semibold">{t("googleHeading")}</h2>
-                {googleLoading ? (
-                  <Skeleton className="h-5 w-20" />
+                {isUnread(googleQuery) ? (
+                  !readFailed(googleQuery) && <Skeleton className="h-5 w-20" />
                 ) : google.failing ? (
                   failingBadge
                 ) : google.connected ? (
@@ -123,8 +132,8 @@ export default function CalendarSettingsPage() {
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                 <h2 className="font-semibold">{t("icsHeading")}</h2>
-                {calendarsLoading ? (
-                  <Skeleton className="h-5 w-16" />
+                {isUnread(calendarsQuery) ? (
+                  !readFailed(calendarsQuery) && <Skeleton className="h-5 w-16" />
                 ) : ics.failing ? (
                   failingBadge
                 ) : ics.count > 0 ? (
@@ -161,8 +170,8 @@ export default function CalendarSettingsPage() {
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                 <h2 className="font-semibold">{t("caldavHeading")}</h2>
-                {calendarsLoading ? (
-                  <Skeleton className="h-5 w-16" />
+                {isUnread(calendarsQuery) ? (
+                  !readFailed(calendarsQuery) && <Skeleton className="h-5 w-16" />
                 ) : caldav.failing ? (
                   failingBadge
                 ) : caldav.count > 0 ? (
@@ -199,8 +208,8 @@ export default function CalendarSettingsPage() {
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                 <h2 className="font-semibold">{t("localHeading")}</h2>
-                {calendarsLoading ? (
-                  <Skeleton className="h-5 w-16" />
+                {isUnread(calendarsQuery) ? (
+                  !readFailed(calendarsQuery) && <Skeleton className="h-5 w-16" />
                 ) : localCount > 0 ? (
                   <Badge variant="outline" className="border-success/50 text-success-strong text-xs">
                     {t("statusCalendarCount", { count: localCount })}

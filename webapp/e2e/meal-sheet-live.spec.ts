@@ -45,11 +45,11 @@ test.describe("the meal sheet", () => {
     psql(`WITH r AS (INSERT INTO recipes (family_id, title, servings) VALUES ('${familyId()}', '${title}', 12) RETURNING id)
       INSERT INTO recipe_ingredients (recipe_id, name, quantity, unit, sort_order)
       SELECT id, 'Mehl', 300, 'g', 0 FROM r UNION ALL SELECT id, 'Eier', 3, NULL, 1 FROM r RETURNING recipe_id`).split("\n")[0];
-  /** A meal on today's lunch, straight into the table. */
+  /** A meal on today's lunch, straight into the table. The family's today: current_date is UTC's. */
   const planToday = (columns: string, values: string) =>
-    psql(`WITH plan AS (INSERT INTO meal_plans (family_id, week_start) VALUES ('${familyId()}', current_date)
-        ON CONFLICT (family_id, week_start) DO UPDATE SET week_start = EXCLUDED.week_start RETURNING id)
-      INSERT INTO meal_plan_entries (meal_plan_id, date, meal_type, ${columns}) SELECT id, current_date, 'lunch', ${values} FROM plan RETURNING id`).split("\n")[0];
+    psql(`WITH plan AS (INSERT INTO meal_plans (family_id, week_start) VALUES ('${familyId()}', public.family_today('${familyId()}'))
+        ON CONFLICT (family_id, week_start) DO UPDATE SET week_start = EXCLUDED.week_start RETURNING id, family_id)
+      INSERT INTO meal_plan_entries (meal_plan_id, date, meal_type, ${columns}) SELECT id, public.family_today(family_id), 'lunch', ${values} FROM plan RETURNING id`).split("\n")[0];
 
   test.beforeEach(async ({ page }) => {
     // The phone: its floating button adds on today, in the week on screen.

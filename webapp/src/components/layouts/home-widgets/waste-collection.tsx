@@ -64,11 +64,14 @@ export function WasteCollectionHomeWidget({ editing }: HomeWidgetProps) {
 
   return (
     <HomeCard list testId="home-widget-wasteCollection" icon={Trash2} title={t("title")} href="/calendar" editing={editing}>
-      {eventsError && !events ? (
-        <HomeEmptyLine text={t("errorMessage")} />
-      ) : (
-        <HomeList items={entries} keyOf={keyOf} renderItem={renderItem} empty={<HomeEmptyLine text={t("emptyState")} />} href="/calendar" />
-      )}
+      <HomeList
+        items={entries}
+        keyOf={keyOf}
+        renderItem={renderItem}
+        read={{ loading: !events, failed: eventsError && !events }}
+        empty={<HomeEmptyLine text={t("emptyState")} />}
+        href="/calendar"
+      />
     </HomeCard>
   );
 }

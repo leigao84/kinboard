@@ -10,6 +10,7 @@ import { useHomeDataContext } from "@/components/layouts/home-data-context";
 import { useEventCountdown } from "@/components/widgets/event-countdown-widget";
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard, HomeEmptyLine } from "./frame";
+import { HomeReadLine } from "./list-shared";
 
 /**
  * The event countdown in a designed Home (RFC-022): the same pick as
@@ -45,7 +46,10 @@ export function EventCountdownHomeWidget({ editing }: HomeWidgetProps) {
           <span className="font-display home-value leading-none">{stateText}</span>
         </div>
       ) : (
-        <HomeEmptyLine text={t("empty")} />
+        <HomeReadLine
+          read={{ loading: !home.events, failed: home.eventsError && !home.events }}
+          empty={<HomeEmptyLine text={t("empty")} />}
+        />
       )}
     </HomeCard>
   );

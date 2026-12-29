@@ -375,6 +375,16 @@ export default function PhotosPage() {
           />
         )}
 
+        {state === "notFound" && (
+          <ErrorState
+            icon={CloudOff}
+            title={t("albumGoneTitle")}
+            message={t("albumGoneBody")}
+            onRetry={library.retry}
+            retryLabel={t("retry")}
+          />
+        )}
+
         {state === "screensaverOnly" && (
           <EmptyState
             icon={Images}

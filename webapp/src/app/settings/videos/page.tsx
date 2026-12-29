@@ -19,6 +19,7 @@ import {
   parseVideoSites,
   type VideoSite,
 } from "@/lib/videos";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 /** The href a typed address parses to, or undefined when it is not http(s). */
 function hrefOf(raw: string): string | undefined {
@@ -42,7 +43,8 @@ function hrefOf(raw: string): string | undefined {
  */
 export default function VideosSettingsPage() {
   const t = useTranslations("settings.videos");
-  const { data: saved, isPending } = useSetting(SETTINGS_KEYS.videosServices, null);
+  const query = useSetting(SETTINGS_KEYS.videosServices, null);
+  const { data: saved, isPending } = query;
   const update = useUpdateSetting<VideoSite[]>();
   // null until the saved list has been read. Edits stay until saved, whatever
   // a refetch brings meanwhile.
@@ -120,7 +122,9 @@ export default function VideosSettingsPage() {
 
         <Card id="services" data-setting="services" className="p-4 sm:p-6 space-y-4">
           <h3 className="font-medium">{t("servicesHeading")}</h3>
-          {list.length === 0 ? (
+          {isUnread(query) ? (
+            <SettingsLoadGate queries={[query]} />
+          ) : list.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("noServices")}</p>
           ) : (
             <div className="space-y-3">

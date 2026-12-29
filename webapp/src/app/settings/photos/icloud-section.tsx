@@ -13,10 +13,11 @@ import { Label } from "@/components/ui/label";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
 import {
   useIcloudStatus,
-  useIcloudPhotos,
+  useIcloudAlbum,
   useTestIcloudAlbum,
   useSaveIcloudSettings,
 } from "@/hooks/use-icloud";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 /**
  * Connecting an iCloud Shared Album.
@@ -30,12 +31,15 @@ export function IcloudSection() {
   const t = useTranslations("settings.photos.icloud");
   const tCommon = useTranslations("common");
 
-  const { data: settings, isLoading } = useIcloudStatus();
+  const settingsQuery = useIcloudStatus();
+  const { data: settings } = settingsQuery;
   const connected = Boolean(settings?.token);
 
   const testAlbum = useTestIcloudAlbum();
   const saveSettings = useSaveIcloudSettings();
-  const { data: photos = [], isFetching: loadingPhotos } = useIcloudPhotos(12, connected);
+  const { data: album, isFetching: loadingPhotos, isError: albumFailed } = useIcloudAlbum(12, connected);
+  const photos = album?.photos ?? [];
+  const albumUnread = !loadingPhotos && (album ? album.notFound : albumFailed);
 
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
@@ -45,13 +49,17 @@ export function IcloudSection() {
     const value = link.trim();
     if (!value) return;
 
-    const result = await testAlbum.mutateAsync(value);
-    if (!result.ok || !result.token) {
-      setError(result.error === "not_an_icloud_link" ? t("errorNotIcloud") : t("errorUnreachable"));
+    const result = await testAlbum.mutateAsync(value).catch(() => null);
+    if (!result?.ok || !result.token) {
+      setError(result?.error === "not_an_icloud_link" ? t("errorNotIcloud") : t("errorUnreachable"));
       return;
     }
 
-    await saveSettings.mutateAsync({ token: result.token, album_name: result.streamName, format: result.format });
+    try {
+      await saveSettings.mutateAsync({ token: result.token, album_name: result.streamName, format: result.format });
+    } catch {
+      return; // Said by the query client (ANNOUNCE_FAILURE); the link stays in the field.
+    }
     setLink("");
     toast.success(
       t(result.photoCountCapped ? "connectedMany" : "connected", {
@@ -61,14 +69,7 @@ export function IcloudSection() {
     );
   };
 
-  if (isLoading) {
-    return (
-      <Card className="p-6 flex items-center gap-2 text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
-        {tCommon("loading")}
-      </Card>
-    );
-  }
+  if (isUnread(settingsQuery)) return <SettingsLoadGate queries={[settingsQuery]} />;
 
   return (
     <motion.div
@@ -131,13 +132,13 @@ export function IcloudSection() {
             <div className="flex items-center gap-2">
               <span className="flex items-center gap-2 text-sm text-muted-foreground flex-1">
                 <Images className="size-4" />
-                {loadingPhotos ? tCommon("loading") : t("photoCount", { count: photos.length })}
+                {loadingPhotos ? tCommon("loading") : albumUnread ? t("errorUnreachable") : t("photoCount", { count: photos.length })}
               </span>
               <ConfirmDestructive
                 title={t("disconnectTitle")}
                 description={t("disconnectBody")}
                 onConfirm={() => {
-                  void saveSettings.mutateAsync(null).then(() => toast.success(t("disconnected")));
+                  void saveSettings.mutateAsync(null).then(() => toast.success(t("disconnected")), () => undefined);
                 }}
               >
                 <Button variant="outline" className="min-h-[44px]">

@@ -23,7 +23,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import {
   Tooltip,
@@ -76,6 +75,8 @@ import { useFamilyStore } from "@/stores/family-store";
 import { useDraft } from "@/hooks/use-draft";
 
 import { addDays, startOfDay } from "date-fns";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 export default function GoogleSettingsPage() {
   const t = useTranslations("settings.google");
@@ -86,7 +87,8 @@ export default function GoogleSettingsPage() {
   const { data: googleConfigured } = useGoogleConfigured();
   const { data: googleSetup } = useGoogleSetup();
   const isUnconfigured = googleConfigured === false;
-  const { data: googleStatus, isLoading: statusLoading } = useGoogleCalendarStatus();
+  const statusQuery = useGoogleCalendarStatus();
+  const { data: googleStatus } = statusQuery;
   const isConnected = !!googleStatus?.access_token;
   const { data: calendars, isLoading: calendarsLoading } = useGoogleCalendars(isConnected);
   const { data: people } = usePeople();
@@ -110,7 +112,7 @@ export default function GoogleSettingsPage() {
   const syncCalendar = useGoogleCalendarSync();
   const disconnectGoogle = useDisconnectGoogleCalendar();
   const updateMappingRules = useUpdateMappingRules();
-  const updateCalendar = useUpdateCalendar();
+  const updateCalendar = useUpdateCalendar({ meta: ANNOUNCE_FAILURE });
   const updateAutoSync = useUpdateAutoSync();
 
   // Local state
@@ -239,8 +241,9 @@ export default function GoogleSettingsPage() {
     try {
       await updateMappingRules.mutateAsync(newRules);
       rulesDraft.settle();
-    } catch {
+    } catch (err) {
       rulesDraft.reset();
+      if (err instanceof Error && err.message === "pin_required") return; // the page asks for the PIN
       toast.error(t("errorToastTitle"), {
         description: t("ruleAddFailedToast"),
       });
@@ -254,8 +257,9 @@ export default function GoogleSettingsPage() {
     try {
       await updateMappingRules.mutateAsync(newRules);
       rulesDraft.settle();
-    } catch {
+    } catch (err) {
       rulesDraft.reset();
+      if (err instanceof Error && err.message === "pin_required") return; // the page asks for the PIN
       toast.error(t("errorToastTitle"), {
         description: t("ruleDeleteFailedToast"),
       });
@@ -321,9 +325,8 @@ export default function GoogleSettingsPage() {
   };
 
   const enabledCount = enabledCalendarIds.length;
-  const isLoading = statusLoading;
 
-  if (isLoading) {
+  if (isUnread(statusQuery)) {
     return (
       <TooltipProvider>
         <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
@@ -334,8 +337,7 @@ export default function GoogleSettingsPage() {
               subtitle={t("subtitle")}
               className="mb-8"
             />
-            <Skeleton className="h-24 w-full rounded-xl mb-6" />
-            <Skeleton className="h-48 w-full rounded-xl" />
+            <SettingsLoadGate queries={[statusQuery]} />
           </div>
         </main>
       </TooltipProvider>

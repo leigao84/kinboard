@@ -20,6 +20,9 @@ import {
   type NotePaperId,
   type NoteStyle,
 } from "@/lib/note";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
+import { SettingsLoadGate } from "@/components/settings/settings-load-gate";
+import { toast } from "sonner";
 
 /**
  * Settings → Notes: how the family's drawn notes are dressed — a
@@ -34,9 +37,11 @@ import {
  */
 export default function NotesSettingsPage() {
   const t = useTranslations("settings.notes");
+  const tCommon = useTranslations("common");
   const { family } = useFamilyStore();
-  const { data: saved } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
-  const updateSetting = useUpdateSetting<Record<string, unknown>>();
+  const query = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
+  const { data: saved } = query;
+  const updateSetting = useUpdateSetting<Record<string, unknown>>({ meta: ANNOUNCE_FAILURE });
 
   // null until the saved dress has been read: the pickers are not shown
   // with the defaults for a moment and then corrected. A pick shows at once
@@ -58,19 +63,26 @@ export default function NotesSettingsPage() {
     dressDraft.set({ style: nextStyle, paper: nextPaper });
     if (!family?.id) return;
     const db = createClient();
-    const stored = await fetchSetting<Record<string, unknown> | null>(
-      db,
-      family.id,
-      SETTINGS_KEYS.familyNote,
-      null,
-    );
+    let stored: Record<string, unknown> | null;
+    try {
+      stored = await fetchSetting<Record<string, unknown> | null>(
+        db,
+        family.id,
+        SETTINGS_KEYS.familyNote,
+        null,
+      );
+    } catch {
+      dressDraft.reset();
+      toast.error(tCommon("saveFailedToast"), { id: "save-failed" });
+      return;
+    }
     updateSetting.mutate(
       {
         key: SETTINGS_KEYS.familyNote,
         ownRead: true,
         value: { ...(stored ?? {}), style: nextStyle, paper: nextPaper },
       },
-      { onSuccess: () => dressDraft.settle() },
+      { onSuccess: () => dressDraft.settle(), onError: () => dressDraft.reset() },
     );
   };
 
@@ -85,61 +97,63 @@ export default function NotesSettingsPage() {
 
         <p className="text-sm text-muted-foreground">{t("intro")}</p>
 
-        <Card className="p-4 sm:p-6 space-y-5">
-          <div id="style" data-setting="style" className="space-y-2">
-            <h2 className="text-sm font-medium">{t("styleTitle")}</h2>
-            <div className="grid grid-cols-2 gap-3" role="group" aria-label={t("styleTitle")}>
-              {NOTE_STYLES.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  aria-pressed={style === s}
-                  onClick={() => paper !== null && void choose(s, paper)}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-3 rounded-xl border px-2 py-4 text-sm font-medium [overflow-wrap:anywhere] transition-colors ${
-                    style === s
-                      ? "border-primary bg-primary/5 text-primary ring-1 ring-primary"
-                      : "border-border hover:bg-accent/50"
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`flex h-14 w-16 shrink-0 flex-col justify-center gap-1.5 rounded-md border border-black/10 px-3 ${
-                      s === "sticky" ? "-rotate-6 elev-sm" : ""
+        <SettingsLoadGate queries={[query]}>
+          <Card className="p-4 sm:p-6 space-y-5">
+            <div id="style" data-setting="style" className="space-y-2">
+              <h2 className="text-sm font-medium">{t("styleTitle")}</h2>
+              <div className="grid grid-cols-2 gap-3" role="group" aria-label={t("styleTitle")}>
+                {NOTE_STYLES.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={style === s}
+                    onClick={() => paper !== null && void choose(s, paper)}
+                    className={`flex min-w-0 flex-col items-center justify-center gap-3 rounded-xl border px-2 py-4 text-sm font-medium [overflow-wrap:anywhere] transition-colors ${
+                      style === s
+                        ? "border-primary bg-primary/5 text-primary ring-1 ring-primary"
+                        : "border-border hover:bg-accent/50"
                     }`}
-                    style={{ backgroundColor: paperColor }}
                   >
-                    <span className="h-0.5 rounded-full bg-black/30" />
-                    <span className="h-0.5 rounded-full bg-black/20" />
-                    <span className="h-0.5 w-2/3 rounded-full bg-black/20" />
-                  </span>
-                  {t(s === "sticky" ? "styleSticky" : "stylePlain")}
-                </button>
-              ))}
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-14 w-16 shrink-0 flex-col justify-center gap-1.5 rounded-md border border-black/10 px-3 ${
+                        s === "sticky" ? "-rotate-6 elev-sm" : ""
+                      }`}
+                      style={{ backgroundColor: paperColor }}
+                    >
+                      <span className="h-0.5 rounded-full bg-black/30" />
+                      <span className="h-0.5 rounded-full bg-black/20" />
+                      <span className="h-0.5 w-2/3 rounded-full bg-black/20" />
+                    </span>
+                    {t(s === "sticky" ? "styleSticky" : "stylePlain")}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
 
-          <div id="paper" data-setting="paper" className="space-y-2">
-            <h2 className="text-sm font-medium">{t("paperTitle")}</h2>
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("paperTitle")}>
-              {NOTE_PAPERS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  aria-label={t(`paper.${p.id}`)}
-                  aria-pressed={paper === p.id}
-                  onClick={() => style !== null && void choose(style, p.id)}
-                  className={`grid size-11 place-items-center rounded-full border-2 text-zinc-900 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
-                    paper === p.id ? "border-foreground" : "border-black/20"
-                  }`}
-                  style={{ backgroundColor: p.color }}
-                >
-                  {paper === p.id && <Check className="size-5" aria-hidden="true" />}
-                </button>
-              ))}
-              <span className="w-full text-sm text-muted-foreground sm:ml-2 sm:w-auto">{t(`paper.${paperName}`)}</span>
+            <div id="paper" data-setting="paper" className="space-y-2">
+              <h2 className="text-sm font-medium">{t("paperTitle")}</h2>
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("paperTitle")}>
+                {NOTE_PAPERS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-label={t(`paper.${p.id}`)}
+                    aria-pressed={paper === p.id}
+                    onClick={() => style !== null && void choose(style, p.id)}
+                    className={`grid size-11 place-items-center rounded-full border-2 text-zinc-900 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                      paper === p.id ? "border-foreground" : "border-black/20"
+                    }`}
+                    style={{ backgroundColor: p.color }}
+                  >
+                    {paper === p.id && <Check className="size-5" aria-hidden="true" />}
+                  </button>
+                ))}
+                <span className="w-full text-sm text-muted-foreground sm:ml-2 sm:w-auto">{t(`paper.${paperName}`)}</span>
+              </div>
             </div>
-          </div>
-        </Card>
+          </Card>
+        </SettingsLoadGate>
 
         <Card className="p-2">
           <Link

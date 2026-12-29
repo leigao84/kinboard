@@ -33,6 +33,8 @@ export interface BringSettings {
   autoSync: boolean;
   twoWaySync: boolean;
   syncCategories: boolean;
+  /** Bring! refused the saved sign-in (set by lib/bring-server.ts): signing in again is needed. */
+  needs_reauth?: boolean;
 }
 
 // Bring! Catalog types
@@ -117,7 +119,10 @@ export function useBringLogin() {
         value: {
           ...currentSettings,
           credentials,
-          selectedListId: data.defaultListId,
+          // Signing in again to the same account keeps the list that was chosen.
+          selectedListId:
+            (currentSettings.credentials?.uuid === credentials.uuid && currentSettings.selectedListId) || data.defaultListId,
+          needs_reauth: false,
         },
       });
 

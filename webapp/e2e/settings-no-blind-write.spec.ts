@@ -103,6 +103,7 @@ test.describe("the app", () => {
   let dom: DomRender;
   let client: AppQueryClient;
   let refusals: number;
+  let failures: number;
   let puts: Array<{ key: string; value: unknown }>;
   /** What the database answers for a read of a setting; null is an outage. */
   let stored: { value: unknown }[] | null;
@@ -110,6 +111,7 @@ test.describe("the app", () => {
 
   test.beforeEach(async () => {
     refusals = 0;
+    failures = 0;
     puts = [];
     stored = [{ value: { games: true, stonks: true } }];
     run = null;
@@ -126,7 +128,7 @@ test.describe("the app", () => {
       return json({}, 200);
     }) as typeof fetch;
     environmentManager.setIsServer(() => false);
-    client = new AppQueryClient(() => refusals++);
+    client = new AppQueryClient(() => refusals++, () => failures++);
     client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false } });
   });
   test.afterEach(async () => {

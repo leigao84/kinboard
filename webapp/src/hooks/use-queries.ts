@@ -43,6 +43,7 @@ import { overlapFilter } from "@/lib/all-day";
 import { familyDayKeyOf } from "@/lib/family-wall-time";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { requireSettingRead } from "@/lib/setting-read";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
 import { isValidTimeZone } from "@/lib/integration-event-input";
 
 // ===================
@@ -826,12 +827,13 @@ export function useCreateCalendar() {
   });
 }
 
-export function useUpdateCalendar() {
+export function useUpdateCalendar({ meta }: { meta?: typeof ANNOUNCE_FAILURE } = {}) {
   const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
+    meta,
     mutationFn: async ({
       id,
       ...updates
@@ -896,12 +898,13 @@ export function useCreateIcsCalendar() {
   });
 }
 
-export function useDeleteCalendar() {
+export function useDeleteCalendar({ meta }: { meta?: typeof ANNOUNCE_FAILURE } = {}) {
   const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
+    meta,
     mutationFn: async (calendarId: string) => {
       // Delete associated events first
 
@@ -2503,13 +2506,15 @@ export function useSetting<T>(
 /**
  * Saves a whole settings value. Refused while the value this screen reads has
  * never loaded (lib/setting-read.ts). `ownRead` is for a caller that has just
- * read the stored value itself, or deliberately resets it.
+ * read the stored value itself, or deliberately resets it. `meta:
+ * ANNOUNCE_FAILURE` is for a caller that does nothing with a failure.
  */
-export function useUpdateSetting<T>() {
+export function useUpdateSetting<T>({ meta }: { meta?: typeof ANNOUNCE_FAILURE } = {}) {
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
+    meta,
     mutationFn: async ({ key, value, ownRead }: { key: string; value: T; ownRead?: boolean }) => {
       if (!ownRead) requireSettingRead(queryClient, queryKeys.settings(requireFamilyId(family), key));
       const res = await fetch("/api/settings", {
@@ -2537,11 +2542,12 @@ export function useUpdateSetting<T>() {
 
 // Removes a setting, for one whose absence means something: the family's
 // time zone, absent, is the server's own.
-export function useDeleteSetting() {
+export function useDeleteSetting({ meta }: { meta?: typeof ANNOUNCE_FAILURE } = {}) {
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
+    meta,
     mutationFn: async (key: string) => {
       const res = await fetch("/api/settings", {
         method: "DELETE",

@@ -4,7 +4,7 @@ import { useCallback, useMemo } from "react";
 import { usePhotoSourceSetting, type PhotoSourceId } from "./use-photo-source";
 import { useImmichPhotos, useImmichStatus, isImmichConnected } from "./use-immich";
 import { useDlnaLibrary } from "./use-dlna";
-import { useIcloudPhotos } from "./use-icloud";
+import { useIcloudAlbum } from "./use-icloud";
 import { useFamilyPhotos } from "./use-family-photos";
 import { displayTitle, photoLibraryState, type PhotoLibraryState } from "@/lib/photo-library-view";
 
@@ -68,7 +68,7 @@ export interface PhotoLibrary {
   source: PhotoSourceId | undefined;
   /** True when the source is configured but has nothing to show. */
   isEmpty: boolean;
-  /** The chosen source's request failed and nothing is loaded: not the same as empty. */
+  /** The chosen source's request (or the choice itself) failed and nothing is loaded: not the same as empty. */
   isError: boolean;
   /** The NAS did not answer (DLNA): not the same as an empty folder either. */
   unreachable: boolean;
@@ -93,7 +93,7 @@ export interface PhotoLibrary {
  * iCloud and a NAS woken for DLNA, on every screen at every start.
  */
 export function usePhotoLibrary({ albumId, first }: { albumId?: string; first?: number } = {}): PhotoLibrary {
-  const { data: source, isLoading: sourceLoading } = usePhotoSourceSetting();
+  const { data: source, isLoading: sourceLoading, isError: sourceFailed, refetch: refetchSource } = usePhotoSourceSetting();
 
   // Each source hook is gated on being the selected one, so browsing the
   // viewer does not wake up an Immich server that nobody asked about.
@@ -102,12 +102,13 @@ export function usePhotoLibrary({ albumId, first }: { albumId?: string; first?: 
   // default — would otherwise have every page ask a server that is not there
   // and be told 401 for it. What "set up" means is `isImmichConnected`, which
   // is not the same as "the browser can see an API key": it never can.
-  const { data: immichSettings } = useImmichStatus();
+  const immichStatus = useImmichStatus();
+  const { data: immichSettings, refetch: refetchImmichStatus } = immichStatus;
   const immichConnected = isImmichConnected(immichSettings);
 
   const immich = useImmichPhotos(albumId, first ?? IMMICH_LIMIT, false, source === "immich" && immichConnected);
   const dlna = useDlnaLibrary(albumId, source === "dlna", first);
-  const icloud = useIcloudPhotos(first ?? ICLOUD_LIMIT, source === "icloud");
+  const icloud = useIcloudAlbum(first ?? ICLOUD_LIMIT, source === "icloud");
   const uploaded = useFamilyPhotos(source === "upload", { pageSize: first });
 
   const photos = useMemo<LibraryPhoto[]>(() => {
@@ -140,7 +141,7 @@ export function usePhotoLibrary({ albumId, first }: { albumId?: string; first?: 
           takenAt: p.date,
         }));
       case "icloud":
-        return (icloud.data ?? []).map((p) => ({
+        return (icloud.data?.photos ?? []).map((p) => ({
           id: p.id,
           url: p.url,
           // Apple signs one URL per rendition and we asked for the largest;
@@ -173,12 +174,16 @@ export function usePhotoLibrary({ albumId, first }: { albumId?: string; first?: 
   const active =
     source === "upload" ? uploaded : source === "dlna" ? dlna : source === "icloud" ? icloud : source === "unsplash" ? null : immich;
   const isLoading = sourceLoading || (!!active && active.isLoading);
-  const isError = !!active && active.isError && active.data === undefined;
+  // Immich is only asked once its connection has been read: when that read
+  // failed, nothing was asked and nothing is known to be missing either.
+  const immichUnknown = source === "immich" && immichStatus.isError && immichSettings === undefined;
+  const isError = sourceFailed || immichUnknown || (!!active && active.isError && active.data === undefined);
   const unreachable = source === "dlna" && dlna.data?.unreachable === true;
+  const notFound = source === "icloud" && icloud.data?.notFound === true;
   const screensaverOnly = !isBrowsableSource(source);
   const paged = source === "upload" ? uploaded : source === "dlna" ? dlna : null;
 
-  const state = photoLibraryState({ isLoading, isError, unreachable, count: photos.length, screensaverOnly });
+  const state = photoLibraryState({ isLoading, isError, unreachable, notFound, count: photos.length, screensaverOnly });
 
   // Stable between renders, so an effect that depends on them (the page's
   // look-up of a ?photo= link) does not run again on every one.
@@ -191,8 +196,10 @@ export function usePhotoLibrary({ albumId, first }: { albumId?: string; first?: 
   }, [hasMore, loadingMore, fetchNextPage]);
   const refetch = active?.refetch;
   const retry = useCallback(() => {
-    if (refetch) void refetch();
-  }, [refetch]);
+    if (sourceFailed) void refetchSource();
+    else if (immichUnknown) void refetchImmichStatus();
+    else if (refetch) void refetch();
+  }, [sourceFailed, refetchSource, immichUnknown, refetchImmichStatus, refetch]);
 
   return {
     photos,

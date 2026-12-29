@@ -66,7 +66,7 @@ export interface IntegrationStatusBannerProps {
  * Flat connection-status banner for credential integrations.
  * - connected           → success-tint, big Check, subtitle + meta, Disconnect.
  * - connected, but unreachable → warning-tint, what it means, retry, Disconnect.
- * - needsReauth          → destructive-tint, reconnect CTA.
+ * - needsReauth          → destructive-tint, reconnect CTA, Disconnect.
  * - disconnected (else)  → neutral, muted icon, Connect CTA.
  * No glass/backdrop-blur. All copy is supplied by the caller.
  */
@@ -98,6 +98,22 @@ export function IntegrationStatusBanner({
     ...(meta ?? []),
   ];
 
+  const disconnect = onDisconnect && (
+    <ConfirmDestructive
+      title={disconnectDialogTitle}
+      description={disconnectDialogDescription}
+      confirmLabel={disconnectLabel}
+      onConfirm={onDisconnect}
+    >
+      <Button
+        variant="outline"
+        className="ml-auto min-h-11 max-w-full shrink-0 whitespace-normal border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+      >
+        {disconnectLabel}
+      </Button>
+    </ConfirmDestructive>
+  );
+
   // ── Reconnect needed (destructive) ──
   if (needsReauth) {
     return (
@@ -120,32 +136,20 @@ export function IntegrationStatusBanner({
             <p className="mt-0.5 text-sm text-muted-foreground">{reauthBody}</p>
           )}
         </div>
-        {onConnect && (
-          <Button onClick={onConnect} className="ml-auto min-h-11 max-w-full shrink-0 whitespace-normal">
-            {reauthLabel ?? connectLabel}
-          </Button>
-        )}
+        <div className="ml-auto flex max-w-full flex-wrap justify-end gap-3">
+          {onConnect && (
+            <Button onClick={onConnect} className="min-h-11 max-w-full whitespace-normal">
+              {reauthLabel ?? connectLabel}
+            </Button>
+          )}
+          {disconnect}
+        </div>
       </motion.div>
     );
   }
 
   // ── Connected (success) ──
   if (connected) {
-    const disconnect = onDisconnect && (
-      <ConfirmDestructive
-        title={disconnectDialogTitle}
-        description={disconnectDialogDescription}
-        confirmLabel={disconnectLabel}
-        onConfirm={onDisconnect}
-      >
-        <Button
-          variant="outline"
-          className="ml-auto min-h-11 max-w-full shrink-0 whitespace-normal border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-        >
-          {disconnectLabel}
-        </Button>
-      </ConfirmDestructive>
-    );
     return (
       <motion.div
         initial={{ opacity: 0, y: -10 }}

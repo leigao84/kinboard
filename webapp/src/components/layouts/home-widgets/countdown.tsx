@@ -56,7 +56,7 @@ export function CountdownHomeWidget({ editing }: HomeWidgetProps) {
           </Button>
         }
       >
-        <HomeList items={sorted} keyOf={keyOf} renderItem={renderItem} empty={isEmpty ? <HomeEmptyLine text={t("empty")} /> : loadFailed ? <HomeEmptyLine text={t("loadFailed")} /> : null} />
+        <HomeList items={sorted} keyOf={keyOf} renderItem={renderItem} read={{ loading: !isEmpty && !loadFailed, failed: false }} empty={isEmpty ? <HomeEmptyLine text={t("empty")} /> : loadFailed ? <HomeEmptyLine text={t("loadFailed")} /> : null} />
       </HomeCard>
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent>

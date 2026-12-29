@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -43,6 +42,8 @@ import { icsTestReasonKey } from "@/lib/ics-failure";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
+import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 const PRESET_COLORS = [
   "#3b82f6",
@@ -88,11 +89,12 @@ export default function IcsSettingsPage() {
   const tCommon = useTranslations("common");
   const { clockLocale } = useTimeFormat();
 
-  const { data: allCalendars = [], isLoading } = useCalendars();
+  const calendarsQuery = useCalendars();
+  const { data: allCalendars = [] } = calendarsQuery;
   const { data: people = [] } = usePeople();
   const createIcs = useCreateIcsCalendar();
   const updateCalendar = useUpdateCalendar();
-  const deleteCalendar = useDeleteCalendar();
+  const deleteCalendar = useDeleteCalendar({ meta: ANNOUNCE_FAILURE });
   const icsSync = useIcsSync();
 
   async function handleSyncNow() {
@@ -274,12 +276,8 @@ export default function IcsSettingsPage() {
           }
         />
 
-        {isLoading ? (
-          <Card className="p-4 space-y-3">
-            {[1, 2].map((i) => (
-              <Skeleton key={i} className="h-16 w-full rounded-lg" />
-            ))}
-          </Card>
+        {isUnread(calendarsQuery) ? (
+          <SettingsLoadGate queries={[calendarsQuery]} />
         ) : icsCalendars.length === 0 ? (
           <motion.div
             initial={{ opacity: 0, y: 20 }}

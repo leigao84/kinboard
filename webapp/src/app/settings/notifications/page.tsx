@@ -7,7 +7,6 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -34,6 +33,7 @@ import { HTTPS_GUIDE_URL } from "@/lib/https-guide";
 import { useDesktopNotifications } from "@/hooks/use-desktop-notifications";
 import { useDeviceNotifications, useMarkNotificationsRead } from "@/hooks/use-device-notifications";
 import { NotificationOverviewList } from "@/components/notifications/notification-list";
+import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 export default function NotificationSettingsPage() {
   const t = useTranslations("settings.notifications");
@@ -66,7 +66,8 @@ export default function NotificationSettingsPage() {
 
   const serverConfigured = usePushServerConfigured();
 
-  const { data: preferences, isLoading: prefsLoading } = useNotificationPreferences();
+  const prefsQuery = useNotificationPreferences();
+  const { data: preferences } = prefsQuery;
   const updatePreferences = useUpdateNotificationPreferences();
 
   const [testSending, setTestSending] = useState(false);
@@ -102,13 +103,12 @@ export default function NotificationSettingsPage() {
 
   const prefs = preferences ?? DEFAULT_NOTIFICATION_PREFERENCES;
 
-  if (prefsLoading) {
+  if (isUnread(prefsQuery)) {
     return (
       <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
-        <div className="relative z-10 max-w-3xl mx-auto flex flex-col gap-6">
-          <Skeleton className="h-12 w-48" />
-          <Skeleton className="h-32 w-full rounded-xl" />
-          <Skeleton className="h-48 w-full rounded-xl" />
+        <div className="relative z-10 max-w-3xl mx-auto">
+          <PageHeader icon={Bell} title={t("title")} subtitle={t("subtitle")} className="mb-5" />
+          <SettingsLoadGate queries={[prefsQuery]} />
         </div>
       </main>
     );

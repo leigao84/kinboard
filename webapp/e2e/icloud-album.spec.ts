@@ -119,6 +119,12 @@ test.describe("parseWebstream", () => {
     expect(album.photos.map((p) => p.guid)).toEqual(["GUID-1", "GUID-2"]);
   });
 
+  test("a video is left out: its derivatives are the clip, not a picture", () => {
+    const derivatives = { "720p": { checksum: "v", fileSize: 1, width: 1280, height: 720 } };
+    const album = parseWebstream({ photos: [{ photoGuid: "clip", mediaAssetType: "video", derivatives }, { photoGuid: "still", derivatives }] }, "h");
+    expect(album.photos.map((p) => p.guid)).toEqual(["still"]);
+  });
+
   test("an empty caption is null rather than an empty label", () => {
     const album = parseWebstream(body, "h");
     expect(album.photos[0].caption).toBe("Am Strand");

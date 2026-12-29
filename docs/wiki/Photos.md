@@ -70,8 +70,9 @@ nothing installed on the phone. Photos added to the album later appear in
 Tiedenwerk on their own.
 
 If the album stops working, the usual cause is the Public Website switch having
-been turned off — from outside, that looks the same as a wrong link, so
-Tiedenwerk says which it thinks it is.
+been turned off. From outside, that looks the same as a wrong link. The Photos
+page then says that the album is no longer shared. Videos in the album are left
+out.
 
 Apple's image links expire after about an hour. Tiedenwerk fetches fresh ones as
 it goes; nothing is cached and nothing is copied off iCloud.

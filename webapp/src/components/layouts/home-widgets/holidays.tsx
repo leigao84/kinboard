@@ -25,7 +25,7 @@ const keyOf = (h: Entry) => h.key;
 export function HolidaysHomeWidget({ editing }: HomeWidgetProps) {
   const t = useTranslations("holidayWidget");
   const tHolidays = useTranslations("holidays");
-  const { today, region, isLoading, isError, holidays } = useNextHolidays(Infinity);
+  const { today, region, unread, isError, holidays } = useNextHolidays(Infinity);
   const day = useHolidayDay();
 
   const entries = useMemo<Entry[]>(
@@ -71,7 +71,7 @@ export function HolidaysHomeWidget({ editing }: HomeWidgetProps) {
 
   // Only when the region is known to be unset: a read that failed says
   // nothing about it, and must not ask a family that chose one to choose.
-  const noRegion = region === null && !isLoading && !isError;
+  const noRegion = region === null && !unread;
   const empty = noRegion ? (
     <HomeEmptyLine text={t("noRegion")} href="/settings/holidays" />
   ) : (
@@ -80,7 +80,7 @@ export function HolidaysHomeWidget({ editing }: HomeWidgetProps) {
 
   return (
     <HomeCard list testId="home-widget-holidays" icon={CalendarHeart} title={t("title")} href="/calendar" editing={editing}>
-      <HomeList items={entries} keyOf={keyOf} renderItem={renderItem} empty={empty} href="/calendar" />
+      <HomeList items={entries} keyOf={keyOf} renderItem={renderItem} read={{ loading: unread, failed: isError && unread }} empty={empty} href="/calendar" />
     </HomeCard>
   );
 }

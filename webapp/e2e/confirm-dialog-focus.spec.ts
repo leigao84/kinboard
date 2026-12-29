@@ -120,9 +120,11 @@ test("a menu item's delete: back on the menu's button", async ({ page }) => {
   test.setTimeout(180_000);
   await withFamily(page, "focus-meals", async (familyId) => {
     // The page asks for the dates on screen, not a plan's week, so one plan row does.
+    // By the family's day: current_date is UTC's, which can be last week on the page.
+    const today = `public.family_today('${familyId}')`;
     psql(
-      `WITH plan AS (INSERT INTO meal_plans (family_id, week_start) VALUES ('${familyId}', current_date) RETURNING id)
-       INSERT INTO meal_plan_entries (meal_plan_id, date, meal_type, note) SELECT id, current_date, 'dinner', 'soup' FROM plan`,
+      `WITH plan AS (INSERT INTO meal_plans (family_id, week_start) VALUES ('${familyId}', ${today}) RETURNING id)
+       INSERT INTO meal_plan_entries (meal_plan_id, date, meal_type, note) SELECT id, ${today}, 'dinner', 'soup' FROM plan`,
     );
     const options = page.getByRole("button", { name: label("meals.entryOptionsAria") }).first();
     await gotoWithRows(page, "/meals", options);
