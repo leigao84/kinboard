@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
@@ -64,8 +64,8 @@ function formFromKey(key: string): BackupForm {
 }
 
 /**
- * Settings → Data & safety, in the all-in-one image, for the install's
- * operator: the automatic backups (lib/scheduled-backup/). Off until switched
+ * Settings → Data & safety, for the install's operator: the automatic backups
+ * (lib/scheduled-backup/), and that there are none while they are off. Off until switched
  * on here or by the server (TIEDENWERK_BACKUP_SCHEDULE, then shown as set by
  * the server and not changeable here). Saving, "Back up now" and "Download"
  * each ask for the settings PIN, as the old database's Delete does: each
@@ -162,6 +162,7 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
       <p className="font-medium text-sm">{t("title")}</p>
       <p className="text-sm text-muted-foreground mt-1">{t("description")}</p>
 
+      {cfg.frequency === "off" && <NoAutomaticBackup>{t("noneOff")}</NoAutomaticBackup>}
       {fromServer && (
         <p className="mt-3 rounded-md bg-muted/60 p-2 text-xs text-muted-foreground" data-testid="scheduled-backup-server">
           {t("setByServer")}
@@ -183,9 +184,9 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
             className="w-full"
             disabled={fromServer}
           >
-            <SegmentedControlItem value="off" className="flex-1">{t("off")}</SegmentedControlItem>
-            <SegmentedControlItem value="daily" className="flex-1">{t("daily")}</SegmentedControlItem>
-            <SegmentedControlItem value="weekly" className="flex-1">{t("weekly")}</SegmentedControlItem>
+            <SegmentedControlItem value="off" className="flex-1 px-1.5">{t("off")}</SegmentedControlItem>
+            <SegmentedControlItem value="daily" className="flex-1 px-1.5">{t("daily")}</SegmentedControlItem>
+            <SegmentedControlItem value="weekly" className="flex-1 px-1.5">{t("weekly")}</SegmentedControlItem>
           </SegmentedControl>
         </div>
         {frequency !== "off" && (
@@ -306,6 +307,42 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** The plain fact that nothing is backed up by itself, and what to do about it. */
+function NoAutomaticBackup({ children }: { children: ReactNode }) {
+  const t = useTranslations("settings.scheduledBackup");
+  return (
+    <div role="status" data-testid="scheduled-backup-none" className="mt-3 flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-strong" aria-hidden />
+      <div className="min-w-0 space-y-1">
+        <p className="font-medium">{t("noneTitle")}</p>
+        <div className="space-y-1 text-muted-foreground">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** The line a compose.yml from before the backup folder needs, under the webapp's volumes: a folder of the household's own. */
+const BACKUP_MOUNT_LINE = "- /srv/tiedenwerk-backups:/backups";
+
+/**
+ * In place of the section above on a one-file install whose compose.yml has
+ * no backup folder: it was set up before the file had one, or an app store
+ * keeps its own backups.
+ */
+export function NoBackupFolder() {
+  const t = useTranslations("settings.scheduledBackup");
+  return (
+    <div id="scheduled-backup" data-setting="scheduled-backup" data-testid="scheduled-backup" className="mt-4 pt-4 border-t">
+      <p className="font-medium text-sm">{t("title")}</p>
+      <NoAutomaticBackup>
+        <p>{t("noFolderBody")}</p>
+        <code className="block overflow-x-auto rounded bg-background px-2 py-1 font-mono text-xs text-foreground" data-testid="scheduled-backup-line">{BACKUP_MOUNT_LINE}</code>
+        <p>{t("noFolderStore")}</p>
+      </NoAutomaticBackup>
     </div>
   );
 }

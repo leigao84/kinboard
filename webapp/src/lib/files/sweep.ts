@@ -54,6 +54,12 @@ import { isReferenced, referenceAnswer, type ReferenceAnswer } from "@/lib/files
  *    copied in gets new ctimes, and keep-image claims a cached copy
  *    (claimStoredFile) before it points a row at it. The claim and the
  *    sweep's last check-then-unlink take the same lock.
+ *    A backup is no such use: it hard-links every upload into its stage and
+ *    takes the links away again, which moves every ctime, so with a backup a
+ *    day nothing would ever be a day old. A ctime from the last backup's run
+ *    (BackupWindow) therefore says nothing, and the file's mtime decides. That
+ *    can hide a claim made just before, so a claim also restarts the file's
+ *    wait in the state.
  * The first run, and any run that finds no state file, only records; a run
  * that finds no files at all records nothing.
  *
@@ -225,14 +231,32 @@ export async function listStoredFiles(root: string, familyId?: string): Promise<
   return out;
 }
 
+/** When the last backup linked and unlinked the uploads; `to` is Infinity while it runs. */
+export interface BackupWindow {
+  from: number;
+  to: number;
+}
+
+/** When a file was last written, linked or claimed, leaving out what a backup did to it. */
+function lastTouched(stats: Stats, backup: BackupWindow | null): number {
+  const byBackup = backup !== null && stats.ctimeMs >= backup.from && stats.ctimeMs <= backup.to;
+  return byBackup ? stats.mtimeMs : Math.max(stats.ctimeMs, stats.mtimeMs);
+}
+
 export type Removal = "removed" | "gone" | "recent" | "kept";
 
 /**
  * Remove one listed file, after checking again, under the file's lock, what
  * it is: still the file its bucket and key name, still a plain file (not a
- * link), and, when `unchangedSince` is given, not touched since then.
+ * link), and, when `unchangedSince` is given, not touched since then other
+ * than by the `backup`.
  */
-export async function removeStoredFile(f: StoredFile, root: string, unchangedSince?: number): Promise<Removal> {
+export async function removeStoredFile(
+  f: StoredFile,
+  root: string,
+  unchangedSince?: number,
+  backup: BackupWindow | null = null,
+): Promise<Removal> {
   if (objectFile(f.bucket, f.key, root) !== f.file) return "kept";
   return withFileLock(f.file, async () => {
     let stats;
@@ -243,7 +267,7 @@ export async function removeStoredFile(f: StoredFile, root: string, unchangedSin
       throw err;
     }
     if (!stats.isFile()) return "kept";
-    if (unchangedSince !== undefined && Math.max(stats.ctimeMs, stats.mtimeMs) > unchangedSince) return "recent";
+    if (unchangedSince !== undefined && lastTouched(stats, backup) > unchangedSince) return "recent";
     try {
       await unlink(f.file);
     } catch (err) {
@@ -257,11 +281,21 @@ export async function removeStoredFile(f: StoredFile, root: string, unchangedSin
 /**
  * Mark a stored file as just used, so the sweep leaves it alone for the grace
  * period: its ctime moves, its mtime (and so the ETag browsers hold, whole
- * milliseconds) does not. False when there is no such plain file.
+ * milliseconds) does not. If the sweep had it down as unreferenced, its wait
+ * starts over, which a backup right after cannot hide (BackupWindow). False
+ * when there is no such plain file.
  */
 export async function claimStoredFile(bucket: Bucket, key: string, root: string): Promise<boolean> {
   const file = objectFile(bucket, key, root);
   if (!file) return false;
+  // The state's lock first and the file's after it, as a sweep takes them.
+  await withFileLock(path.join(root, STATE_FILE), async () => {
+    const state = await readState(root);
+    const name = nameOf({ bucket, key });
+    if (!state || !(name in state.candidates)) return;
+    const { [name]: _, ...candidates } = state.candidates;
+    await writeState(root, { ...state, candidates });
+  });
   return withFileLock(file, async () => {
     try {
       const stats = await lstat(file);
@@ -475,6 +509,8 @@ export async function sweepStoredFiles(options: {
   now?: number;
   maxRemovals?: number;
   remove?: boolean;
+  /** Asked just before the removals: when the last backup linked the uploads, null when it can't be told. */
+  backupWindow?: () => Promise<BackupWindow | null>;
 }): Promise<SweepResult> {
   // One run at a time per folder, the frequent pass included: two runs
   // writing the state from the same read would undo each other's news.
@@ -552,6 +588,7 @@ async function sweepOnce(options: {
   now?: number;
   maxRemovals?: number;
   remove?: boolean;
+  backupWindow?: () => Promise<BackupWindow | null>;
 }): Promise<SweepResult> {
   const { root, fetchReferences } = options;
   const now = options.now ?? Date.now();
@@ -701,8 +738,9 @@ async function sweepOnce(options: {
     result.backlogStarted = { queued: backlogQueued, nights: Math.ceil(backlogQueued / BACKLOG_BATCH) };
   }
 
+  const backup = (await options.backupWindow?.()) ?? null;
   for (const f of [...due, ...batch]) {
-    const r = await removeStoredFile(f, root, now - SWEEP_GRACE_MS);
+    const r = await removeStoredFile(f, root, now - SWEEP_GRACE_MS, backup);
     if (r === "removed" || r === "gone") {
       delete candidates[nameOf(f)];
       if (r === "removed") {

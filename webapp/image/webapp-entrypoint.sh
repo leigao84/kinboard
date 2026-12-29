@@ -136,6 +136,25 @@ if [ -n "${PUID:-}" ] || [ -n "${PGID:-}" ]; then
   fi
 fi
 
+# The scheduled backups' own folder (compose.yml mounts it at /backups;
+# src/lib/scheduled-backup/store.ts). A new Docker volume, and a host folder
+# Docker made, belong to root, and the server could not write there: an empty
+# one is handed to the server's user, 0700. Any other folder stays as the
+# household set it; when the server can't write there, the backup fails and
+# Settings says so. The all-in-one image does the same in init-perms.
+hand_over_backups() {
+  b="$1"
+  [ "$(id -u)" = "0" ] && [ -d "$b" ] && [ ! -L "$b" ] || return 0
+  awk -v p="$b" '$5 == p { found = 1 } END { exit !found }' /proc/self/mountinfo 2>/dev/null || return 0
+  [ "$(stat -c %u:%g "$b")" = "0:0" ] && [ -z "$(ls -A "$b" 2>/dev/null)" ] || return 0
+  if chown -h "$RUN_AS" "$b" && su-exec "$RUN_AS" chmod 0700 "$b"; then
+    echo "[entrypoint] the empty backup folder $b now belongs to $RUN_AS"
+  else
+    echo "[entrypoint] could not hand the backup folder $b to $RUN_AS; backups into it may fail" >&2
+  fi
+}
+hand_over_backups /backups
+
 # The desktop app finds this server on the home network (announce.mjs). In
 # the background next to the server; it answers until the container stops.
 start_announcer() {

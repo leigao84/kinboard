@@ -170,8 +170,8 @@ An error comes with a sentence for you and a `code` for your program:
 
 **A `409` with `in_progress`.** Wait a few seconds and send it again with the
 same key. If it stays, the first request broke off halfway and Tiedenwerk
-can't tell whether it went through, so it doesn't run it again. Look on the
-board: if the entry is missing, send it with a new key. A `409` without
+can't tell whether it went through, so it doesn't run it again for at least a
+day, however often you ask with that key. Look on the board: if the entry is missing, send it with a new key. A `409` without
 `in_progress` usually means the key belongs to a different request: use a new
 one.
 

@@ -295,6 +295,10 @@ install_one_file() {
       echo "${p}DB_DIR=$data_dir/db"
       echo "${p}STORAGE_DIR=$data_dir/storage"
       echo "${p}CONFIG_DIR=$data_dir/config"
+      if grep -q 'TIEDENWERK_SCHEDULED_BACKUP_DIR:-' "$staging/compose.yml"; then
+        echo "# Automatic backups (Settings, Data & safety). A folder on another disk survives this one."
+        echo "TIEDENWERK_SCHEDULED_BACKUP_DIR=$data_dir/scheduled-backups"
+      fi
     fi
     if [[ $renamed -eq 1 ]]; then
       # compose.yml also mounts the pre-rename kinboard-* volumes, to move an
@@ -364,6 +368,9 @@ install_one_file() {
     echo "Your data and secrets: $data_dir (db, storage, config). Back up all three and keep the backups private."
   else
     echo "Your data and secrets: the Docker volumes tiedenwerk-db, tiedenwerk-storage and tiedenwerk-config. Back up all three and keep the backups private."
+  fi
+  if grep -q 'TIEDENWERK_SCHEDULED_BACKUP_DIR:-' "$INSTALL_DIR/compose.yml"; then
+    echo "Automatic backups are off: switch them on in Settings, Data & safety."
   fi
   echo "Update: cd \"$INSTALL_DIR\" && docker compose pull && docker compose up -d"
 }

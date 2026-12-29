@@ -2082,6 +2082,7 @@
       "screenLandscape": "横屏",
       "desktopApp": "桌面应用 {version}",
       "desktopAppMissed": "桌面应用 {version}。版本 {latest} 已发布，此设备尚未安装",
+      "desktopAppUpdateFailed": "桌面应用 {version}。更新到 {latest} 失败。应用会再次尝试；如果此提示一直存在，请在该电脑上手动安装",
       "copyDeviceIdTooltip": "复制设备 ID",
       "copiedTooltip": "已复制！",
       "presenceTooltipEnable": "启用人体感应传感器",
@@ -3440,7 +3441,11 @@
       "noticeBody": "{date}：{error}",
       "noticeLastGood": "上次成功的备份来自 {date}，已保留。Tiedenwerk 会自动重试。",
       "noticeNoGood": "还没有成功的备份。Tiedenwerk 会自动重试。",
-      "noticeLink": "备份设置"
+      "noticeLink": "备份设置",
+      "noneTitle": "没有自动备份",
+      "noneOff": "Tiedenwerk 不会自行创建副本。如果此服务器的磁盘损坏，所有内容都会丢失。请在下方选择每天或每周。",
+      "noFolderBody": "Tiedenwerk 没有存放备份的文件夹，因此不会自动备份。请在 compose.yml 中 webapp 服务的 volumes 下添加这一行，冒号前改为你自己的文件夹，然后重新启动。当前版本的 compose.yml 已包含此行。",
+      "noFolderStore": "如果 Tiedenwerk 来自应用商店，其文件夹可能已由该系统自行备份，请在那里确认。"
     },
     "itemNewsLabel": "新闻来源",
     "itemNewsDescription": "选择哪些 RSS 订阅源填充新闻小组件和 /news 页面",
@@ -3966,7 +3971,7 @@
       "title": "任务日志",
       "subtitle": "每一次勾选和取消勾选，以及每一个任务的创建、编辑、删除或恢复",
       "retentionHeading": "日志保留",
-      "retentionBody": "超过此时间的条目会在夜间清理时被移除。日历无论如何都会保留每一天的结束状态。",
+      "retentionBody": "超过此时间的条目会在夜间清理时被移除。在日历中，更早的日子将不再显示当天的完成情况。",
       "keepForever": "永久",
       "oneYear": "一年",
       "days": "{count} 天",
@@ -4969,8 +4974,7 @@
     "toastCreateFailed": "创建仪表盘失败",
     "toastUpdateFailed": "更新仪表盘失败",
     "toastDeleteFailed": "删除仪表盘失败",
-    "selector": {
-    },
+    "selector": {},
     "entityState": {
       "on": "开",
       "off": "关",

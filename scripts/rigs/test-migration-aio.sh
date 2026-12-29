@@ -712,7 +712,7 @@ for root, _, names in os.walk("files"):
       if wait_healthy kbmig-newer; then
         expect_refusal kbmig-newer "an archive from an older version into a newer install" "$LEGACY_ARCHIVE" 'another version'
         ( umask 077; docker exec kbmig-newer kinboard export - >"$WORK/newer.tar.gz" 2>/dev/null )
-        expect_refusal "$ERR" "an archive from a newer version into an older install" "$WORK/newer.tar.gz" 'another version'
+        expect_refusal "$ERR" "an archive from a newer version into an older install" "$WORK/newer.tar.gz" 'newer than this install'
       else fail "D: the newer image never came up"; fi
       docker rm -f kbmig-newer >/dev/null 2>&1
     else

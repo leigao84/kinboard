@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { isReferenced, referenceAnswer, referenceSet } from "../src/lib/files/references";
@@ -210,6 +211,8 @@ test.describe("removing one file", () => {
     const held = withFileLock(file, () => new Promise<void>((r) => (release = r)));
     const order: string[] = [];
     const claim = claimStoredFile("shopping-images", `${fam}/a.webp`, root).then(() => order.push("claim"));
+    // The claim looks into the sweep's state first, and then waits for the file.
+    await new Promise((r) => setTimeout(r, 50));
     const removal = removeStoredFile({ bucket: "shopping-images", key: `${fam}/a.webp`, file }, root, since).then(() => order.push("remove"));
     await new Promise((r) => setTimeout(r, 50));
     expect(order, "both wait while the lock is held").toEqual([]);
@@ -300,6 +303,47 @@ test.describe("the nightly sweep", () => {
     recordedLongAgo({ [`recipe-images/${fam}/new.webp`]: now - CANDIDATE_WAIT_MS - HOUR });
     const file = put("recipe-images", `${fam}/new.webp`);
     expect(await sweepStoredFiles({ root, fetchReferences: answerOf(["recipe-images/x/y"]), now })).toMatchObject({ removed: 0, recent: 1 });
+    expect(existsSync(file)).toBe(true);
+  });
+
+  test("a daily backup's hard links do not keep an unreferenced file for good", async () => {
+    const fam = randomUUID();
+    const now = Date.now();
+    const long = now - 3 * 24 * HOUR;
+    recordedLongAgo({ [`recipe-images/${fam}/old.webp`]: long });
+    const file = put("recipe-images", `${fam}/old.webp`);
+    utimesSync(file, long / 1000, long / 1000);
+    await new Promise((r) => setTimeout(r, 20));
+    const from = Date.now();
+    await new Promise((r) => setTimeout(r, 20));
+    const stage = path.join(root, ".tiedenwerk-export-abc123");
+    expect(spawnSync("cp", ["-al", path.join(root, "recipe-images"), stage]).status).toBe(0);
+    rmSync(stage, { recursive: true });
+    await new Promise((r) => setTimeout(r, 20));
+    const to = Date.now();
+    expect(statSync(file).ctimeMs).toBeGreaterThan(from);
+
+    const sweep = (window: { from: number; to: number } | null) =>
+      sweepStoredFiles({ root, fetchReferences: answerOf(["recipe-images/x/y"]), now, backupWindow: async () => window });
+    // Any other change of the inode still counts as use.
+    expect(await sweep(null)).toMatchObject({ removed: 0, recent: 1 });
+    expect(await sweep({ from: from - 2 * HOUR, to: from - HOUR })).toMatchObject({ removed: 0, recent: 1 });
+    expect(await sweep({ from, to })).toMatchObject({ removed: 1, recent: 0 });
+    expect(existsSync(file)).toBe(false);
+  });
+
+  test("a claim restarts the wait, whatever a backup right after does to the file", async () => {
+    const fam = randomUUID();
+    const now = Date.now();
+    const long = now - 3 * 24 * HOUR;
+    recordedLongAgo({ [`shopping-images/${fam}/a.webp`]: long, [`shopping-images/${fam}/b.webp`]: long });
+    const file = put("shopping-images", `${fam}/a.webp`);
+    utimesSync(file, long / 1000, long / 1000);
+    expect(await claimStoredFile("shopping-images", `${fam}/a.webp`, root)).toBe(true);
+    expect(Object.keys(state().candidates)).toEqual([`shopping-images/${fam}/b.webp`]);
+    expect(await sweepStoredFiles({
+      root, fetchReferences: answerOf(["recipe-images/x/y"]), now, backupWindow: async () => ({ from: 0, to: Infinity }),
+    })).toMatchObject({ removed: 0, waiting: 1 });
     expect(existsSync(file)).toBe(true);
   });
 

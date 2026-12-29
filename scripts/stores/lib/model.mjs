@@ -168,6 +168,7 @@ export function serviceModel(src, store) {
       if (oldMountPoint(target) && !keepsLegacy) return [];
       const volume = logicalVolume(source);
       if (!volume) throw new Error(`compose.yml service ${name}: volume ${entry} is not one of the metadata's volumes`);
+      if (meta.volumes[volume].stores && !meta.volumes[volume].stores.includes(store.name)) return [];
       return [{ volume, target, readOnly }];
     });
     let { entrypoint, command } = svc;

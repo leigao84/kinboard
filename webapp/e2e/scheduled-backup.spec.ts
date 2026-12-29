@@ -21,9 +21,9 @@ import {
   type BackupState,
   type ResolvedConfig,
 } from "../src/lib/scheduled-backup/schedule";
-import { isMountPoint, resolveBackupDir, listBackupFiles, BACKUP_NAME } from "../src/lib/scheduled-backup/store";
+import { backupDataDir, isMountPoint, readState, resolveBackupDir, listBackupFiles, sameDiskAsData, writeState, BACKUP_NAME } from "../src/lib/scheduled-backup/store";
 import { issueTicket, redeemTicket, scheduledBackupRequest, DOWNLOAD_TTL_MS, type BackupRequestDeps } from "../src/lib/scheduled-backup/request";
-import { LOCKED, runBackup as runScheduled, type ChildResult, type RunDeps } from "../src/lib/scheduled-backup/runner";
+import { LOCKED, lastBackupWindow, runBackup as runScheduled, type ChildResult, type RunDeps } from "../src/lib/scheduled-backup/runner";
 
 /**
  * The all-in-one image's scheduled backups: the schedule and its env
@@ -262,6 +262,33 @@ test.describe("where the backups go", () => {
     expect(resolveBackupDir({ ...env, KINBOARD_BACKUP_PATH: "/data/backups/elsewhere" }, () => false)).toEqual({ dir: "/data/backups/elsewhere", source: "env" });
     for (const bad of ["/data", "/data/storage/files/b", "/data/db/x", "relative/path"]) {
       expect(resolveBackupDir({ ...env, KINBOARD_BACKUP_PATH: bad }, () => false)?.problem, bad).toBeTruthy();
+    }
+  });
+  test("a one-file install backs up into /backups only: without that folder there is no place, and never beside the uploads", () => {
+    for (const name of ["TIEDENWERK_COMPOSE_REVISION", "KINBOARD_COMPOSE_REVISION"]) {
+      const one = { [name]: "1", FILES_DIR: "/var/lib/storage/files" };
+      expect(backupDataDir(one)).toBe("/var/lib/storage/files/.scheduled-backup");
+      expect(resolveBackupDir(one, (p) => p === "/backups")).toEqual({ dir: "/backups", source: "mount" });
+      expect(resolveBackupDir(one, () => false), "a compose.yml from before the mount").toBeNull();
+      expect(resolveBackupDir({ ...one, TIEDENWERK_BACKUP_PATH: "/mnt/nas" }, () => false)).toEqual({ dir: "/mnt/nas", source: "env" });
+      expect(resolveBackupDir({ ...one, TIEDENWERK_BACKUP_PATH: "/var/lib/storage/backups" }, () => false)?.problem).toContain("back themselves up");
+    }
+    // A git install declares no revision, whatever is mounted.
+    expect(backupDataDir({ FILES_DIR: "/var/lib/storage/files" })).toBeNull();
+    expect(resolveBackupDir({ FILES_DIR: "/var/lib/storage/files" }, () => true)).toBeNull();
+  });
+  test("the state survives in a one-file install's uploads, and the disk is compared before the first one", async () => {
+    const root = tmp("kb-sb-one-");
+    try {
+      const files = join(root, "files");
+      mkdirSync(files);
+      mkdirSync(join(root, "backups"));
+      const data = backupDataDir({ TIEDENWERK_COMPOSE_REVISION: "1", FILES_DIR: files })!;
+      expect(await sameDiskAsData(join(root, "backups"), data)).toBe(true);
+      await writeState(data, { ...EMPTY_STATE, armedAt: "2026-12-28T00:00:00.000Z", armedKey: "daily|03:00|0" });
+      expect((await readState(data)).armedKey).toBe("daily|03:00|0");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
   test("a mount point is read from mountinfo, escapes included", () => {
@@ -565,6 +592,35 @@ test.describe("one backup at a time: the lock kinboard-backup.sh shares", () => 
     expect(state.lastSuccess).toMatchObject({ file: "kinboard-backup-20261128T020000Z-1.18.0.tar.gz", bytes: 1234, dir: "/backups" });
     expect(state.failingSince).toBeNull();
   });
+
+  test("the file sweep is told when the last backup ran: open while it runs, unknown when it was cut off", async () => {
+    const data = tmp("kb-sb-window-");
+    const before = { aio: process.env.TIEDENWERK_AIO, data: process.env.TIEDENWERK_DATA };
+    Object.assign(process.env, { TIEDENWERK_AIO: "1", TIEDENWERK_DATA: data });
+    try {
+      expect(await lastBackupWindow()).toBeNull();
+      const [from, to] = [at("2026-11-28T02:00:00Z"), at("2026-11-28T02:03:00Z")];
+      let now = from;
+      const child = async (): Promise<ChildResult> => {
+        expect(await lastBackupWindow()).toEqual({ from, to: Infinity });
+        now = to;
+        return { code: 1, result: { ok: false, error: "no room" }, stderrTail: "" };
+      };
+      await runScheduled("manual", { data, location: { dir: "/backups", source: "mount" }, keep: 7, slot: null }, { now: () => now, read: readState, write: writeState, child });
+      expect(await lastBackupWindow()).toEqual({ from, to });
+      const state = await readState(data);
+      await writeState(data, { ...state, lastAttempt: { ...state.lastAttempt!, finishedAt: null, ok: null } });
+      expect(await lastBackupWindow(), "started, but nothing runs").toBeNull();
+      await writeState(data, { ...state, lastAttempt: { ...state.lastAttempt!, cutOff: true } });
+      expect(await lastBackupWindow(), "its end is not known").toBeNull();
+    } finally {
+      for (const [k, v] of [["TIEDENWERK_AIO", before.aio], ["TIEDENWERK_DATA", before.data]] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+      rmSync(data, { recursive: true, force: true });
+    }
+  });
 });
 
 /* ------------------------------------------------------------- the gates */
@@ -573,7 +629,7 @@ test.describe("who may change, start or download them", () => {
   function fakes(over: Partial<BackupRequestDeps> = {}) {
     const calls: string[] = [];
     const deps: BackupRequestDeps = {
-      isAio: () => true,
+      available: () => true,
       isOperator: async () => true,
       hasPin: async () => true,
       verifyPin: async (_f, pin) => { calls.push(`pin:${pin}`); return pin === "1234" ? "valid" : "invalid"; },
@@ -597,9 +653,9 @@ test.describe("who may change, start or download them", () => {
     expect(calls).toEqual(["pin:1234", "save:daily", "pin:1234", "run", "pin:1234", "download"]);
   });
 
-  test("not the all-in-one image: 404; not the operator: 403; nothing is done either way", async () => {
+  test("no place for backups here: 404; not the operator: 403; nothing is done either way", async () => {
     for (const [over, status, error] of [
-      [{ isAio: () => false }, 404, "not_found"],
+      [{ available: () => false }, 404, "not_found"],
       [{ isOperator: async () => false }, 403, "not_operator"],
     ] as const) {
       const { deps, calls } = fakes(over);
@@ -676,8 +732,11 @@ test.describe("the image", () => {
     for (const f of ["compose.yml", "webapp/docker/docker-compose.yml", "dist/portainer/compose.yml"]) {
       expect(read(join(ROOT, f)), f).not.toMatch(/(?:TIEDENWERK|KINBOARD)_BACKUP_(SCHEDULE|LOCK|PATH)/);
     }
-    const start = read(join(WEBAPP, "src/lib/schedule/start.ts"));
-    expect(start).toMatch(/if \(readEnv\("TIEDENWERK_AIO"\) === "1"\) \{\s*void import\("\.\.\/scheduled-backup\/runner"\)/);
+    // One-file installs get the folder; a git install keeps its own scripts.
+    for (const f of ["compose.yml", "dist/portainer/compose.yml"]) {
+      expect(read(join(ROOT, f)), f).toMatch(/^ {6}- \$\{TIEDENWERK_SCHEDULED_BACKUP_DIR:-[^\n]*tiedenwerk-scheduled-backups\}\}:\/backups$/m);
+    }
+    expect(read(join(ROOT, "webapp/docker/docker-compose.yml"))).not.toContain(":/backups");
   });
 
   test("init-perms hands an empty, root-owned backup mount to PUID, and nothing else", () => {
@@ -689,6 +748,36 @@ test.describe("the image", () => {
     expect(block).toContain("chown -h");
     expect(block, "a trailing slash is matched like mountinfo writes it").toContain('while [ "${b%/}" != "$b" ]; do b="${b%/}"; done');
     expect(block).not.toContain("chown -R");
+  });
+
+  test("the image's entrypoint hands over an empty, root-owned folder at /backups, and leaves any other alone", () => {
+    const src = read(join(IMAGE, "webapp-entrypoint.sh"));
+    const fn = src.slice(src.indexOf("hand_over_backups() {"), src.indexOf("\n}\n", src.indexOf("hand_over_backups() {")) + 3);
+    const root = tmp("kb-sb-hand-");
+    try {
+      const run = (o: { owner?: string; files?: boolean; mounted?: boolean; uid?: string }) => {
+        const dir = join(root, "backups");
+        rmSync(dir, { recursive: true, force: true });
+        mkdirSync(dir);
+        if (o.files) writeFileSync(join(dir, "x"), "");
+        const bin = join(root, "bin");
+        mkdirSync(bin, { recursive: true });
+        for (const [name, body] of [
+          ["id", `echo ${o.uid ?? "0"}`],
+          ["awk", `exit ${o.mounted === false ? 1 : 0}`],
+          ["stat", `echo ${o.owner ?? "0:0"}`],
+          ["chown", 'echo "chown $*"'],
+          ["su-exec", 'echo "su-exec $*"'],
+        ]) writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+        const r = spawnSync("sh", ["-c", `set -e; RUN_AS=1001:1001\n${fn}\nhand_over_backups ${dir}; echo done`], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+        expect(r.stderr).toBe("");
+        return r.stdout.split(dir).join("DIR").trim().split("\n");
+      };
+      expect(run({})).toEqual(["chown -h 1001:1001 DIR", "su-exec 1001:1001 chmod 0700 DIR", "[entrypoint] the empty backup folder DIR now belongs to 1001:1001", "done"]);
+      for (const o of [{ owner: "1000:1000" }, { files: true }, { mounted: false }, { uid: "1001" }]) expect(run(o), JSON.stringify(o)).toEqual(["done"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test("the Unraid template offers the backups folder (optional, empty) and the four variables", () => {

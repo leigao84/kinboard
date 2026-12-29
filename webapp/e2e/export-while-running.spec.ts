@@ -130,3 +130,22 @@ test("no uploads at all: the archive has no files folder", async () => {
     rmSync(s.root, { recursive: true, force: true });
   }
 });
+
+test("only the uploads folder belongs to the server's user (a one-file install): staged inside it, and none of that in the archive", async () => {
+  test.skip(process.getuid?.() === 0, "root can write anywhere");
+  const s = setUp();
+  const storage = join(s.root, "storage");
+  try {
+    // The scheduled backup's own state is no upload either.
+    mkdirSync(join(s.files, ".scheduled-backup", "config"), { recursive: true });
+    writeFileSync(join(s.files, ".scheduled-backup", "config", "scheduled-backup.json"), "{}");
+    chmodSync(storage, 0o555);
+    const r = await (await engine).runBackup({ dir: s.dir, exportTo: s.exportTo, log: () => {} });
+    expect(r.error).toBeUndefined();
+    expect(uploads(join(s.dir, r.file!))).toEqual(["files/family-photos/fam/a.jpg", "files/family-photos/fam/b.jpg"]);
+    expect(readdirSync(s.files).filter((n) => n.includes("export")), "the stage is gone").toEqual([]);
+  } finally {
+    chmodSync(storage, 0o755);
+    rmSync(s.root, { recursive: true, force: true });
+  }
+});

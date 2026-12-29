@@ -52,6 +52,17 @@ async function run(): Promise<Response> {
     console.log(`[purge-recycle-bin] purged ${purgedEvents} task log entr${purgedEvents === 1 ? "y" : "ies"}`);
   }
 
+  // What the family is done with: read messages, finished timers, answered
+  // assistant requests, and the task days older than the log just swept
+  // (migrations/154_family_history_retention.sql). Logged, not fatal.
+  const { data: familyData, error: familyError } = await db.rpc("purge_family_history");
+  if (familyError) console.error("[purge-recycle-bin] purge_family_history failed:", familyError);
+  const done = (familyData ?? {}) as { messages?: number; timers?: number; requests?: number; task_days?: number };
+  const purgedFamily = (done.messages ?? 0) + (done.timers ?? 0) + (done.requests ?? 0) + (done.task_days ?? 0);
+  if (purgedFamily > 0) {
+    console.log(`[purge-recycle-bin] purged ${done.messages} read message(s), ${done.timers} finished timer(s), ${done.requests} assistant request(s) and ${done.task_days} task day(s)`);
+  }
+
   // Resolved hints and ended sign-ins, which nothing shows. Logged, not fatal.
   const history = await purgeTechnicalHistory(db);
   for (const error of history.errors) console.error("[purge-recycle-bin] history not purged:", error);
@@ -74,5 +85,5 @@ async function run(): Promise<Response> {
   } catch (err) {
     console.error("[purge-recycle-bin] file sweep skipped, nothing removed:", err instanceof Error ? err.message : err);
   }
-  return NextResponse.json({ purged, purged_task_log: purgedEvents, purged_history: history.hints + history.sessions, files_removed: filesRemoved });
+  return NextResponse.json({ purged, purged_task_log: purgedEvents, purged_history: history.hints + history.sessions, purged_family_history: purgedFamily, files_removed: filesRemoved });
 }

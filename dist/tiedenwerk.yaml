@@ -141,7 +141,9 @@ ports:
     host: 8555
     protocol: udp
 
-# compose.yml's three volumes, by the part of their name after "<slug>-".
+# compose.yml's volumes, by the part of their name after "<slug>-". One with
+# `stores` is only in those listings: the others back the app's folders up with
+# their own means.
 volumes:
   db:
     label: Database
@@ -152,6 +154,10 @@ volumes:
   config:
     label: Configuration and secrets
     description: the database password, the key that signs logins, the push keys
+  scheduled-backups:
+    label: Automatic backups
+    description: the backups switched on in Settings, Data & safety
+    stores: [portainer]
 # Where each store keeps them. {slug} and {volume} are filled in.
 volume_paths:
   casaos: /DATA/AppData/{slug}/{volume}

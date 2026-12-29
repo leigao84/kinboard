@@ -73,7 +73,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
-  chmodSync, chownSync, closeSync, constants, copyFileSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync,
+  accessSync, chmodSync, chownSync, closeSync, constants, copyFileSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync,
   mkdtempSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, statfsSync, writeFileSync, writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -374,6 +374,55 @@ export function manifestProblems(m) {
   return p;
 }
 
+/** The numbers of a version, then its pre-release parts; null for what is no release ("dev"). */
+function versionParts(v) {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/.exec(String(v ?? "").trim());
+  return m && { main: m.slice(1, 4).map(Number), pre: m[4] ? m[4].split(".") : null };
+}
+
+/** SemVer order, as src/lib/version-order.ts: whether release `a` is newer than `b`. */
+export function isNewerRelease(a, b) {
+  const x = versionParts(a);
+  const y = versionParts(b);
+  if (!x || !y) return false;
+  for (let i = 0; i < 3; i++) if (x.main[i] !== y.main[i]) return x.main[i] > y.main[i];
+  if (!x.pre || !y.pre) return !x.pre && !!y.pre;
+  for (let i = 0; i < Math.max(x.pre.length, y.pre.length); i++) {
+    const [p, q] = [x.pre[i], y.pre[i]];
+    if (p === undefined || q === undefined) return q === undefined;
+    if (p === q) continue;
+    const [np, nq] = [/^\d+$/.test(p), /^\d+$/.test(q)];
+    if (np && nq) return Number(p) > Number(q);
+    return np === nq ? p > q : nq;
+  }
+  return false;
+}
+
+/**
+ * The refusal of an archive written by a newer Tiedenwerk, in the four
+ * languages the app speaks: whoever restores reads it in a terminal.
+ */
+export function newerMessage(theirs, own) {
+  const v = String(theirs ?? "?").replace(/[^0-9A-Za-z.+-]/g, "").slice(0, 40) || "?";
+  return [
+    `this backup was made with Tiedenwerk ${v}, which is newer than this install (${own}). Nothing was changed. Update this install to ${v} first, then import again.`,
+    `Diese Sicherung stammt aus Tiedenwerk ${v}, und das ist neuer als diese Installation (${own}). Es wurde nichts geändert. Aktualisiere diese Installation zuerst auf ${v} und importiere dann noch einmal.`,
+    `Cette sauvegarde provient de Tiedenwerk ${v}, plus récent que cette installation (${own}). Rien n’a été modifié. Mettez d’abord cette installation à jour vers ${v}, puis relancez l’importation.`,
+    `此备份由 Tiedenwerk ${v} 创建，比当前安装的版本（${own}）更新。未做任何更改。请先将此安装更新到 ${v}，然后重新导入。`,
+  ].join("\n  ");
+}
+
+/** Whether an archive says it was written by a newer version, or in a shape only a newer one writes. */
+export function isNewerArchive(m, own) {
+  if (!FORMATS.includes(m?.format)) return false;
+  return (Number.isInteger(m.formatVersion) && m.formatVersion > FORMAT_VERSION) || isNewerRelease(sourceOf(m)?.version, own);
+}
+
+/** This install's version, from the package.json beside this file. */
+function ownVersion() {
+  return JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "package.json"), "utf8")).version;
+}
+
 /** A relative path with no `..`, no leading `/`, no empty or `.` part. */
 export function safeRelative(path) {
   if (typeof path !== "string" || path === "" || path.startsWith("/") || path.includes("\0") || path.includes("\\")) return false;
@@ -443,7 +492,10 @@ export function targetProblems(manifest, target) {
   const b = mig(target.migrations);
   const onlySource = a.filter((x) => !b.includes(x));
   const onlyTarget = b.filter((x) => !a.includes(x));
-  if (onlySource.length || onlyTarget.length) {
+  if (onlySource.length && !onlyTarget.length) {
+    // The same version number, but a later build of it.
+    p.push(newerMessage(sourceOf(manifest).version, "an earlier build"));
+  } else if (onlySource.length || onlyTarget.length) {
     p.push(
       `the archive is from Tiedenwerk ${sourceOf(manifest).version} and this install runs another version: ` +
       `${onlySource.length} migration(s) only in the archive, ${onlyTarget.length} only here` +
@@ -657,10 +709,29 @@ export function oddEntries(root) {
 /**
  * Names at the top of FILES_DIR that are the running server's own notes and
  * work folders, not uploads: the file sweep's state (src/lib/files/sweep.ts),
- * replaced every quarter of an hour, a family restore's staging folder and
- * an import's. Left out of an archive; an import does without them.
+ * replaced every quarter of an hour, the scheduled backup's state
+ * (src/lib/scheduled-backup/store.ts), a family restore's staging folder, an
+ * export's and an import's. Left out of an archive; an import does without them.
  */
-const isWorkEntry = (name) => name.startsWith(".file-sweep-state.json") || name === ".restore" || isStage(name);
+const isWorkEntry = (name) => name.startsWith(".file-sweep-state.json") || name === ".restore" || name === ".scheduled-backup" || EXPORT_STAGE.test(name) || isStage(name);
+
+/** An export's staging folder: beside FILES_DIR, or in it (stageParent). */
+export const EXPORT_STAGE = /^\.(?:tiedenwerk|kinboard)-export-[A-Za-z0-9]{6}$/;
+
+/**
+ * Where the uploads are staged: next to FILES_DIR. In a one-file install only
+ * FILES_DIR itself belongs to the server's user, who runs the scheduled
+ * backup; then inside it, under a name every export leaves out.
+ */
+function stageParent(filesDir) {
+  const parent = dirname(filesDir);
+  try {
+    accessSync(parent, constants.W_OK);
+    return parent;
+  } catch {
+    return filesDir;
+  }
+}
 
 /** Whether a folder holds any plain file, at any depth. */
 function hasFile(path) {
@@ -711,14 +782,14 @@ export function exportArchive({ out, env = process.env, log = (s) => process.std
     // The uploads are staged first, and listed and hashed from the stage: the
     // server goes on working meanwhile, and the manifest has to describe the
     // files that go into the archive, not the ones in the folder by then.
-    // The stage is a folder next to FILES_DIR (the same filesystem), made
+    // The stage is a folder next to FILES_DIR (the same filesystem; stageParent), made
     // with the owner's effective ids; the children spawned from root with the
     // owner's ids (a child spawned while the euid is dropped could not take a
     // gid: no capability left to do so).
     let files = [];
     let tarAs = {};
     if (existsSync(filesDir) && readdirSync(filesDir).some((n) => !isWorkEntry(n) && hasFile(join(filesDir, n)))) {
-      const parent = dirname(filesDir);
+      const parent = stageParent(filesDir);
       tarAs = ownerIds(parent);
       stage = asOwnerOf(parent, () => mkdtempSync(join(parent, ".tiedenwerk-export-")));
       const staged = join(stage, "files");
@@ -736,12 +807,12 @@ export function exportArchive({ out, env = process.env, log = (s) => process.std
       writeFileSync(join(work, "secrets", FILE_OF[name]), values[name], { mode: 0o600 });
       secrets.push(name);
     }
-    const pkg = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "package.json"), "utf8"));
+    const version = ownVersion();
     const manifest = {
       format: FORMAT,
       formatVersion: FORMAT_VERSION,
       createdAt: new Date().toISOString(),
-      tiedenwerk: { version: pkg.version, shape: setting("AIO", env) === "1" ? "all-in-one" : "compose" },
+      tiedenwerk: { version, shape: setting("AIO", env) === "1" ? "all-in-one" : "compose" },
       postgres: catalog.server,
       migrations: catalog.migrations,
       tables,
@@ -790,7 +861,7 @@ export function exportArchive({ out, env = process.env, log = (s) => process.std
       throw new Error(`tar failed: ${(r.stderr || "").trim()}`);
     }
     const rows = tables.reduce((n, t) => n + t.rows, 0);
-    log(`exported Tiedenwerk ${pkg.version}: ${tables.length} tables (${rows} rows), ${files.length} file(s), ${secrets.length} secret(s)${out === "-" ? "" : ` to ${out}`}.`);
+    log(`exported Tiedenwerk ${version}: ${tables.length} tables (${rows} rows), ${files.length} file(s), ${secrets.length} secret(s)${out === "-" ? "" : ` to ${out}`}.`);
     log("The archive holds every family's data and the keys that sign their logins: keep it private, and delete it once it is imported.");
     return manifest;
   } finally {
@@ -806,9 +877,10 @@ export function exportArchive({ out, env = process.env, log = (s) => process.std
 
 /**
  * Lists an archive and refuses anything but plain files and folders under
- * the four expected names, before a byte of it is extracted.
+ * the four expected names, before a byte of it is extracted. With `anyName`,
+ * a plain entry under another name is no problem (newerDespiteEntries).
  */
-export function archiveEntryProblems(listing) {
+export function archiveEntryProblems(listing, { anyName = false } = {}) {
   const p = [];
   for (const line of listing.split("\n").filter(Boolean)) {
     // busybox `tar -tvzf`: "<mode> <owner> <size> <date> <time> <name>[ -> <target>]"
@@ -821,9 +893,33 @@ export function archiveEntryProblems(listing) {
     if (name === "" || name === ".") continue;
     const clean = name.replace(/\/$/, "");
     if (!safeRelative(clean)) { p.push(`${name}: not a plain relative path`); continue; }
-    if (!TOP_LEVEL.has(clean.split("/")[0])) p.push(`${name}: unexpected entry`);
+    if (!anyName && !TOP_LEVEL.has(clean.split("/")[0])) p.push(`${name}: unexpected entry`);
   }
   return p;
+}
+
+/** The archive's tar run as nobody, so that nothing in it is unpacked as root. */
+const UNPACK = 65534;
+const unpackAs = () => (process.getuid?.() === 0 ? { uid: UNPACK, gid: UNPACK } : {});
+
+/**
+ * The manifest of an archive refused only for entries this version does not
+ * know, when a newer version wrote it; else null. Read to memory: nothing of
+ * the archive is unpacked.
+ */
+function newerDespiteEntries(path, listing) {
+  if (archiveEntryProblems(listing, { anyName: true }).length) return null;
+  const fd = openSync(path, "r");
+  try {
+    const r = spawnSync("tar", ["-xzOf", "-", "manifest.json"], { stdio: [fd, "pipe", "ignore"], encoding: "utf8", maxBuffer: 64 * MB, ...unpackAs() });
+    if (r.status !== 0) return null;
+    const manifest = JSON.parse(r.stdout);
+    return isNewerArchive(manifest, ownVersion()) ? manifest : null;
+  } catch {
+    return null;
+  } finally {
+    closeSync(fd);
+  }
 }
 
 function writeSecretFile(dir, file, value, like) {
@@ -878,6 +974,10 @@ export function importArchive({ archive, env = process.env, restart = true, log 
       throw new Error(`not a readable archive (${(list.stderr || "").trim().replace(/\s*\n\s*/g, "; ")}).${said} Nothing was changed. Export again on the old install and copy the whole file.`);
     }
     const entryProblems = archiveEntryProblems(list.stdout);
+    if (entryProblems.length) {
+      const newer = newerDespiteEntries(path, list.stdout);
+      if (newer) throw new Error(newerMessage(sourceOf(newer)?.version, ownVersion()));
+    }
     if (entryProblems.length) throw new Error(`refusing this archive:\n  - ${entryProblems.slice(0, 10).join("\n  - ")}`);
     // Unpacked into the container's own temporary folder first, not /data.
     const tmpNeed = spaceProblems([{ path: tmpdir(), bytes: listedBytes(list.stdout) + 16 * MB, what: "the archive unpacked" }]);
@@ -887,21 +987,21 @@ export function importArchive({ archive, env = process.env, restart = true, log 
     // of the container's. Then everything is checked once more as it landed.
     const x = mkdtempSync(join(tmpdir(), "tiedenwerk-import-x-"));
     cleanupX = x;
-    const asRoot = process.getuid?.() === 0;
     // The unpacking user is reserved: nothing of Tiedenwerk's runs as it (the
     // all-in-one image refuses PUID 65534), so no process of ours can race it.
-    const UNPACK = 65534;
-    if (asRoot) chownSync(x, UNPACK, UNPACK);
+    if (process.getuid?.() === 0) chownSync(x, UNPACK, UNPACK);
     const archiveFd = openSync(path, "r");
     let ex;
     try {
-      ex = spawnSync("tar", ["-xzof", "-", "-C", x], { stdio: [archiveFd, "pipe", "pipe"], encoding: "utf8", ...(asRoot ? { uid: UNPACK, gid: UNPACK } : {}) });
+      ex = spawnSync("tar", ["-xzof", "-", "-C", x], { stdio: [archiveFd, "pipe", "pipe"], encoding: "utf8", ...unpackAs() });
     } finally {
       closeSync(archiveFd);
     }
     if (ex.status !== 0) throw new Error(`could not extract the archive: ${(ex.stderr || "").trim()}`);
     takeOver(x);
     const manifest = JSON.parse(readPlain(join(x, "manifest.json"), "utf8"));
+    // Before anything else about it: a newer one may look odd in any way.
+    if (isNewerArchive(manifest, ownVersion())) throw new Error(newerMessage(sourceOf(manifest)?.version, ownVersion()));
     const mp = manifestProblems(manifest);
     if (mp.length) throw new Error(`refusing this archive:\n  - ${mp.join("\n  - ")}`);
 
@@ -927,7 +1027,7 @@ export function importArchive({ archive, env = process.env, restart = true, log 
       const t = manifest.tables.find((x) => keyOf(x) === k);
       log(`leaving out ${k} (${t.rows} row(s)): ${LEFTOVER_TABLES[k]}; this install has no such table.`);
     }
-    if (listFiles(filesDir).length > 0) throw new Error(`refusing to import; nothing was changed: ${filesDir} already holds uploaded files (not a fresh install)`);
+    if (listFiles(filesDir).some((f) => !isWorkEntry(f.path.split("/")[0]))) throw new Error(`refusing to import; nothing was changed: ${filesDir} already holds uploaded files (not a fresh install)`);
     const odd = [...oddEntries(filesDir), ...oddEntries(secretsDir)];
     if (odd.length) throw new Error(`refusing to import; nothing was changed: not plain files or folders (symlinks?): ${odd.slice(0, 5).join(", ")}`);
     // Room for the files and, in the all-in-one image, the database (in

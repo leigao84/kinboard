@@ -47,7 +47,8 @@ import { DeviceDisplayPolicy } from "@/components/settings/device-display-policy
 import { DesktopAppControls } from "@/components/settings/desktop-app-controls";
 import { copyText } from "@/lib/clipboard";
 import { useVersionCheck } from "@/hooks/use-version-check";
-import { desktopAppVersion, missedDesktopRelease } from "@/lib/desktop-app-version";
+import { cn } from "@/lib/utils";
+import { desktopAppVersion, failedDesktopUpdate, missedDesktopRelease } from "@/lib/desktop-app-version";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
 
 function getDeviceType(userAgent: string | null): string {
@@ -241,6 +242,7 @@ export default function DevicesSettingsPage() {
                 const isEditing = editingId === device.id;
                 const deviceIsOnline = isOnline(device.last_seen);
                 const appVersion = desktopAppVersion(device.user_agent);
+                const failed = failedDesktopUpdate(device.user_agent);
                 const missed = appVersion && missedDesktopRelease(appVersion, release?.latest);
 
                 return (
@@ -348,10 +350,12 @@ export default function DevicesSettingsPage() {
                               })}
                             </p>
                           )}
-                          {/* Runs in the desktop app: its version, and the release it lacks. */}
+                          {/* Runs in the desktop app: its version, and the update that failed or the release it lacks. */}
                           {appVersion && (
-                            <p className="mt-0.5 text-xs text-muted-foreground" data-testid="device-app-version">
-                              {missed
+                            <p className={cn("mt-0.5 text-xs", failed ? "text-warning-strong" : "text-muted-foreground")} data-testid="device-app-version">
+                              {failed
+                                ? t("desktopAppUpdateFailed", { version: appVersion, latest: failed })
+                                : missed
                                 ? t("desktopAppMissed", { version: appVersion, latest: missed })
                                 : t("desktopApp", { version: appVersion })}
                             </p>

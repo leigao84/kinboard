@@ -7,8 +7,9 @@ import { RULES } from "@/lib/attention/rules";
  * (api/cron/purge-recycle-bin).
  *
  * Only two kinds: hints the evaluator raised and resolved, and sign-ins that
- * ended. Messages, timers, the week's task history and what was asked of an
- * assistant are the family's own record and are not touched here.
+ * ended. Messages, timers, the task history and what was asked of an
+ * assistant are the family's own record: purge_family_history()
+ * (migrations/154_family_history_retention.sql) says when those go.
  */
 export const RESOLVED_HINT_DAYS = 90;
 export const ENDED_SESSION_DAYS = 30;

@@ -740,7 +740,10 @@ A Tiedenwerk on another machine updates the same way, on that machine: the publi
 > **refuses to upgrade if either cannot be verified**. Backups land in
 > `${DATA_DIR}/backups` as `pre-upgrade-<timestamp>.sql.gz` and
 > `pre-upgrade-<timestamp>-storage.tar.gz`; set `TIEDENWERK_BACKUP_DIR` to put
-> them elsewhere, and `BACKUP_KEEP` (default 5) for how many to keep. Nothing
+> them elsewhere. The newest five dumps are kept, and the newest three
+> archives of the uploaded files, which take the most room; `BACKUP_KEEP` sets
+> one number for both. Older ones are removed only after an update that
+> worked, so a failed one never costs you a backup. Nothing
 > is dumped on a run where no image changed.
 >
 > **When the backup fails**, the update does not happen, and the failed
@@ -760,7 +763,7 @@ A Tiedenwerk on another machine updates the same way, on that machine: the publi
 > gets a third file, `pre-upgrade-<timestamp>-config.tar.gz`: readable by root
 > only (`0600`), with each file's owner and mode kept, checked file by file
 > against the folder before the update goes on, and kept and pruned with the
-> other two. If the backup folder can't keep that mode (a network share that
+> dump. If the backup folder can't keep that mode (a network share that
 > ignores permissions), the update stops rather than leave the secrets
 > readable there; point `TIEDENWERK_BACKUP_DIR` at a folder that keeps them. An install without one (every git install on the legacy compose
 > file) gets exactly the two files it always has. `.env` is never copied into

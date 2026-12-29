@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { BACKUP_VERSIONS, isNewerBackup } from "../src/lib/backup/newer";
 
 /**
  * Two gaps in backup and restore.
@@ -99,10 +100,8 @@ test.describe("uploaded files the backup doesn't contain", () => {
 test("a version 1 backup still restores", () => {
   // The export is version 2 now. Rejecting version 1 would strand every
   // backup taken before this change.
-  const source = src("app", "api", "import", "route.ts");
-  expect(source).toContain("SUPPORTED_VERSIONS = [1, 2]");
-  const supported = [1, 2];
-  expect(supported.includes(1)).toBe(true);
-  expect(supported.includes(2)).toBe(true);
-  expect(supported.includes(3)).toBe(false);
+  expect(BACKUP_VERSIONS).toEqual([1, 2]);
+  const server = { version: "1.53.0", schema: null };
+  const from = (version: number) => isNewerBackup({ format: "kinboard-export", version }, server);
+  expect([1, 2, 3].map(from)).toEqual([false, false, true]);
 });

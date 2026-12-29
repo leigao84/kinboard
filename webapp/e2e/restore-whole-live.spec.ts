@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { crc32 } from "node:zlib";
 import postgres from "postgres";
 import { NextRequest } from "next/server";
 import { hasServiceKey } from "./helpers/service-key";
@@ -12,6 +13,7 @@ import { createAdminClient } from "../src/lib/db/server";
 import { SESSION_COOKIE } from "../src/lib/session";
 import { filesRoot, putObject, removeObjects } from "../src/lib/files/store";
 import { FamilyAppearedError, writeRestoredFamily } from "../src/lib/backup/restore-db";
+import { zipChunks } from "../src/lib/backup/zip";
 import { PART_BYTES } from "../src/lib/backup/upload";
 import { POST as createFamily } from "../src/app/api/session/create/route";
 import { GET as exportBackup } from "../src/app/api/export/route";
@@ -321,6 +323,19 @@ if (CHILD_DOCUMENT) {
     expect(refused.status).toBe(409);
     expect(refused.json).toMatchObject({ error: "backup_newer", version: "9.9.0" });
     expect(refused.json.message).toContain("Update this server first");
+    expect(await familiesNamed(`${NAME}-newer`)).toEqual([]);
+
+    // The .zip the same, also when it holds a kind of file this version does not know.
+    const zip: Uint8Array[] = [];
+    const entry = (name: string, text: string) => {
+      const bytes = Buffer.from(text);
+      return { name, size: bytes.length, crc: async () => crc32(bytes) >>> 0, body: async function* () { yield bytes; } };
+    };
+    for await (const chunk of zipChunks([entry("files/from-tomorrow/a.bin", "abc"), entry("tiedenwerk-backup.json", JSON.stringify(newer))])) zip.push(chunk);
+    aMinuteLater();
+    const zipped = await importArchive(req("/api/import/archive", "POST", new Uint8Array(Buffer.concat(zip)), source.cookie));
+    expect(await zipped.json()).toMatchObject({ error: "backup_newer", version: "9.9.0" });
+    expect(zipped.status).toBe(409);
     expect(await familiesNamed(`${NAME}-newer`)).toEqual([]);
 
     const { schema: _s, app_version: _v, ...silent } = backup;

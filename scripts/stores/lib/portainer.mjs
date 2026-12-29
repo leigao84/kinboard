@@ -94,7 +94,7 @@ export function portainer(src) {
       svc.image = `${ref(updaterImageVar, images.updater)}:${ref(tagVar, channels.app.stable)}`;
     }
     for (const v of svc.volumes ?? []) {
-      const m = new RegExp(`^\\$\\{([A-Z0-9_]+):-(?:\\$\\{[A-Z0-9_]+:-)?${meta.slug}-([a-z]+)\\}+:`).exec(String(v));
+      const m = new RegExp(`^\\$\\{([A-Z0-9_]+):-(?:\\$\\{[A-Z0-9_]+:-)?${meta.slug}-([a-z-]+)\\}+:`).exec(String(v));
       if (m) volumeVars[m[2]] = m[1];
     }
   }

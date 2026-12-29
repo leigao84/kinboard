@@ -97,3 +97,7 @@
 # and the server only read. It runs with the reader's rights, so the awards'
 # own policy decides what it adds up (todo-point-totals-db.spec.ts).
 > ^relacl\|v\|public\.todo_point_totals\|(authenticated|service_role)\|SELECT\|f$
+
+# 154_family_history_retention.sql: the nightly clean-up of what a family is
+# done with, callable by the server only (family-history-retention-db.spec.ts).
+> ^procacl\|public\.purge_family_history\(\)\|service_role\|EXECUTE\|f\|t$

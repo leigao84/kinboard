@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * One scheduled backup of the all-in-one image: a `tiedenwerk export` archive,
+ * One scheduled backup of the all-in-one image or a one-file install: a `tiedenwerk export` archive,
  * read back and checked, then given its real name, then the oldest beyond
  * the kept number removed. Run by the webapp's backup scheduler
  * (src/lib/scheduled-backup/), as PUID, under the backup lock
@@ -52,7 +52,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildFile, isMain } from "./image-env.mjs";
-import { manifestProblems, safeRelative, sourceOf } from "./tiedenwerk-transfer.mjs";
+import { EXPORT_STAGE, manifestProblems, safeRelative, sourceOf } from "./tiedenwerk-transfer.mjs";
 
 const TAG = "[backup]";
 
@@ -393,7 +393,7 @@ export function removeLeftovers(dir) {
 /**
  * What an export cut off before its end leaves (tiedenwerk-transfer.mjs,
  * exportArchive): its work folder in the temporary folder (the table data
- * and the keys) and its staging folder beside the uploaded files (a hard
+ * and the keys) and its staging folder beside or in the uploaded files (a hard
  * link to every photo, so a photo deleted since lives on there). Only ours,
  * by name (either prefix), and only older than `olderThanMs`: a `tiedenwerk export` someone
  * runs by hand beside a scheduled backup is not taken from under it.
@@ -421,7 +421,7 @@ export function removeExportLeftovers({ filesDir, tmp = tmpdir(), olderThanMs = 
     }
   };
   sweep(tmp, /^(?:tiedenwerk|kinboard)-export-[A-Za-z0-9]{6}$/);
-  if (filesDir) sweep(dirname(filesDir), /^\.(?:tiedenwerk|kinboard)-export-[A-Za-z0-9]{6}$/);
+  if (filesDir) for (const parent of [dirname(filesDir), filesDir]) sweep(parent, EXPORT_STAGE);
   return removed;
 }
 

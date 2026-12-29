@@ -4048,6 +4048,10 @@ export type Database = {
         Args: never
         Returns: number
       }
+      purge_family_history: {
+        Args: never
+        Returns: Json
+      }
       purge_integration_idempotency: {
         Args: {
           p_keep_hours?: number

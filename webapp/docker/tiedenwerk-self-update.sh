@@ -370,7 +370,10 @@ hand_back_env() {
 # from their name. The busybox tar every remaining image has is enough.
 # ---------------------------------------------------------------------------
 
-BACKUP_KEEP="${BACKUP_KEEP:-5}"
+# How many backups stay: the newest five dumps, and of the uploaded files'
+# archives, which take the most room, the newest three. A BACKUP_KEEP the
+# household sets holds for both. No number, or 0, is not one.
+case "${BACKUP_KEEP:-}" in "" | *[!0-9]* | 0) BACKUP_KEEP=5 BACKUP_KEEP_UPLOADS=3 ;; *) BACKUP_KEEP_UPLOADS="$BACKUP_KEEP" ;; esac
 
 # Which compose file the stack runs: "legacy" (webapp/docker/docker-compose.yml
 # and COMPOSE_FILES, as every git install before RFC-023) or "compose" (the
@@ -529,13 +532,25 @@ mv "$part" "$out/$name" || fail "could not rename the archive into place"
 echo "files=$n"
 '
 
-# $1: how many backups to keep. Keeps the newest $1 dumps and, with each one it
-# removes, that run's storage and config archives. A half-written config
-# archive left by a run that was killed is removed too.
+# $1: how many dumps to keep, each with that run's config archive; $2: how
+# many archives of the uploaded files; $3: the dump just taken, which counts as
+# the newest whatever the files' times say. A half-written config archive left
+# by a run that was killed is removed too.
 PRUNE_SH='
 cd "${KB_OUT:-/out}" 2>/dev/null || exit 0
-ls -1t pre-upgrade-*.sql.gz 2>/dev/null | tail -n +$(($1 + 1)) | while read -r f; do
-  rm -f "$f" "${f%.sql.gz}-storage.tar.gz" "${f%.sql.gz}-config.tar.gz"
+cur="${3:-}"
+newest_first() {
+  if [ -n "$cur" ] && [ -f "$cur" ]; then printf "%s\n" "$cur"; fi
+  ls -1t pre-upgrade-*.sql.gz 2>/dev/null | grep -vxF -e "$cur"
+}
+n=0
+newest_first | while read -r f; do
+  n=$((n + 1))
+  if [ "$n" -gt "$1" ]; then
+    rm -f "$f" "${f%.sql.gz}-storage.tar.gz" "${f%.sql.gz}-config.tar.gz"
+  elif [ "$n" -gt "$2" ]; then
+    rm -f "${f%.sql.gz}-storage.tar.gz"
+  fi
 done
 rm -f .pre-upgrade-*.partial
 '
@@ -612,6 +627,15 @@ take_backup() {
     fi
   fi
   return 1
+}
+
+# Keeps the last few backups. Only after an update that worked: one that failed
+# must not cost the household a backup from before it. The all-in-one image's
+# own backup script looks after its dumps itself.
+prune_backups() {
+  [ -z "$AIO" ] && [ -n "$BACKUP_FILE" ] || return 0
+  docker run --rm -v "$backup_dir":/out --entrypoint sh "$helper_image" \
+    -c "$PRUNE_SH" sh "$BACKUP_KEEP" "$BACKUP_KEEP_UPLOADS" "$BACKUP_FILE" >>"$LOG_FILE" 2>&1 || true
 }
 
 # Whether $backup_dir has room for the uploaded files' archive (photos do not
@@ -832,10 +856,6 @@ make_backup() {
     log "ERROR: could not rename the verified backup into place in $backup_dir — refusing to upgrade"
     return 1
   fi
-
-  # Keep the last few, and never prune to empty.
-  docker run --rm -v "$backup_dir":/out --entrypoint sh "$helper_image" \
-    -c "$PRUNE_SH" sh "$BACKUP_KEEP" >>"$LOG_FILE" 2>&1 || true
 
   # For the status record Settings shows (see write_status).
   BACKUP_FILE="pre-upgrade-$stamp.sql.gz"
@@ -3521,7 +3541,6 @@ aio_backup() {
   # At least one kept: kinboard-backup.sh prunes after it writes, and 0 would
   # remove the dump it has just verified.
   ab_keep="$BACKUP_KEEP"
-  case "$ab_keep" in "" | *[!0-9]* | 0) ab_keep=5 ;; esac
   if ! ab_out="$(docker exec -u "${ab_uid:-1000}:${ab_gid:-1000}" -e PGHOST=/run/postgresql -e PGUSER=supabase_admin -e PGDATABASE=postgres -e "BACKUP_KEEP=$ab_keep" "$ab_cid" \
        sh -c 'exec sh /app/kinboard-backup.sh "${TIEDENWERK_MIGRATE_BACKUP_DIR:-${KINBOARD_MIGRATE_BACKUP_DIR:-/data/backups}}" pre-update' 2>>"$LOG_FILE")"; then
     log "ERROR: the verified dump in $AIO_NAME failed (its reason is the [backup] line above in $LOG_FILE) — refusing to update"
@@ -4797,6 +4816,7 @@ if [ -n "$RECREATE" ]; then
 else
   log "no service changed; none recreated"
 fi
+case "$OUTCOME" in updated | none) prune_backups ;; esac
 if [ "$MODE" = update ]; then
   if [ -n "$KEEP_HASHES_FILE" ]; then
     log "keeping $HASHES_FILE: a service could not be judged in this run, the next one looks again"

@@ -63,7 +63,7 @@ const SECRET_VARIABLES = [
 ];
 const ALLOWED_VARIABLES = new Set([
   "WEBAPP_PORT", "TZ", "KINBOARD_TAG", "KINBOARD_IMAGE", "KINBOARD_UPDATER_IMAGE",
-  "KINBOARD_DB_DIR", "KINBOARD_STORAGE_DIR", "KINBOARD_CONFIG_DIR",
+  "KINBOARD_DB_DIR", "KINBOARD_STORAGE_DIR", "KINBOARD_CONFIG_DIR", "KINBOARD_SCHEDULED_BACKUP_DIR",
   "SITE_URL", "WEBRTC_LAN_IP", "PUID", "PGID", "INSTANCE_ADMIN_FAMILY_ID",
   // A server reachable from the internet (wiki: Security and threat model).
   "KINBOARD_ALLOW_NEW_FAMILIES", "KINBOARD_TRUSTED_PROXIES", "KINBOARD_ALLOW_INSECURE_WAN",
@@ -74,6 +74,7 @@ const DIR_VARIABLES: Record<string, string> = {
   KINBOARD_DB_DIR: "tiedenwerk-db",
   KINBOARD_STORAGE_DIR: "tiedenwerk-storage",
   KINBOARD_CONFIG_DIR: "tiedenwerk-config",
+  KINBOARD_SCHEDULED_BACKUP_DIR: "tiedenwerk-scheduled-backups",
   // The volumes from before the rename, mounted under /tiedenwerk-legacy/ for
   // the one-time move (until 2.0); read here as LEGACY_<X> (below).
   LEGACY_DB_DIR: "kinboard-db",

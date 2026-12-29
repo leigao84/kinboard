@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { BACKUP_FORMATS } from "../src/lib/backup/newer";
 
 /**
  * Files people save carry the product's name, and so does the format id
@@ -24,11 +25,8 @@ test("the export writes the new format id, and the import accepts it and the old
   const exported = read("src/app/api/export/route.ts");
   expect(exported).toContain('format: "tiedenwerk-export",');
   expect(exported).not.toContain('format: "kinboard-export"');
-  const imported = read("src/app/api/import/route.ts");
-  const formats = /const SUPPORTED_FORMATS = (\[[^\]]*\]);/.exec(imported)?.[1];
-  expect(formats, "the import's list of formats").toBeDefined();
-  expect(JSON.parse(formats!)).toEqual(["tiedenwerk-export", "kinboard-export"]);
-  expect(imported).toContain("!SUPPORTED_FORMATS.includes(body.format)");
+  expect(BACKUP_FORMATS).toEqual(["tiedenwerk-export", "kinboard-export"]);
+  expect(read("src/app/api/import/route.ts")).toContain("!BACKUP_FORMATS.includes(body.format)");
 });
 
 test("the calendar feed is served as tiedenwerk.ics", () => {

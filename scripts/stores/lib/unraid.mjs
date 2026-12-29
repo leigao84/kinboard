@@ -208,7 +208,7 @@ export function unraid(src) {
   });
   config.push({
     Name: "Data", Target: meta.aio.data, Default: dataPath, Mode: "rw",
-    Description: `Everything ${meta.name} keeps: ${Object.values(meta.volumes).map((v) => v.description).join("; ")}. Back it up, and keep the backups private.`,
+    Description: `Everything ${meta.name} keeps: ${Object.values(meta.volumes).filter((v) => !v.stores).map((v) => v.description).join("; ")}. Back it up, and keep the backups private.`,
     Type: "Path", Display: "always", Required: "true", Mask: "false",
   });
   // The optional backups folder: empty, so Unraid maps nothing until the household picks a share.

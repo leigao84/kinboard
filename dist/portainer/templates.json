@@ -63,6 +63,10 @@
           "label": "Uploaded files: an absolute host folder instead of a Docker volume (set before the first start)"
         },
         {
+          "name": "TIEDENWERK_SCHEDULED_BACKUP_DIR",
+          "label": "Automatic backups: an absolute host folder instead of a Docker volume (set before the first start)"
+        },
+        {
           "name": "TIEDENWERK_TAG",
           "label": "Image tag",
           "default": "latest",
@@ -152,6 +156,10 @@
         {
           "name": "TIEDENWERK_STORAGE_DIR",
           "label": "Uploaded files: an absolute host folder instead of a Docker volume (set before the first start)"
+        },
+        {
+          "name": "TIEDENWERK_SCHEDULED_BACKUP_DIR",
+          "label": "Automatic backups: an absolute host folder instead of a Docker volume (set before the first start)"
         },
         {
           "name": "TIEDENWERK_TAG",

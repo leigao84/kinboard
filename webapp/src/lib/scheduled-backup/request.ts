@@ -5,8 +5,8 @@ import { parseConfig, type BackupConfig, type ResolvedConfig } from "./schedule"
  * Who may change the scheduled backups, start one, or download the newest,
  * in the order the route asks (as the old database's Delete does, #584):
  *
- *   1. the all-in-one image at all (anything else: 404, as if the route did
- *      not exist);
+ *   1. an install with a place for backups at all (./store.ts; anything
+ *      else: 404, as if the route did not exist);
  *   2. the install's operator (lib/install-operator.ts): the backups are the
  *      install's, every family's data and keys in one file; anyone else 403;
  *   3. a known action, and a well-formed PIN, before the PIN is checked (a
@@ -26,7 +26,7 @@ import { parseConfig, type BackupConfig, type ResolvedConfig } from "./schedule"
 export type BackupAction = "save" | "run" | "download";
 
 export interface BackupRequestDeps {
-  isAio: () => boolean;
+  available: () => boolean;
   isOperator: (familyId: string) => Promise<boolean>;
   hasPin: (familyId: string) => Promise<boolean>;
   verifyPin: (familyId: string, pin: string) => Promise<"valid" | "invalid" | "rate_limited">;
@@ -45,7 +45,7 @@ export async function scheduledBackupRequest(
   input: { familyId: string; deviceId: string | null; body: unknown },
   deps: BackupRequestDeps,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
-  if (!deps.isAio()) return { status: 404, body: { error: "not_found" } };
+  if (!deps.available()) return { status: 404, body: { error: "not_found" } };
   if (!(await deps.isOperator(input.familyId))) return { status: 403, body: { error: "not_operator" } };
 
   const body = (input.body && typeof input.body === "object" ? input.body : {}) as Record<string, unknown>;

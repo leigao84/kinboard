@@ -26,12 +26,13 @@ import {
 import { env, envFrom } from "@/lib/env";
 
 /**
- * Runs the all-in-one image's scheduled backups (./schedule.ts has the
- * rules, image/tiedenwerk-scheduled-backup.mjs does the work). Started by the
- * internal scheduler (lib/schedule/start.ts) in the all-in-one image only.
+ * Runs the scheduled backups of the all-in-one image and of a one-file
+ * install (./schedule.ts has the rules, ./store.ts the folders,
+ * image/tiedenwerk-scheduled-backup.mjs does the work). Started by the
+ * internal scheduler (lib/schedule/start.ts), which a git install doesn't run.
  *
  * Every few minutes it reads the schedule (the server's variables, or what
- * Settings stored) and the state in /data/config/scheduled-backup.json, and
+ * Settings stored) and the state (config/scheduled-backup.json), and
  * when a backup is due it starts one in a child process as the server's own
  * user (PUID): `node /app/tiedenwerk-scheduled-backup.mjs --dir … --keep …`,
  * under the backup lock. The lock (TIEDENWERK_BACKUP_LOCK, a flock) is the one
@@ -41,7 +42,8 @@ import { env, envFrom } from "@/lib/env";
  * waits for a scheduled backup to finish before the update stops the
  * container. A backup the container's stop cuts off anyway leaves only a
  * dot-file, never counted as a backup; the next start records it as cut off
- * and retries ten minutes later.
+ * and retries ten minutes later. A one-file install has no such lock: its
+ * updater is another container, and takes its own dump beside a running one.
  *
  * Server only.
  */
@@ -89,6 +91,19 @@ function shared(): Shared {
 
 export function isRunning(): boolean {
   return shared().current !== null;
+}
+
+/**
+ * When the last backup ran, for the file sweep (lib/files/sweep.ts): its hard
+ * links move every upload's ctime. Null without one, and for one that was cut
+ * off, whose recorded end is only when that was noticed.
+ */
+export async function lastBackupWindow(): Promise<{ from: number; to: number } | null> {
+  const data = backupDataDir();
+  const last = data ? (await readState(data)).lastAttempt : null;
+  if (!last || last.cutOff) return null;
+  if (last.finishedAt === null) return isRunning() ? { from: Date.parse(last.startedAt), to: Infinity } : null;
+  return { from: Date.parse(last.startedAt), to: Date.parse(last.finishedAt) };
 }
 
 const log = (line: string) => console.log(`[scheduled-backup] ${line}`);
@@ -246,12 +261,16 @@ function describe(cfg: ResolvedConfig, loc: BackupLocation): string {
   return `${when} (${timeZone()}), keeping ${cfg.keep}, into ${loc.dir}${cfg.source === "server" ? " (set by the server)" : ""}`;
 }
 
-/** Starts the looks, in the all-in-one image only. Idempotent. */
+/** Starts the looks, where there is a place for backups. Idempotent. */
 export function startBackupScheduler(): void {
   const s = shared();
   const data = backupDataDir();
   const location = resolveBackupDir();
-  if (s.started || !data || !location) return;
+  if (s.started || !data) return;
+  if (!location) {
+    log("no automatic backups: no backup folder is mounted at /backups (Settings → Data & safety)");
+    return;
+  }
   s.started = true;
   const loop = async () => {
     try {

@@ -133,10 +133,12 @@ export async function POST(request: NextRequest) {
 
   if (existing) {
     const row = existing as { id: string } & Record<string, unknown>;
-    await db
+    const { error: seenError } = await db
       .from("devices")
       .update({ last_seen: new Date().toISOString(), fingerprint: body.fingerprint ?? null })
       .eq("id", row.id);
+    // Only when it was last here: joining goes on without it.
+    if (seenError) console.error("[session/join] could not note the device's last visit:", seenError.message);
     device = row;
   } else {
     const { data: created, error: deviceError } = await db

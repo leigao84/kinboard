@@ -9,7 +9,7 @@ import { useViewport } from "@/hooks/use-active-layout";
 import { useFamilyTimeZone } from "@/hooks/use-creature-mood";
 import { useScreensaverSettings } from "@/hooks/use-screensaver-settings";
 import { useSetting, useUpdateDevice } from "@/hooks/use-queries";
-import { desktopAppVersion, withDesktopAppVersion } from "@/lib/desktop-app-version";
+import { desktopAppVersion, failedDesktopUpdate, withDesktopAppVersion } from "@/lib/desktop-app-version";
 import { helloRetryDelay } from "@/lib/desktop-alert";
 import { DESKTOP_OPEN_EVENT, desktopBridge, layoutSizeToMatch, type LayoutSize } from "@/lib/desktop-bridge";
 import { safeDesktopPath } from "@/lib/notifications/desktop";
@@ -21,6 +21,8 @@ import { useFamilyStore } from "@/stores/family-store";
 import { useBrowserValue } from "@/hooks/use-browser-value";
 
 const CAGE_NOTE_KEY = "tiedenwerk-desktop-kiosk-note";
+/** How often the page asks the app again: an update fails at night, on a page that stays open. */
+const ASK_AGAIN_MS = 60 * 60_000;
 /** Someone at this PC said no to becoming a wall screen (RFC-025 §4). */
 const DECLINED_KEY = "tiedenwerk-desktop-kiosk-declined";
 
@@ -100,11 +102,12 @@ function WallScreenChain() {
  * shows it: a wall screen that no longer updates looks healthy from the
  * outside. Every app build answers hello(); signing in again stores the
  * engine's user agent without the version, so it is compared with the row.
+ * With it goes an update that failed, which happens while the page is open.
  */
 function useReportAppVersion() {
   const device = useFamilyStore((state) => state.device);
   const { mutate } = useUpdateDevice();
-  const [version, setVersion] = useState<string | null>(null);
+  const [app, setApp] = useState<{ version: string; failed: string | null } | null>(null);
 
   useEffect(() => {
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -113,7 +116,10 @@ function useReportAppVersion() {
       desktopBridge()
         ?.hello()
         .then((hello) => {
-          if (!cancelled) setVersion(hello.version);
+          if (cancelled) return;
+          const failed = hello.update_failed ?? null;
+          setApp((was) => (was?.version === hello.version && was.failed === failed ? was : { version: hello.version, failed }));
+          retry = setTimeout(() => ask(0), ASK_AGAIN_MS);
         })
         .catch(() => {
           if (!cancelled) retry = setTimeout(() => ask(attempt + 1), helloRetryDelay(attempt));
@@ -126,14 +132,16 @@ function useReportAppVersion() {
     };
   }, []);
 
-  const report = useEffectEvent((id: string, running: string) => {
-    mutate({ id, user_agent: withDesktopAppVersion(navigator.userAgent, running) });
-  });
   const id = device?.id;
-  const stored = desktopAppVersion(device?.user_agent);
+  const stored = device?.user_agent;
+  const report = useEffectEvent((user_agent: string) => {
+    if (id) mutate({ id, user_agent });
+  });
   useEffect(() => {
-    if (id && version && stored !== version) report(id, version);
-  }, [id, version, stored]);
+    if (!id || !app) return;
+    const next = withDesktopAppVersion(navigator.userAgent, app.version, app.failed);
+    if (desktopAppVersion(stored) !== app.version || failedDesktopUpdate(stored) !== failedDesktopUpdate(next)) report(next);
+  }, [id, app, stored]);
 }
 
 /**

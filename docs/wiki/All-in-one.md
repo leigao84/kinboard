@@ -235,10 +235,10 @@ A backup from an older build than the image you want: restore it on its own
 build first, as above, then update. If the import says the archive is from
 another version, the tag doesn't match the file name.
 
-**Compose installs** (`compose.yml`, TrueNAS, CasaOS, Umbrel, Portainer
-stacks) don't have this switch: their app container gets the config folder
-read-only and has no folder of its own off the database's disk, and the
-stores back up their app folders their own way. Back up the three folders, or
+**Compose installs**: `compose.yml` and the Portainer stack have the same
+switch and a backup folder of their own, see
+[Backups](Compose-UIs#backups). TrueNAS, CasaOS and Umbrel don't: those stores
+back up their app folders their own way. There, back up the three folders, or
 run `tiedenwerk export` from a scheduled task on the host. A git install keeps
 its own scripts ([Self-hosting](Self-hosting)).
 

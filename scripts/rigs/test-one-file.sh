@@ -13,6 +13,12 @@
 #             /api/health db:true; a family created and a second device
 #             joined; push configured; the internal scheduler ran a job.
 #             Then a restart, and down/up: secrets and data kept.
+#   backup    the automatic backups on this install (Settings, Data & safety):
+#             one asked for through the route lands in the backup volume,
+#             0600 and the server's own; a photo and the family are in it;
+#             restored the way the wiki says into empty volumes, the family,
+#             the photo and the keys are back. And a compose.yml from before
+#             the backup folder: it runs, makes none, and the route says so.
 #   paste     Portainer's web editor: `docker compose -p <other> -f - up -d`
 #             from an empty folder. The fixed volume names keep the data.
 #   folders   the same with KINBOARD_DB_DIR, _STORAGE_DIR and _CONFIG_DIR set
@@ -37,7 +43,7 @@
 #   RIG_COMPOSE=<file>      the compose file under test (default: compose.yml)
 #   RIG_FROM_COMPOSE=<file> the compose.yml of FROM_TAG's release, for an
 #                           upgrade from before the rename
-#   RIG_PHASES="fresh paste folders upgrade guards"   a subset, while iterating
+#   RIG_PHASES="fresh backup paste folders upgrade guards"   a subset, while iterating
 #   RIG_STRICT=1            a guard that can't be rehearsed here fails the run
 #                           instead of being skipped (default on CI)
 #   KEEP_FAILED=1           leave a failed stack up to inspect
@@ -70,7 +76,7 @@ PASTE_PROJECT="kbpaste"
 RIG_WEBAPP_PORT=3051
 BASE_URL="http://localhost:${RIG_WEBAPP_PORT}"
 RIG_COMPOSE="${RIG_COMPOSE:-$REPO_ROOT/compose.yml}"
-RIG_PHASES="${RIG_PHASES:-fresh paste folders upgrade guards}"
+RIG_PHASES="${RIG_PHASES:-fresh backup paste folders upgrade guards}"
 RIG_STRICT="${RIG_STRICT:-$([ -n "${CI:-}" ] && echo 1 || echo 0)}"
 KEEP_FAILED="${KEEP_FAILED:-0}"
 PUBLISHED="ghcr.io/svenger87/tiedenwerk"
@@ -78,7 +84,7 @@ PUBLISHED="ghcr.io/svenger87/tiedenwerk"
 CONTAINERS=(tiedenwerk-init tiedenwerk-db tiedenwerk-db-init tiedenwerk-rest tiedenwerk-webapp tiedenwerk-go2rtc)
 # The file's volumes, and the old ones it declares for the one-time move from
 # a file before the rename (created empty on a new install).
-VOLUMES=(tiedenwerk-db tiedenwerk-storage tiedenwerk-config kinboard-db kinboard-storage kinboard-config)
+VOLUMES=(tiedenwerk-db tiedenwerk-storage tiedenwerk-config tiedenwerk-scheduled-backups kinboard-db kinboard-storage kinboard-config)
 # An install on a file from before the rename, for the upgrade phase.
 OLD_CONTAINERS=(kinboard-init kinboard-db kinboard-db-init kinboard-rest kinboard-webapp kinboard-go2rtc)
 SECRET_FILES=(cron_secret db_uri jwt_secret postgres_password presence_sensor_token vapid_private_key vapid_public_key)
@@ -467,6 +473,79 @@ if want paste; then
   dc "$WORK/paste" "$PASTE_PROJECT" -- -f - down <"$INSTALL/compose.yml" >/dev/null 2>&1 || true
 fi
 
+# ------------------------------------------------------------------ backup
+
+if want backup; then
+  say "Automatic backups: one into the backup volume, restored into empty ones"
+  remove_stack; remove_volumes
+  PIN=1234
+  bk_get() { curl -s -b "$1" "$BASE_URL/api/scheduled-backup"; }
+  bk_post() { curl -s -o "$SCRATCH/bk.json" -w '%{http_code}' -b "$1" -X POST "$BASE_URL/api/scheduled-backup" -H 'content-type: application/json' -d "$2"; }
+  PHOTO=/var/lib/storage/files/recipe-images/claude-rig/a.jpg
+  up_test >"$SCRATCH/backup.log" 2>&1 || { fail "backup: up failed"; tail -20 "$SCRATCH/backup.log" | sed 's/^/     /'; }
+  if wait_healthy backup && family_and_device backup bk; then
+    fam="$(cat "$SCRATCH/bk.family")"
+    docker exec -u 1001:1001 tiedenwerk-webapp sh -c "mkdir -p '$(dirname "$PHOTO")' && head -c 200000 /dev/urandom >'$PHOTO'"
+    photo_sum="$(docker exec tiedenwerk-webapp sha256sum "$PHOTO" | cut -d' ' -f1)"
+    jwt="$(secret_value jwt_secret)"
+    st="$(bk_get "$SCRATCH/bk.jar")"
+    jq -e '.scheduledBackup.location.dir == "/backups" and .scheduledBackup.config.frequency == "off"' >/dev/null 2>&1 <<<"$st" \
+      && pass "backup: off by default, with a folder at /backups" || fail "backup: status: $(head -c 300 <<<"$st")"
+    curl -s -o /dev/null -b "$SCRATCH/bk.jar" -X POST "$BASE_URL/api/pin" -H 'content-type: application/json' -d "{\"family_id\":\"$fam\",\"action\":\"set\",\"pin\":\"$PIN\"}"
+    code="$(bk_post "$SCRATCH/bk.jar" "{\"action\":\"run\",\"pin\":\"$PIN\"}")"
+    [ "$code" = 202 ] && pass "backup: started" || fail "backup: start answered $code: $(head -c 200 "$SCRATCH/bk.json")"
+    for i in $(seq 1 60); do
+      st="$(bk_get "$SCRATCH/bk.jar")"
+      [ "$(jq -r '.scheduledBackup.running' <<<"$st")" = false ] && break
+      sleep 2
+    done
+    [ "$(jq -r '.scheduledBackup.lastAttempt.ok' <<<"$st")" = true ] && pass "backup: finished and verified" \
+      || fail "backup: $(jq -r '.scheduledBackup.lastAttempt.error // "no result"' <<<"$st")"
+    listing="$(docker run --rm -v tiedenwerk-scheduled-backups:/b:ro alpine:3 sh -c 'cd /b && stat -c "dir %a %u:%g" . && for f in *; do stat -c "%n %a %u:%g" "$f"; done')"
+    [ "$(sed -n 1p <<<"$listing")" = "dir 700 1001:1001" ] && [ "$(grep -cE '^tiedenwerk-backup-[0-9TZ]+-.*\.tar\.gz 600 1001:1001$' <<<"$listing")" = 1 ] \
+      && pass "backup: one file, 0600, in a folder only the server can read" || { fail "backup: the volume holds"; sed 's/^/     /' <<<"$listing"; }
+    # Listed first: with pipefail, a grep that finds nothing would fail the check it passes.
+    left="$(docker exec tiedenwerk-webapp ls -A /var/lib/storage /var/lib/storage/files)" && ! grep -q 'export-' <<<"$left" \
+      && pass "backup: nothing of the export left beside the uploads" || fail "backup: an export's folder is left beside the uploads"
+
+    # Restored per the wiki (Compose UIs, Backups), into empty volumes.
+    name="$(sed -nE 's/^(tiedenwerk-backup-.*\.tar\.gz) .*/\1/p' <<<"$listing" | head -n1)"
+    docker run --rm -v tiedenwerk-scheduled-backups:/b:ro alpine:3 cat "/b/$name" >"$SCRATCH/restore.tar.gz"
+    remove_stack; remove_volumes
+    up_test >"$SCRATCH/backup2.log" 2>&1 || fail "restore: up failed"
+    if wait_healthy restore; then
+      net="$(docker inspect -f '{{range $net, $_ := .NetworkSettings.Networks}}{{$net}}{{end}}' tiedenwerk-db)"
+      if docker run --rm -i --network "$net" -e POSTGRES_HOST=db -e FILES_DIR=/var/lib/storage/files \
+           -v tiedenwerk-config:/tiedenwerk -v tiedenwerk-storage:/var/lib/storage \
+           "$RIG_IMAGE" tiedenwerk import - <"$SCRATCH/restore.tar.gz" >"$SCRATCH/import.log" 2>&1; then
+        pass "restore: tiedenwerk import"
+      else
+        fail "restore: the import failed"; tail -10 "$SCRATCH/import.log" | sed 's/^/     /'
+      fi
+      docker restart tiedenwerk-rest tiedenwerk-webapp >/dev/null
+      sleep 5
+      wait_healthy "restore (after the import)" && device_still_in restore bk
+      [ "$(docker exec tiedenwerk-webapp sha256sum "$PHOTO" 2>/dev/null | cut -d' ' -f1)" = "$photo_sum" ] && pass "restore: the photo, byte for byte" || fail "restore: the photo is missing or differs"
+      [ "$(secret_value jwt_secret)" = "$jwt" ] && pass "restore: the login key came along" || fail "restore: another login key"
+    fi
+
+    # A household's file from before the backup folder, on this image.
+    dc_test down >/dev/null 2>&1 || true
+    sed -e '/:\/backups$/d' -e '/^  tiedenwerk-scheduled-backups:$/,+1d' "$RIG_COMPOSE" >"$INSTALL/compose.yml"
+    grep -q 'scheduled-backups' "$INSTALL/compose.yml" && fail "old file: the edit left the backup folder in"
+    up_test >"$SCRATCH/backup3.log" 2>&1 || fail "old file: up failed"
+    if wait_healthy "old file"; then
+      device_still_in "old file" bk
+      st="$(bk_get "$SCRATCH/bk.jar")"
+      jq -e '.scheduledBackup == null and .noFolder == true' >/dev/null 2>&1 <<<"$st" \
+        && pass "old file: runs as before, and says there is no backup folder" || fail "old file: status: $(head -c 300 <<<"$st")"
+      [ "$(bk_post "$SCRATCH/bk.jar" "{\"action\":\"run\",\"pin\":\"$PIN\"}")" = 404 ] && pass "old file: no backup can be started" || fail "old file: a backup was started without a folder"
+    fi
+    cp "$RIG_COMPOSE" "$INSTALL/compose.yml"
+  fi
+  dc_test down >/dev/null 2>&1 || true
+fi
+
 # ----------------------------------------------------------------- folders
 
 if want folders; then
@@ -474,7 +553,8 @@ if want folders; then
   remove_stack; remove_volumes
   DIRS="$WORK/folders"
   mkdir -p "$DIRS"
-  fvars=(KINBOARD_DB_DIR="$DIRS/db" KINBOARD_STORAGE_DIR="$DIRS/storage" KINBOARD_CONFIG_DIR="$DIRS/config")
+  fvars=(KINBOARD_DB_DIR="$DIRS/db" KINBOARD_STORAGE_DIR="$DIRS/storage" KINBOARD_CONFIG_DIR="$DIRS/config"
+         TIEDENWERK_SCHEDULED_BACKUP_DIR="$DIRS/scheduled-backups")
   if up_test "${fvars[@]}" >"$SCRATCH/folders.log" 2>&1; then pass "folders: up"; else fail "folders: up failed"; tail -20 "$SCRATCH/folders.log" | sed 's/^/     /'; fi
   if wait_healthy folders; then
     check_services folders
@@ -484,7 +564,7 @@ if want folders; then
       && pass "folders: seven secret files 0640 root:0 in a 0750 folder on the host" \
       || { fail "folders: secrets on the host are not as §6.2 says"; sed 's/^/     /' <<<"$flist"; }
     docker run --rm -v "$DIRS/db":/d:ro alpine:3 test -f /d/PG_VERSION && pass "folders: the database is in the host folder" || fail "folders: no PG_VERSION in $DIRS/db"
-    used="$(docker volume ls -q | grep -cxE '(kinboard|tiedenwerk)-(db|storage|config)' || true)"
+    used="$(docker volume ls -q | grep -cxE '(kinboard|tiedenwerk)-(db|storage|config|scheduled-backups)' || true)"
     [ "$used" = "0" ] && pass "folders: no Docker volume was created (not even the old ones)" || fail "folders: $used volume(s) created anyway"
     health_db folders
     family_and_device folders fld

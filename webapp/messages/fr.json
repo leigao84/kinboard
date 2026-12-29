@@ -2082,6 +2082,7 @@
       "screenLandscape": "paysage",
       "desktopApp": "App de bureau {version}",
       "desktopAppMissed": "App de bureau {version}. La version {latest} est sortie et n’est pas encore installée ici",
+      "desktopAppUpdateFailed": "App de bureau {version}. La mise à jour vers {latest} a échoué. L’app réessaie ; si ce message reste, installez-la à la main sur cet ordinateur",
       "copyDeviceIdTooltip": "Copier l'ID de l'appareil",
       "copiedTooltip": "Copié !",
       "presenceTooltipEnable": "Activer le capteur de présence",
@@ -3440,7 +3441,11 @@
       "noticeBody": "Le {date} : {error}",
       "noticeLastGood": "La dernière bonne sauvegarde date du {date} ; elle est conservée. Tiedenwerk réessaie de lui-même.",
       "noticeNoGood": "Il n’y a encore aucune bonne sauvegarde. Tiedenwerk réessaie de lui-même.",
-      "noticeLink": "Réglages des sauvegardes"
+      "noticeLink": "Réglages des sauvegardes",
+      "noneTitle": "Aucune sauvegarde automatique",
+      "noneOff": "Tiedenwerk ne fait aucune copie de lui-même. Si le disque de ce serveur tombe en panne, tout est perdu. Choisissez ci-dessous tous les jours ou toutes les semaines.",
+      "noFolderBody": "Tiedenwerk n’a pas de dossier pour les sauvegardes, donc rien n’est sauvegardé automatiquement. Ajoutez cette ligne aux volumes du service webapp dans votre compose.yml, avec un dossier à vous avant les deux-points, puis relancez la pile. Le compose.yml actuel la contient déjà.",
+      "noFolderStore": "Si Tiedenwerk vient d’une boutique d’applications, ce système sauvegarde peut-être déjà ses dossiers. Vérifiez-y."
     },
     "itemNewsLabel": "Sources d'actualités",
     "itemNewsDescription": "Choisissez quels flux RSS alimentent le widget d'actualités et la page /news",
@@ -3966,7 +3971,7 @@
       "title": "Journal des tâches",
       "subtitle": "Chaque coche et décoche, et chaque tâche créée, modifiée, supprimée ou restaurée",
       "retentionHeading": "Conserver le journal",
-      "retentionBody": "Les entrées plus anciennes sont supprimées lors du nettoyage nocturne. Le calendrier garde de toute façon comment chaque jour s'est terminé.",
+      "retentionBody": "Les entrées plus anciennes sont supprimées lors du nettoyage nocturne. Dans le calendrier, les jours plus anciens n’indiquent plus comment ils se sont terminés.",
       "keepForever": "Pour toujours",
       "oneYear": "Un an",
       "days": "{count, plural, one {# jour} other {# jours}}",
@@ -4969,8 +4974,7 @@
     "toastCreateFailed": "Échec de la création du tableau de bord",
     "toastUpdateFailed": "Échec de la mise à jour du tableau de bord",
     "toastDeleteFailed": "Échec de la suppression du tableau de bord",
-    "selector": {
-    },
+    "selector": {},
     "entityState": {
       "on": "Allumé",
       "off": "Éteint",

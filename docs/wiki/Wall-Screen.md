@@ -163,7 +163,8 @@ AppImage does update itself, as on Windows.
 
 **Settings → Devices** shows the app's version on every wall screen, and says
 when a newer release is out that it doesn't have yet. A day later it should be
-gone; if it stays, install the update by hand.
+gone; if it stays, install the update by hand. When the app tried an update and
+it didn't work, the line says that too, usually within the hour.
 
 ## Moving from a hand-built kiosk
 

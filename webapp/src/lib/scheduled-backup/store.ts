@@ -1,30 +1,38 @@
 import { constants as fsc, readFileSync } from "node:fs";
 import { lstat, mkdir, open, readdir, readFile, rename, rm, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   parseState,
   type BackupState,
   EMPTY_STATE,
 } from "./schedule";
+import { parseComposeRevision } from "@/lib/compose-revision";
 import { envOf } from "@/lib/env";
 
 /**
- * Where the all-in-one image's scheduled backups go, the state the scheduler
- * keeps, and the backups already there. Server only.
+ * Where the scheduled backups go, the state the scheduler keeps, and the
+ * backups already there. Server only.
  *
- * Only in the all-in-one image (TIEDENWERK_AIO=1 and TIEDENWERK_DATA, both set
- * by its Dockerfile, under their KINBOARD_ names too until 2.0). A compose
- * install has no scheduled backups: its webapp gets the config volume
- * read-only and no folder of its own off the database's disk, and its store
- * listings back up their folders their own way (wiki: Compose UIs). A git
- * install keeps its scripts.
+ * In two kinds of install:
+ *   - the all-in-one image (TIEDENWERK_AIO=1 and TIEDENWERK_DATA, both set by
+ *     its Dockerfile, under their KINBOARD_ names too until 2.0);
+ *   - a one-file install (compose.yml says so with
+ *     TIEDENWERK_COMPOSE_REVISION). Its webapp gets the config volume
+ *     read-only, so the state is kept in a work folder beside the uploads
+ *     (`<FILES_DIR>/.scheduled-backup`), which an export leaves out. It backs
+ *     up only into a folder of its own: with a compose.yml from before that
+ *     mount there is none, and Settings says that nothing is backed up. The
+ *     uploads' volume is no substitute, because the updater archives that
+ *     volume whole, backups included.
+ * A git install keeps its scripts.
  *
  * The folder, in this order:
  *   1. TIEDENWERK_BACKUP_PATH (or KINBOARD_BACKUP_PATH, its name before the
  *      rename, until 2.0), when set: an absolute path in the container;
  *   2. /backups, when something is mounted there (Unraid's template offers
- *      the field: a share on another disk, mapped to /backups);
- *   3. /data/backups/scheduled.
+ *      the field: a share on another disk, mapped to /backups; compose.yml
+ *      mounts a volume, or TIEDENWERK_SCHEDULED_BACKUP_DIR);
+ *   3. /data/backups/scheduled, in the all-in-one image.
  * The first two put the backups where a failing disk under /data does not
  * take them along; the third is better than nothing and Settings says so.
  */
@@ -43,8 +51,21 @@ export const SETTINGS_KEY = "scheduled_backup";
 /** Reads TIEDENWERK_AIO, TIEDENWERK_DATA and TIEDENWERK_BACKUP_PATH (each also under its KINBOARD_ name). */
 export type AioBackupEnv = Record<string, string | undefined>;
 
-/** The data folder when this is the all-in-one image, else null. */
+/** The uploads folder of a one-file install, else null. */
+function oneFileUploads(env: AioBackupEnv): string | null {
+  if (envOf(env, "TIEDENWERK_AIO") === "1") return null;
+  if (parseComposeRevision(envOf(env, "TIEDENWERK_COMPOSE_REVISION")) === null) return null;
+  const files = (env.FILES_DIR ?? "").trim().replace(/\/+$/, "");
+  return files.startsWith("/") ? files : null;
+}
+
+/**
+ * The folder the state is kept under: the data folder of the all-in-one
+ * image, a work folder in a one-file install's uploads, null anywhere else.
+ */
 export function backupDataDir(env: AioBackupEnv = process.env): string | null {
+  const files = oneFileUploads(env);
+  if (files) return join(files, ".scheduled-backup");
   if (envOf(env, "TIEDENWERK_AIO") !== "1") return null;
   const d = envOf(env, "TIEDENWERK_DATA");
   return d && d.startsWith("/") ? d : null;
@@ -72,9 +93,11 @@ export interface BackupLocation {
   problem?: string;
 }
 
+/** Where the backups go; null when there is no place for them (a one-file install without a backup folder, a git install). */
 export function resolveBackupDir(env: AioBackupEnv = process.env, mounted: (p: string) => boolean = (p) => isMountPoint(p)): BackupLocation | null {
   const data = backupDataDir(env);
   if (!data) return null;
+  const uploads = oneFileUploads(env);
   const p = (envOf(env, "TIEDENWERK_BACKUP_PATH") ?? "").trim();
   // The name the household set, for the messages below.
   const name = env.TIEDENWERK_BACKUP_PATH?.trim() ? "TIEDENWERK_BACKUP_PATH" : "KINBOARD_BACKUP_PATH";
@@ -84,19 +107,25 @@ export function resolveBackupDir(env: AioBackupEnv = process.env, mounted: (p: s
     // Inside /data, only under /data/backups: in the files folder each backup
     // would be archived into the next, in the database folder worse.
     if (!dir.startsWith("/")) return { dir, source: "env", problem: `${name}=${p} is not an absolute path` };
+    if (uploads) {
+      const volume = dirname(uploads);
+      return inside(dir, volume) ? { dir, source: "env", problem: `${name}=${p} is inside ${volume}, where the uploaded files are; backups there would back themselves up` } : { dir, source: "env" };
+    }
     if (inside(dir, data) && !inside(dir, join(data, "backups"))) {
       return { dir, source: "env", problem: `${name}=${p} is inside ${data} but not under ${join(data, "backups")}; backups there would back themselves up` };
     }
     return { dir, source: "env" };
   }
   if (mounted(MOUNT_TARGET)) return { dir: MOUNT_TARGET, source: "mount" };
+  if (uploads) return null;
   return { dir: join(data, "backups", "scheduled"), source: "data" };
 }
 
 /** Whether the backup folder is on the same disk (device) as the data folder; null when it can't be told yet. */
 export async function sameDiskAsData(dir: string, data: string): Promise<boolean | null> {
   try {
-    const [a, b] = await Promise.all([stat(dir), stat(data)]);
+    // A one-file install's state folder is made with the first state: its uploads are on the same disk.
+    const [a, b] = await Promise.all([stat(dir), stat(data).catch(() => stat(dirname(data)))]);
     return a.dev === b.dev;
   } catch {
     return null;

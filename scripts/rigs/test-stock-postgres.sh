@@ -94,7 +94,7 @@ BASE_URL="http://localhost:${WEBAPP_PORT}"
 CONTAINERS=(tiedenwerk-init tiedenwerk-db tiedenwerk-db-init tiedenwerk-rest tiedenwerk-webapp tiedenwerk-go2rtc)
 # compose.yml's volumes, and the old ones it declares for the move from a file
 # before the rename (created empty on a new install).
-VOLUMES=(tiedenwerk-db tiedenwerk-storage tiedenwerk-config kinboard-db kinboard-storage kinboard-config)
+VOLUMES=(tiedenwerk-db tiedenwerk-storage tiedenwerk-config tiedenwerk-scheduled-backups kinboard-db kinboard-storage kinboard-config)
 
 # The images compose.yml pins, read from it rather than repeated here.
 SUPABASE_IMAGE="$(sed -n 's/^    image: \(supabase\/postgres:[^ ]*\)$/\1/p' "$REPO_ROOT/compose.yml")"

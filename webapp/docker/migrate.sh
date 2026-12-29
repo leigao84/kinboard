@@ -31,7 +31,10 @@
 # that open a transaction themselves, and one that carries
 # `-- no-transaction: <reason>` because it holds a statement PostgreSQL
 # refuses inside one (CREATE INDEX CONCURRENTLY).
-# scripts/ci/check-additive-migrations.mjs keeps new files to that.
+# Only a statement counts, not the words in a comment, a string or a function's
+# body (opens_transaction), and the mark has to start its line, in lower case.
+# scripts/ci/check-additive-migrations.mjs keeps new files to that and reads
+# them the same way (e2e/migration-transaction-reading.spec.ts).
 #
 # Two runs at once (the container starting while somebody types
 # `./start.sh migrate`) take turns, file by file, on a database lock that goes
@@ -168,6 +171,58 @@ SQL
 # is_recorded <name> <checksum>: this very file is recorded.
 is_recorded() { printf '%s\n' "$recorded" | grep -q "^$1 $2\( \|\$\)"; }
 
+# opens_transaction <file>: a statement of the file starts a transaction (BEGIN
+# or START TRANSACTION, with any mode). Reads past comments, strings, quoted
+# names and dollar-quoted bodies, as opensTransaction in
+# scripts/ci/check-additive-migrations.mjs does.
+opens_transaction() {
+  # Most files need no closer look.
+  grep -qiE '(^|[^[:alnum:]_])(BEGIN|START[[:space:]]+TRANSACTION|START[[:space:]]*$)' "$1" || return 1
+  awk '
+    function add(t) { if (length(head) < 200) head = head t }
+    function judge() {
+      gsub(/[ \t\r\n]+/, " ", head); sub(/^ /, "", head); head = tolower(head)
+      if (head ~ /^(begin|start transaction)( |$)/) { found = 1; exit }
+      head = ""
+    }
+    BEGIN { state = ""; head = ""; found = 0 }
+    {
+      rest = $0; before = ""
+      while (rest != "") {
+        if (state == "/") {
+          if (!match(rest, /\/\*|\*\//)) { rest = ""; break }
+          if (substr(rest, RSTART, 2) == "/*") depth++; else if (--depth == 0) state = ""
+          rest = substr(rest, RSTART + 2); before = " "
+        } else if (state == "E") {
+          if (!match(rest, /\\.|\\$|\047/)) { rest = ""; break }
+          if (substr(rest, RSTART, 1) == "\047") state = ""
+          rest = substr(rest, RSTART + RLENGTH); before = "\047"
+        } else if (state != "") {
+          at = index(rest, state)
+          if (!at) { rest = ""; break }
+          rest = substr(rest, at + length(state)); before = "\047"; state = ""
+        } else {
+          if (!match(rest, /--|\/\*|\047|"|;|\$([A-Za-z_][A-Za-z0-9_]*)?\$/)) { add(rest); rest = ""; break }
+          token = substr(rest, RSTART, RLENGTH)
+          text = substr(rest, 1, RSTART - 1)
+          rest = substr(rest, RSTART + RLENGTH)
+          add(text); if (text != "") before = text
+          last = substr(before, length(before), 1)
+          if (token == "--") rest = ""
+          else if (token == "/*") { state = "/"; depth = 1; add(" ") }
+          else if (token == ";") { judge(); before = "" }
+          else if (token == "\047") { state = before ~ /(^|[^A-Za-z0-9_])[eE]$/ ? "E" : token; add("x") }
+          else if (token == "\"") { state = token; add("x") }
+          else if (last ~ /[A-Za-z0-9_]/) { rest = substr(token, 2) rest; before = "x"; add("$") }
+          else { state = token; add("x") }
+        }
+      }
+      add(" ")
+    }
+    END { if (!found) judge(); exit !found }
+  ' "$1"
+}
+
 # apply <file> <name> <checksum>: run one file and record it, on one
 # connection. The name and checksum are ours (digits, lowercase, underscores;
 # hex), never user input, so plain interpolation is safe here.
@@ -178,7 +233,7 @@ apply() {
   body="$(cat "$1")" || return 1
   was="$(printf '%s\n' "$recorded" | sed -n "s/^$2 $3 //p")"
   begin="BEGIN;" commit="COMMIT;"
-  if grep -qiE '^[[:space:]]*BEGIN[[:space:]]*;|^-- no-transaction:' "$1"; then begin="" commit=""; fi
+  if grep -q '^-- no-transaction:' "$1" || opens_transaction "$1"; then begin="" commit=""; fi
   {
     cat <<SQL
 SET lock_timeout = '$RUNNER_TIMEOUT';

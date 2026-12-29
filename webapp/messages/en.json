@@ -2082,6 +2082,7 @@
       "screenLandscape": "landscape",
       "desktopApp": "Desktop app {version}",
       "desktopAppMissed": "Desktop app {version}. Version {latest} is out and not installed here yet",
+      "desktopAppUpdateFailed": "Desktop app {version}. The update to {latest} didn’t work. The app tries again; if this stays, install it on that computer by hand",
       "copyDeviceIdTooltip": "Copy device ID",
       "copiedTooltip": "Copied!",
       "presenceTooltipEnable": "Enable presence sensor",
@@ -3440,7 +3441,11 @@
       "noticeBody": "On {date}: {error}",
       "noticeLastGood": "The last good backup is from {date}; it is kept. Tiedenwerk tries again on its own.",
       "noticeNoGood": "There is no good backup yet. Tiedenwerk tries again on its own.",
-      "noticeLink": "Backup settings"
+      "noticeLink": "Backup settings",
+      "noneTitle": "No automatic backup",
+      "noneOff": "Tiedenwerk makes no copies by itself. If this server’s disk fails, everything on it is gone. Choose daily or weekly below.",
+      "noFolderBody": "Tiedenwerk has no folder to put backups in, so nothing is backed up by itself. Add this line to the volumes of the webapp service in your compose.yml, with a folder of your own before the colon, and start the stack again. The current compose.yml has it already.",
+      "noFolderStore": "If Tiedenwerk came from an app store, its folders may be covered by that system’s own backups. Check there."
     },
     "itemNewsLabel": "News sources",
     "itemNewsDescription": "Pick which RSS feeds populate the news widget and the /news page",
@@ -3966,7 +3971,7 @@
       "title": "Task log",
       "subtitle": "Every tick and un-tick, and every task created, edited, deleted or restored",
       "retentionHeading": "Keep the log for",
-      "retentionBody": "Entries older than this are removed in the nightly clean-up. The calendar keeps how each day ended either way.",
+      "retentionBody": "Entries older than this are removed in the nightly clean-up. In the calendar, days older than this no longer show how they ended.",
       "keepForever": "For good",
       "oneYear": "A year",
       "days": "{count, plural, one {# day} other {# days}}",
@@ -4969,8 +4974,7 @@
     "toastCreateFailed": "Failed to create dashboard",
     "toastUpdateFailed": "Failed to update dashboard",
     "toastDeleteFailed": "Failed to delete dashboard",
-    "selector": {
-    },
+    "selector": {},
     "entityState": {
       "on": "On",
       "off": "Off",

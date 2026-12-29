@@ -25,6 +25,7 @@ import {
   parseEntryName,
   type StagedFile,
 } from "@/lib/backup/archive";
+import { newerBackupRefusal } from "@/lib/backup/newer";
 import { ZipFormatError, readZip } from "@/lib/backup/zip";
 
 // POST /api/import/archive — restore a family from a backup archive (the
@@ -149,6 +150,7 @@ export async function POST(request: NextRequest) {
 
     const staged = new Map<string, StagedFile>();
     let documentText: string | null = null;
+    let misplaced: string | null = null;
     try {
       for await (const entry of readZip(request.body, {
         maxEntryBytes: MAX_FILE_BYTES,
@@ -157,7 +159,13 @@ export async function POST(request: NextRequest) {
         maxTotalBytes: MAX_ARCHIVE_BYTES,
       })) {
         const what = parseEntryName(entry.name);
-        if (!what) throw new ZipFormatError(`${entry.name} has no place in a backup`);
+        if (!what) {
+          // Perhaps a kind of file a newer version keeps: the document, which
+          // comes last, says so. Read past it until then.
+          misplaced ??= entry.name;
+          for await (const chunk of entry.body) void chunk;
+          continue;
+        }
         if (documentText !== null) throw new ZipFormatError("the archive has entries after its backup document");
         if (what.kind === "document") {
           const parts: Buffer[] = [];
@@ -188,13 +196,17 @@ export async function POST(request: NextRequest) {
       throw err;
     }
 
-    if (documentText === null) return json({ error: "Not a usable backup archive: it has no backup document" }, 400);
+    const noPlace = misplaced === null ? null : json({ error: `Not a usable backup archive: ${misplaced} has no place in a backup` }, 400);
+    if (documentText === null) return noPlace ?? json({ error: "Not a usable backup archive: it has no backup document" }, 400);
     let doc: unknown;
     try {
       doc = JSON.parse(documentText);
     } catch {
       return json({ error: "Not a usable backup archive: its backup document is not valid JSON" }, 400);
     }
+    const newer = await newerBackupRefusal(doc);
+    if (newer) return newer;
+    if (noPlace) return noPlace;
     const manifest = manifestFiles(doc);
     if (!manifest) return json({ error: "Not a usable backup archive: its backup document lists no files" }, 400);
     const mismatch = manifestMismatch(staged.values(), manifest);

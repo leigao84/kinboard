@@ -82,7 +82,7 @@ Deleted tasks, one or many, can be brought back straight away with **Undo**, and
 
 ## The task log
 
-**Settings → Data & safety → Task log** lists every tick and un-tick: when, on which screen, and whose turn it was. It also lists tasks that were created, edited, deleted or restored. Entries are kept for 90 days; you can choose 30 days, a year or for good.
+**Settings → Data & safety → Task log** lists every tick and un-tick: when, on which screen, and whose turn it was. It also lists tasks that were created, edited, deleted or restored. Entries are kept for 90 days; you can choose 30 days, a year or for good. How each day of a repeating task ended (done or missed) is kept just as long. After that the calendar no longer shows it. Points stay.
 
 ## Reminders
 

@@ -9,12 +9,14 @@ import { issueTicket, scheduledBackupRequest } from "@/lib/scheduled-backup/requ
 export const dynamic = "force-dynamic";
 
 /**
- * The all-in-one image's scheduled backups, for Settings → Data & safety.
+ * The scheduled backups (lib/scheduled-backup/), for Settings → Data & safety.
  *
  * GET → { scheduledBackup: ScheduledBackupStatus | null }: the schedule (and
  * whether the server sets it), where the backups go, the last one, the last
- * error, the next run. Null on a compose install (no TIEDENWERK_AIO) and for
- * every family but the install's operator: the backups are the install's.
+ * error, the next run. Null on a git install and for every family but the
+ * install's operator: the backups are the install's. With `noFolder: true`
+ * when this install could make them but has no folder to put them in (a
+ * one-file install on a compose.yml without the /backups mount).
  *
  * POST { action: "save", config, pin } | { action: "run", pin } |
  * { action: "download", pin }: the install's operator, with the settings PIN
@@ -29,6 +31,7 @@ export async function GET(request: NextRequest) {
   if (!backupDataDir()) return NextResponse.json({ scheduledBackup: null });
   try {
     if (!(await isInstallOperator(auth.session.familyId))) return NextResponse.json({ scheduledBackup: null });
+    if (!resolveBackupDir()) return NextResponse.json({ scheduledBackup: null, noFolder: true });
     return NextResponse.json({ scheduledBackup: await readStatus() });
   } catch (err) {
     console.error("scheduled-backup: read failed:", err);
@@ -44,7 +47,7 @@ export async function POST(request: NextRequest) {
     const result = await scheduledBackupRequest(
       { familyId: auth.session.familyId, deviceId: auth.session.deviceId, body },
       {
-        isAio: () => backupDataDir() !== null,
+        available: () => resolveBackupDir() !== null,
         isOperator: (familyId) => isInstallOperator(familyId),
         hasPin: (familyId) => familyHasPin(familyId),
         verifyPin: (familyId, pin) => verifySettingsPin(familyId, pin),

@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/db/server";
 import { pruneScreenCopies } from "@/lib/files/screen-copy";
 import { filesRoot } from "@/lib/files/store";
+import { lastBackupWindow } from "@/lib/scheduled-backup/runner";
 import { noteDeletedFamily, removalOverride, removeFamilyFiles, sweepStoredFiles, type FamilyFilesResult, type SweepResult } from "@/lib/files/sweep";
 
 /**
@@ -23,7 +24,7 @@ export async function sweepFilesNow(): Promise<SweepResult | null> {
   const now = Date.now();
   const { maxRemovals, note } = removalOverride(process.env.FILES_SWEEP_MAX_REMOVALS, now);
   if (note) console.warn(`[file sweep] ${note}`);
-  const swept = await sweepStoredFiles({ root, fetchReferences: fetchStoredFileReferences, now, maxRemovals });
+  const swept = await sweepStoredFiles({ root, fetchReferences: fetchStoredFileReferences, now, maxRemovals, backupWindow: lastBackupWindow });
   await pruneScreenCopies(root);
   return swept;
 }

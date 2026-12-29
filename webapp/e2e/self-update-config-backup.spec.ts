@@ -232,7 +232,7 @@ test.describe("the config archive (CONFIG_ARCHIVE_SH, real tar)", () => {
 });
 
 test.describe("rotation (PRUNE_SH, real files)", () => {
-  test("keeps BACKUP_KEEP runs and removes the older ones' storage and config archives with them", () => {
+  test("keeps five runs, three of them with the uploads, and removes the older ones' archives with them", () => {
     const out = mkdtempSync(join(tmpdir(), "config-prune-"));
     try {
       const base = Date.now() / 1000 - 1000;
@@ -249,13 +249,13 @@ test.describe("rotation (PRUNE_SH, real files)", () => {
       });
       writeFileSync(join(out, ".pre-upgrade-20261120-030000-config.tar.gz.partial"), "cut short");
       writeFileSync(join(out, "my-own-notes.txt"), "not ours");
-      const res = sh(PRUNE, ["5"], { KB_OUT: out });
+      const res = sh(PRUNE, ["5", "3"], { KB_OUT: out });
       expect(res.status, res.stderr).toBe(0);
       const left = readdirSync(out).sort();
       const expected = ["my-own-notes.txt"];
       stamps.slice(2).forEach((s, k) => {
-        expected.push(`pre-upgrade-${s}.sql.gz`, `pre-upgrade-${s}-storage.tar.gz`);
-        if (k >= 2) expected.push(`pre-upgrade-${s}-config.tar.gz`);
+        expected.push(`pre-upgrade-${s}.sql.gz`);
+        if (k >= 2) expected.push(`pre-upgrade-${s}-storage.tar.gz`, `pre-upgrade-${s}-config.tar.gz`);
       });
       expect(left).toEqual(expected.sort());
     } finally {
@@ -268,8 +268,25 @@ test.describe("rotation (PRUNE_SH, real files)", () => {
     try {
       writeFileSync(join(out, "pre-upgrade-1.sql.gz"), "");
       writeFileSync(join(out, "pre-upgrade-1-config.tar.gz"), "");
-      expect(sh(PRUNE, ["1"], { KB_OUT: out }).status).toBe(0);
+      expect(sh(PRUNE, ["1", "1"], { KB_OUT: out }).status).toBe(0);
       expect(readdirSync(out).sort()).toEqual(["pre-upgrade-1-config.tar.gz", "pre-upgrade-1.sql.gz"]);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+
+  test("the backup just taken stays whole, whatever the other files' times say", () => {
+    const out = mkdtempSync(join(tmpdir(), "config-prune-"));
+    try {
+      // Copied back from another disk, or from a clock that ran ahead: newer than the one just taken.
+      [1, 2, 3].forEach((i) => {
+        for (const n of [`pre-upgrade-${i}.sql.gz`, `pre-upgrade-${i}-storage.tar.gz`]) {
+          writeFileSync(join(out, n), "");
+          utimesSync(join(out, n), 2e9 - i, 2e9 - i);
+        }
+      });
+      expect(sh(PRUNE, ["2", "1", "pre-upgrade-3.sql.gz"], { KB_OUT: out }).status).toBe(0);
+      expect(readdirSync(out).sort()).toEqual(["pre-upgrade-1.sql.gz", "pre-upgrade-3-storage.tar.gz", "pre-upgrade-3.sql.gz"]);
     } finally {
       rmSync(out, { recursive: true, force: true });
     }
@@ -428,7 +445,32 @@ test.describe("when the update takes the config archive (stub harness)", () => {
     try {
       const res = r.run([], { BACKUP_KEEP: "3" });
       expect(res.status, res.out).toBe(0);
-      expect(res.runs).toMatch(/ sh 3$/m);
+      expect(res.runs).toMatch(/ sh 3 3 pre-upgrade-\d{8}-\d{6}\.sql\.gz$/m);
+    } finally {
+      r.cleanup();
+    }
+  });
+
+  test("five dumps and three copies of the uploads unless the household says otherwise, and 0 is not a number to keep", () => {
+    for (const env of [{}, { BACKUP_KEEP: "0" }, { BACKUP_KEEP: "many" }] as Record<string, string>[]) {
+      const r = rig();
+      try {
+        expect(r.run([], env).runs, JSON.stringify(env)).toMatch(/ sh 5 3 pre-upgrade-\S+\.sql\.gz$/m);
+      } finally {
+        r.cleanup();
+      }
+    }
+  });
+
+  test("an update that fails and goes back takes its backup and removes no older one", () => {
+    const r = rig();
+    r.setHealth("sha256:web2", { status: "exited", code: 1 });
+    try {
+      const res = r.run();
+      expect(res.status).toBe(1);
+      expect(res.log).toContain("ROLLED BACK");
+      expect(res.log).toMatch(/backup: pre-upgrade-\d{8}-\d{6}-storage\.tar\.gz/);
+      expect(res.runs).not.toMatch(/ sh 5 3 /);
     } finally {
       r.cleanup();
     }

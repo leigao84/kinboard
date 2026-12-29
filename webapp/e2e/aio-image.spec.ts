@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -566,6 +566,8 @@ interface TransferModule {
   literal(s: string): string;
   TRANSFERRED_SECRETS: string[];
   FORMAT: string;
+  isNewerRelease(a: unknown, b: unknown): boolean;
+  isNewerArchive(m: unknown, own: string): boolean;
   sourceOf(m: unknown): unknown;
 }
 const transferMod = import("../image/tiedenwerk-transfer.mjs") as unknown as Promise<TransferModule>;
@@ -611,6 +613,62 @@ test.describe("kinboard export / import (RFC-024 §4.4)", () => {
     expect(t.TRANSFERRED_SECRETS).not.toContain("POSTGRES_PASSWORD");
     expect(t.TRANSFERRED_SECRETS).toEqual(expect.arrayContaining(["JWT_SECRET", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"]));
     expect(t.manifestProblems({ ...manifest(), secrets: ["POSTGRES_PASSWORD"] })).toEqual(["secret POSTGRES_PASSWORD is not one that travels"]);
+  });
+
+  test("an archive from a newer version is refused, by its version, its shape or its migrations, in four languages", async () => {
+    const t = await transferMod;
+    const from = (version: string, over: object = {}) => ({ ...manifest(), tiedenwerk: { version }, ...over });
+    for (const [a, b] of [["1.19.0", "1.18.0"], ["1.18.10", "1.18.9"], ["1.18.0", "1.18.0-rc.4"], ["1.18.0-rc.10", "1.18.0-rc.9"], ["2.0.0-rc.1", "1.99.9"]]) {
+      expect([t.isNewerRelease(a, b), t.isNewerRelease(b, a), t.isNewerRelease(a, a)], `${a} > ${b}`).toEqual([true, false, false]);
+      expect([t.isNewerArchive(from(a), b), t.isNewerArchive(from(b), a)]).toEqual([true, false]);
+    }
+    expect(t.isNewerArchive(from("1.18.0", { formatVersion: 2 }), "1.18.0")).toBe(true);
+    expect(t.isNewerArchive(from("9.0.0", { format: "something-else" }), "1.18.0"), "not ours at all").toBe(false);
+    // The same version number, a later build: its migrations say so.
+    const later = from("1.18.0", { migrations: [...manifest().migrations, { name: "003_new.sql", checksum: "c" }] });
+    const said = t.targetProblems(later, target()).join();
+    for (const words of ["newer than this install", "neuer als diese Installation", "plus récent que cette installation", "更新"]) expect(said).toContain(words);
+  });
+
+  test("tiedenwerk import: a newer archive is refused before the database is asked anything", () => {
+    const root = mkdtempSync(join(tmpdir(), "import-newer-"));
+    try {
+      cpSync(join(__dirname, "..", "image"), join(root, "app"), { recursive: true });
+      writeFileSync(join(root, "app", "package.json"), JSON.stringify({ version: "1.52.0", type: "module" }));
+      mkdirSync(join(root, "bin"));
+      writeFileSync(join(root, "bin", "psql"), `#!/bin/sh\ntouch "${root}/asked"\nexit 1\n`, { mode: 0o755 });
+      writeFileSync(join(root, "manifest.json"), JSON.stringify({ format: "tiedenwerk-export", formatVersion: 1, tiedenwerk: { version: "1.53.0" }, tables: "in another shape" }));
+      expect(spawnSync("tar", ["-czf", join(root, "a.tar.gz"), "-C", root, "manifest.json"]).status).toBe(0);
+      const r = spawnSync(process.execPath, [join(root, "app", "tiedenwerk-transfer.mjs"), "import", join(root, "a.tar.gz")], {
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${join(root, "bin")}:${process.env.PATH}`, POSTGRES_PASSWORD: "x", FILES_DIR: join(root, "files"), TIEDENWERK_SECRETS_DIR: join(root, "secrets") },
+      });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("made with Tiedenwerk 1.53.0, which is newer than this install (1.52.0). Nothing was changed.");
+      expect(r.stderr).toContain("Diese Sicherung stammt aus Tiedenwerk 1.53.0");
+      expect(existsSync(join(root, "asked"))).toBe(false);
+
+      // Also when it holds something this version does not know; a link beside it is refused as ever.
+      const importOf = (...entries: string[]) => {
+        expect(spawnSync("tar", ["-czf", join(root, "b.tar.gz"), "-C", root, ...entries]).status).toBe(0);
+        return spawnSync(process.execPath, [join(root, "app", "tiedenwerk-transfer.mjs"), "import", join(root, "b.tar.gz")], {
+          encoding: "utf8",
+          env: { ...process.env, PATH: `${join(root, "bin")}:${process.env.PATH}`, POSTGRES_PASSWORD: "x", FILES_DIR: join(root, "files"), TIEDENWERK_SECRETS_DIR: join(root, "secrets") },
+        }).stderr;
+      };
+      mkdirSync(join(root, "extra"));
+      writeFileSync(join(root, "extra", "a"), "x");
+      symlinkSync("/etc/passwd", join(root, "link"));
+      expect(importOf("extra", "manifest.json")).toContain("Diese Sicherung stammt aus Tiedenwerk 1.53.0");
+      const linked = importOf("extra", "link", "manifest.json");
+      expect(linked).toContain("refusing this archive");
+      expect(linked).not.toContain("1.53.0");
+      writeFileSync(join(root, "manifest.json"), JSON.stringify({ format: "tiedenwerk-export", formatVersion: 1, tiedenwerk: { version: "1.52.0" } }));
+      expect(importOf("extra", "manifest.json")).toContain("extra/: unexpected entry");
+      expect(existsSync(join(root, "asked"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test("red: another version, a family already there, other columns, a missing table", async () => {

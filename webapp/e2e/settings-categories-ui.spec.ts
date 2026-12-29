@@ -228,6 +228,32 @@ test("notices stay above the categories with everything closed, and dot their ca
   await expect(page.locator('[data-setting="scheduled-backup"]')).toBeInViewport({ timeout: 10_000 });
 });
 
+test("Data & safety says when there is no automatic backup, and why", async ({ page }) => {
+  let answer: object = { scheduledBackup: null, noFolder: true };
+  let hits = 0;
+  await page.route("**/api/scheduled-backup", (r) => {
+    hits++;
+    return r.fulfill({ json: answer });
+  });
+  await openSettings(page, "/settings#data");
+  const card = page.getByTestId("scheduled-backup");
+  await expect(card.getByTestId("scheduled-backup-none")).toContainText("No automatic backup", { timeout: 15_000 });
+  await expect(card.getByTestId("scheduled-backup-line")).toHaveText("- /srv/tiedenwerk-backups:/backups");
+  await expect(card.getByTestId("scheduled-backup-run"), "nothing to press without a folder").toHaveCount(0);
+
+  const off = { ...failingBackup.scheduledBackup, failing: false, lastAttempt: null, nextRunAt: null, location: { dir: "/backups", source: "mount", sameDiskAsData: true } };
+  answer = { scheduledBackup: { ...off, config: { ...off.config, frequency: "off", source: "default" } } };
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(card.getByTestId("scheduled-backup-none")).toContainText("Choose daily or weekly", { timeout: 15_000 });
+  await expect(card.getByTestId("scheduled-backup-run")).toBeVisible();
+
+  answer = { scheduledBackup: { ...off, nextRunAt: "2026-11-29T02:00:00Z" } };
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(card.getByTestId("scheduled-backup-next")).toContainText("29", { timeout: 15_000 });
+  await expect(card.getByTestId("scheduled-backup-none")).toHaveCount(0);
+  expect(hits).toBeGreaterThanOrEqual(3);
+});
+
 test("This install is not there for a family that does not run the install", async ({ page }) => {
   const hits = await openSettings(page, "/settings#install", { operator: false });
   await expect.poll(() => hits.instance ?? 0).toBeGreaterThan(0);

@@ -20,13 +20,12 @@ import { mergeScheduleDays } from "@/lib/schedule-day";
 import { remapIdsInJson } from "@/lib/backup/remap-json";
 import { PHOTO_BUCKET, diskFileAccess, linkPhotoFile, restoredPhotoKey, type DiskFileAccess } from "@/lib/backup/photo-files";
 import { MAX_DOCUMENT_BYTES, MAX_JSON_BYTES } from "@/lib/backup/archive";
+import { BACKUP_FORMATS, BACKUP_VERSIONS, newerBackupRefusal } from "@/lib/backup/newer";
 import { archiveFilesFor } from "@/lib/backup/archive-context";
 import { connectionsIn } from "@/lib/backup/reconnect";
 import {
   FamilyAppearedError,
   RestoreTableError,
-  databaseSchema,
-  isNewerSchema,
   writeRestoredFamily,
   type RestoreTable,
 } from "@/lib/backup/restore-db";
@@ -77,9 +76,9 @@ import { sessionTokenFrom } from "@/lib/session-cookie";
 //   settings (family_id only)
 //
 // A backup made before a table was exported has no key for it, and restores
-// without it, as it always did. One made by a newer version, whose `schema`
-// this server's database does not have yet, is refused before anything is
-// written: this version cannot know what it would leave out.
+// without it, as it always did. One made by a newer version is refused before
+// anything is written (lib/backup/newer.ts): this version cannot know what it
+// would leave out.
 //
 // Whole or not at all: everything is worked out and the files are put in
 // place first, then every row goes in in one transaction
@@ -321,9 +320,6 @@ interface ExportPayload {
   };
   /** The connections whose credentials the export left out; absent from backups made before it was written. */
   reconnect: string[];
-  /** The version and the newest migration of the server that made it; absent before 1.53. */
-  appVersion?: string;
-  schema?: string;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -359,21 +355,16 @@ function validatePayload(body: unknown): { payload: ExportPayload } | { error: s
     return { error: "Invalid backup file", status: 400 };
   }
   // Version 2 only adds the `storage` block; the data section is identical,
-  // so both restore the same way. Accepting a range rather than one number
-  // also means a future additive bump doesn't lock users out of their own
-  // backups until they upgrade.
-  const SUPPORTED_VERSIONS = [1, 2];
-  // "tiedenwerk-export" since the rename; a file saved before it says
-  // "kinboard-export" and restores the same way.
-  const SUPPORTED_FORMATS = ["tiedenwerk-export", "kinboard-export"];
+  // so both restore the same way. A higher one was refused before this
+  // (lib/backup/newer.ts).
   if (
     typeof body.format !== "string" ||
-    !SUPPORTED_FORMATS.includes(body.format) ||
+    !BACKUP_FORMATS.includes(body.format) ||
     typeof body.version !== "number" ||
-    !SUPPORTED_VERSIONS.includes(body.version)
+    !BACKUP_VERSIONS.includes(body.version)
   ) {
     return {
-      error: `Not a Tiedenwerk export (expected format="tiedenwerk-export", version ${SUPPORTED_VERSIONS.join(" or ")})`,
+      error: `Not a Tiedenwerk export (expected format="tiedenwerk-export", version ${BACKUP_VERSIONS.join(" or ")})`,
       status: 400,
     };
   }
@@ -407,8 +398,6 @@ function validatePayload(body: unknown): { payload: ExportPayload } | { error: s
       // carries). Read as untrusted like everything else: every use checks it.
       storage: isRecord(body.storage) ? (body.storage as ExportPayload["storage"]) : undefined,
       reconnect: connectionsIn(body.reconnect),
-      appVersion: typeof body.app_version === "string" ? body.app_version.slice(0, 40) : undefined,
-      schema: typeof body.schema === "string" ? body.schema : undefined,
     },
   };
 }
@@ -473,22 +462,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Backup file is not valid JSON" }, { status: 400 });
   }
 
+  const newer = await newerBackupRefusal(rawBody);
+  if (newer) return newer;
+
   const validated = validatePayload(rawBody);
   if ("error" in validated) {
     return NextResponse.json({ error: validated.error }, { status: validated.status });
   }
   const { payload } = validated;
-  if (payload.schema && isNewerSchema(payload.schema, await databaseSchema())) {
-    const version = payload.appVersion ?? "";
-    return NextResponse.json(
-      {
-        error: "backup_newer",
-        message: `This backup was made with ${version ? `version ${version}` : "a newer version"} of Tiedenwerk, which is newer than this server. Update this server first, then restore again.`,
-        version,
-      },
-      { status: 409 },
-    );
-  }
   // RFC-014 §4.2: a backup from before holiday_region existed carries only
   // holiday_country (or nothing, meaning Germany). Give the restored family
   // the region it effectively had, as the migration does for live ones.

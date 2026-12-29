@@ -61,3 +61,24 @@ test("the app's version reaches the device list, with the release it lacks", asy
   const id = await row.getAttribute("data-device-id");
   expect(psql(`SELECT user_agent FROM devices WHERE id = '${id}'`)).toMatch(/^Mozilla.* TiedenwerkDesktop\/1\.51\.0$/);
 });
+
+test("an update that failed on the app is said in the device list, and goes when the app has moved on", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.route("**/api/version-check", (route) =>
+    route.fulfill({
+      json: { current: "1.52.0", latest: "v1.52.0", releaseUrl: null, publishedAt: null, updateAvailable: false, fetchedAt: "" },
+    }));
+  await establishSession(page, familyCode!, `${DEVICE}-failed`);
+  await page.context().addCookies([{ name: "NEXT_LOCALE", value: "en", url: test.info().project.use.baseURL! }]);
+  await page.addInitScript(() => {
+    const hello = { version: "1.51.0", update_failed: "1.52.0" as string | null, capabilities: [], kiosk_supported: false };
+    if (sessionStorage.getItem("claude-updated")) Object.assign(hello, { version: "1.52.0", update_failed: null });
+    window.__TIEDENWERK_DESKTOP__ = { hello: async () => hello, setMode: async () => {}, setZoom: async () => {}, reload: async () => {} };
+  });
+  await page.goto("/settings/devices", { waitUntil: "domcontentloaded" });
+  const line = page.locator("[data-device-id]").filter({ hasText: "This device" }).getByTestId("device-app-version");
+  await expect(line).toContainText("Desktop app 1.51.0. The update to 1.52.0 didn’t work", { timeout: 120_000 });
+  await page.evaluate(() => sessionStorage.setItem("claude-updated", "1"));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(line).toHaveText("Desktop app 1.52.0", { timeout: 60_000 });
+});

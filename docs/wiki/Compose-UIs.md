@@ -125,6 +125,7 @@ in a terminal they go into a file called `.env` next to `compose.yml`.
 | `TZ` | `Europe/Berlin` | your time zone, such as `America/New_York` |
 | `TIEDENWERK_TAG` | `latest` | `latest` follows releases; `next` follows release candidates; a version such as `1.50.0` stays on it |
 | `TIEDENWERK_DB_DIR`, `TIEDENWERK_STORAGE_DIR`, `TIEDENWERK_CONFIG_DIR` | Docker volumes | absolute folders for the data, see [Where is my data?](#where-is-my-data) |
+| `TIEDENWERK_SCHEDULED_BACKUP_DIR` | a Docker volume | an absolute folder for the [automatic backups](#backups), best on another disk |
 | `SITE_URL` | empty | the address Tiedenwerk puts into links for other apps (the calendar feed). Empty uses the address you opened it at |
 | `WEBRTC_LAN_IP` | empty | this server's LAN address, for cameras over WebRTC ([Cameras](Cameras)) |
 | `PUID`, `PGID` | empty | the user and group that own the uploaded files, when they sit in a NAS folder: `99` and `100` on Unraid, usually `1000` and `1000` elsewhere |
@@ -257,7 +258,9 @@ says so. Press Up once from your tool and it carries on.
 **Where the backups go:** into the Docker volume `tiedenwerk-backups`, or, when
 your files are in a folder, beside it (`…/tiedenwerk/backups` next to
 `…/tiedenwerk/storage`). `TIEDENWERK_BACKUP_DIR` names another folder. The last
-five are kept.
+five copies of the database and the config are kept, and the last three of the
+uploaded files, which take the most room. Older ones go only after an update
+that worked. `BACKUP_KEEP` sets one number for all of them.
 
 **Its log:** `docker logs tiedenwerk-updater` (every tool shows a container's
 log), and `updater/update.log` in the config volume or folder.
@@ -292,6 +295,57 @@ up to date, started next to that one container.
 
 ## Backups
 
+### Automatic backups
+
+Tiedenwerk can back itself up on a schedule. **Off until you switch it on**,
+in Settings → Data & safety → Automatic backups: daily or weekly, the time,
+and how many to keep (7 unless you change it). The install's own family (the
+one that sees update notices) sees it, and saving asks for the settings PIN.
+Settings also says plainly when there is no automatic backup.
+
+Each backup is one file with every family's data, the uploaded photos and the
+keys, checked before it counts. It goes into the volume
+`tiedenwerk-scheduled-backups`. That volume is usually on the same disk as the
+data and fails with it, so set `TIEDENWERK_SCHEDULED_BACKUP_DIR` to a folder
+on **another disk**, then press Up. *Download the newest* takes one off the
+server by hand. If the backup folder belongs to someone else, set `PUID` and
+`PGID` to its owner: Settings names both when it can't write there.
+
+**A `compose.yml` from before this** has no backup folder. Nothing changes
+when you update such an install: it keeps running, makes no automatic
+backups, and Settings says so. To have them, replace the file with the
+[current one](https://github.com/svenger87/tiedenwerk/releases/latest/download/compose.yml),
+or add one line to the `volumes` of the `webapp` service, with a folder of
+your own before the colon, and press Up:
+
+```yaml
+      - /srv/tiedenwerk-backups:/backups
+```
+
+App stores other than Portainer leave this folder out: TrueNAS, CasaOS and
+Umbrel have their own ways to back up an app's folders.
+
+**Restoring one** goes into a fresh install, before its first family: start
+the stack and wait for the welcome page, on the version in the backup's file
+name (`TIEDENWERK_TAG`). A backup from a newer version is refused. Then:
+
+```bash
+NET=$(docker inspect -f '{{range $net, $_ := .NetworkSettings.Networks}}{{$net}}{{end}}' tiedenwerk-db)
+IMAGE=$(docker inspect -f '{{.Config.Image}}' tiedenwerk-webapp)
+docker run --rm -i --network "$NET" \
+  -e POSTGRES_HOST=db -e FILES_DIR=/var/lib/storage/files \
+  -v tiedenwerk-config:/tiedenwerk -v tiedenwerk-storage:/var/lib/storage \
+  "$IMAGE" tiedenwerk import - < tiedenwerk-backup-20270103T020000Z-1.53.0.tar.gz
+docker restart tiedenwerk-rest tiedenwerk-webapp
+```
+
+With folders instead of volumes, mount those two folders in the fourth line.
+
+These are not the copies the [updater](#automatic-updates) takes before an
+update. Those are for going back after a bad update, and are kept elsewhere.
+
+### By hand
+
 A complete backup is three things, and the third is easy to forget:
 
 1. **the database**, as a dump;
@@ -301,8 +355,8 @@ A complete backup is three things, and the third is easy to forget:
    password file is missing, and says so. A dump restored into a new install
    works without them, but every device has to turn notifications on again.
 
-None of the tools below can back up a volume on its own, so this needs a
-terminal on the server. With the default volumes, into `/backups`:
+None of the tools below can back up a volume on its own, so doing it by hand
+needs a terminal on the server. With the default volumes, into `/backups`:
 
 ```bash
 mkdir -p /backups
@@ -326,7 +380,7 @@ With folders instead of volumes, archive `TIEDENWERK_STORAGE_DIR` and
 and take the database as a dump all the same: copying the database folder
 while it runs gives a backup that may not open.
 
-### Restoring
+### Restoring a backup made by hand
 
 Onto a new server, or after the volumes are gone:
 

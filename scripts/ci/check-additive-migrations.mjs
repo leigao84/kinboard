@@ -79,8 +79,9 @@
 // behind. A migration numbered after OWN_TRANSACTION_THROUGH may not break
 // that by itself:
 //
-//   transaction   BEGIN, START TRANSACTION, COMMIT, END or ROLLBACK as a
-//                 statement (a savepoint is fine), or a statement PostgreSQL
+//   transaction   BEGIN, START TRANSACTION, COMMIT, END, ROLLBACK or PREPARE
+//                 TRANSACTION as a statement, whatever follows it (a savepoint
+//                 is fine), or a statement PostgreSQL
 //                 refuses inside a transaction (… CONCURRENTLY, VACUUM, ALTER
 //                 SYSTEM, CREATE/DROP DATABASE)
 //
@@ -406,20 +407,87 @@ export function findPublicationChanges(sql) {
 }
 
 /**
- * What keeps a file from applying in one piece: [{line, excerpt}]. A plpgsql
- * BEGIN is never a statement of its own (no semicolon follows it), and its
- * END closes a block other statements stand in, so neither is matched.
+ * The file's own statements: like scan(), but strings, quoted names and
+ * dollar-quoted bodies are blanked too, so a semicolon or an END inside a
+ * function's body is none of theirs. Offsets stay those of the file.
+ */
+export function topLevelStatements(sql) {
+  const { length: n } = sql;
+  let out = "";
+  const take = (to) => {
+    out += out.length < to ? "x" + sql.slice(out.length + 1, to).replace(/[^\n]/g, " ") : "";
+  };
+  const statements = [];
+  let start = 0;
+  const { code } = scan(sql); // comments blanked, same length
+  let i = 0;
+  while (i < n) {
+    const c = code[i];
+    if (c === "'" || c === '"') {
+      const escapes = c === "'" && /[eE]/.test(code[i - 1] ?? "") && !/\w/.test(code[i - 2] ?? "");
+      let j = i + 1;
+      for (; j < n; j++) {
+        if (escapes && sql[j] === "\\") j++;
+        else if (sql[j] === c && sql[j + 1] === c) j++;
+        else if (sql[j] === c) break;
+      }
+      i = Math.min(j + 1, n);
+      take(i);
+      continue;
+    }
+    const tag = c === "$" && !/\w/.test(code[i - 1] ?? "") ? /^\$(?:[A-Za-z_]\w*)?\$/.exec(sql.slice(i, i + 80))?.[0] : undefined;
+    if (tag) {
+      const close = sql.indexOf(tag, i + tag.length);
+      i = close < 0 ? n : close + tag.length;
+      take(i);
+      continue;
+    }
+    if (c === ";") {
+      statements.push({ start, text: out.slice(start) });
+      start = i + 1;
+    }
+    out += c;
+    i++;
+  }
+  if (out.slice(start).trim()) statements.push({ start, text: out.slice(start) });
+  return statements;
+}
+
+/** Whether a statement of the file starts a transaction. migrate.sh's opens_transaction reads the same. */
+export function opensTransaction(sql) {
+  return topLevelStatements(sql).some((st) => /^\s*(?:BEGIN|START\s+TRANSACTION)(?:\s|$)/i.test(st.text));
+}
+
+/**
+ * What keeps a file from applying in one piece: [{line, excerpt}]. As the
+ * file's own statement every BEGIN, COMMIT, END … counts. Inside a DO block's
+ * or a function's body BEGIN and END are plpgsql's blocks, and only what
+ * ends the transaction is looked for.
  */
 export function findTransactionBreaks(sql) {
   const { code, statements } = scan(sql);
-  const breaks =
-    /^\s*(?:BEGIN|START|COMMIT|ROLLBACK|ABORT)(?:\s+(?:WORK|TRANSACTION)\b[^']*)?\s*$|^\s*END\s+(?:WORK|TRANSACTION)\s*$|^\s*(?:VACUUM\b|ALTER\s+SYSTEM\b|(?:CREATE|DROP)\s+DATABASE\b|(?:CREATE\s+(?:UNIQUE\s+)?|DROP\s+|RE)INDEX\b[^']*\bCONCURRENTLY\b)/i;
-  return statements
-    .filter((st) => breaks.test(st.text))
-    .map((st) => {
-      const at = st.start + st.text.match(/^\s*/)[0].length;
-      return { line: code.slice(0, at).split("\n").length, excerpt: st.text.replace(/\s+/g, " ").trim().slice(0, 120) };
-    });
+  const own = /^\s*(?:BEGIN|START\s+TRANSACTION|COMMIT|END|ABORT|PREPARE\s+TRANSACTION|ROLLBACK(?!\s+(?:(?:WORK|TRANSACTION)\s+)?TO\b))(?:\s|$)/i;
+  const anywhere =
+    /^\s*(?:COMMIT|ROLLBACK)(?:\s+(?:WORK|TRANSACTION))?(?:\s+AND\s+(?:NO\s+)?CHAIN)?\s*$|^\s*(?:VACUUM\b|ALTER\s+SYSTEM\b|(?:CREATE|DROP)\s+DATABASE\b|(?:CREATE\s+(?:UNIQUE\s+)?|DROP\s+|RE)INDEX\b[^']*\bCONCURRENTLY\b)/i;
+  const at = new Set();
+  // A function in SQL's own form: BEGIN ATOMIC …; …; END is one statement.
+  let atomic = false;
+  for (const st of topLevelStatements(sql)) {
+    if (atomic) {
+      if (/^\s*END\s*$/i.test(st.text)) atomic = false;
+      continue;
+    }
+    if (/^\s*CREATE\b[\s\S]*\bBEGIN\s+ATOMIC\b/i.test(st.text)) atomic = true;
+    else if (own.test(st.text)) at.add(st.start + st.text.match(/^\s*/)[0].length);
+  }
+  for (const st of statements) if (anywhere.test(st.text)) at.add(st.start + st.text.match(/^\s*/)[0].length);
+  return [...at].sort((a, b) => a - b).map((offset) => {
+    const end = code.indexOf(";", offset);
+    return {
+      line: code.slice(0, offset).split("\n").length,
+      excerpt: code.slice(offset, end < 0 ? undefined : end).replace(/\s+/g, " ").trim().slice(0, 120),
+    };
+  });
 }
 
 /** The reasons after `-- no-transaction:`, as migrate.sh looks for it: at the start of a line. */

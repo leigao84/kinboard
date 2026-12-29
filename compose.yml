@@ -20,6 +20,10 @@
 #                      an absolute host folder for the database, the uploaded
 #                      files and the secrets, instead of a Docker volume
 #                      (on Unraid: folders under /mnt/user/appdata)
+#   TIEDENWERK_SCHEDULED_BACKUP_DIR
+#                      an absolute host folder for the automatic backups
+#                      (switched on in Settings, Data & safety), instead of a
+#                      Docker volume. On another disk they survive this one
 #   SITE_URL           the address other apps get in links (calendar feed)
 #   WEBRTC_LAN_IP      this machine's LAN address, for cameras over WebRTC
 #   TIEDENWERK_IMAGE   the Tiedenwerk image, without its tag, for a mirror
@@ -51,8 +55,8 @@
 # TIEDENWERK_PRESENCE_SENSOR_TOKEN, TIEDENWERK_VAPID_PUBLIC_KEY,
 # TIEDENWERK_VAPID_PRIVATE_KEY, TIEDENWERK_ANON_KEY, TIEDENWERK_SERVICE_ROLE_KEY.
 #
-# Whoever can read the data can read everything, secrets included: back up
-# all three volumes (or folders) and keep the backups private.
+# Whoever can read the data can read everything, secrets included. Automatic
+# backups hold all of it too: keep them private.
 #
 # Containers, volumes, the network and the folders inside the containers are
 # called tiedenwerk-*. An install
@@ -292,6 +296,9 @@ services:
       # The volume from before the rename (until 2.0): the uploaded files are
       # moved from here once, before the server starts.
       - ${KINBOARD_STORAGE_DIR:-kinboard-storage}:/tiedenwerk-legacy/storage
+      # Where the automatic backups go once they are switched on in Settings.
+      # Not the updater's folder: that one keeps its own backups before updates.
+      - ${TIEDENWERK_SCHEDULED_BACKUP_DIR:-${KINBOARD_SCHEDULED_BACKUP_DIR:-tiedenwerk-scheduled-backups}}:/backups
     networks:
       - tiedenwerk
 
@@ -363,6 +370,8 @@ volumes:
     name: tiedenwerk-storage
   tiedenwerk-config:
     name: tiedenwerk-config
+  tiedenwerk-scheduled-backups:
+    name: tiedenwerk-scheduled-backups
   # The volumes of an install from before the rename, until 2.0: read once,
   # by the move into the three above, and then left with their content in a
   # folder moved-to-tiedenwerk/. Empty on a new install.

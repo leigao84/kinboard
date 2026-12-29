@@ -2082,6 +2082,7 @@
       "screenLandscape": "quer",
       "desktopApp": "Desktop-App {version}",
       "desktopAppMissed": "Desktop-App {version}. Version {latest} ist erschienen und hier noch nicht installiert",
+      "desktopAppUpdateFailed": "Desktop-App {version}. Das Update auf {latest} hat nicht geklappt. Die App versucht es erneut; bleibt der Hinweis, installiere es an diesem Computer von Hand",
       "copyDeviceIdTooltip": "Geräte-ID kopieren",
       "copiedTooltip": "Kopiert!",
       "presenceTooltipEnable": "Präsenzsensor aktivieren",
@@ -3440,7 +3441,11 @@
       "noticeBody": "Am {date}: {error}",
       "noticeLastGood": "Die letzte gute Sicherung ist vom {date}; sie bleibt erhalten. Tiedenwerk versucht es von selbst erneut.",
       "noticeNoGood": "Es gibt noch keine gute Sicherung. Tiedenwerk versucht es von selbst erneut.",
-      "noticeLink": "Sicherungseinstellungen"
+      "noticeLink": "Sicherungseinstellungen",
+      "noneTitle": "Keine automatische Sicherung",
+      "noneOff": "Tiedenwerk legt von selbst keine Kopien an. Fällt die Festplatte dieses Servers aus, ist alles darauf weg. Wähle unten täglich oder wöchentlich.",
+      "noFolderBody": "Tiedenwerk hat keinen Ordner für Sicherungen, deshalb wird nichts von selbst gesichert. Ergänze in deiner compose.yml diese Zeile unter volumes beim Dienst webapp, mit einem eigenen Ordner vor dem Doppelpunkt, und starte den Stack neu. In der aktuellen compose.yml steht sie schon.",
+      "noFolderStore": "Kommt Tiedenwerk aus einem App-Store, sichert vielleicht schon dessen System die Ordner. Schau dort nach."
     },
     "itemNewsLabel": "Nachrichtenquellen",
     "itemNewsDescription": "Welche RSS-Feeds das News-Widget und die /news-Seite befüllen",
@@ -3966,7 +3971,7 @@
       "title": "Aufgaben-Protokoll",
       "subtitle": "Jedes Abhaken und Zurücknehmen, und jede angelegte, geänderte, gelöschte oder wiederhergestellte Aufgabe",
       "retentionHeading": "Protokoll aufbewahren für",
-      "retentionBody": "Ältere Einträge werden bei der nächtlichen Bereinigung entfernt. Wie jeder Tag ausgegangen ist, zeigt der Kalender so oder so.",
+      "retentionBody": "Ältere Einträge werden bei der nächtlichen Bereinigung entfernt. Im Kalender zeigen ältere Tage dann nicht mehr, wie sie ausgegangen sind.",
       "keepForever": "Für immer",
       "oneYear": "Ein Jahr",
       "days": "{count, plural, one {# Tag} other {# Tage}}",
@@ -4969,8 +4974,7 @@
     "toastCreateFailed": "Dashboard konnte nicht erstellt werden",
     "toastUpdateFailed": "Dashboard konnte nicht aktualisiert werden",
     "toastDeleteFailed": "Dashboard konnte nicht gelöscht werden",
-    "selector": {
-    },
+    "selector": {},
     "entityState": {
       "on": "Ein",
       "off": "Aus",

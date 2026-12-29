@@ -177,6 +177,7 @@ services:
       - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/tiedenwerk:ro
       - ${TIEDENWERK_CONFIG_DIR:-${KINBOARD_CONFIG_DIR:-tiedenwerk-config}}:/kinboard:ro
       - ${KINBOARD_STORAGE_DIR:-kinboard-storage}:/tiedenwerk-legacy/storage
+      - ${TIEDENWERK_SCHEDULED_BACKUP_DIR:-${KINBOARD_SCHEDULED_BACKUP_DIR:-tiedenwerk-scheduled-backups}}:/backups
     networks:
       - tiedenwerk
   go2rtc:
@@ -232,6 +233,8 @@ volumes:
     name: tiedenwerk-storage
   tiedenwerk-config:
     name: tiedenwerk-config
+  tiedenwerk-scheduled-backups:
+    name: tiedenwerk-scheduled-backups
   kinboard-db:
     name: kinboard-db
   kinboard-storage:

@@ -261,8 +261,8 @@ COPY image/stock-postgres-bootstrap.sql ./initdb/stock-postgres-bootstrap.sql
 # `tiedenwerk export` and `tiedenwerk import`, the same command in both images.
 # tiedenwerk-backup.sh is the verified dump the all-in-one image takes before a
 # pending migration or a PostgreSQL major upgrade (§4.7); nothing in the
-# compose shape calls it. tiedenwerk-scheduled-backup.mjs is the all-in-one
-# image's scheduled backup: an export archive, read back and checked before it
+# compose shape calls it. tiedenwerk-scheduled-backup.mjs is the scheduled
+# backup of both: an export archive, read back and checked before it
 # is kept (started by the webapp, src/lib/scheduled-backup/).
 COPY image/tiedenwerk-transfer.mjs image/tiedenwerk-backup.sh image/storage-api-move.sh image/tiedenwerk-scheduled-backup.mjs image/announce.mjs ./
 # The renamed settings (TIEDENWERK_* first, KINBOARD_* until 2.0): the one

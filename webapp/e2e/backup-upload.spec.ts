@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { ArchiveUpload, PART_BYTES, type UploadResult } from "../src/lib/backup/upload";
 import { uploadArchive, type SendPart } from "../src/lib/backup/upload-client";
+import { isNewerBackup } from "../src/lib/backup/newer";
 import { isNewerSchema } from "../src/lib/backup/restore-db";
 
 /** A backup archive sent in parts (#905): lib/backup/upload.ts and upload-client.ts, without a server. */
@@ -127,4 +128,23 @@ test("only a backup that says it is newer counts as newer", () => {
   expect(isNewerSchema("99_x.sql", "139_y.sql")).toBe(false);
   for (const odd of [undefined, null, "", "next", 200]) expect(isNewerSchema(odd, "139_y.sql")).toBe(false);
   expect(isNewerSchema("140_x.sql", null)).toBe(false);
+});
+
+test("a backup from a newer version is recognised by its version, its database or its shape", () => {
+  const here = { version: "1.53.0", schema: "154_x.sql" };
+  const doc = (over: object = {}) => ({ format: "tiedenwerk-export", version: 2, app_version: "1.53.0", schema: "154_x.sql", ...over });
+  for (const newer of [
+    doc({ app_version: "1.54.0" }), // a release without a new migration
+    doc({ app_version: "1.53.1", schema: undefined }),
+    doc({ schema: "155_y.sql" }), // a build after the release, before the next
+    doc({ version: 3, app_version: undefined, schema: undefined, data: "in another shape" }),
+    doc({ format: "kinboard-export", app_version: "2.0.0" }),
+  ]) expect(isNewerBackup(newer, here), JSON.stringify(newer)).toBe(true);
+  for (const fine of [
+    doc(), doc({ app_version: "1.52.0", schema: "001_a.sql" }), doc({ app_version: "1.53.0-rc.2" }),
+    doc({ app_version: undefined, schema: undefined }), doc({ app_version: "dev" }),
+    { format: "something-else", version: 9, app_version: "9.9.9" }, null, "text",
+  ]) expect(isNewerBackup(fine, here), JSON.stringify(fine)).toBe(false);
+  // A server that can't say its own version (a development build) goes by the database alone.
+  expect(isNewerBackup(doc({ app_version: "1.54.0" }), { version: "dev", schema: "154_x.sql" })).toBe(false);
 });

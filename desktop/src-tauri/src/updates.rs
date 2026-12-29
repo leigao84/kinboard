@@ -21,6 +21,46 @@ fn package_install() -> bool {
     cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_none()
 }
 
+/// The version an update last failed to bring, in the app's settings folder:
+/// Windows ends the app for the installer and starts whichever version is
+/// there afterwards, so the one before has to leave word.
+const ATTEMPT_FILE: &str = "update-attempt";
+
+/// An installer is at work: it has not failed yet.
+static INSTALLING: AtomicBool = AtomicBool::new(false);
+
+/// Before the installer runs. Kept if the version doesn't come of it.
+fn attempt(app: &AppHandle, version: &str) {
+    INSTALLING.store(true, Ordering::SeqCst);
+    let _ = crate::server::write(app, ATTEMPT_FILE, version);
+}
+
+/// The version an update tried to bring and didn't, for Settings -> Devices.
+pub(crate) fn failed(app: &AppHandle) -> Option<String> {
+    if INSTALLING.load(Ordering::SeqCst) {
+        return None;
+    }
+    failed_version(&crate::server::read(app, ATTEMPT_FILE)?, crate::version())
+}
+
+/// A version, and not the one that runs.
+fn failed_version(tried: &str, running: &str) -> Option<String> {
+    let tried = tried.trim();
+    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+');
+    (tried != running
+        && tried.len() <= 40
+        && tried.starts_with(|c: char| c.is_ascii_digit())
+        && tried.chars().all(plain))
+    .then(|| tried.to_owned())
+}
+
+/// The update did not work, and the app goes on as it is.
+fn failure(app: &AppHandle, version: &str, why: &str) {
+    let _ = crate::server::write(app, ATTEMPT_FILE, version);
+    INSTALLING.store(false, Ordering::SeqCst);
+    crate::shell::trace("update-failed", serde_json::json!({ "why": why }));
+}
+
 /// From the app menu.
 pub(crate) fn check_now(app: AppHandle) {
     // The menu hides the button then; this is for a stray call.
@@ -44,6 +84,8 @@ fn check(app: AppHandle, report_status: bool) {
         };
         match result {
             Ok(None) => {
+                // Nothing newer: whatever failed once is settled.
+                crate::server::remove(&app, ATTEMPT_FILE);
                 if report_status {
                     crate::shell::tell(&app, "up-to-date", "");
                 }
@@ -58,7 +100,9 @@ fn check(app: AppHandle, report_status: bool) {
                 if !crate::shell::ask(&app, "update-available", &update.version).await {
                     return;
                 }
+                attempt(&app, &update.version);
                 if let Err(error) = update.download_and_install(|_, _| {}, || {}).await {
+                    failure(&app, &update.version, &error.to_string());
                     crate::shell::tell(&app, "update-failed", &error.to_string());
                     return;
                 }
@@ -99,7 +143,7 @@ async fn wait_and_install(app: &AppHandle, update: tauri_plugin_updater::Update)
                         continue;
                     }
                     Err(error) => {
-                        crate::shell::trace("update-failed", serde_json::json!({ "why": error.to_string() }));
+                        failure(app, &update.version, &error.to_string());
                         return;
                     }
                 },
@@ -119,10 +163,11 @@ async fn wait_and_install(app: &AppHandle, update: tauri_plugin_updater::Update)
 
 fn install(app: &AppHandle, update: &tauri_plugin_updater::Update, package: Vec<u8>) {
     crate::shell::trace("update-installing", serde_json::json!({ "version": update.version }));
+    attempt(app, &update.version);
     match update.install(package) {
         // Windows: the installer has ended the app and starts it again.
         Ok(()) => app.restart(),
-        Err(error) => crate::shell::trace("update-failed", serde_json::json!({ "why": error.to_string() })),
+        Err(error) => failure(app, &update.version, &error.to_string()),
     }
 }
 
@@ -152,7 +197,17 @@ pub(crate) fn check_after_connect(app: AppHandle, generation: u64) {
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
-    use super::package_install;
+    use super::{failed_version, package_install};
+
+    #[test]
+    fn a_failed_update_is_a_version_that_does_not_run() {
+        assert_eq!(failed_version("1.53.0\n", "1.52.0").as_deref(), Some("1.53.0"));
+        assert_eq!(failed_version("1.53.0-rc.2", "1.52.0").as_deref(), Some("1.53.0-rc.2"));
+        assert_eq!(failed_version("1.53.0", "1.53.0"), None, "it came after all");
+        for odd in ["", "latest", "1.53.0 <b>", &"1".repeat(41)] {
+            assert_eq!(failed_version(odd, "1.52.0"), None, "{odd}");
+        }
+    }
 
     // The only test that touches APPIMAGE, so the env change can't race.
     #[test]

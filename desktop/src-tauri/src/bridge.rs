@@ -139,6 +139,8 @@ pub(crate) struct DesktopHello {
     /// `sheet` or `blocked`: what a link to another site does on this
     /// screen (links.rs), so a page can say so instead of a dead tap.
     other_sites: &'static str,
+    /// The version an update last failed to bring (updates.rs), if any.
+    update_failed: Option<String>,
 }
 
 #[tauri::command]
@@ -152,6 +154,7 @@ pub(crate) async fn desktop_hello(
         capabilities: ["mode", "zoom", "reload", "display", "layout", "exit", "presence", "notify", "alert"],
         kiosk_supported: crate::shell::kiosk_supported(),
         other_sites: crate::links::other_sites(webview.app_handle()),
+        update_failed: crate::updates::failed(webview.app_handle()),
     })
 }
 

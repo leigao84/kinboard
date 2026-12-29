@@ -230,6 +230,7 @@ test.describe("by default: compose.yml, no git", () => {
         expect(readdirSync(sb.dir).filter((f) => f.startsWith(".tiedenwerk-install"))).toEqual([]);
         expect(r.out).toMatch(/Tiedenwerk is ready: http:\/\/\S+:3001/);
         expect(r.out).toContain("create your family");
+        expect(r.out).toContain("Automatic backups are off: switch them on in Settings");
         expect(r.out).toContain("tiedenwerk-db, tiedenwerk-storage and tiedenwerk-config");
         expect(r.out).toContain(`Update: ${ONE_FILE_UPDATE(sb.target)}`);
       });
@@ -249,6 +250,8 @@ test.describe("by default: compose.yml, no git", () => {
           `TIEDENWERK_DB_DIR=${data}/db`,
           `TIEDENWERK_STORAGE_DIR=${data}/storage`,
           `TIEDENWERK_CONFIG_DIR=${data}/config`,
+          "# Automatic backups (Settings, Data & safety). A folder on another disk survives this one.",
+          `TIEDENWERK_SCHEDULED_BACKUP_DIR=${data}/scheduled-backups`,
           "# A new install: no kinboard-* volumes to move from (see compose.yml). Keep these three lines.",
           `KINBOARD_DB_DIR=${data}/db`,
           `KINBOARD_STORAGE_DIR=${data}/storage`,

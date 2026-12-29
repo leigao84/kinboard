@@ -170,6 +170,20 @@ test.describe("joining", () => {
     });
   }
 
+  test("a known device whose last visit could not be noted joins all the same, and the log says so", async () => {
+    const answer = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const table = new URL(String(input instanceof Request ? input.url : input)).pathname.split("/").pop();
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (table === "devices" && method === "GET") return json([{ id: "claude-device", hardware_id: "claude-outage" }]);
+      if (table === "devices" && method === "PATCH") return json({ message: "the database is starting up", code: "57P03" }, 503);
+      return answer(input, init);
+    }) as typeof fetch;
+    const res = await join();
+    expect(res.status).toBe(200);
+    expect(logged.join("\n")).toMatch(/\[session\/join\] could not note the device's last visit: .*starting up/);
+  });
+
   test("a wrong code is still a wrong code", async () => {
     const res = await join("XXXXXX");
     expect(res.status).toBe(401);

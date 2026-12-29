@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { desktopAppVersion, missedDesktopRelease, withDesktopAppVersion } from "../src/lib/desktop-app-version";
+import { desktopAppVersion, failedDesktopUpdate, missedDesktopRelease, withDesktopAppVersion } from "../src/lib/desktop-app-version";
 
 /** The desktop app's version, carried in a device row's user agent. */
 
@@ -27,4 +27,16 @@ test("a release is missed only when it is newer than the app", () => {
   expect(missedDesktopRelease("1.53.0-rc.1", "v1.52.0")).toBeNull();
   // GitHub could not be asked.
   expect(missedDesktopRelease("1.51.0", null)).toBeNull();
+});
+
+test("an update that failed goes along, until the app has that version", () => {
+  const stored = withDesktopAppVersion(ENGINE, "1.52.0", "1.53.0");
+  expect(desktopAppVersion(stored)).toBe("1.52.0");
+  expect(failedDesktopUpdate(stored)).toBe("1.53.0");
+  // Settled: the next report leaves it out.
+  expect(withDesktopAppVersion(stored, "1.53.0", null)).toBe(`${ENGINE} TiedenwerkDesktop/1.53.0`);
+  for (const nothing of [null, undefined, "", "1.52.0", "1.51.0", "later) <b>", "9".repeat(50)]) {
+    expect(failedDesktopUpdate(withDesktopAppVersion(ENGINE, "1.52.0", nothing)), String(nothing)).toBeNull();
+  }
+  expect(failedDesktopUpdate(ENGINE)).toBeNull();
 });
