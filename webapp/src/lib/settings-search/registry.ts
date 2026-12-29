@@ -285,6 +285,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   ...sectionsOf(widgets, [
     { anchor: "day-card", labelKey: "settings.widgets.dayCardLabel", descriptionKey: "settings.widgets.dayCardDescription" },
     { anchor: "compact-home", labelKey: "settings.widgets.compactHomeLabel", descriptionKey: "settings.widgets.compactHomeDescription" },
+    { anchor: "waste-words", labelKey: "settings.widgets.wasteWords.label", descriptionKey: "settings.widgets.wasteWords.description" },
   ]),
   ...sectionsOf(navigation, [
     { anchor: "nav-icons-only", labelKey: "settings.navigation.iconsOnly", descriptionKey: "settings.navigation.iconsOnlyHint" },
@@ -391,6 +392,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     { anchor: "inbox", labelKey: "settings.pocketMoney.redemptionInboxTitle" },
     { anchor: "children", labelKey: "settings.creatures.speciesLabel", descriptionKey: "settings.creatures.intro" },
     { anchor: "home", labelKey: "settings.creatures.homeLabel", descriptionKey: "settings.creatures.homeHint" },
+    { anchor: "task-points", labelKey: "settings.creatures.taskLimitLabel", descriptionKey: "settings.creatures.taskLimitHint" },
     { anchor: "growth", labelKey: "settings.creatures.growthLabel", descriptionKey: "settings.creatures.growthHint" },
     { anchor: "prices", labelKey: "settings.creatures.pricesLabel", descriptionKey: "settings.creatures.pricesHint" },
     { anchor: "rewards", labelKey: "settings.pocketMoney.rewardsTitle", descriptionKey: "settings.pocketMoney.rewardsDescription" },

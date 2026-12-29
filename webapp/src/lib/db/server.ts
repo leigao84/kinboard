@@ -13,14 +13,17 @@ import { serviceRoleKey } from "@/lib/env";
 // `actor` names who is acting, for the task log: the Integration API passes
 // "integration", which the database reads from the request headers
 // (todo_actor() in migrations/066_todo_turns.sql). Without it a write
-// with this key is logged as the server's.
-export function createAdminClient(options?: { actor?: "integration" }): DbClient {
+// with this key is logged as the server's. `anyPoints`: this token may give a
+// task more points than the family's limit (lib/task-points-limit.ts).
+export function createAdminClient(options?: { actor?: "integration"; anyPoints?: boolean }): DbClient {
   const apiBase = serverApiBase();
   // KINBOARD_SERVICE_ROLE_KEY, then its older names, then derived (lib/env.ts).
   const key = serviceRoleKey();
 
   return createPostgrestClient(apiBase, key, {
     fetch: serverApiFetch(),
-    ...(options?.actor ? { headers: { "x-tiedenwerk-actor": options.actor } } : {}),
+    ...(options?.actor
+      ? { headers: { "x-tiedenwerk-actor": options.actor, ...(options.anyPoints ? { "x-tiedenwerk-points": "any" } : {}) } }
+      : {}),
   });
 }

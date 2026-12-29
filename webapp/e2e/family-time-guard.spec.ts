@@ -133,6 +133,8 @@ const SCREENS = [
   "components/widgets/upcoming-events.tsx",
   "components/widgets/week-overview-widget.tsx",
   "components/widgets/waste-collection-widget.tsx",
+  "components/settings/waste-words-editor.tsx",
+  "lib/waste-unknown.ts",
   "components/widgets/event-countdown-widget.tsx",
   "components/widgets/family-members.tsx",
   "components/screensaver-rows.tsx",

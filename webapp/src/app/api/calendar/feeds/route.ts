@@ -127,6 +127,9 @@ export async function PATCH(request: NextRequest) {
   if (fields.ics_url !== undefined && fields.ics_url !== current?.ics_url) {
     update.ics_etag = null;
     update.ics_last_error = null;
+    // Its past is read as a new calendar's is; lib/ics-sync.ts tells whether the old events are still its own.
+    update.history_from = null;
+    update.history_reads_left = null;
   }
   const { data, error } = readError
     ? { data: null, error: readError }

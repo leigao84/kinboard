@@ -7,6 +7,8 @@ import { LISTS, RECURRENCE_COLUMNS, isListId, itemDue, itemSummary, toListItem }
 import { completionUpdate } from "@/lib/task-completion";
 import { familyTimeZone } from "@/lib/family-time";
 import type { TableRow, TableUpdate } from "@/types/database";
+import { liveAssistantTrusted } from "@/lib/home/action-requests-live";
+import { mayGiveAnyPoints, pointsLimitMessage, refusedPointsLimit } from "@/lib/task-points-limit";
 import { TASK_ONLY_FIELDS, familyPersonId, isUuid, parseTaskExtras, taskTurnsPatch } from "@/lib/integration-tasks";
 
 export const dynamic = "force-dynamic";
@@ -63,7 +65,6 @@ export async function PATCH(
       return NextResponse.json({ error: "no such item", code: "not_found" }, { status: 404 });
     }
     const def = LISTS[list];
-    const db = createAdminClient({ actor: "integration" });
 
     let body: Record<string, unknown>;
     try {
@@ -72,6 +73,10 @@ export async function PATCH(
     } catch {
       body = {};
     }
+    const db = createAdminClient({
+      actor: "integration",
+      anyPoints: list === "tasks" && await mayGiveAnyPoints(context, body, liveAssistantTrusted),
+    });
 
     // Columns of either list: which one is written is decided below.
     const patch: TableUpdate<"todos"> & TableUpdate<"shopping_items"> = {};
@@ -256,6 +261,10 @@ export async function PATCH(
           { error: "completing a recurring task and changing its date or repetition takes two requests", code: "conflict" },
           { status: 409 },
         );
+      }
+      const pointsLimit = refusedPointsLimit(error);
+      if (pointsLimit !== null) {
+        return NextResponse.json({ error: pointsLimitMessage(pointsLimit), code: "invalid_request" }, { status: 400 });
       }
       if (error) throw error;
       if (!data) {

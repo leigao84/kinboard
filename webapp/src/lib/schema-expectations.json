@@ -88,6 +88,9 @@
     "created_at",
     "family_id",
     "google_calendar_id",
+    "history_from",
+    "history_full_sync_at",
+    "history_reads_left",
     "ics_etag",
     "ics_last_error",
     "ics_url",
@@ -168,6 +171,8 @@
     "last_used_at",
     "revoked_at",
     "settings_unlocked_until",
+    "task_points_approved",
+    "task_points_approved_until",
     "token_hash",
     "user_agent"
   ],

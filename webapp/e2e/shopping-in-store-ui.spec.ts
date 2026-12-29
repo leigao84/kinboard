@@ -156,6 +156,8 @@ test("'sync now' says the list is up to date only when it is", async ({ page }) 
     await page.getByTestId("einkaufen-more").click();
     await page.getByRole("menuitem", { name: "Jetzt abgleichen" }).click();
     await expect(page.getByText(says, { exact: false })).toBeVisible({ timeout: 20_000 });
+    // A tap while the menu is still closing does not open it again.
+    await expect(page.getByRole("menu")).toHaveCount(0);
   };
   const upToDate = page.getByText("Die Liste ist aktuell.");
 

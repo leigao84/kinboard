@@ -9,6 +9,8 @@ import { resolveDayContext } from "@/lib/attention/engine";
 import { RULES_BY_ID } from "@/lib/attention/rules";
 import { familyLanguage, presentAttention } from "@/lib/integration-attention";
 import type { Locale } from "@/i18n/locales";
+import { SETTINGS_KEYS } from "@/lib/settings-keys";
+import { parseWasteWords } from "@/lib/waste-words";
 import { detectWasteType, detectWasteTypes, type WasteTypeId } from "@/lib/waste-types";
 import { logApiError } from "@/lib/api-error";
 import { familyDateKey, familyDayBounds, familyDays, familyTimeZone as familyZone } from "@/lib/family-time";
@@ -635,6 +637,11 @@ export async function GET(request: NextRequest) {
           .order("start_at", { ascending: true })
           .limit(10);
         if (wasteError) throw new Error(wasteError.message);
+        // The family's own words for its bins, as on the screens (#799).
+        const { data: ownWords, error: wordsError } = await db
+          .from("settings").select("value").eq("family_id", familyId).eq("key", SETTINGS_KEYS.wasteWords).maybeSingle();
+        if (wordsError) throw new Error(wordsError.message);
+        const words = parseWasteWords(ownWords?.value);
 
         const rows = (wasteRows ?? []) as {
           title: string; start_at: string; end_at: string;
@@ -643,10 +650,10 @@ export async function GET(request: NextRequest) {
         const upcoming = rows.map((row) => {
           // The same matcher the widget uses, so the board and the sensor
           // cannot disagree about whether Thursday is paper day.
-          const types = detectWasteTypes(row.title);
+          const types = detectWasteTypes(row.title, words);
           return {
             title: row.title,
-            type: detectWasteType(row.title)?.id ?? types[0] ?? null,
+            type: detectWasteType(row.title, words)?.id ?? types[0] ?? null,
             types,
             date: allDayDays(row, zone)?.first ?? familyDateKey(new Date(row.start_at), zone),
           };

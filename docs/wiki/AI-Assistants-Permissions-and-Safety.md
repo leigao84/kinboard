@@ -43,7 +43,9 @@ Which tool needs which permission: [What assistants can do](AI-Assistants-Capabi
 **Points.** Completing a task through an assistant is the same as ticking it
 off on a screen: if the task carries points and belongs to a child, the child
 gets them, and reopening a one-off task takes them back. An assistant can
-also put points on a task it adds or edits. Only grant `tasks:write` to an
+also put points on a task it adds or edits, up to the family's limit for one task
+(100 unless you change it) when you have a settings PIN; only an assistant with
+**Trust this assistant** switched on may give more. Only grant `tasks:write` to an
 assistant you'd let tick off and set up the children's chores.
 
 ## Confirmation on the screens

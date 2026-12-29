@@ -12,6 +12,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { useHomeEvents } from "@/hooks/use-home-data";
 import { useCalendars } from "@/hooks/use-queries";
+import { useWasteWords } from "@/hooks/use-waste-words";
+import type { WasteWords } from "@/lib/waste-words";
 import { WidgetCard, WidgetLoadFailed } from "@/components/widget-card";
 import type { LucideIcon } from "lucide-react";
 import type { Event } from "@/types/database";
@@ -60,12 +62,14 @@ type WasteEvent = Event & { calendar?: { is_waste_collection?: boolean | null } 
  * events count, as for the Integration API, and all of them do: one that
  * names no known bin, or another one beside those it knows, is listed under
  * its own title. Without one, any event whose title names a bin counts.
+ * `words` are the family's own for its bins (useWasteWords).
  */
 export function wasteCollections(
   events: readonly WasteEvent[] | null | undefined,
   today: number,
   zone: string | undefined,
   hasWasteCalendar: boolean,
+  words: WasteWords = {},
 ): WasteCollection[] {
   if (!events) return [];
 
@@ -73,7 +77,7 @@ export function wasteCollections(
 
   for (const event of events) {
     if (hasWasteCalendar && !event.calendar?.is_waste_collection) continue;
-    const { types: known, other } = readWasteTitle(event.title);
+    const { types: known, other } = readWasteTitle(event.title, words);
     const types: (WasteTypeId | null)[] = [...known];
     if (hasWasteCalendar && (other || known.length === 0)) types.push(null);
 
@@ -172,9 +176,10 @@ export function WasteCollectionWidget({
 
   // Filter and transform waste collection events
   const hasWasteCalendar = useHasWasteCalendar();
+  const words = useWasteWords();
   const wasteEvents = useMemo(
-    () => wasteCollections(events, today, zone, hasWasteCalendar).slice(0, maxItems),
-    [events, maxItems, today, zone, hasWasteCalendar],
+    () => wasteCollections(events, today, zone, hasWasteCalendar, words).slice(0, maxItems),
+    [events, maxItems, today, zone, hasWasteCalendar, words],
   );
 
   if (isLoading) {

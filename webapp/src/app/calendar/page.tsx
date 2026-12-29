@@ -117,7 +117,6 @@ import { getHolidays, getObservances } from "@/lib/holidays";
 import { holidaysByDay } from "@/lib/holidays/by-day";
 import { useHolidayEntries } from "@/hooks/use-holiday-entries";
 import { holidayLabel } from "@/lib/holidays/label";
-import { CALENDAR_SYNC_PAST_DAYS } from "@/lib/calendar-sync-range";
 import { shortHistoryCalendars } from "@/lib/calendar-short-history";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import {
@@ -1086,15 +1085,15 @@ export default function CalendarPage() {
   const listState: "loading" | "error" | "ready" = eventsError ? "error" : loadingEvents ? "loading" : "ready";
   const familyNow = familyTime.now();
 
-  // ICS and CalDAV calendars keep only the last weeks here: said when the
+  // ICS and CalDAV calendars go back only so far here: said when the
   // month or week shown goes further back, and when a search finds nothing past.
   const shownFrom = view === "month" ? startOfMonth(currentDate) : startOfWeek(currentDate, { weekStartsOn });
   const historyNote = (from: Date | null) => {
-    const names = shortHistoryCalendars(calendars, from, familyNow);
-    if (names.length === 0) return null;
+    const short = shortHistoryCalendars(calendars, from, familyNow);
+    if (short.length === 0) return null;
     return (
       <p className={`break-words ${TYPE.meta}`} data-history-note>
-        {t("shortHistory", { names: names.join(", "), days: CALENDAR_SYNC_PAST_DAYS })}
+        {t("shortHistory", { calendars: short.map((c) => t("shortHistoryCalendar", { name: c.name, date: formatDay(c.from, intlLocale, "dayMonthYear") })).join(", ") })}
       </p>
     );
   };

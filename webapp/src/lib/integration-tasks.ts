@@ -16,6 +16,7 @@ import { parseRecurrence } from "@/lib/todo-recurrence";
 import { todoIcon } from "@/lib/todo-icons";
 import { itemDue, itemSummary } from "@/lib/integration-lists";
 import { isUuid } from "@/lib/uuid";
+import { pointsLimitMessage, refusedPointsLimit } from "@/lib/task-points-limit";
 
 export type TaskDb = ReturnType<typeof createAdminClient>;
 
@@ -285,6 +286,8 @@ export async function createListTask(db: TaskDb, familyId: string, body: Record<
   const prepared = await prepareListTask(db, familyId, body);
   if (!prepared.ok) return invalidRequest(prepared.error);
   const { data, error } = await db.from("todos").insert(prepared.row).select("id").single();
+  const limit = refusedPointsLimit(error);
+  if (limit !== null) return invalidRequest(pointsLimitMessage(limit));
   if (error) throw error;
   return { status: 201, response: { id: String(data.id), summary: prepared.summary, status: "needs_action", due: prepared.due } };
 }
@@ -335,6 +338,13 @@ export async function createListTasks(
   const { data, error } = await db.from("todos")
     .insert(prepared.map((p) => p.row), { defaultToNull: false })
     .select("id");
+  const limit = refusedPointsLimit(error);
+  if (limit !== null) {
+    // The database stops at the first one above it.
+    const index = prepared.findIndex((p) => (p.row.points ?? 0) > limit);
+    const refused = invalidRequest(`task ${index + 1} ("${prepared[index]?.summary}"): ${pointsLimitMessage(limit)}. Nothing was created.`);
+    return { status: refused.status, response: { ...refused.response, index } };
+  }
   if (error) throw error;
   const ids = ((data ?? []) as { id: unknown }[]).map((r) => String(r.id));
   if (ids.length !== prepared.length) throw new Error(`batch insert returned ${ids.length} rows for ${prepared.length} tasks`);

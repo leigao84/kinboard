@@ -29,6 +29,8 @@ type Answer = { status?: number; rows?: unknown; count?: number };
 let server: Server;
 let answer: (q: Asked) => Answer;
 let asked: Asked[] = [];
+/** The family's own words for its bins, when it has any. */
+let wasteWords: unknown = null;
 const saved: Record<string, string | undefined> = {};
 
 test.beforeAll(async () => {
@@ -45,7 +47,7 @@ test.beforeAll(async () => {
         last_used_at: new Date().toISOString(), oauth_client_id: null, resource: null,
       };
       const a = q.table === "integration_tokens" ? { rows: [token] }
-        : q.table === "settings" ? { rows: q.params.get("key") === "eq.timezone" ? [{ value: TZ }] : [] }
+        : q.table === "settings" ? { rows: q.params.get("key") === "eq.timezone" ? [{ value: TZ }] : q.params.get("key") === "eq.waste_words" && wasteWords ? [{ value: wasteWords }] : [] }
         : answer(q);
       res.writeHead(a.status ?? 200, { "content-type": "application/json", "content-range": a.count === undefined ? "*/*" : `*/${a.count}` });
       const single = (req.headers.accept ?? "").includes("vnd.pgrst.object");
@@ -67,7 +69,7 @@ test.afterAll(async () => {
   await new Promise((done) => server.close(done));
 });
 
-test.beforeEach(() => { asked = []; });
+test.beforeEach(() => { asked = []; wasteWords = null; });
 
 const request = (path: string, init: { method?: string; body?: string } = {}) =>
   new NextRequest(`https://kb.example.com/api/integration/v1${path}`, { ...init, headers: { authorization: `Bearer ${TOKEN}` } });
@@ -147,6 +149,14 @@ test.describe("GET /family/summary", () => {
       "attention_items", "birthdays", "calendars", "calendars", "events", "events", "meal_plan_entries",
       "meal_plan_entries", "people", "pocket_money_accounts", "pocket_money_goals", "shopping_items", "todos",
     ]);
+  });
+
+  test("the bins go by the family's own words too", async () => {
+    const entry = { title: "LVP Tour 4", start_at: start.toISOString(), end_at: start.toISOString(), all_day: false, starts_on: null, ends_on: null };
+    answer = (q) => (q.table === "events" && q.params.get("calendar_id")?.includes("waste") ? { rows: [entry] } : household(q));
+    expect((await summary()).summary.waste_collection).toMatchObject({ state: "LVP Tour 4", type: null, types: [] });
+    wasteWords = { recyclable: ["LVP"] };
+    expect((await summary()).summary.waste_collection).toMatchObject({ state: "LVP Tour 4", type: "recyclable", types: ["recyclable"] });
   });
 
   test("a shopping count that comes back without a number is a 500 too", async () => {

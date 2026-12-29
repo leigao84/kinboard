@@ -4,6 +4,8 @@ import { useTranslations } from "next-intl";
 import { useShowSaved } from "@/hooks/use-show-saved";
 import type { useCreateTodo, useUpdateTodo } from "@/hooks";
 import type { Todo } from "@/types/database";
+import { refusedPointsLimit } from "@/lib/task-points-limit";
+import type { PointsPinRequest } from "./todo-points-pin";
 import { EMPTY_TODO_FORM, cannotSave, fieldsFromTodo, todoChanges, todoPayload, usesMore, type TodoFormFields } from "./todo-options";
 
 /**
@@ -43,29 +45,45 @@ export function useTodoForm({
     setOpen(true);
   };
 
-  const pending = editing ? updateTodo.isPending : createTodo.isPending;
+  // Asked while a save waits for the settings PIN (todo-points-pin.tsx).
+  const [pointsPin, setPointsPin] = useState<PointsPinRequest | null>(null);
+  const pending = (editing ? updateTodo.isPending : createTodo.isPending) || pointsPin !== null;
+
+  /** Saves; above the family's points limit the database refuses, and the PIN is asked for this one save. Null: not entered. */
+  const write = async (send: () => Promise<Todo>, points: number): Promise<Todo | null> => {
+    try {
+      return await send();
+    } catch (error) {
+      const limit = refusedPointsLimit(error);
+      if (limit === null) throw error;
+      const approved = await new Promise<boolean>((answer, fail) => setPointsPin({ points, limit, answer, fail })).finally(() => setPointsPin(null));
+      return approved ? send() : null;
+    }
+  };
 
   const save = async () => {
     // Enter pressed twice made two tasks: the second keypress came before the first save returned.
     if (cannotSave(fields) || pending) return;
     try {
-      let saved: string | undefined;
+      let saved: Todo | null | undefined;
       if (editing) {
         const changes = todoChanges(fieldsFromTodo(editing), fields);
-        if (Object.keys(changes).length > 0) saved = (await updateTodo.mutateAsync({ id: editing.id, ...changes })).id;
+        if (Object.keys(changes).length > 0) saved = await write(() => updateTodo.mutateAsync({ id: editing.id, ...changes }), fields.points);
       } else {
-        saved = (await createTodo.mutateAsync(todoPayload(fields))).id;
+        saved = await write(() => createTodo.mutateAsync(todoPayload(fields)), fields.points);
       }
+      // The PIN was not entered: the form stays as it is.
+      if (saved === null) return;
       setOpen(false);
       setEditing(null);
       setFields(EMPTY_TODO_FORM);
-      if (saved) showSaved(saved);
+      if (saved) showSaved(saved.id);
     } catch {
       toast.error(editing ? t("updateFailed") : t("createFailed"));
     }
   };
 
-  return { open, setOpen, editing, fields, set, moreOpen, setMoreOpen, openNew, openEdit, save, pending };
+  return { open, setOpen, editing, fields, set, moreOpen, setMoreOpen, openNew, openEdit, save, pending, pointsPin };
 }
 
 export type TodoForm = ReturnType<typeof useTodoForm>;

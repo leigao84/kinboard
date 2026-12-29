@@ -136,7 +136,7 @@ test.describe("every sync caller passes the family's value", () => {
     const src = read("lib/caldav-sync.ts");
     expect(src).toMatch(/import\s*\{\s*familyCalendarSyncFutureDays/);
     expect(src).toMatch(/export async function syncCaldavCalendar\(\s*[\s\S]*?futureDays:\s*CalendarSyncRangeDays/);
-    expect(src).toMatch(/fetchCaldavEvents\(client, calendar\.caldav_url, icsSyncWindow\(new Date\(\), futureDays\)\)/);
+    expect(src).toMatch(/const window = icsSyncWindow\(new Date\(\), futureDays\);[\s\S]*fetchCaldavEvents\(client, calendar\.caldav_url, window\)/);
 
     // syncFamilyCaldavCalendars (one family, "Sync now")
     expect(src).toMatch(/const futureDays = await familyCalendarSyncFutureDays\(familyId, db\)/);
@@ -165,7 +165,7 @@ test.describe("every sync caller passes the family's value", () => {
     const src = read("lib/ics-fetcher.ts");
     expect(src).toMatch(/export function icsSyncWindow\(\s*now: Date = new Date\(\),\s*futureDays: number = ICS_WINDOW_FUTURE_DAYS,?\s*\)/);
     expect(src).toMatch(/export async function fetchIcsCalendar\(\s*[\s\S]*?futureDays: number = ICS_WINDOW_FUTURE_DAYS,?\s*\)/);
-    expect(src).toMatch(/parseIcsEvents\(text, icsSyncWindow\(new Date\(\), futureDays\)\)/);
+    expect(src).toMatch(/readIcsText\(text, icsSyncWindow\(new Date\(\), futureDays\)\)/);
   });
 });
 

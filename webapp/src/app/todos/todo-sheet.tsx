@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   Calendar as CalendarIcon,
   ChevronDown,
@@ -30,6 +31,9 @@ import { keepsSchedule } from "@/lib/todo-turns";
 import { BOTTOM_SHEET } from "@/components/ui/sheet-placement";
 import { NOBODY, cannotSave, type Priority, type RecurrenceType } from "./todo-options";
 import type { TodoForm } from "./use-todo-form";
+
+/** The PIN pad, only for a task with more points than the family's limit. */
+const TodoPointsPin = dynamic(() => import("./todo-points-pin").then((m) => m.TodoPointsPin), { ssr: false });
 
 const RECURRENCE_OPTIONS: { value: RecurrenceType; icon: typeof Repeat | null }[] = [
   { value: "once", icon: null },
@@ -71,6 +75,8 @@ export function TodoSheet({
     : t("fieldDueDate");
 
   return (
+    <>
+    {form.pointsPin && <TodoPointsPin request={form.pointsPin} />}
     <Dialog open={form.open} onOpenChange={form.setOpen}>
       <DialogContent
         className={`sm:max-w-lg p-0 gap-0 ${BOTTOM_SHEET}`}
@@ -261,5 +267,6 @@ export function TodoSheet({
         </div>
       </DialogContent>
     </Dialog>
+    </>
   );
 }

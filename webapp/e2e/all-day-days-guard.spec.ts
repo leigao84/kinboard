@@ -69,6 +69,9 @@ const ALLOWED: Record<string, { pattern: RegExp; why: string }[]> = {
   "app/api/integration/v1/family/summary/route.ts": [
     { pattern: /e\.days \?|new Date\(e\.start_at\) >= now|new Date\(upcoming\.start_at\)/, why: "timed branch, or an all-day start_at already rebuilt from its date" },
   ],
+  "lib/ics-fetcher.ts": [
+    { pattern: /events\.filter\(\(event\) => new Date\(event\.start_at\) >= from\)/, why: "an instant compared with an instant: how far back a source is read, not a day" },
+  ],
   "lib/integration-week-summary.ts": [
     { pattern: /time\.format\(new Date\(e\.start_at\)\)/, why: "the clock time of a timed event" },
   ],

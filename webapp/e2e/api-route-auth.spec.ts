@@ -293,6 +293,10 @@ test("a route that still takes family_id checks it against the session", () => {
     // carries a code and the random value this browser was given
     // (google-return.spec.ts holds it to that).
     "google/callback/route.ts",
+    // The PIN for one task with many points: the regex matches the `family_id`
+    // column of the update and auth.session.familyId it is compared with; the
+    // body carries the points and the PIN only.
+    "points/task-approval/route.ts",
     // Layouts (webapp/src/lib/layouts): the regex matches the `family_id`
     // column each query is scoped by and the local `familyId`, both from
     // auth.session.familyId; the requests carry layout and device ids only.

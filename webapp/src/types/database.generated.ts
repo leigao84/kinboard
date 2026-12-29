@@ -361,6 +361,9 @@ export type Database = {
           created_at: string | null
           family_id: string
           google_calendar_id: string | null
+          history_from: string | null
+          history_full_sync_at: string | null
+          history_reads_left: number | null
           ics_etag: string | null
           ics_last_error: string | null
           ics_url: string | null
@@ -387,6 +390,9 @@ export type Database = {
           created_at?: string | null
           family_id: string
           google_calendar_id?: string | null
+          history_from?: string | null
+          history_full_sync_at?: string | null
+          history_reads_left?: number | null
           ics_etag?: string | null
           ics_last_error?: string | null
           ics_url?: string | null
@@ -413,6 +419,9 @@ export type Database = {
           created_at?: string | null
           family_id?: string
           google_calendar_id?: string | null
+          history_from?: string | null
+          history_full_sync_at?: string | null
+          history_reads_left?: number | null
           ics_etag?: string | null
           ics_last_error?: string | null
           ics_url?: string | null
@@ -699,6 +708,8 @@ export type Database = {
           last_used_at: string | null
           revoked_at: string | null
           settings_unlocked_until: string | null
+          task_points_approved: number | null
+          task_points_approved_until: string | null
           token_hash: string
           user_agent: string | null
         }
@@ -711,6 +722,8 @@ export type Database = {
           last_used_at?: string | null
           revoked_at?: string | null
           settings_unlocked_until?: string | null
+          task_points_approved?: number | null
+          task_points_approved_until?: string | null
           token_hash: string
           user_agent?: string | null
         }
@@ -723,6 +736,8 @@ export type Database = {
           last_used_at?: string | null
           revoked_at?: string | null
           settings_unlocked_until?: string | null
+          task_points_approved?: number | null
+          task_points_approved_until?: string | null
           token_hash?: string
           user_agent?: string | null
         }
@@ -4096,6 +4111,10 @@ export type Database = {
           p_cost: number
         }
         Returns: Json
+      }
+      purge_calendar_history: {
+        Args: never
+        Returns: number
       }
       purge_deleted: {
         Args: {

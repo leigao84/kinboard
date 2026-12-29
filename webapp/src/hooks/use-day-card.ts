@@ -7,6 +7,7 @@ import type { HomeData } from "@/hooks/use-home-data";
 import { useMinuteClock } from "@/hooks/use-minute-clock";
 import { useSchedules, useSetting } from "@/hooks/use-queries";
 import { useSchoolBreaks } from "@/hooks/use-school-days";
+import { useWasteWords } from "@/hooks/use-waste-words";
 import { useWeatherForecast } from "@/hooks/use-weather";
 import { dayCard, tabAt, type DayCard, type DayTab } from "@/lib/day-card";
 import { toFamilyWall } from "@/lib/family-wall-time";
@@ -50,6 +51,7 @@ export function useDayCard(home: HomeData): DayCardState {
   const { breaks, unread: breaksUnread, failed: breaksFailed } = useSchoolBreaks(todayKey, addDays(todayKey, NEXT_SCHOOL_DAY_HORIZON));
   const meals = useTodayMeals();
   const hasWasteCalendar = useHasWasteCalendar();
+  const wasteWords = useWasteWords();
   const { data: forecast, isError: forecastError } = useWeatherForecast();
 
   const [picked, setPicked] = useState<DayTab | null>(null);
@@ -101,7 +103,7 @@ export function useDayCard(home: HomeData): DayCardState {
         breaks,
         packItems: packItems.data ?? DEFAULT_PACK_ITEMS,
         events: events ?? [],
-        waste: wasteCollections(events, today, zone, hasWasteCalendar),
+        waste: wasteCollections(events, today, zone, hasWasteCalendar, wasteWords),
         dinner: dinners.length > 0
           ? {
               id: dinners[0].id,
@@ -114,7 +116,7 @@ export function useDayCard(home: HomeData): DayCardState {
       },
       picked,
     );
-  }, [waiting, todos, minute, todayKey, zone, wall, people, schedules.data, breaks, packItems.data, events, today, hasWasteCalendar, dinners, dinnerLabel, forecast, picked]);
+  }, [waiting, todos, minute, todayKey, zone, wall, people, schedules.data, breaks, packItems.data, events, today, hasWasteCalendar, wasteWords, dinners, dinnerLabel, forecast, picked]);
 
   return { card, now, failed, pick, touch };
 }

@@ -20,16 +20,33 @@ export interface IcsEvent {
 
 export interface IcsFetchResult {
   events: IcsEvent[];
+  /** The whole document that was read, for what lies before the window. Absent when nothing was read. */
+  feed?: SourceFeed;
   etag: string | null;
   notModified: boolean;
+}
+
+/**
+ * What a source said in one read, beyond the window its events were taken
+ * from: which events it holds, and one event's dates in an older stretch.
+ */
+export interface SourceFeed<E extends IcsEvent = IcsEvent> {
+  /** The ids of the events themselves, a series once. */
+  uids: ReadonlySet<string>;
+  /**
+   * The event's occurrences from `from` on that reach into the time before
+   * `until`, or null when they cannot be told in full: a rule that cannot be
+   * expanded, or more of them than are read.
+   */
+  occurrences(uid: string, from: Date, until: Date): E[] | null;
 }
 
 const ICS_FETCH_TIMEOUT_MS = 30_000;
 const MAX_ICS_BYTES = 5 * 1024 * 1024; // 5 MB
 
 /**
- * The sync window every iCalendar-shaped source is scoped to: 30 days of
- * history, fixed, through a configurable number of days ahead. Shared with
+ * The sync window every iCalendar-shaped source is scoped to: 30 days
+ * back, fixed, through a configurable number of days ahead. Shared with
  * the CalDAV path (see lib/caldav-client.ts) so a family's events table has
  * one retention story regardless of which provider a calendar came from.
  *
@@ -66,7 +83,8 @@ export function icsSyncWindow(
  *
  * Returns parsed events scoped to a window (-30 days through `futureDays`
  * ahead of now, default 60) to keep the events table from growing
- * unboundedly for calendars that include long histories. Recurring events
+ * unboundedly for calendars that include long histories. What is stored of
+ * the time before it is lib/calendar-history.ts's business. Recurring events
  * that land in the window are expanded; events outside are skipped.
  *
  * The feed may be on the home network (a NAS, Nextcloud); the server's own
@@ -125,10 +143,10 @@ export async function fetchIcsCalendar(
 
   assertLooksLikeCalendar(text, response);
 
-  const events = parseIcsEvents(text, icsSyncWindow(new Date(), futureDays));
+  const { events, feed } = readIcsText(text, icsSyncWindow(new Date(), futureDays));
   const newEtag = response.headers.get("etag");
 
-  return { events, etag: newEtag, notModified: false };
+  return { events, feed, etag: newEtag, notModified: false };
 }
 
 /**
@@ -173,20 +191,38 @@ export function parseIcsEvents(
   text: string,
   window: IcsWindow = icsSyncWindow(),
 ): IcsEvent[] {
-  return expandToWindow(ical.sync.parseICS(text), window);
+  return readIcsText(text, window).events;
+}
+
+/** The events of the window, and the document they came from (SourceFeed). */
+export function readIcsText(text: string, window: IcsWindow): { events: IcsEvent[]; feed: SourceFeed } {
+  const parsed = ical.sync.parseICS(text);
+  const byUid = new Map<string, ical.VEvent[]>();
+  for (const component of Object.values(parsed)) {
+    if (!component || component.type !== "VEVENT") continue;
+    const ev = component as ical.VEvent;
+    byUid.set(ev.uid, [...(byUid.get(ev.uid) ?? []), ev]);
+  }
+  return {
+    events: expandToWindow([...byUid.values()].flat(), window).events,
+    feed: {
+      uids: new Set(byUid.keys()),
+      occurrences(uid, from, until) {
+        const { events, complete } = expandToWindow(byUid.get(uid) ?? [], { start: from, end: until });
+        return complete ? events.filter((event) => new Date(event.start_at) >= from) : null;
+      },
+    },
+  };
 }
 
 function expandToWindow(
-  parsed: ical.CalendarResponse,
+  components: readonly ical.VEvent[],
   { start: windowStart, end: windowEnd }: IcsWindow,
-): IcsEvent[] {
+): { events: IcsEvent[]; complete: boolean } {
   const out: IcsEvent[] = [];
+  let complete = true;
 
-  for (const key of Object.keys(parsed)) {
-    const component = parsed[key];
-    if (!component || component.type !== "VEVENT") continue;
-
-    const ev = component as ical.VEvent;
+  for (const ev of components) {
     // Called off, for a repeating event the whole series. Leaving it out is
     // what removes it: the syncs delete every stored row not returned here.
     if (isCancelled(ev)) continue;
@@ -212,6 +248,7 @@ function expandToWindow(
             err instanceof Error ? err.message : String(err)
           }`,
         );
+        complete = false;
         continue;
       }
 
@@ -220,6 +257,7 @@ function expandToWindow(
       // range; a fixed 200 used to cut a Monday-to-Friday series off in
       // August.
       const capped = instances.slice(0, occurrenceCap(windowStart, windowEnd));
+      if (capped.length < instances.length) complete = false;
       for (const instance of capped) {
         // One date called off: its override (RECURRENCE-ID) carries the status.
         if (isCancelled(instance.event)) continue;
@@ -255,7 +293,7 @@ function expandToWindow(
     }
   }
 
-  return out;
+  return { events: out, complete };
 }
 
 /** STATUS:CANCELLED: the event is announced as not taking place. */

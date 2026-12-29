@@ -173,7 +173,9 @@ Add a feed at `/settings/ics`:
 
 A feed that cannot be read says so with the reason on this page and marks **Calendar** in the settings; its events stay as they were. If the feed was read but some events could not be saved, the next runs try again, three times in all, then once a week, when the feed changes, or when you press **Sync now**.
 
-Recurring events are expanded server-side and capped at 200 instances per calendar. The sync window is −30 days to +60 days from "now" so multi-year feeds don't bloat the events table. Events present in a previous fetch but absent from the current one are removed.
+Recurring events are expanded server-side and capped at 200 instances per calendar. A sync reads the last 30 days and the time ahead (60 days unless you choose more under *Sync range*).
+
+**The past stays.** The first read of a calendar goes a year back, as far as the feed has it (2,000 past events at most, the newest). After that, events stay when they leave the 30 days, for two years; the nightly clean-up then removes them. An event that disappears from the feed within the last 30 days or ahead of now is removed, and so are the old dates of a series that was changed. When you remove the calendar, or give it the address of a different one, its past goes too; a renewed link to the same calendar keeps it, also when it is still empty at first. When you page further back than a calendar goes here, the calendar says which one and since when. Calendars you had before this version are read a year back at their next sync.
 
 ICS sources Tiedenwerk handles cleanly today: iCloud Family Sharing, Google's "secret iCal address", Outlook/Office 365 calendar publishing, most CalDAV providers (via their published `.ics` URL), school district calendars, sports league schedules.
 

@@ -4,6 +4,7 @@ import {
   fetchCaldavCtag,
   fetchCaldavEvents,
   CaldavAuthError,
+  type CaldavEvent,
 } from "@/lib/caldav-client";
 import { caldavExternalId, CALDAV_ID_PREFIX, rowIdForCaldavEvent } from "@/lib/caldav-serialize";
 import { sendUnsentCaldavEvents } from "@/lib/caldav-unsent";
@@ -18,8 +19,9 @@ import {
   type CalendarSyncRangeDays,
 } from "@/lib/calendar-sync-range";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
-import { eventRowChanged, readStoredEvents } from "@/lib/event-sync-write";
+import { eventRowChanged, insertEvents, readStoredEvents } from "@/lib/event-sync-write";
 import { afterFullRead, caldavCtagUnchanged, lastFullReadOf, type FullReadState } from "@/lib/calendar-full-read";
+import { afterHistoryRead, firstReadFrom, historyDue, limitFirstRead, reconcilePast, type HistoryState } from "@/lib/calendar-history";
 import type { TableInsert, TableUpdate } from "@/types/database";
 import { EVENTS_NOT_SAVED, FAMILY_SETTINGS_UNREADABLE } from "@/lib/ics-failure";
 
@@ -42,6 +44,9 @@ import { EVENTS_NOT_SAVED, FAMILY_SETTINGS_UNREADABLE } from "@/lib/ics-failure"
 
 type EventRow = TableInsert<"events"> & { google_event_id: string };
 
+/** Only for the columns a row of this sync has. */
+const ANY_EVENT: CaldavEvent = { uid: "", title: "", description: null, location: null, start_at: "", end_at: "", all_day: false, href: "", etag: null };
+
 export interface CaldavSyncResult {
   calendarId: string;
   success: boolean;
@@ -54,7 +59,7 @@ export interface CaldavSyncResult {
 }
 
 /** The FullReadState columns absent or null force a full fetch. */
-export interface CaldavCalendarRow extends FullReadState {
+export interface CaldavCalendarRow extends FullReadState, HistoryState {
   id: string;
   family_id: string;
   caldav_url: string;
@@ -91,13 +96,15 @@ export async function syncCaldavCalendar(
     return fail("No stored credentials for this calendar — reconnect it in settings");
   }
 
-  let client;
-  try {
-    client = await createCaldavClient({
+  const connect = () =>
+    createCaldavClient({
       serverUrl: calendar.caldav_server_url ?? calendar.caldav_url,
       username: credentials.username,
       password: credentials.password,
     });
+  let client;
+  try {
+    client = await connect();
   } catch (err) {
     return fail(
       err instanceof CaldavAuthError
@@ -140,7 +147,9 @@ export async function syncCaldavCalendar(
     );
   }
 
-  if (caldavCtagUnchanged(calendar.caldav_ctag, ctag, lastFullReadOf(calendar, futureDays), Date.now())) {
+  // A calendar whose past was never read is read in full, changed or not.
+  const readPast = historyDue(calendar);
+  if (!readPast && caldavCtagUnchanged(calendar.caldav_ctag, ctag, lastFullReadOf(calendar, futureDays), Date.now())) {
     // Events the last full fetch could not save are still missing.
     await db
       .from("calendars")
@@ -158,15 +167,29 @@ export async function syncCaldavCalendar(
     };
   }
 
-  let events;
+  const window = icsSyncWindow(new Date(), futureDays);
+  let read;
   try {
-    events = await fetchCaldavEvents(client, calendar.caldav_url, icsSyncWindow(new Date(), futureDays));
+    read = await fetchCaldavEvents(client, calendar.caldav_url, window);
   } catch (err) {
     return fail(
       err instanceof CaldavAuthError
         ? err.message
         : `Fetch failed: ${err instanceof Error ? err.message : String(err)}`,
     );
+  }
+
+  // The year before the window, once, and asked for on its own: a server that
+  // does not manage it still gives what is ahead. A connection of its own too,
+  // because a connection's time limit is for all of its requests together.
+  let first: { events: CaldavEvent[]; from: Date } | null = null;
+  if (readPast) {
+    try {
+      const from = firstReadFrom(new Date());
+      first = limitFirstRead((await fetchCaldavEvents(await connect(), calendar.caldav_url, { start: from, end: window.start })).events, from);
+    } catch (err) {
+      console.warn(`[caldav-sync] Calendar ${calendarId}: the past could not be read — ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   let created = 0;
@@ -181,9 +204,7 @@ export async function syncCaldavCalendar(
     return true;
   };
 
-  // By source id, so an id the feed lists twice is one row.
-  const rows = new Map<string, EventRow>();
-  for (const ev of events) {
+  const toRow = (ev: CaldavEvent): EventRow => {
     const externalId = caldavExternalId(ev.uid);
 
     let personId: string | null = calendar.person_id;
@@ -191,7 +212,7 @@ export async function syncCaldavCalendar(
       personId = matchPersonForEvent(ev.title, mappingRules, people) ?? null;
     }
 
-    const eventData = {
+    return {
       calendar_id: calendarId,
       google_event_id: externalId,
       title: ev.title,
@@ -208,14 +229,30 @@ export async function syncCaldavCalendar(
       caldav_etag: ev.etag,
       updated_at: now,
     };
-    rows.set(externalId, eventData);
-  }
+  };
+  // By source id, so an id the feed lists twice is one row.
+  const rows = new Map<string, EventRow>([...(first?.events ?? []), ...read.events].map((ev) => [caldavExternalId(ev.uid), toRow(ev)]));
 
   // Without them there is nothing to compare with: no event is written or deleted this run.
-  const stored = await readStoredEvents(db, calendarId, [...rows.values()]).catch((err: Error) => {
+  const stored = await readStoredEvents(db, calendarId, [toRow(ANY_EVENT)]).catch((err: Error) => {
     failed(err);
     return null;
   });
+
+  // Only what came from the server, so an event added here that has no id
+  // there yet is never collateral damage.
+  const fromServer = [...(stored?.bySourceId ?? [])].filter(([id]) => id.startsWith(CALDAV_ID_PREFIX));
+  const uidOf = (sourceId: string) => sourceId.slice(CALDAV_ID_PREFIX.length);
+  const { past, gone } = reconcilePast({
+    missing: new Map(fromServer.filter(([id]) => !rows.has(id)).map(([id, row]) => [uidOf(id), row])),
+    read: rows.values(),
+    feed: read.feed,
+    windowStart: window.start,
+    now: new Date(now),
+  });
+  for (const ev of past) if (!rows.has(caldavExternalId(ev.uid))) rows.set(caldavExternalId(ev.uid), toRow(ev));
+
+  const added: EventRow[] = [];
 
   for (const [sourceId, listed] of stored ? rows : []) {
     // Created from a row here whose link is still missing, because the
@@ -240,20 +277,16 @@ export async function syncCaldavCalendar(
         .is("unsent_at", null);
       if (!failed(error)) updated++;
     } else {
-      const { error } = await db.from("events").insert(listed);
-      // 23505: another run stored it between the lookup and here.
-      if (error?.code !== "23505" && !failed(error)) created++;
+      added.push(listed);
     }
   }
+  created = await insertEvents(db, added, failed);
 
-  // Events the server no longer returns are gone — deleted upstream, or
-  // aged out of the sync window. Scoped to the `caldav:` prefix so a
-  // local-only event someone added to this calendar (or one whose PUT
-  // failed and never got an external id) is never collateral damage.
-  for (const [sourceId, row] of stored?.bySourceId ?? []) {
-    // Only what came from the server, not an event without its id, and not
-    // one with a change that was never sent: that stays, and says so.
-    if (sourceId.startsWith(CALDAV_ID_PREFIX) && !rows.has(sourceId) && !row.unsent_at && !justSent.has(row.id)) {
+  // Deleted on the server. What is merely older than the window stays
+  // (lib/calendar-history.ts), and so does a change that was never sent: that
+  // one says so.
+  for (const [sourceId, row] of fromServer) {
+    if (gone.has(uidOf(sourceId)) && !row.unsent_at && !justSent.has(row.id)) {
       const { error } = await db.from("events").delete().eq("id", row.id).is("unsent_at", null);
       if (!failed(error)) deleted++;
     }
@@ -265,18 +298,19 @@ export async function syncCaldavCalendar(
       caldav_ctag: ctag,
       caldav_last_error: notSaved > 0 ? EVENTS_NOT_SAVED : null,
       ...afterFullRead(notSaved, calendar.sync_write_failures, futureDays, now),
+      ...afterHistoryRead(calendar, first && notSaved === 0 ? first.from : null, window.start),
     })
     .eq("id", calendarId);
   failed(recordError);
 
   console.log(
-    `[caldav-sync] Calendar ${calendarId}: synced=${events.length}, created=${created}, updated=${updated}, deleted=${deleted}, not saved=${notSaved}`,
+    `[caldav-sync] Calendar ${calendarId}: synced=${rows.size}, created=${created}, updated=${updated}, deleted=${deleted}, not saved=${notSaved}`,
   );
 
   return {
     calendarId,
     success: notSaved === 0,
-    synced: events.length,
+    synced: rows.size,
     created,
     updated,
     deleted,
@@ -285,7 +319,7 @@ export async function syncCaldavCalendar(
 }
 
 const CALDAV_COLUMNS =
-  "id, family_id, caldav_url, caldav_server_url, caldav_ctag, caldav_read_only, person_id, last_full_sync_at, last_full_sync_range_days, sync_write_failures";
+  "id, family_id, caldav_url, caldav_server_url, caldav_ctag, caldav_read_only, person_id, last_full_sync_at, last_full_sync_range_days, sync_write_failures, history_from, history_reads_left, history_full_sync_at";
 
 /** Per-family mapping rules (see familyMappingRules). Throws on a database error. */
 export async function getMappingRules(familyId: string): Promise<PersonMappingRule[]> {

@@ -49,6 +49,7 @@ import type { WidgetVisibility, ScheduleWidgetSettings, PocketMoneyWidgetSetting
 import { DEFAULT_DAY_CARD, type DayCardSetting } from "@/lib/day-card";
 import { useWidgetOrder, mergeWidgetOrder } from "@/hooks/use-widget-order";
 import { TimerPresetsEditor } from "@/components/settings/timer-presets-editor";
+import { WasteWordsEditor } from "@/components/settings/waste-words-editor";
 import { HomeLayoutNote } from "@/components/layouts/home-layout-note";
 import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
 
@@ -364,6 +365,7 @@ export default function WidgetSettingsPage() {
                           </div>
                         </div>
                       )}
+                      {widget.key === "wasteCollection" && <div id="waste-words" data-setting="waste-words" className="scroll-mt-24"><WasteWordsEditor /></div>}
                       {widget.key === "timers" && <TimerPresetsEditor disabled={!enabled} />}
                       {widget.key === "tasks" && (
                         <div className="mt-3 flex items-center justify-between gap-3 border-t border-border/40 pt-3">

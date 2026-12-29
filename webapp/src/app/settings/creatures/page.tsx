@@ -4,6 +4,7 @@ import { useGrowthPoints } from "@/hooks/use-point-rewards";
 import { useMemo, useState } from "react";
 import { CreaturesHomeSettings } from "@/components/settings/creatures-home-settings";
 import { ShopPricesSettings } from "@/components/settings/shop-prices-settings";
+import { TaskPointsLimitSettings } from "@/components/settings/task-points-limit-settings";
 import { GrowthSettings } from "@/components/settings/growth-settings";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -100,6 +101,7 @@ export default function CreaturesSettingsPage() {
         <nav aria-label={t("title")} className="flex flex-wrap gap-2">
           {[
             ["children", t("pointsLabel")],
+            ["task-points", t("taskLimitLabel")],
             ["home", t("homeLabel")],
             ["growth", t("growthLabel")],
             ["prices", t("pricesLabel")],
@@ -135,6 +137,7 @@ export default function CreaturesSettingsPage() {
           )}
         </div>
 
+        <TaskPointsLimitSettings />
         <CreaturesHomeSettings />
         <GrowthSettings />
         <ShopPricesSettings />

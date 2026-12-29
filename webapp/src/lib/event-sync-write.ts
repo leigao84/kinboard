@@ -1,3 +1,6 @@
+import type { DbClient } from "@/lib/db/postgrest";
+import type { TableInsert } from "@/types/database";
+
 /**
  * Whether a calendar sync has anything to write for an event it already has.
  *
@@ -54,6 +57,8 @@ export function eventRowChanged(
 type StoredEvent = {
   id: string;
   google_event_id: string | null;
+  start_at: string;
+  end_at: string;
   unsent_at: string | null;
   unsent_base: unknown;
   unsent_error: string | null;
@@ -85,7 +90,7 @@ export async function readStoredEvents(
 ): Promise<StoredEvents> {
   const db = dbClient as any;
   // With the note of a change made here and not sent yet (lib/event-unsent.ts).
-  const columns = `${syncedColumns({ google_event_id: null, ...rows[0] })}, unsent_at, unsent_base, unsent_error`;
+  const columns = `${syncedColumns({ google_event_id: null, start_at: null, end_at: null, ...rows[0] })}, unsent_at, unsent_base, unsent_error`;
   const stored: StoredEvents = { bySourceId: new Map(), byId: new Map() };
   let last: string | null = null;
   for (;;) {
@@ -101,4 +106,36 @@ export async function readStoredEvents(
     if (page.length < PAGE) return stored;
     last = page[page.length - 1].id;
   }
+}
+
+const INSERT_BATCH = 100;
+
+/**
+ * Stores new events, a hundred to a request: a first read of a year brings
+ * many at once. When a batch is refused, its events are stored one by one, so
+ * that one bad event does not keep the others out. `failed` counts an error;
+ * a 23505 is none, another run stored the event meanwhile. Returns how many
+ * were stored.
+ */
+export async function insertEvents(
+  db: DbClient,
+  rows: readonly TableInsert<"events">[],
+  failed: (error: { message: string } | null) => boolean,
+): Promise<number> {
+  let created = 0;
+  for (let i = 0; i < rows.length; i += INSERT_BATCH) {
+    const batch = rows.slice(i, i + INSERT_BATCH);
+    if (batch.length > 1) {
+      const { error } = await db.from("events").insert(batch);
+      if (!error) {
+        created += batch.length;
+        continue;
+      }
+    }
+    for (const row of batch) {
+      const { error } = await db.from("events").insert(row);
+      if (error?.code !== "23505" && !failed(error)) created++;
+    }
+  }
+  return created;
 }

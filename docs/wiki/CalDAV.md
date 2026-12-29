@@ -40,7 +40,8 @@ Per-calendar colour, the assigned family member, and the holidays, no-school and
 
 ## What syncs, and when
 
-- **Window** — events from 30 days ago through 60 days ahead, the same slice ICS feeds use. Multi-year calendars don't bloat the events table. When you page further back, the calendar names the calendars whose older events are only at their source.
+- **Window** — events from 30 days ago through 60 days ahead (more under *Sync range*), the same slice ICS feeds use. The first sync also reads the year before that, in a request of its own; if your server does not answer it, Tiedenwerk tries three times and goes on without.
+- **History** — what was read once stays for two years, also when it is older than the 30 days. An event deleted on the server within those 30 days, or ahead, is removed; one deleted there later than that stays here. When you page back further than a calendar goes, the calendar says since when it has events.
 - **Schedule** — every 30 minutes (`sync-caldav` in `webapp/src/lib/schedule/jobs.ts`, at :15 and :45), plus **Sync now** in the settings page.
 - **Change detection** — Tiedenwerk reads the collection's CTag first and skips the full fetch when nothing has changed, so a quiet calendar costs one cheap request per cycle. It fetches in full anyway once a week, after you change the sync range, and up to three times in a row when some events could not be saved.
 - **Recurring events** — expanded locally, capped at 200 instances per series. Server-side expansion is optional in RFC 4791 and implemented inconsistently, so Tiedenwerk does it the same way for every provider.

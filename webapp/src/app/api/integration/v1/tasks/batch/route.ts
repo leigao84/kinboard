@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/db/server";
 import { logApiError } from "@/lib/api-error";
 import { fingerprintRequest, validateIdempotencyKey, withIdempotency } from "@/lib/integration-idempotency";
 import { createListTasks } from "@/lib/integration-tasks";
+import { liveAssistantTrusted } from "@/lib/home/action-requests-live";
+import { mayGiveAnyPoints } from "@/lib/task-points-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +54,8 @@ export async function POST(request: NextRequest) {
           remember: (r) => r.status === 201,
         },
         async (markExecuting) => {
-          const out = await createListTasks(createAdminClient({ actor: "integration" }), context.familyId, body, markExecuting);
+          const db = createAdminClient({ actor: "integration", anyPoints: await mayGiveAnyPoints(context, body, liveAssistantTrusted) });
+          const out = await createListTasks(db, context.familyId, body, markExecuting);
           return { status: out.status, body: out.response };
         },
       );

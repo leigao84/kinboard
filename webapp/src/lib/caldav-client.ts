@@ -2,10 +2,11 @@ import { DAVClient, DAVNamespaceShort, urlEquals } from "tsdav";
 import type { DAVCalendar, DAVCalendarObject } from "tsdav";
 import { caldavFetch } from "@/lib/safe-fetch";
 import {
-  parseIcsEvents,
   icsSyncWindow,
+  readIcsText,
   type IcsEvent,
   type IcsWindow,
+  type SourceFeed,
 } from "@/lib/ics-fetcher";
 
 /**
@@ -17,7 +18,7 @@ import {
  *
  * Two deliberate reuses of the ICS path:
  *   - VEVENT bodies returned by a `calendar-query` REPORT are parsed with
- *     `parseIcsEvents` (node-ical), not a second parser. A CalDAV calendar
+ *     `readIcsText` (node-ical), not a second parser. A CalDAV calendar
  *     object *is* an iCalendar document; only the transport differs.
  *   - The sync window is `icsSyncWindow()`, so both providers keep the
  *     same −30/+60-day slice of the events table.
@@ -267,7 +268,7 @@ export async function fetchCaldavEvents(
   client: DAVClient,
   calendarUrl: string,
   window: IcsWindow = icsSyncWindow(),
-): Promise<CaldavEvent[]> {
+): Promise<{ events: CaldavEvent[]; feed: SourceFeed<CaldavEvent> }> {
   const objects = await client.fetchCalendarObjects({
     calendar: { url: calendarUrl },
     timeRange: {
@@ -283,11 +284,19 @@ export async function fetchCaldavEvents(
     urlFilter: (url) => Boolean(url) && !urlEquals(url, calendarUrl),
   });
 
-  const out: CaldavEvent[] = [];
+  const events: CaldavEvent[] = [];
+  const read: SourceFeed<CaldavEvent>[] = [];
   for (const object of objects) {
-    for (const event of parseCaldavObject(object, window)) out.push(event);
+    const one = parseCaldavObject(object, window);
+    if (!one) continue;
+    events.push(...one.events);
+    read.push(one.feed);
   }
-  return out;
+  const byUid = new Map(read.flatMap((feed) => [...feed.uids].map((uid) => [uid, feed] as const)));
+  return {
+    events,
+    feed: { uids: new Set(byUid.keys()), occurrences: (uid, from, until) => byUid.get(uid)?.occurrences(uid, from, until) ?? null },
+  };
 }
 
 /**
@@ -300,13 +309,17 @@ export async function fetchCaldavEvents(
 function parseCaldavObject(
   object: DAVCalendarObject,
   window: IcsWindow,
-): CaldavEvent[] {
+): { events: CaldavEvent[]; feed: SourceFeed<CaldavEvent> } | null {
   const data = typeof object.data === "string" ? object.data : null;
-  if (!data) return [];
+  if (!data) return null;
+  const from = (event: IcsEvent): CaldavEvent => ({ ...event, href: object.url, etag: normalizeEtag(object.etag) });
 
-  let events: IcsEvent[];
   try {
-    events = parseIcsEvents(data, window);
+    const { events, feed } = readIcsText(data, window);
+    return {
+      events: events.map(from),
+      feed: { uids: feed.uids, occurrences: (uid, start, until) => feed.occurrences(uid, start, until)?.map(from) ?? null },
+    };
   } catch (err) {
     // One malformed resource must not fail the whole calendar's sync.
     console.warn(
@@ -314,14 +327,8 @@ function parseCaldavObject(
         err instanceof Error ? err.message : String(err)
       }`,
     );
-    return [];
+    return null;
   }
-
-  return events.map((event) => ({
-    ...event,
-    href: object.url,
-    etag: normalizeEtag(object.etag),
-  }));
 }
 
 /**

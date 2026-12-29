@@ -56,7 +56,8 @@ function database(req: IncomingMessage, res: ServerResponse, url: URL, body: str
     res.writeHead(status, { "content-type": "application/json" }).end(value === undefined ? undefined : JSON.stringify(value));
   // Not the look for changes still to be sent.
   if (method === "GET" && table === "events" && !url.searchParams.has("unsent_at")) eventReads++;
-  const refused = refuse(method, table, payload, url.searchParams);
+  // New events come many to a request: one that is refused refuses them all.
+  const refused = [payload].flat().map((one) => refuse(method, table, one, url.searchParams)).find(Boolean);
   if (refused) return answer(refused.status, { code: refused.code, message: "refused by the test", details: null, hint: null });
   const rows = (tables[table] ??= []);
   const hit = rows.filter((r) => [...url.searchParams].every(([column, f]) => {
@@ -66,7 +67,7 @@ function database(req: IncomingMessage, res: ServerResponse, url: URL, body: str
     return true;
   }));
   if (method === "POST") {
-    rows.push({ id: `row-${rows.length + 1}-${Date.now()}`, ...payload });
+    for (const one of [payload].flat()) rows.push({ id: `row-${rows.length + 1}-${Date.now()}`, ...one });
     return answer(201, req.headers.accept?.includes("vnd.pgrst.object") ? rows.at(-1) : undefined);
   }
   if (method === "PATCH") { hit.forEach((r) => Object.assign(r, payload)); return answer(204); }
@@ -260,7 +261,7 @@ for (const source of SOURCES) {
       expect(calendar().last_synced_at).toBeFalsy();
 
       // The weekly read tries once, not three more times.
-      calendar().last_full_sync_at = new Date(Date.now() - 8 * 86_400_000).toISOString();
+      calendar().last_full_sync_at = calendar().history_full_sync_at = new Date(Date.now() - 8 * 86_400_000).toISOString();
       expect(await reads(source.scheduled)).toBe(true);
       expect(await reads(source.scheduled)).toBe(false);
 

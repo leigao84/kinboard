@@ -89,10 +89,11 @@ function routeFiles(root: string): string[] {
 // PIN sent with that one request: the reward decision on the Rewards page.
 const checksPin = (source: string) => /requireSettingsUnlock\(|requireUnlockOrPin\(/.test(source);
 
-// The PIN-in-body path is for a parent's decision on a child's request only:
-// a reward (the Rewards page) and money (the Taschengeld page, 2026-12-11).
+// The PIN-in-body path is for a parent's decision on a child's request, a
+// reward (the Rewards page) or money (the Taschengeld page, 2026-12-11), and
+// for one task with more points than the family's limit (the tasks page).
 // Any other route that starts accepting it must be added here on purpose.
-test("only the reward and money decisions accept a PIN sent with the request", () => {
+test("only the reward and money decisions and the points of one task accept a PIN sent with the request", () => {
   const SRC = join(API, "..", "..");
   const users: string[] = [];
   const walk = (dir: string) => {
@@ -105,6 +106,7 @@ test("only the reward and money decisions accept a PIN sent with the request", (
   walk(SRC);
   expect(users.sort()).toEqual([
     "app/api/pocket-money/withdrawal-requests/[id]/route.ts",
+    "app/api/points/task-approval/route.ts",
     "app/api/rewards/redemptions/[id]/route.ts",
     "lib/settings-pin.ts",
   ]);

@@ -64,6 +64,13 @@ async function run(): Promise<Response> {
     console.log(`[purge-recycle-bin] purged ${done.messages} read message(s), ${done.timers} finished timer(s), ${done.requests} assistant request(s), ${done.task_days} task day(s) and ${done.lesson_changes ?? 0} one-day lesson change(s)`);
   }
 
+  // Events of subscribed calendars that are over for two years
+  // (migrations/158_calendar_history.sql). Logged, not fatal.
+  const { data: oldEvents, error: calendarError } = await db.rpc("purge_calendar_history");
+  if (calendarError) console.error("[purge-recycle-bin] purge_calendar_history failed:", calendarError);
+  const purgedEventsOld = typeof oldEvents === "number" ? oldEvents : 0;
+  if (purgedEventsOld > 0) console.log(`[purge-recycle-bin] purged ${purgedEventsOld} subscribed event(s) older than two years`);
+
   // Resolved hints and ended sign-ins, which nothing shows. Logged, not fatal.
   const history = await purgeTechnicalHistory(db);
   for (const error of history.errors) console.error("[purge-recycle-bin] history not purged:", error);
@@ -86,5 +93,5 @@ async function run(): Promise<Response> {
   } catch (err) {
     console.error("[purge-recycle-bin] file sweep skipped, nothing removed:", err instanceof Error ? err.message : err);
   }
-  return NextResponse.json({ purged, purged_task_log: purgedEvents, purged_history: history.hints + history.sessions, purged_family_history: purgedFamily, files_removed: filesRemoved });
+  return NextResponse.json({ purged, purged_task_log: purgedEvents, purged_history: history.hints + history.sessions, purged_family_history: purgedFamily, purged_calendar_history: purgedEventsOld, files_removed: filesRemoved });
 }

@@ -74,6 +74,8 @@ A child's tasks can earn points, to spend on the rewards you set up: see [Creatu
 
 Ticking a task worth points, on the tasks page or the Tasks widget on Home, asks who did it. Tap a name, and that person gets the points: when Jonas takes Mira's turn at the dishes, Jonas earns them and his creature cheers. Whoever the task is for is listed first. Close the dialog to leave the task unticked. A parent who did it earns nobody points. A repeating task shows the name next to *Last*. Tasks without points tick in one tap. A tick from Home Assistant or an assistant doesn't ask: the points go to the assignee or to whoever's turn it was.
 
+**More than 100 points for one task** need the settings PIN, if your family has one: for a new task, when you raise a task's points, and when you make a task with that many points repeat. The PIN is asked for when you save, counts for that task only and doesn't open Settings. Tasks that already have more keep them, also when you rename them, tick them or bring them back from the recycle bin. Change the number under **Settings → Creatures & rewards → Points per task**.
+
 ## Clearing up
 
 Completed tasks stay until somebody deletes them; nothing removes them on its own. **Delete … done** next to **Completed** clears them all at once, after asking.

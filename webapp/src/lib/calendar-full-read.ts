@@ -76,8 +76,11 @@ export const FAILED_WRITE_ATTEMPTS = 3;
 export function afterFullRead(notSaved: number, previousFailures: number | null | undefined, futureDays: number, now: string) {
   const failures = notSaved > 0 ? (previousFailures ?? 0) + 1 : 0;
   const readAgain = failures > 0 && failures < FAILED_WRITE_ATTEMPTS;
+  const at = readAgain ? null : now;
   return {
-    last_full_sync_at: readAgain ? null : now,
+    last_full_sync_at: at,
+    // The same again: an older version writes only the first (lib/calendar-history.ts).
+    history_full_sync_at: at,
     last_full_sync_range_days: futureDays,
     sync_write_failures: failures,
     ...(notSaved > 0 ? {} : { last_synced_at: now }),

@@ -25,6 +25,8 @@ import {
 import { addShoppingItemFromText, adminShoppingStore } from "@/lib/shopping-enrich";
 import { parseQuantityText, type Quantity } from "@/lib/shopping-merge";
 import { createListTask } from "@/lib/integration-tasks";
+import { liveAssistantTrusted } from "@/lib/home/action-requests-live";
+import { mayGiveAnyPoints } from "@/lib/task-points-limit";
 import { liveShoppingSyncDeps, reconcileShoppingList } from "@/lib/integration-shopping-sync";
 import { destructiveLimitResponse } from "@/lib/integration-limits";
 
@@ -166,7 +168,7 @@ export async function POST(
           // repetition, priority, icon and points (lib/integration-tasks.ts).
           // A refusal there is a 400 and, like every 400, is not remembered
           // against the key.
-          const db = onceDb(markExecuting, { actor: "integration" });
+          const db = onceDb(markExecuting, { actor: "integration", anyPoints: await mayGiveAnyPoints(context, body, liveAssistantTrusted) });
           const out = await createListTask(db, context.familyId, body);
           return { status: out.status, body: out.response };
         },

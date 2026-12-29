@@ -236,7 +236,7 @@ const taskPriority = z.enum(TASK_PRIORITIES).describe("high, medium (the default
 const taskIcon = z.string().refine((value) => isTodoIcon(value), "a single emoji, flags excepted")
   .describe("A picture shown on the task: one emoji, such as 🧹 or 🐾 (any emoji but a flag).");
 const taskPoints = z.number().int().min(0).max(MAX_TASK_POINTS)
-  .describe(`Points for completing it, 0 to ${MAX_TASK_POINTS}. Points are awarded only when the task is assigned to a child; on anyone else's task they are stored but never awarded.`);
+  .describe(`Points for completing it, 0 to ${MAX_TASK_POINTS}. In a family with a settings PIN more than its limit (100 unless changed) are refused: a parent sets those on a screen. Points are awarded only when the task is assigned to a child; on anyone else's task they are stored but never awarded.`);
 const rotationIds = z.array(z.uuid()).max(MAX_ROTATION_PEOPLE)
   .refine((ids) => new Set(ids).size === ids.length, "each person once")
   .describe("The people who take turns, in turn order, by id from list_people; each once.");

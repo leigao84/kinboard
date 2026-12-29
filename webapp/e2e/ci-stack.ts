@@ -74,7 +74,7 @@ export const BLOCKING_CHROMIUM: readonly string[] = [
   "forget-family-ui.spec.ts", "message-theme-ui.spec.ts", "empty-states-ui.spec.ts",
   "calendar-day-tap-layout.spec.ts", "holiday-widgets-ui.spec.ts", "timetable-holidays-ui.spec.ts",
   "schedule-page-holidays-ui.spec.ts", "calendar-school-holidays-ui.spec.ts", "time-zone-ui.spec.ts",
-  "settings-search-ui.spec.ts", "timer-pause-ui.spec.ts", "timer-presets-ui.spec.ts", "timer-alarm-ui.spec.ts",
+  "settings-search-ui.spec.ts", "timer-pause-ui.spec.ts", "timer-presets-ui.spec.ts", "waste-words-ui.spec.ts", "task-points-pin-ui.spec.ts", "timer-alarm-ui.spec.ts",
   "pocket-money-grants.spec.ts", "creature-reactions-live.spec.ts", "creature-mood-live.spec.ts",
   "creatures-live.spec.ts", "creatures-surfaces-live.spec.ts", "device-owner-db.spec.ts", "device-owner-pin.spec.ts",
   "emoji-picker-ui.spec.ts", "creature-shop-live.spec.ts", "creature-shop-ui-live.spec.ts",

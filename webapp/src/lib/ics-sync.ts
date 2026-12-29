@@ -1,10 +1,12 @@
 import { createAdminClient } from "@/lib/db/server";
-import { fetchIcsCalendar, ICS_WINDOW_FUTURE_DAYS } from "@/lib/ics-fetcher";
+import { fetchIcsCalendar, icsSyncWindow, ICS_WINDOW_FUTURE_DAYS } from "@/lib/ics-fetcher";
 import { matchPersonForEvent, PersonMappingRule, type PersonNameCandidate } from "@/lib/calendar-person-matcher";
 import { familyMappingRules, familyMembers } from "@/lib/google-sync-person";
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
-import { eventRowChanged, readStoredEvents } from "@/lib/event-sync-write";
+import { eventRowChanged, insertEvents, readStoredEvents } from "@/lib/event-sync-write";
 import { afterFullRead, icsConditionalEtag, lastFullReadOf, type FullReadState } from "@/lib/calendar-full-read";
+import { afterHistoryRead, firstReadFrom, historyDue, limitFirstRead, pastOf, reconcilePast, sharesEvents, type HistoryState } from "@/lib/calendar-history";
+import type { IcsEvent } from "@/lib/ics-fetcher";
 import type { TableInsert } from "@/types/database";
 import { EVENTS_NOT_SAVED, icsFailureReason } from "@/lib/ics-failure";
 
@@ -22,6 +24,10 @@ import { EVENTS_NOT_SAVED, icsFailureReason } from "@/lib/ics-failure";
 
 type EventRow = TableInsert<"events"> & { google_event_id: string };
 
+const ICS_ID_PREFIX = "ics:";
+/** Only for the columns a row of this sync has. */
+const ANY_EVENT: IcsEvent = { uid: "", title: "", description: null, location: null, start_at: "", end_at: "", all_day: false };
+
 export interface IcsSyncResult {
   calendarId: string;
   success: boolean;
@@ -37,10 +43,10 @@ export interface IcsSyncResult {
 async function fullReadState(
   db: any,
   calendarId: string,
-): Promise<FullReadState | null> {
+): Promise<(FullReadState & HistoryState) | null> {
   const { data } = await db
     .from("calendars")
-    .select("last_full_sync_at, last_full_sync_range_days, sync_write_failures")
+    .select("last_full_sync_at, last_full_sync_range_days, sync_write_failures, history_from, history_reads_left, history_full_sync_at")
     .eq("id", calendarId)
     .maybeSingle();
   return data ?? null;
@@ -68,9 +74,11 @@ export async function syncIcsCalendar(
   // its job the rest of the time. The age is the last *full* read's
   // (lib/calendar-full-read.ts): measured from last_synced_at, which the
   // 304 branch below bumps, it never got old enough to matter.
-  // A full read over another range than the family has now does not count.
+  // A full read over another range than the family has now does not count,
+  // and a calendar whose past was never read is read in full.
   const state = await fullReadState(db, calendarId);
-  const effectiveEtag = icsConditionalEtag(
+  const readPast = historyDue(state);
+  const effectiveEtag = readPast ? null : icsConditionalEtag(
     previousEtag,
     lastFullReadOf(state, futureDays),
     Date.now(),
@@ -92,7 +100,7 @@ export async function syncIcsCalendar(
 
   const now = new Date().toISOString();
 
-  if (fetchResult.notModified) {
+  if (fetchResult.notModified || !fetchResult.feed) {
     // Server returned 304 — no parse needed, just bump last_synced_at.
     // Not last_full_sync_at: nothing was parsed, so the window did not move.
     // Events the last full read could not save are still missing.
@@ -104,7 +112,11 @@ export async function syncIcsCalendar(
     return { calendarId, success: true, notModified: true, synced: 0, created: 0, updated: 0, deleted: 0 };
   }
 
-  const { events } = fetchResult;
+  const { feed } = fetchResult;
+  // The feed is the whole calendar, so its past needs no request of its own.
+  const windowStart = icsSyncWindow(new Date(now), futureDays).start;
+  const first = readPast ? limitFirstRead(pastOf(feed, firstReadFrom(new Date(now)), windowStart), firstReadFrom(new Date(now))) : null;
+  const events = [...(first?.events ?? []), ...fetchResult.events];
 
   let created = 0;
   let updated = 0;
@@ -118,17 +130,15 @@ export async function syncIcsCalendar(
     return true;
   };
 
-  // By source id, so an id the feed lists twice is one row.
-  const rows = new Map<string, EventRow>();
-  for (const ev of events) {
-    const googleEventId = `ics:${ev.uid}`;
+  const toRow = (ev: IcsEvent): EventRow => {
+    const googleEventId = `${ICS_ID_PREFIX}${ev.uid}`;
 
     let personId: string | null = calendarPersonId;
     if (!personId) {
       personId = matchPersonForEvent(ev.title, mappingRules, people) ?? null;
     }
 
-    const eventData = {
+    return {
       calendar_id: calendarId,
       google_event_id: googleEventId,
       title: ev.title,
@@ -143,15 +153,35 @@ export async function syncIcsCalendar(
       person_id: personId,
       updated_at: now,
     };
-    rows.set(googleEventId, eventData);
-  }
+  };
+  // By source id, so an id the feed lists twice is one row.
+  const rows = new Map<string, EventRow>(events.map((ev) => [`${ICS_ID_PREFIX}${ev.uid}`, toRow(ev)]));
 
   // Without them there is nothing to compare with: no event is written or deleted this run.
-  const stored = await readStoredEvents(db, calendarId, [...rows.values()]).catch((err: Error) => {
+  const stored = await readStoredEvents(db, calendarId, [toRow(ANY_EVENT)]).catch((err: Error) => {
     failed(err);
     return null;
   });
 
+  // Only what came from the feed, not an event without its id.
+  const fromFeed = [...(stored?.bySourceId ?? [])].filter(([id]) => id.startsWith(ICS_ID_PREFIX));
+  const uidOf = (sourceId: string) => sourceId.slice(ICS_ID_PREFIX.length);
+  // No past on record: a new calendar, or one whose address was changed
+  // (/api/calendar/feeds). A renewed private link lists the same events, but
+  // its export may still be empty: then the next answer decides.
+  const undecided = readPast && feed.uids.size === 0;
+  const { past, gone } = reconcilePast({
+    missing: new Map(fromFeed.filter(([id]) => !rows.has(id)).map(([id, row]) => [uidOf(id), row])),
+    read: rows.values(),
+    feed,
+    windowStart,
+    now: new Date(now),
+    undecided,
+    replaced: readPast && !undecided && !sharesEvents(fromFeed.map(([id]) => uidOf(id)), feed),
+  });
+  for (const ev of past) if (!rows.has(`${ICS_ID_PREFIX}${ev.uid}`)) rows.set(`${ICS_ID_PREFIX}${ev.uid}`, toRow(ev));
+
+  const added: EventRow[] = [];
   for (const [sourceId, eventData] of stored ? rows : []) {
     const existing = stored!.bySourceId.get(sourceId);
     if (existing && !eventRowChanged(existing, eventData)) {
@@ -160,17 +190,14 @@ export async function syncIcsCalendar(
       const { error } = await db.from("events").update(eventData).eq("id", existing.id);
       if (!failed(error)) updated++;
     } else {
-      const { error } = await db.from("events").insert(eventData);
-      // 23505: another run stored it between the lookup and here.
-      if (error?.code !== "23505" && !failed(error)) created++;
+      added.push(eventData);
     }
   }
+  created = await insertEvents(db, added, failed);
 
-  // Delete events present in the previous fetch but not the current one
-
-  for (const [sourceId, row] of stored?.bySourceId ?? []) {
-    // Only what came from the feed, not an event without its id.
-    if (sourceId.startsWith("ics:") && !rows.has(sourceId)) {
+  // Gone from the feed. What is merely older than the window stays (lib/calendar-history.ts).
+  for (const [sourceId, row] of fromFeed) {
+    if (gone.has(uidOf(sourceId))) {
       const { error } = await db.from("events").delete().eq("id", row.id);
       if (!failed(error)) deleted++;
     }
@@ -184,18 +211,19 @@ export async function syncIcsCalendar(
       ics_etag: fetchResult.etag,
       ics_last_error: notSaved > 0 ? EVENTS_NOT_SAVED : null,
       ...afterFullRead(notSaved, state?.sync_write_failures, futureDays, now),
+      ...afterHistoryRead(state, undecided ? "undecided" : first && notSaved === 0 ? first.from : null, windowStart),
     })
     .eq("id", calendarId);
   failed(recordError);
 
   console.log(
-    `[ics-sync] Calendar ${calendarId}: synced=${events.length}, created=${created}, updated=${updated}, deleted=${deleted}, not saved=${notSaved}`,
+    `[ics-sync] Calendar ${calendarId}: synced=${rows.size}, created=${created}, updated=${updated}, deleted=${deleted}, not saved=${notSaved}`,
   );
 
   return {
     calendarId,
     success: notSaved === 0,
-    synced: events.length,
+    synced: rows.size,
     created,
     updated,
     deleted,

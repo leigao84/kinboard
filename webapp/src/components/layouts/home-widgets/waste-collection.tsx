@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Trash2 } from "lucide-react";
 import { useHomeDataContext } from "@/components/layouts/home-data-context";
 import { useHasWasteCalendar, useWasteDayLabel, useWasteLabels, wasteCollections, wastePresentation, type WasteCollection } from "@/components/widgets/waste-collection-widget";
+import { useWasteWords } from "@/hooks/use-waste-words";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { personText, personTint } from "@/lib/person-color";
 import { HOME_ROW, HomeEmptyLine, HomeList } from "./list-shared";
@@ -27,7 +28,8 @@ export function WasteCollectionHomeWidget({ editing }: HomeWidgetProps) {
   const labels = useWasteLabels();
   const dayLabel = useWasteDayLabel();
   const hasWasteCalendar = useHasWasteCalendar();
-  const entries = useMemo(() => wasteCollections(events, today, zone, hasWasteCalendar), [events, today, zone, hasWasteCalendar]);
+  const words = useWasteWords();
+  const entries = useMemo(() => wasteCollections(events, today, zone, hasWasteCalendar, words), [events, today, zone, hasWasteCalendar, words]);
 
   const renderItem = (e: Entry) => {
     const presentation = wastePresentation(e.type);

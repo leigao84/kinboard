@@ -9,6 +9,8 @@
  * because they are presentation and nothing else needs them.
  */
 
+import { MAX_WASTE_WORD, type WasteWords } from "@/lib/waste-words";
+
 export type WasteTypeId = "rest" | "bio" | "paper" | "recyclable" | "packaging";
 
 export const WASTE_TYPES: { id: WasteTypeId; keywords: string[] }[] = [
@@ -70,6 +72,48 @@ export const WASTE_TYPES: { id: WasteTypeId; keywords: string[] }[] = [
   },
 ];
 
+/** One word that stands for a bin: a built-in one, or the family's own (lib/waste-words.ts). */
+interface Keyword { type: WasteTypeId; keyword: string; own: boolean }
+
+const BUILT_IN: Keyword[] = WASTE_TYPES.flatMap(({ id, keywords }) => keywords.map((keyword) => ({ type: id, keyword, own: false })));
+
+/** An own word below this length counts only as a word of its own. */
+export const WASTE_WORD_WHOLE_BELOW = 5;
+/** A letter or digit that a word of its own does not stand next to. Chinese writes no spaces, so there any place will do. */
+const WORD_CHAR = /(?!\p{Script=Han})[\p{L}\p{N}]/u;
+
+/**
+ * Whether the text at `from` is this word and not a piece of another one.
+ *
+ * A built-in word counts anywhere: they are long and chosen ("restmüll" in
+ * "Restmülltonne"). What a family types is not checked by anyone, so its word
+ * starts where a word starts, and a short one ("LVP", "Glas") ends where it
+ * ends too: "Rest" is not in "Restaurant", "Windel" is in "Windeltonne".
+ */
+function countsAt(lower: string, { keyword, own }: Keyword, from: number): boolean {
+  if (!own) return true;
+  if (WORD_CHAR.test(keyword[0]) && WORD_CHAR.test(lower[from - 1] ?? "")) return false;
+  return keyword.length >= WASTE_WORD_WHOLE_BELOW || !WORD_CHAR.test(lower[from + keyword.length] ?? "");
+}
+
+/** Every place a title names a bin; the longest word first, of two as long the family's own. */
+function allMatches(lower: string, words: WasteWords): Match[] {
+  const own = Object.entries(words).flatMap(([type, list]) => (list ?? []).map((word) => ({ type: type as WasteTypeId, keyword: normalWasteText(word), own: true })));
+  return [...own, ...BUILT_IN].flatMap((k) => {
+    const found: Match[] = [];
+    for (let from = lower.indexOf(k.keyword); from >= 0; from = lower.indexOf(k.keyword, from + 1)) {
+      if (countsAt(lower, k, from)) found.push({ type: k.type, keyword: k.keyword, from, to: from + k.keyword.length });
+    }
+    return found;
+  }).sort((a, b) => b.keyword.length - a.keyword.length);
+}
+
+/** One space between words (a line break stays, it separates bins), and an ü that a feed wrote as u and two dots made one letter. */
+const tidyText = (text: string): string => text.normalize("NFC").replace(/[^\S\n]+/g, " ").trim();
+
+/** A title or a word as it is compared. */
+const normalWasteText = (text: string): string => tidyText(text).toLowerCase();
+
 /**
  * Which bin, if any, a calendar entry is about.
  *
@@ -82,18 +126,11 @@ export const WASTE_TYPES: { id: WasteTypeId; keywords: string[] }[] = [
  *
  * Longest keyword first, so a specific match beats a general one: "light
  * packaging" must not be decided by "packaging", and "garden waste" must not
- * be swallowed by "waste".
+ * be swallowed by "waste". `words` are the family's own, beside the built-in ones.
  */
-export function detectWasteType(title: string): { id: WasteTypeId; keywords: string[] } | null {
-  const lower = title.toLowerCase();
-  const matches = WASTE_TYPES.flatMap((wasteType) =>
-    wasteType.keywords
-      .filter((keyword) => lower.includes(keyword))
-      .map((keyword) => ({ wasteType, keyword })),
-  );
-  if (matches.length === 0) return null;
-  matches.sort((a, b) => b.keyword.length - a.keyword.length);
-  return matches[0].wasteType;
+export function detectWasteType(title: string, words: WasteWords = {}): { id: WasteTypeId } | null {
+  const [best] = allMatches(normalWasteText(title), words);
+  return best ? { id: best.type } : null;
 }
 
 /** What separates the bins of a list: "Restmüll und Biotonne", "Restmüll u. Papier", "Restabfall / Papier". */
@@ -127,16 +164,8 @@ function sameBin(a: Match, b: Match, between: string): boolean {
 }
 
 /** Every keyword in the title, without those a longer one covers or describes. */
-function binMatches(lower: string): Match[] {
-  const all = WASTE_TYPES.flatMap(({ id, keywords }) =>
-    keywords.flatMap((keyword) => {
-      const found: Match[] = [];
-      for (let from = lower.indexOf(keyword); from >= 0; from = lower.indexOf(keyword, from + 1)) {
-        found.push({ type: id, keyword, from, to: from + keyword.length });
-      }
-      return found;
-    }),
-  ).sort((a, b) => b.keyword.length - a.keyword.length);
+function binMatches(lower: string, words: WasteWords): Match[] {
+  const all = allMatches(lower, words);
   const kept: Match[] = [];
   for (const match of all) {
     const covered = kept.some((k) => {
@@ -150,7 +179,7 @@ function binMatches(lower: string): Match[] {
 }
 
 /** The bin of a part that leaves its ending to another: "Rest-" in "Rest- und Biomüll", "Gelbe" in "Gelbe und blaue Tonne". */
-function sharedEnding(part: string, lower: string): WasteTypeId | null {
+function sharedEnding(part: string, lower: string, words: WasteWords): WasteTypeId | null {
   const names = part.endsWith("-")
     ? ["abfall", "müll", "tonne"].map((ending) => part.slice(0, -1) + ending)
     : [
@@ -158,7 +187,7 @@ function sharedEnding(part: string, lower: string): WasteTypeId | null {
         ...(/\bbacs?\b/.test(lower) ? [`bac ${part}`] : []),
       ];
   for (const name of names) {
-    const type = detectWasteType(name);
+    const type = detectWasteType(name, words);
     if (type) return type.id;
   }
   return null;
@@ -169,30 +198,93 @@ function sharedEnding(part: string, lower: string): WasteTypeId | null {
  * it seems to name another collection the app does not know: "Restmüll und
  * Sperrmüll", "Restmüll, LVP".
  */
-export function readWasteTitle(title: string): { types: WasteTypeId[]; other: boolean } {
-  const lower = title.toLowerCase();
-  const matches = binMatches(lower);
+export function readWasteTitle(title: string, words: WasteWords = {}): { types: WasteTypeId[]; other: boolean } {
+  const { found, unknown } = readParts(normalWasteText(title), words);
+  const types = [...new Set(found.sort((a, b) => a.from - b.from).map((f) => f.type))];
+  return { types, other: types.length > 0 && unknown.length > 0 };
+}
+
+export const detectWasteTypes = (title: string, words: WasteWords = {}): WasteTypeId[] => readWasteTitle(title, words).types;
+
+/** The bins a title names, and its parts that name none the app knows. */
+function readParts(lower: string, words: WasteWords): { found: { type: WasteTypeId; from: number }[]; unknown: string[] } {
+  const matches = binMatches(lower, words);
   const found = matches.map(({ type, from }) => ({ type, from }));
-  let other = false;
+  // The title without the words that named a bin, each with the letters around it.
+  const left = matches.reduce((text, m) => {
+    let { from, to } = m;
+    while (/\p{L}/u.test(lower[from - 1] ?? "")) from--;
+    while (/\p{L}/u.test(lower[to] ?? "")) to++;
+    return text.slice(0, from) + " ".repeat(to - from) + text.slice(to);
+  }, lower);
+  const unknown: string[] = [];
   let from = 0;
   for (const part of lower.split(LIST_SEPARATOR)) {
     const start = lower.indexOf(part, from);
     const end = start + part.length;
     from = end;
-    if (matches.some((m) => m.from >= start && m.from < end)) {
-      // What is left of the part without the words that named a bin.
-      const rest = matches.reduce((text, m) => text.replace(new RegExp(`\\p{L}*${m.keyword}\\p{L}*`, "gu"), " "), part);
-      if (BIN_WORD.test(rest)) other = true;
+    // A word of the family's may hold a separator itself: "Glas & Metall".
+    if (matches.some((m) => m.from < end && m.to > start)) {
+      const rest = left.slice(start, end);
+      if (BIN_WORD.test(rest)) unknown.push(rest);
       continue;
     }
     // Names a bin in full that another part already stands for ("Gelber Sack / Leichtverpackungen").
-    if (detectWasteType(part)) continue;
-    const type = sharedEnding(part.trim(), lower);
+    if (detectWasteType(part, words)) continue;
+    const type = sharedEnding(part.trim(), lower, words);
     if (type) found.push({ type, from: start });
-    else if (/\p{L}/u.test(part)) other = true;
+    else if (/\p{L}/u.test(part)) unknown.push(part);
   }
-  const types = [...new Set(found.sort((a, b) => a.from - b.from).map((f) => f.type))];
-  return { types, other: types.length > 0 && other };
+  return { found, unknown };
 }
 
-export const detectWasteTypes = (title: string): WasteTypeId[] => readWasteTitle(title).types;
+/** A calendar entry that may be a collection, told from its title alone. "Dr. Müller" is none. */
+const LOOKS_LIKE_COLLECTION = [
+  /(?:müll|muell)(?!er|heim)|abfall|abfuhr|tonnen?(?!\p{L})|wertstoff|altglas|altkleider|altmetall|sperrgut|schadstoff|gr(?:ü|ue)nschnitt/iu,
+  /(?<!\p{L})(?:bins?|refuse|rubbish|trash|garbage|waste|recycling|poubelles?|déchets?|dechets?|encombrants)(?!\p{L})/iu,
+  /垃圾|回收/u,
+];
+
+/** What is collected beside the bins, each a word of its own: next to a known bin "Glas" is one, "Glashütte" is a town. */
+const COLLECTED = /(?<!\p{L})(?:glas|metall|schrott|elektro\p{L}*|laub|windeln?|grüngut|gruengut|christb(?:ä|ae)ume?|weihnachtsb(?:ä|ae)ume?|textilien|glass|metal|garden|verre|métal|textiles?)(?!\p{L})/iu;
+/** "LVP", "PPK". */
+const ABBREVIATION = /^\p{Lu}{2,5}$/u;
+
+/** Words around a bin's name that say nothing about which bin it is. */
+const FILLER = /(?<!\p{L})(?:abholung|abfuhr|leerung|entleerung|collection|pickup|collecte|der|die|das|des|von|the|of|for|du|de|la)(?!\p{L})/giu;
+/** From here on a title says where or when, not what. */
+const PLACE_OR_TIME = /\s[-–—]\s.*|[([].*|\d.*|(?<!\p{L})(?:tour|bezirk|gebiet|ortsteil|zone|revier|route|week|woche|kw|ab|bis)(?!\p{L}).*/iu;
+
+/**
+ * The word of an entry that names no bin the app knows, to give to one: "LVP"
+ * for "Restmüll, LVP Tour 4". Null when the entry is read in full. Without a
+ * waste calendar (`waste` false) only a title that looks like a collection is
+ * asked about, so a dentist's appointment is not. Beside a bin the app knows,
+ * what else the title says is often a place ("Restmüll, Musterstadt"), so there
+ * only what sounds like a collection or is an abbreviation is.
+ *
+ * Adding the answer to a bin makes the entry known: when the short form would
+ * not be found in the title, the title itself is the word.
+ */
+export function unknownWasteWord(title: string, words: WasteWords, waste: boolean): string | null {
+  const lower = normalWasteText(title);
+  const { found, unknown } = readParts(lower, words);
+  if (unknown.length === 0) return null;
+  if (!waste && (found.length > 0 || !LOOKS_LIKE_COLLECTION.some((r) => r.test(lower)))) return null;
+  // A list that names no bin at all is one name to the family ("Glas und Metall").
+  const bare = (text: string) => text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/\s+/g, " ");
+  const shorten = (text: string) => bare(text.replace(PLACE_OR_TIME, " ").replace(FILLER, " "));
+  const original = tidyText(title);
+  // As the calendar writes it.
+  const written = (word: string) => (original.length === lower.length ? original.slice(lower.indexOf(word), lower.indexOf(word) + word.length) : word);
+  // A title all in capitals does not tell an abbreviation from a place.
+  const abbreviated = (text: string) => original !== original.toUpperCase() && ABBREVIATION.test(written(shorten(text)));
+  const named = (text: string) => [...LOOKS_LIKE_COLLECTION, BIN_WORD, COLLECTED].some((r) => r.test(text)) || abbreviated(text);
+  const missing = found.length > 0 ? unknown.find(named) : lower;
+  if (missing === undefined) return null;
+  const part = bare(missing);
+  const short = shorten(part);
+  const usable = (word: string) => word.length >= 2 && word.length <= MAX_WASTE_WORD && allMatches(lower, { rest: [word] }).some((m) => m.keyword === word);
+  const word = [short, part, lower].find(usable) ?? null;
+  return word && written(word);
+}

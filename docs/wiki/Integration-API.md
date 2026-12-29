@@ -253,5 +253,10 @@ it.
 | `DELETE /lists/{list}/{item}` | `shopping:write` or `tasks:write`, by list | Remove an item |
 | `POST /services/{service}` | depends on the service: see the contract | Invoke a service |
 
+If the family has a settings PIN, a task gets at most 100 points this way, or the family's own limit
+(*Settings → Creatures & rewards → Points per task*). Above it, creating a task, raising its points or making
+it repeat is answered with a 400 that names the limit. A token with `pocket_money:manage` and a trusted
+assistant are not limited.
+
 Version 1 grows but does not break: new fields and calls are added, so let
 your program ignore fields it doesn't know.

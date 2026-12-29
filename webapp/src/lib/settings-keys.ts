@@ -12,6 +12,9 @@ export const SETTINGS_KEYS = {
   creaturesOnHome: "creatures_on_home",
   shopPrices: "shop_prices",
   growthPoints: "growth_points",
+  // A whole number: giving one task more points than this needs the settings
+  // PIN (lib/task-points-limit.ts). Absent means 100. Changed behind the PIN.
+  taskPointsLimit: "task_points_limit",
   // RFC-021 §3.1: the same creatures on the screensaver; off unless switched on.
   creaturesOnIdle: "creatures_on_idle",
   // RFC-020: { enabled, chosen }, chosen null for the country's common
@@ -39,6 +42,9 @@ export const SETTINGS_KEYS = {
   // { presets: number[] }, the timer widget's buttons in whole minutes;
   // absent means 3, 5, 10 and 15 (lib/timer-presets.ts).
   timerWidget: "timer_widget",
+  // { recyclable: ["LVP"], … }: the family's own words for its bins, beside
+  // the built-in ones (lib/waste-words.ts).
+  wasteWords: "waste_words",
   countdowns: "countdowns",
   taskDisplay: "task_display",
   // { show }: the card at the top of the built-in Home with what matters at
