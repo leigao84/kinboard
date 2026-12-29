@@ -34,7 +34,8 @@ interface ShoppingItemSheetProps {
   intlLocale: string;
   onSave: (item: OfflineShoppingItem, patch: ItemPatch) => Promise<boolean>;
   onDelete: (item: OfflineShoppingItem) => void;
-  onSearchImage: (item: OfflineShoppingItem) => void;
+  /** Without it the sheet has no picture section. */
+  onSearchImage?: (item: OfflineShoppingItem) => void;
 }
 
 /**
@@ -262,34 +263,36 @@ export function ShoppingItemSheet({ item, onOpenChange, intlLocale, onSave, onDe
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium leading-none">{t("sheet.picture")}</span>
-              <div className="flex items-center gap-3">
-                <div className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/40 text-muted-foreground">
-                  {item.image_url ? (
-                    <img src={item.image_url} alt="" className="absolute inset-0 size-full object-cover" />
-                  ) : (
-                    <ImageIcon className="size-5" strokeWidth={1.75} aria-hidden="true" />
+            {onSearchImage && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium leading-none">{t("sheet.picture")}</span>
+                <div className="flex items-center gap-3">
+                  <div className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/40 text-muted-foreground">
+                    {item.image_url ? (
+                      <img src={item.image_url} alt="" className="absolute inset-0 size-full object-cover" />
+                    ) : (
+                      <ImageIcon className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                  </div>
+                  <Button type="button" variant="outline" className="h-11" onClick={() => onSearchImage(item)}>
+                    <Search className="mr-2 size-4" aria-hidden="true" />
+                    {t("imageSearchTooltip")}
+                  </Button>
+                  {item.image_url && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-11"
+                      aria-label={t("imageRemoveAria")}
+                      onClick={() => void onSave(item, { image_url: null })}
+                    >
+                      <X className="size-4" />
+                    </Button>
                   )}
                 </div>
-                <Button type="button" variant="outline" className="h-11" onClick={() => onSearchImage(item)}>
-                  <Search className="mr-2 size-4" aria-hidden="true" />
-                  {t("imageSearchTooltip")}
-                </Button>
-                {item.image_url && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-11"
-                    aria-label={t("imageRemoveAria")}
-                    onClick={() => void onSave(item, { image_url: null })}
-                  >
-                    <X className="size-4" />
-                  </Button>
-                )}
               </div>
-            </div>
+            )}
           </div>
         </ScrollArea>
 

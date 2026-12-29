@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { Family, Device, Person } from "@/types/database";
 
+import { forgetShoppingPhotos } from "@/lib/shopping-photos";
 import { FAMILY_STORE_COOKIE, familyStoreCookieStorage } from "@/lib/family-store-cookie";
 
 // Cookie-based storage that mimics localStorage API. It also finds the store
@@ -32,7 +33,10 @@ export const useFamilyStore = create<FamilyState>()(
       setFamily: (family) => set({ family }),
       setDevice: (device) => set({ device }),
       setPeople: (people) => set({ people }),
-      clearSession: () => set({ family: null, device: null, people: [] }),
+      clearSession: () => {
+        forgetShoppingPhotos();
+        set({ family: null, device: null, people: [] });
+      },
     }),
     {
       name: FAMILY_STORE_COOKIE,

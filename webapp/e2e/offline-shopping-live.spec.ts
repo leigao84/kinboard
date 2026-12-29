@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
@@ -120,18 +120,48 @@ async function open(page: Page) {
   // calls the test's navigation interrupted: ask once more.
   await expect(async () => void (await page.goto("/einkaufen", { waitUntil: "commit" }))).toPass({ timeout: 60_000 });
 }
-const todo = (page: Page, name: string) => page.getByRole("button", { name: `${name} abhaken` });
-const done = (page: Page, name: string) => page.getByTestId("einkaufen-done").getByTestId("einkaufen-item").filter({ hasText: name });
+const row = (page: Page, name: string, checked: boolean) => page.getByRole("checkbox", { name: new RegExp(`^${name}`), checked });
+/** Still to buy. */
+const todo = (page: Page, name: string) => row(page, name, false);
+/** Just ticked: struck through, still in its place. */
+const struck = (page: Page, name: string) => row(page, name, true);
 const banner = (page: Page) => page.getByTestId("einkaufen-header");
+const OFFLINE = "Ohne Netz";
+const UNREACHABLE = "Server nicht erreichbar";
+
+/** Runs `check` on the sheet behind the counter, where ticked items go. */
+async function onTicked(page: Page, check: (sheet: Locator) => Promise<void>) {
+  await page.getByTestId("einkaufen-ticked").click({ timeout: 60_000 });
+  const sheet = page.getByTestId("einkaufen-done");
+  await check(sheet);
+  await sheet.getByRole("button", { name: "Schließen" }).last().click();
+  await expect(sheet).toHaveCount(0);
+}
+const expectDone = (page: Page, name: string) =>
+  onTicked(page, (sheet) => expect(sheet.getByTestId("einkaufen-item").filter({ hasText: name })).toHaveCount(1));
+
+async function edit(page: Page, on: boolean) {
+  if (!on) return page.getByRole("button", { name: "Zurück", exact: true }).click();
+  await page.getByTestId("einkaufen-more").click();
+  await page.getByRole("menuitem", { name: "Liste bearbeiten" }).click();
+}
+const cross = (page: Page, name: string) => page.getByRole("button", { name: `${name} entfernen` });
+
+/** The add field, opened if it is not. */
+async function addField(page: Page) {
+  const button = page.getByTestId("einkaufen-add");
+  if (await button.isVisible()) await button.click();
+  return page.getByRole("combobox");
+}
 
 async function add(page: Page, name: string) {
-  const field = page.getByRole("combobox");
+  const field = await addField(page);
   await field.fill(name);
-  await field.press("Escape");
   await page.getByRole("button", { name: "Artikel hinzufügen" }).click();
   await expect(todo(page, name)).toBeVisible({ timeout: 10_000 });
   // Cleared once the change is sent or given up on, 5 s at most.
   await expect(field).toHaveValue("", { timeout: 15_000 });
+  await field.press("Escape");
 }
 
 /** Signed in, the list on screen, and the app kept by the service worker as on a phone that used it before. */
@@ -150,33 +180,33 @@ test("the browser goes offline with the list open: a tick shows, a new item clea
   const page = await phone(browser, { realRadio: true });
   await openList(page, { worker: false });
   await context.setOffline(true);
-  await expect(banner(page)).toContainText("Offline – Änderungen werden lokal gespeichert");
+  await expect(banner(page)).toContainText(OFFLINE);
   await todo(page, "Milch").click();
-  await expect(done(page, "Milch")).toBeVisible({ timeout: 2_000 });
+  await expect(struck(page, "Milch")).toBeVisible({ timeout: 2_000 });
   await add(page, "Brot");
   expect(rows()).toEqual(["Gouda|false", "Milch|false", "Äpfel|false"]);
   await context.setOffline(false);
   await expect.poll(rows, { timeout: 60_000 }).toEqual(["Brot|false", "Gouda|false", "Milch|true", "Äpfel|false"]);
-  await expect(done(page, "Milch")).toBeVisible();
+  await expectDone(page, "Milch");
 });
 
 test("reception drops with the list open: ticks and new items stay, survive a reload, and go out when the app is opened again", async ({ browser }) => {
   let page = await phone(browser);
   await openList(page);
   await reception(page, false);
-  await expect(banner(page)).toContainText("Offline – Änderungen werden lokal gespeichert");
+  await expect(banner(page)).toContainText(OFFLINE);
 
   await todo(page, "Milch").click();
-  await expect(done(page, "Milch")).toBeVisible({ timeout: 5_000 });
+  await expect(struck(page, "Milch")).toBeVisible({ timeout: 5_000 });
   await add(page, "Brot");
   // A tick on an item the server has never seen.
   await todo(page, "Brot").click();
-  await expect(done(page, "Brot")).toBeVisible();
+  await expectDone(page, "Brot");
   expect(rows()).toEqual(["Gouda|false", "Milch|false", "Äpfel|false"]);
 
   await page.reload({ waitUntil: "commit" });
-  await expect(done(page, "Milch")).toBeVisible({ timeout: 60_000 });
-  await expect(done(page, "Brot")).toBeVisible();
+  await expectDone(page, "Milch");
+  await expectDone(page, "Brot");
 
   // Closed in the shop, opened again at home: nobody touches the banner.
   await page.evaluate(() => localStorage.removeItem("e2e-offline"));
@@ -185,9 +215,9 @@ test("reception drops with the list open: ticks and new items stay, survive a re
   page = await context.newPage();
   await open(page);
   await expect.poll(rows, { timeout: 60_000 }).toEqual(["Brot|true", "Gouda|false", "Milch|true", "Äpfel|false"]);
-  await expect(done(page, "Milch")).toBeVisible();
-  await expect(done(page, "Brot")).toHaveCount(1);
-  await expect(banner(page)).not.toContainText("Synchronisation");
+  await expectDone(page, "Milch");
+  await expectDone(page, "Brot");
+  await expect(banner(page)).not.toContainText(/warte|übertragen/);
 });
 
 test("the phone is online but the server does not answer: changes are kept, and sent once it does", async ({ browser }) => {
@@ -196,18 +226,20 @@ test("the phone is online but the server does not answer: changes are kept, and 
   link.set("hang");
 
   await todo(page, "Milch").click();
-  await expect(done(page, "Milch")).toBeVisible({ timeout: 2_000 });
-  await expect(banner(page)).toContainText("Server nicht erreichbar", { timeout: 20_000 });
-  await expect(done(page, "Milch")).toBeVisible();
+  await expect(struck(page, "Milch")).toBeVisible({ timeout: 2_000 });
+  await expect(banner(page)).toContainText(UNREACHABLE, { timeout: 20_000 });
+  await expectDone(page, "Milch");
   await add(page, "Brot");
-  await page.getByRole("button", { name: "Gouda entfernen" }).click();
+  await edit(page, true);
+  await cross(page, "Gouda").click();
+  await edit(page, false);
   await expect(todo(page, "Gouda")).toHaveCount(0);
   expect(rows()).toEqual(["Gouda|false", "Milch|false", "Äpfel|false"]);
 
   link.set("pass");
   await expect.poll(rows, { timeout: 60_000 }).toEqual(["Brot|false", "Milch|true", "Äpfel|false"]);
-  await expect(banner(page)).not.toContainText("Server nicht erreichbar");
-  await expect(done(page, "Milch")).toBeVisible();
+  await expect(banner(page)).not.toContainText(UNREACHABLE);
+  await expectDone(page, "Milch");
 });
 
 test("the app opens with its list while the server does not answer", async ({ browser }) => {
@@ -221,7 +253,7 @@ test("the app opens with its list while the server does not answer", async ({ br
   // screen, then a skeleton, for as long as the browser cared to wait.
   await expect(todo(page, "Milch")).toBeVisible({ timeout: 20_000 });
   await todo(page, "Milch").click();
-  await expect(done(page, "Milch")).toBeVisible({ timeout: 2_000 });
+  await expect(struck(page, "Milch")).toBeVisible({ timeout: 2_000 });
   link.set("pass");
   await expect.poll(rows, { timeout: 60_000 }).toEqual(["Gouda|false", "Milch|true", "Äpfel|false"]);
 });
@@ -233,11 +265,11 @@ test("an item whose answer was lost is on the list once", async ({ browser }) =>
   await add(page, "Butter");
   await expect.poll(rows, { timeout: 15_000 }).toContain("Butter|false"); // it did arrive
   await todo(page, "Butter").click();
-  await expect(done(page, "Butter")).toBeVisible();
+  await expectDone(page, "Butter");
 
   link.set("pass");
   await expect.poll(rows, { timeout: 60_000 }).toEqual(["Butter|true", "Gouda|false", "Milch|false", "Äpfel|false"]);
-  await expect(done(page, "Butter")).toHaveCount(1);
+  await expectDone(page, "Butter");
 });
 
 test("a delete can be undone, in reach of the server and out of it", async ({ browser }) => {
@@ -245,21 +277,23 @@ test("a delete can be undone, in reach of the server and out of it", async ({ br
   await openList(page, { worker: false });
   const undo = page.getByRole("button", { name: "Rückgängig" });
 
-  await page.getByRole("button", { name: "Milch entfernen" }).click();
+  await edit(page, true);
+  await cross(page, "Milch").click();
   await expect.poll(rows).toEqual(["Gouda|false", "Äpfel|false"]);
   await undo.click();
   await expect.poll(rows).toEqual(["Gouda|false", "Milch|false", "Äpfel|false"]);
-  await expect(todo(page, "Milch")).toBeVisible();
+  await expect(cross(page, "Milch")).toBeEnabled();
   await expect(undo).toHaveCount(0);
 
   link.set("hang");
-  await page.getByRole("button", { name: "Gouda entfernen" }).click();
-  await expect(todo(page, "Gouda")).toHaveCount(0);
+  await cross(page, "Gouda").click();
+  await expect(cross(page, "Gouda")).toHaveCount(0, { timeout: 10_000 });
   await undo.click({ timeout: 15_000 });
-  await expect(todo(page, "Gouda")).toBeVisible({ timeout: 10_000 });
+  await expect(cross(page, "Gouda")).toBeEnabled({ timeout: 10_000 });
   link.set("pass");
-  await expect(banner(page)).not.toContainText("Server nicht erreichbar", { timeout: 60_000 });
+  await expect(banner(page).getByTestId("einkaufen-connection")).toHaveText("", { timeout: 60_000 });
   await expect.poll(rows, { timeout: 30_000 }).toEqual(["Gouda|false", "Milch|false", "Äpfel|false"]);
+  await edit(page, false);
   await expect(todo(page, "Gouda")).toHaveCount(1);
 });
 
@@ -274,15 +308,22 @@ test("a change the server keeps refusing stays visible, is named, and can be dis
   });
 
   await reception(page, false);
-  await expect(banner(page)).toContainText("Offline");
+  await expect(banner(page)).toContainText(OFFLINE);
   await todo(page, "Milch").click();
-  await expect(done(page, "Milch")).toBeVisible({ timeout: 5_000 });
+  await expect(struck(page, "Milch")).toBeVisible({ timeout: 5_000 });
   await reception(page, true);
 
   await expect(banner(page)).toContainText("Milch", { timeout: 40_000 });
   expect(refused).toBe(3);
   // The list was fetched again meanwhile; the change is still shown.
-  await expect(done(page, "Milch")).toBeVisible();
+  await expectDone(page, "Milch");
+  // Asked to sync, it tries once more, and does not call the list up to date.
+  await page.getByTestId("einkaufen-more").click();
+  await page.getByRole("menuitem", { name: "Jetzt abgleichen" }).click();
+  await expect.poll(() => refused).toBe(4);
+  await expect(banner(page).getByRole("button", { name: "Verwerfen" })).toBeVisible();
+  const said = await page.getByText("Die Liste ist aktuell.").waitFor({ timeout: 6_000 }).then(() => true, () => false);
+  expect(said).toBe(false);
   await banner(page).getByRole("button", { name: "Verwerfen" }).click();
   await expect(todo(page, "Milch")).toBeVisible();
   await expect(banner(page)).not.toContainText("Verwerfen");
@@ -314,16 +355,16 @@ test("a newer change that arrives is not undone by an older one that had failed"
     return route.fulfill({ status: 400, json: { message: "refused", code: "22000", details: null, hint: null } });
   });
   await reception(page, false);
-  await expect(banner(page)).toContainText("Offline");
+  await expect(banner(page)).toContainText(OFFLINE);
   await todo(page, "Milch").click();
-  await expect(done(page, "Milch")).toBeVisible({ timeout: 5_000 });
+  await expect(struck(page, "Milch")).toBeVisible({ timeout: 5_000 });
   await reception(page, true);
   await expect(banner(page)).toContainText("Milch", { timeout: 40_000 });
   expect(refused).toBe(3);
 
   // Marks the row, so the arrival of the untick can be seen in the database.
   psql(`UPDATE shopping_items SET checked = true WHERE family_id = '${FAMILY}' AND name = 'Milch'`);
-  await done(page, "Milch").getByRole("button", { name: /Milch/ }).first().click();
+  await onTicked(page, (sheet) => sheet.getByRole("checkbox", { name: "Milch" }).click());
   await expect.poll(rows, { timeout: 30_000 }).toContain("Milch|false");
   await expect(banner(page)).not.toContainText("Verwerfen", { timeout: 10_000 });
   await expect(todo(page, "Milch")).toBeVisible();
@@ -343,7 +384,7 @@ test("Home shows the changes that are still waiting, and a tick there waits with
     return route.abort();
   });
   await todo(page, "Milch").click();
-  await expect(done(page, "Milch")).toBeVisible({ timeout: 5_000 });
+  await expect(struck(page, "Milch")).toBeVisible({ timeout: 5_000 });
   await add(page, "Brot");
 
   await expect(async () => void (await page.goto("/", { waitUntil: "commit" }))).toPass({ timeout: 60_000 });
@@ -363,9 +404,8 @@ test("Home shows the changes that are still waiting, and a tick there waits with
 });
 
 const typeItem = async (page: Page, text: string) => {
-  const field = page.getByRole("combobox");
+  const field = await addField(page);
   await field.fill(text);
-  await field.press("Escape");
   await page.getByRole("button", { name: "Artikel hinzufügen" }).click();
   await expect(field).toHaveValue("", { timeout: 15_000 });
 };
@@ -429,7 +469,7 @@ test("without the server an item typed again waits as one of its own", async ({ 
   const page = await phone(browser, { serviceWorkers: "block" });
   await openList(page, { worker: false });
   await reception(page, false);
-  await expect(banner(page)).toContainText("Offline");
+  await expect(banner(page)).toContainText(OFFLINE);
   await typeItem(page, "2 Milch");
   await expect(todo(page, "Milch")).toHaveCount(2);
   psql(`UPDATE shopping_items SET quantity = 3, unit = 'Stück' WHERE family_id = '${FAMILY}' AND name = 'Milch'`);

@@ -33,7 +33,7 @@ test("from the shopping app into the family's pages: the bars arrive with them, 
   await page.waitForTimeout(3_000);
   await expect(bars(page)).toHaveCount(0);
   await page.evaluate(() => void ((window as unknown as { sameDocument: boolean }).sameDocument = true));
-  await page.getByTestId("einkaufen-header").getByRole("link").click();
+  await page.getByTestId("einkaufen-finish").click();
   await expect(bars(page)).toBeVisible({ timeout: 60_000 });
   await page.goBack();
   await expect(page.getByTestId("einkaufen-header")).toBeVisible({ timeout: 60_000 });

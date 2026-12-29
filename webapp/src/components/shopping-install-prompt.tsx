@@ -48,8 +48,7 @@ export function isPhoneScreen(): boolean {
 
 /**
  * The card that offers the shop app (/einkaufen) for installing. Phones only,
- * never on a kiosk device: the "Einkaufs-App" button in the /shopping header
- * stays everywhere.
+ * never on a kiosk device: the button in the /shopping header stays everywhere.
  */
 export function ShoppingInstallPrompt() {
   const publicDemo = usePublicDemo();
@@ -66,8 +65,6 @@ function PhoneInstallPrompt() {
   const entrance = useEntrance({ duration: 0.18 });
   const [showPrompt, setShowPrompt] = useState(false);
   const isIOS = useBrowserValue(() => /iPad|iPhone|iPod/.test(navigator.userAgent), false);
-  // Shared with /einkaufen, which hides its out-of-scope "back" link on the
-  // same signal — one definition of "installed" for both.
   const isStandalone = useIsStandalone();
   // Dismissed before, on this device: checked in both cookie and localStorage (migration).
   const dismissedBefore = useBrowserValue(

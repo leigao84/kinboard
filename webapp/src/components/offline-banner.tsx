@@ -125,43 +125,6 @@ export function OfflineBanner({
 }
 
 /**
- * Compact offline indicator for use in headers/footers
- */
-export function OfflineIndicator({ className = "" }: { className?: string }) {
-  const t = useTranslations("components.offline");
-  const { isConnected, pendingCount, failedCount } = useOfflineQueueStatus();
-
-  if (isConnected && pendingCount === 0 && failedCount === 0) {
-    return null;
-  }
-
-  return (
-    <div className={`flex items-center gap-1.5 ${className}`}>
-      {!isConnected && (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-warning/14 px-3 py-1 text-xs font-semibold text-warning-strong">
-          <WifiOff className="size-3.5" strokeWidth={1.75} />
-          {pendingCount > 0
-            ? t("offlinePill", { count: pendingCount })
-            : t("indicatorOffline")}
-        </span>
-      )}
-      {isConnected && pendingCount > 0 && (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-info/14 px-3 py-1 text-xs font-semibold text-info-strong">
-          <Loader2 className="size-3 animate-spin" />
-          {pendingCount}
-        </span>
-      )}
-      {failedCount > 0 && (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive/14 px-3 py-1 text-xs font-semibold text-destructive">
-          <AlertCircle className="size-3" />
-          {failedCount}
-        </span>
-      )}
-    </div>
-  );
-}
-
-/**
  * Sync status icon for individual items
  */
 export function SyncStatusIcon({

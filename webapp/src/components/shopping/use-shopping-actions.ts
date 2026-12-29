@@ -295,10 +295,11 @@ export function useShoppingActions({
   /**
    * "Erledigte löschen": every ticked item, with an undo. It used to delete
    * them all at once with neither, and shopping items have no recycle bin.
+   * Whether all of them are gone (or will be, once the queue is sent).
    */
-  const clearChecked = async () => {
+  const clearChecked = async (): Promise<boolean> => {
     const ticked = items.filter((i) => i.checked);
-    if (ticked.length === 0) return;
+    if (ticked.length === 0) return true;
     const gone: { item: OfflineShoppingItem; sent: boolean }[] = [];
     for (const item of ticked) {
       try {
@@ -310,13 +311,14 @@ export function useShoppingActions({
     }
     if (gone.length > 0) after({ sent: gone.some((d) => d.sent) });
     if (gone.length < ticked.length) toast.error(messages.clearedPartial(gone.length, ticked.length));
-    if (gone.length === 0) return;
+    if (gone.length === 0) return false;
     showUndoToast({
       message: messages.cleared(gone.length),
       undoLabel: messages.undo,
       errorMessage: messages.undoFailed,
       onUndo: () => restore(gone),
     });
+    return gone.length === ticked.length;
   };
 
   return { addText, addSuggestion, addScanned, toggle, save, remove, clearChecked };

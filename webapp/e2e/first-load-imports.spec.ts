@@ -83,6 +83,14 @@ test.describe("what every page imports", () => {
     }
   });
 
+  test("the shopping app fetches its menu, the item sheet and the scanner after the list", () => {
+    const { files } = reach("src/app/einkaufen/page.tsx", { dynamic: true });
+    for (const name of ["ui/dropdown-menu", "shopping/shopping-item-sheet", "shopping/barcode-scanner-dialog"].map((f) => `src/components/${f}.tsx`)) {
+      expect(files).toContain(name);
+      expect(chainOf("src/app/einkaufen/page.tsx", name)).toBeNull();
+    }
+  });
+
   test("no page that is browser code imports the server's database client or its secrets", () => {
     // Turbopack swaps node:crypto for a browser copy without a word, so the build stays green.
     const root = join(__dirname, "..");

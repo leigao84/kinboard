@@ -21,6 +21,7 @@ import {
   Link2,
   Mic,
   ScanBarcode,
+  ShoppingBasket,
   Smartphone,
   Eye,
   EyeOff,
@@ -286,10 +287,18 @@ export default function ShoppingPage() {
                 /einkaufen carries its own manifest, and the browser only
                 weighs up what to install for the document it actually loaded.
               */}
-              <Button variant="ghost" size="sm" className="h-11 sm:h-9" asChild>
-                <a href="/einkaufen" onClick={markEinkaufenEntry} aria-label={tPrompt("openStandaloneAria")}>
-                  <Smartphone className="size-4 mr-2" />
-                  {tPrompt("openStandalone")}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-11 max-sm:h-12 max-sm:rounded-full max-sm:bg-primary max-sm:px-5 max-sm:font-semibold max-sm:text-primary-foreground max-sm:hover:bg-primary/90 max-sm:hover:text-primary-foreground sm:h-9"
+                asChild
+              >
+                <a href="/einkaufen" onClick={markEinkaufenEntry}>
+                  {/* On a phone it is what one taps at the shop's door. */}
+                  <ShoppingBasket className="!size-5 sm:hidden" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="text-base sm:hidden">{tPrompt("inStore")}</span>
+                  <Smartphone className="mr-2 hidden sm:block" aria-hidden="true" />
+                  <span className="hidden sm:inline">{tPrompt("openStandalone")}</span>
                 </a>
               </Button>
               <DropdownMenu>

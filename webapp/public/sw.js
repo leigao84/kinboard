@@ -15,6 +15,37 @@
 // and act as a single dev cache that doesn't auto-evict.
 const CACHE_NAME = 'tiedenwerk-__TIEDENWERK_VERSION__-__TIEDENWERK_REVISION__';
 
+// The photos on the shopping list, in a cache of their own: they are for the
+// shop, where there may be no network, so an update of the app keeps them.
+// Signing out deletes it (src/lib/shopping-photos.ts). The server keeps these
+// pictures small (600 px); anything larger than the limit is not kept.
+const PHOTO_CACHE = 'tiedenwerk-shopping-photos';
+const PHOTO_PREFIX = '/storage/v1/object/public/shopping-images/';
+const PHOTO_LIMIT = 100;
+const PHOTO_MAX_BYTES = 500000;
+
+async function keepPhoto(cache, request, response) {
+  if ((await response.clone().blob()).size > PHOTO_MAX_BYTES) return;
+  await cache.put(request, response);
+  // Storing one again moves it to the end, so the first are the ones not seen for longest.
+  const kept = await cache.keys();
+  await Promise.all(kept.slice(0, Math.max(0, kept.length - PHOTO_LIMIT)).map((old) => cache.delete(old)));
+}
+
+// The kept photo at once, refreshed behind it; else from the network.
+async function photo(event) {
+  const { request } = event;
+  const cache = await caches.open(PHOTO_CACHE);
+  const cached = await cache.match(request);
+  const fresh = fetch(request).then((response) => {
+    if (response.ok) event.waitUntil(keepPhoto(cache, request, response.clone()).catch(() => {}));
+    return response;
+  });
+  if (!cached) return fresh;
+  event.waitUntil(fresh.catch(() => {}));
+  return cached;
+}
+
 // Assets to cache immediately on install
 const PRECACHE_ASSETS = [
   '/',
@@ -118,7 +149,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames
-          .filter((name) => name !== CACHE_NAME)
+          .filter((name) => name !== CACHE_NAME && name !== PHOTO_CACHE)
           .map((name) => {
             console.log('[SW] Deleting old cache:', name);
             return caches.delete(name);
@@ -177,6 +208,11 @@ self.addEventListener('fetch', (event) => {
           });
         })
     );
+    return;
+  }
+
+  if (request.destination === 'image' && url.pathname.startsWith(PHOTO_PREFIX)) {
+    event.respondWith(photo(event));
     return;
   }
 

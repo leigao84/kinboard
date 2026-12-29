@@ -152,6 +152,9 @@ export async function keepChange(op: OfflineQueueOperation): Promise<void> {
   await refreshQueue(op.familyId);
 }
 
+/** Whether anything is left to send, waiting or refused: as of now, not of the last render. */
+export const hasQueuedChanges = (familyId: string): boolean => operationsOf(familyId).length > 0;
+
 /** The changes to one item that are still in the queue. */
 export function queuedChangesFor(familyId: string, itemId: string): OfflineQueueOperation[] {
   return operationsOf(familyId).filter((op) => (op.data.serverId || op.data.localId) === itemId);

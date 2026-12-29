@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import { cacheQueryData, getCachedQueryData } from "@/lib/offline-db";
 
 /**
@@ -33,6 +33,7 @@ export function useOfflineCachedQuery<T>(
   const [cachedData, setCachedData] = useState<T | undefined>(undefined);
   const [isFromCache, setIsFromCache] = useState(false);
   const hasLoadedCache = useRef(false);
+  const answered = useRef(false);
 
   // Load cached data on mount (before first fetch)
   useEffect(() => {
@@ -52,6 +53,7 @@ export function useOfflineCachedQuery<T>(
   const wrappedQueryFn = async (): Promise<T> => {
     try {
       const result = await queryFn();
+      answered.current = true;
       // Persist to IndexedDB for offline access
       setIsFromCache(false);
       cacheQueryData(cacheKey, table, result).catch(() => {
@@ -97,8 +99,17 @@ export function useOfflineCachedQuery<T>(
 
   const query = useQuery(queryOptions);
 
+  const { refetch } = query;
+  /** Fetch again; false when that gave the offline copy, which `refetch` does not tell. */
+  const refetchFromServer = useCallback(async () => {
+    answered.current = false;
+    await refetch();
+    return answered.current;
+  }, [refetch]);
+
   return {
     ...query,
+    refetchFromServer,
     isFromCache,
     cachedAt: cachedData ? undefined : undefined, // Could add timestamp tracking
   };

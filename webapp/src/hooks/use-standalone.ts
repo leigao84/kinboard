@@ -5,12 +5,8 @@ import { useEffect, useState } from "react";
 /**
  * True when the page is running as an installed app rather than a browser tab.
  *
- * This matters because the shopping list ships its own manifest
- * (`/manifest-shopping.json`) scoped to `/einkaufen`. Anything that navigates
- * outside that scope drops the user out of the installed app and into the main
- * Tiedenwerk PWA — which is exactly what a "back to the dashboard" control does
- * when there is no dashboard to go back to. Inside the installed app the
- * shopping list *is* the app, so those affordances have to disappear.
+ * The install card for the shopping list is for a browser tab only: an
+ * installed app cannot install another one.
  *
  * `display-mode: standalone` covers Chrome/Edge/Android and desktop installs;
  * `navigator.standalone` is the iOS Safari equivalent, which never implemented

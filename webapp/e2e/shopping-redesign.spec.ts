@@ -231,6 +231,7 @@ for (const path of ["/shopping", "/einkaufen"]) {
     });
     await establishSession(page, JOIN_CODE, DEVICE);
     await page.goto(path, { waitUntil: "domcontentloaded" });
+    if (path === "/einkaufen") await page.getByTestId("einkaufen-add").click({ timeout: 60_000 });
     const field = page.getByRole("combobox").first();
     await field.fill("Saft");
     await field.press("Enter");

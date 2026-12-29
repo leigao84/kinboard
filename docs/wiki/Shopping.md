@@ -8,24 +8,35 @@ For families that already use [Bring!](https://www.getbring.com/), the Bring int
 
 <!-- TODO screenshot: offline-mode banner variant -->
 
-There's also a legacy `/einkaufen` route for German URL muscle-memory; both render the same page.
+In the shop itself there is a calmer view of the same list, [In the shop](#in-the-shop) (`/einkaufen`), which is also the installable shopping app.
 
 ## Built-in cross-device sync + offline
 
 The built-in list runs entirely on your Tiedenwerk instance — no external service:
 
 - **Real-time across devices** — adding "milk" on the kitchen kiosk shows up on every family phone within ~1 s, and vice versa
-- **Offline-tolerant** — runs as a PWA with a service worker + IndexedDB queue. When the supermarket has no cell reception (basement Lidl, anyone?), you can still add items, tap items off the list, and check items as bought. The same goes for a phone that has mobile data but can't reach a server that is only on your home network: after five seconds without an answer the change is kept on the phone, and the list says the server is out of reach. Changes queue locally and are sent by themselves as soon as the server answers again, also when the app was closed in between; you don't have to open the list for it. If the server refuses a change three times, the banner names the item and offers *Try again* and *Discard*.
+- **Offline-tolerant** — runs as a PWA with a service worker + IndexedDB queue. When the supermarket has no cell reception (basement Lidl, anyone?), you can still add items, tap items off the list, and check items as bought. The same goes for a phone that has mobile data but can't reach a server that is only on your home network: after five seconds without an answer the change is kept on the phone, and a line under the title says the server is out of reach and how many changes are waiting. It goes away once everything is sent. Changes queue locally and are sent by themselves as soon as the server answers again, also when the app was closed in between; you don't have to open the list for it. If the server refuses a change three times, the list names the item and offers *Try again* and *Discard*.
 - **Conflict-free** — items have stable IDs; two phones checking off the same item simultaneously both succeed without "lost update" weirdness
+
+## In the shop
+
+On a phone, *In the shop* at the top of `/shopping` opens `/einkaufen`: only what is still missing, aisle by aisle, in large rows. On a wall screen or a desktop the button is called *Shopping app* and opens the same view.
+
+- **Tick:** tap anywhere on a row. It stays where it is, struck through, and the list closes up once you have not touched it for two and a half seconds, so nothing moves under your thumb while you tick several things in a row.
+- **Take back:** the counter at the bottom left ("4 done") lists what is ticked. Tap a row there to put it back.
+- **Photos:** an item with a picture shows it beside the circle. Tap it to see it large, with the amount and a *Tick off* button. Up to 100 pictures that were loaded once are kept on the phone for shops without reception (this needs [HTTPS](HTTPS), like installing the app). They are deleted when the device leaves the family.
+- **Add and scan:** at the bottom, in reach of the thumb.
+- **Three dots:** *Edit list* (tap a row for its amount, name, category and note; the cross deletes it), *Sync now*, *Delete ticked items*, and whether the screen is being kept on. Browsers can keep it on only on an https address.
+- **Done:** takes you back to where you came from, or to `/shopping` if you opened the page directly. If something is ticked it asks first whether to delete it. Without a connection the page stays open and tells you so; your changes are saved on the phone.
 
 ## Standalone shopping-list PWA
 
 Tiedenwerk ships with a **dedicated PWA just for the shopping list**, separate from the main Tiedenwerk PWA. Installing it gives you:
 
 - A **separate home-screen icon** (shopping logo, distinct from the main Tiedenwerk icon)
-- A **scoped install** — opens directly to the shopping list every time, no nav drawer, no other surfaces
+- A **scoped install** — opens directly to the shopping list every time, no navigation bar
 - Its own splash screen and green theme color (`#22c55e`)
-- A "Quick add item" home-screen shortcut (long-press the icon on Android) that jumps straight to the add field
+- A "Quick add item" home-screen shortcut (long-press the icon on Android) that opens the add field
 - Full offline support out of the gate
 
 This is the **recommended phone install** for any family member whose only need on their phone is the shopping list. Power user pattern: parents who do the shopping install just the shopping PWA, kids install the full Tiedenwerk PWA.
@@ -37,7 +48,7 @@ When you open `/shopping` on a phone, a green banner appears after ~2 seconds of
 - **iOS**: it deep-links to `/einkaufen` (the route with the shopping-only manifest), then walk through Safari Share → Add to Home Screen. The icon that lands on your home screen is the shopping logo, scoped to the shopping page only.
 - **Android**: same deep-link, then accept the browser's install prompt. Browser auto-detects the shopping manifest at the `/einkaufen` URL and installs the scoped PWA.
 
-> Why is the dedicated manifest served from `/einkaufen`? Historic — that's the original German URL where this feature shipped. Both `/einkaufen` and `/shopping` render the same UI, but only `/einkaufen` exposes the shopping-specific manifest. The install prompt automatically routes you there.
+> Why is the dedicated manifest served from `/einkaufen`? Historic — that's the original German URL where this feature shipped. Only `/einkaufen` exposes the shopping-specific manifest. The install prompt automatically routes you there.
 
 If you've **already installed the main Tiedenwerk PWA** and want the shopping one too: open `/einkaufen` directly in your browser (not via the existing PWA icon), then install — both icons coexist on the home screen.
 
@@ -72,7 +83,7 @@ Items appear instantly for everyone in the family thanks to real-time sync — a
 
 ### By barcode
 
-The barcode button (next to the microphone on the shopping list, left of the input on the phone page) adds a product by its barcode: the empty package in your hand goes straight on the list.
+The barcode button (next to the microphone on the shopping list, beside *Add* in the shop view) adds a product by its barcode: the empty package in your hand goes straight on the list.
 
 - **Camera:** hold the barcode in front of it. Browsers allow the camera only on **https** addresses or **localhost**; on a plain-http LAN address (`http://192.168.1.20:3001`) the dialog says so and offers the photo instead.
 - **Photo:** take a picture of the barcode. Works on every address, plain http included.

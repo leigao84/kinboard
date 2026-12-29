@@ -69,7 +69,7 @@ export function useBringLink({ isOnline, onFailure }: { isOnline: boolean; onFai
   }, [onFailure]);
 
   const run = useCallback(
-    async (afterChange: boolean) => {
+    async (afterChange: boolean): Promise<BringState> => {
       setState((s) => (s.kind === "ok" ? s : { kind: "syncing" }));
       let next: BringState;
       try {
@@ -82,6 +82,7 @@ export function useBringLink({ isOnline, onFailure }: { isOnline: boolean; onFai
         told.current = true;
         failure.current?.(next);
       }
+      return next;
     },
     [syncAsync],
   );
@@ -104,14 +105,14 @@ export function useBringLink({ isOnline, onFailure }: { isOnline: boolean; onFai
     }, SETTLE_MS);
   }, [connected, isOnline, run]);
 
-  /** Sync at once and wait for it (pull to refresh): a pending change goes with it. */
+  /** Sync at once and wait for it (pull to refresh): a pending change goes with it. Null when there was nothing to ask. */
   const syncNow = useCallback(async () => {
-    if (!connected || !isOnline) return;
+    if (!connected || !isOnline) return null;
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
     }
-    await run(false);
+    return run(false);
   }, [connected, isOnline, run]);
 
   // The offline queue has just drained: what it sent has not reached Bring! yet.

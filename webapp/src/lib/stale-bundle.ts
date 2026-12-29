@@ -13,6 +13,7 @@
  * the App Router error boundaries error.tsx and global-error.tsx — which
  * catch it during navigation, so it never reaches the window listeners.
  */
+import { SHOPPING_PHOTO_CACHE } from "./shopping-photos";
 
 const CHUNK_ERROR_PATTERNS = [
   // Turbopack, which builds production since Next 16:
@@ -117,8 +118,10 @@ export function reloadOntoWaitingWorker(waiting: ServiceWorker): void {
  * minute. Returns whether a reload is under way.
  *
  * Clears Cache Storage first, so the reload is not served the old chunks from
- * the service worker's cache. If a new service worker is already installed
- * and waiting, it is activated first and the reload follows it in.
+ * the service worker's cache. The shop's photos stay: there is no build file
+ * among them, and in a shop they may not be there to load again. If a new
+ * service worker is already installed and waiting, it is activated first and
+ * the reload follows it in.
  */
 export function recoverFromStaleBundle(): boolean {
   if (typeof window === "undefined") return false;
@@ -128,7 +131,7 @@ export function recoverFromStaleBundle(): boolean {
     try {
       if (typeof caches !== "undefined") {
         const names = await caches.keys();
-        await Promise.all(names.map((n) => caches.delete(n)));
+        await Promise.all(names.filter((n) => n !== SHOPPING_PHOTO_CACHE).map((n) => caches.delete(n)));
       }
     } catch {
       // A cache we couldn't clear is no reason not to reload.

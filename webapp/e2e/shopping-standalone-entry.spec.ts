@@ -40,36 +40,19 @@ test("that link is outside the dismissible banner", () => {
   expect(actions).toContain('href="/einkaufen"');
 });
 
-test("it has an accessible name, not just an icon", () => {
-  const link = shopping.slice(shopping.indexOf('href="/einkaufen"'));
-  expect(link.slice(0, 260)).toContain("aria-label");
-});
-
-test("the label exists in all three languages", () => {
-  for (const locale of ["en", "de", "fr"]) {
+test("the label exists in every language", () => {
+  for (const locale of ["en", "de", "fr", "zh"]) {
     const m = JSON.parse(readFileSync(join(__dirname, "..", "messages", `${locale}.json`), "utf8"));
     expect(m.components.shoppingPrompt.openStandalone, locale).toBeTruthy();
-    expect(m.components.shoppingPrompt.openStandaloneAria, locale).toBeTruthy();
+    expect(m.components.shoppingPrompt.inStore, locale).toBeTruthy();
   }
-});
-
-test("the standalone page still offers a way back", () => {
-  // Reaching it from the header must not be a one-way trip.
-  expect(src("app", "einkaufen", "page.tsx")).toContain('<Link href={enteredFrom ?? "/"}');
 });
 
 test.describe("entered from an installed Tiedenwerk window (discussion #289)", () => {
   // The main Tiedenwerk PWA and kiosk fullscreen browsers match display-mode
-  // standalone just like the installed shopping app does. Hiding the back link
-  // on standalone alone stranded wall tablets on /einkaufen with no navigation
-  // and no browser chrome.
-  const page = src("app", "einkaufen", "page.tsx");
-
-  test("the back link is not hidden by standalone alone", () => {
-    expect(page).toContain("(!isStandalone || enteredFrom !== null) &&");
-    expect(page).not.toMatch(/\{!isStandalone && \(\s*<Link/);
-  });
-
+  // standalone just like the installed shopping app does, so "Fertig" is there
+  // whatever the window is (e2e/shopping-in-store-ui.spec.ts), and goes back to
+  // the page this note names.
   test("every in-app link to /einkaufen records where it came from", () => {
     const prompt = src("components", "shopping-install-prompt.tsx");
     for (const [name, file] of [["shopping", shopping], ["install prompt", prompt]] as const) {

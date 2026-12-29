@@ -6,9 +6,11 @@ import {
   claimRecovery,
   isChunkLoadError,
   noteStaleBundleRetry,
+  recoverFromStaleBundle,
   RECOVERY_WINDOW_MS,
   staleBundleRetryDelayMs,
 } from "../src/lib/stale-bundle";
+import { SHOPPING_PHOTO_CACHE } from "../src/lib/shopping-photos";
 
 /**
  * #383: after a deploy, an installed iPhone app showed "Failed to load chunk"
@@ -137,6 +139,30 @@ test.describe("the recovery guard", () => {
     // A quiet spell gives a later, unrelated failure the full budget again.
     expect(staleBundleRetryDelayMs(delays, resetAfter, now + resetAfter + 1, store)).toBe(1);
   });
+});
+
+test("recovering clears the build's caches and reloads, and keeps the shop's photos", async () => {
+  const kept = new Set(["tiedenwerk-build-1", "something-else", SHOPPING_PHOTO_CACHE]);
+  let reloads = 0;
+  const fakes = {
+    window: { location: { reload: () => reloads++ }, sessionStorage: memoryStore() },
+    caches: { keys: async () => [...kept], delete: async (name: string) => kept.delete(name) },
+  };
+  const had = Object.entries(fakes).map(([name, value]) => {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    return [name, before] as const;
+  });
+  try {
+    expect(recoverFromStaleBundle()).toBe(true);
+    await expect.poll(() => reloads).toBe(1);
+    expect([...kept]).toEqual([SHOPPING_PHOTO_CACHE]);
+  } finally {
+    for (const [name, before] of had) {
+      if (before) Object.defineProperty(globalThis, name, before);
+      else delete (globalThis as Record<string, unknown>)[name];
+    }
+  }
 });
 
 test.describe("wiring", () => {

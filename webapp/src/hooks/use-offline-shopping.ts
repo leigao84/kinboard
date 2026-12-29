@@ -10,6 +10,7 @@ import { useOfflineCachedQuery } from "./use-offline-cache";
 import {
   changeArrived,
   dropChanges,
+  hasQueuedChanges,
   keepChange,
   queueChange,
   queuedChangesFor,
@@ -41,6 +42,7 @@ export function useOfflineShoppingItems() {
     isLoading,
     error,
     refetch,
+    refetchFromServer,
     isFromCache,
   } = useOfflineCachedQuery<ShoppingItem[]>(
     queryKeys.shoppingItems(familyId),
@@ -93,6 +95,7 @@ export function useOfflineShoppingItems() {
     isLoading,
     error,
     refetch,
+    refetchFromServer,
     isFromCache,
     hasPendingSync,
     pendingCount: queueStats.pendingCount,
@@ -265,11 +268,13 @@ export function useUpdateShoppingItemIfUnchanged() {
  * Convenience hook that returns all offline-aware shopping operations
  */
 export function useOfflineShopping() {
+  const familyId = useFamilyStore((s) => s.family?.id);
   const {
     items,
     isLoading,
     error,
     refetch,
+    refetchFromServer,
     isFromCache,
     hasPendingSync,
     pendingCount,
@@ -293,6 +298,16 @@ export function useOfflineShopping() {
       await refetch();
     }
   }, [isOnline, hasPendingSync, processQueue, refetch]);
+
+  /**
+   * Fetch the list again and say what it is worth: "current", "waiting" when
+   * a change of this device is not on the server, "unread" without an answer.
+   */
+  const checkUpToDate = useCallback(async (): Promise<"current" | "waiting" | "unread"> => {
+    const answered = await refetchFromServer();
+    if (familyId && hasQueuedChanges(familyId)) return "waiting";
+    return answered ? "current" : "unread";
+  }, [familyId, refetchFromServer]);
 
   // The changes that failed for good, by the name of the item.
   const failedItems = useMemo(
@@ -322,6 +337,7 @@ export function useOfflineShopping() {
     toggleItem,
     refetch,
     syncNow,
+    checkUpToDate,
     failedItems,
     discardFailed,
   };
