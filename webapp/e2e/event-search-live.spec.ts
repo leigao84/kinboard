@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { hasServiceKey } from "./helpers/service-key";
+import { createOwnFamily, deleteOwnFamilies } from "./helpers/own-family";
 import { createAdminClient } from "../src/lib/db/server";
 import { searchEvents, type SearchDb } from "../src/lib/integration-event-search";
 
@@ -13,10 +14,11 @@ import { searchEvents, type SearchDb } from "../src/lib/integration-event-search
  * Needs a stack: KINBOARD_SERVICE_ROLE_KEY and POSTGREST_URL (or the
  * pre-1.15 SUPABASE_URL) for its PostgREST, e.g. :3010 here.
  * Skipped without them, unless FAMILY_CODE says a stack is there; CI's smoke
- * job (e2e.yml) runs it. It creates one calendar, `claude-search-live`, in
- * the first family, puts its probe events there and searches only that
- * calendar; the calendar and, by cascade, its events are deleted
- * afterwards, including any left over from an interrupted run.
+ * job (e2e.yml) runs it. It makes a family of its own with one calendar, puts
+ * its probe events there and searches only that calendar; the family and
+ * everything in it is deleted afterwards. It used to take the first family
+ * the database returned, which on CI now and then was another spec's: when
+ * that one was deleted mid-run, the probes went with it.
  */
 
 // The admin client asks PostgREST at POSTGREST_URL, or the pre-1.15 SUPABASE_URL (lib/db/api-base.ts).
@@ -26,7 +28,7 @@ const HAS_STACK = hasServiceKey() && !!(process.env.POSTGREST_URL || process.env
 test.skip(!HAS_STACK && !process.env.FAMILY_CODE, "needs KINBOARD_SERVICE_ROLE_KEY and POSTGREST_URL for a running stack");
 test.describe.configure({ mode: "serial" });
 
-const CALENDAR_NAME = "claude-search-live";
+const PREFIX = "e2e-event-search-live-";
 
 /** Each title is found by exactly the query next to it, and by nothing else in the hostile list. */
 const PROBES: Array<[title: string, query: string]> = [
@@ -51,18 +53,11 @@ const HOSTILE = [
 let db: SearchDb;
 let calendarId = "";
 
-async function removeCalendars() {
-  const { error } = await (db as any).from("calendars").delete().eq("name", CALENDAR_NAME);
-  if (error) throw error;
-}
-
 test.beforeAll(async () => {
   db = createAdminClient();
-  await removeCalendars();
-  const { data: family, error: familyError } = await (db as any).from("families").select("id").limit(1).single();
-  if (familyError) throw familyError;
+  const family = createOwnFamily(PREFIX);
   const { data: calendar, error } = await (db as any)
-    .from("calendars").insert({ family_id: family.id, name: CALENDAR_NAME }).select("id").single();
+    .from("calendars").insert({ family_id: family.id, name: "Search" }).select("id").single();
   if (error) throw error;
   calendarId = calendar.id;
   const rows = [...PROBES.map(([title]) => title), ...DECOYS].map((title) => ({
@@ -72,9 +67,7 @@ test.beforeAll(async () => {
   if (insertError) throw insertError;
 });
 
-test.afterAll(async () => {
-  if (db) await removeCalendars();
-});
+test.afterAll(() => deleteOwnFamilies(PREFIX));
 
 const START = new Date("2026-11-01T00:00:00Z");
 const END = new Date("2026-11-03T00:00:00Z");

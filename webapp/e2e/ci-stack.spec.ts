@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { splitSpecs } from "./spec-projects";
-import { BLOCKING_CHROMIUM, BLOCKING_SERIAL, CI_LISTS, FIRST_RUN, NOT_ON_THE_CI_STACK, ON_NEXT_DEV, QUARANTINE, WEBKIT, ciList, quarantinePattern, readsTheStack, stackSpecs, type SpecFile } from "./ci-stack";
+import { BLOCKING_CHROMIUM, BLOCKING_SERIAL, CI_LISTS, FIRST_RUN, NOT_ON_THE_CI_STACK, ON_NEXT_DEV, QUARANTINE, WEBKIT, ciList, quarantinePattern, readsTheStack, shardOf, stackSpecs, type SpecFile } from "./ci-stack";
 
 /**
  * The stack jobs in .github/workflows/e2e.yml run what e2e/ci-stack.ts works
@@ -125,6 +125,26 @@ test("e2e.yml asks scripts/ci-stack-specs.mjs for every list and names no spec b
   }
   // Every job fails the run: a tier that only reported hid 15 to 21 failing tests for eight days.
   expect(runLines(workflow).filter((l) => /continue-on-error/.test(l))).toEqual([]);
+});
+
+test("the runners of a job share its list out: every spec on exactly one, about as long each", () => {
+  const workflow = readFileSync(WORKFLOW, "utf8");
+  const parts = 3;
+  expect(workflow).toContain(`part: [${Array.from({ length: parts }, (_, i) => i + 1).join(", ")}]`);
+  const times = JSON.parse(readFileSync(join(E2E, "ci-spec-seconds.json"), "utf8")) as Record<"chromium" | "webkit", Record<string, number>>;
+  for (const l of ["chromium", "webkit", "extended"] as const) {
+    expect(workflow, l).toContain(`scripts/ci-stack-specs.mjs ${l} \${{ matrix.part }}/${parts})`);
+    const seconds = l === "webkit" ? times.webkit : times.chromium;
+    const shares = Array.from({ length: parts }, (_, i) => shardOf(ciList(l, specs), seconds, i + 1, parts));
+    expect(shares.flat().sort(), l).toEqual(ciList(l, specs));
+    const took = shares.map((names) => names.reduce((sum, n) => sum + (seconds[n] ?? 0), 0));
+    expect(Math.max(...took) - Math.min(...took), `${l}: ${took.join(", ")} s`).toBeLessThan(120);
+  }
+});
+
+test("a spec that only writes a stack's address into a stand-in is not one that reads the stack", () => {
+  expect(specs.find((s) => s.name === "self-update-container-mode.spec.ts")?.stack).toBe(false);
+  expect(specs.find((s) => s.name === "event-search-live.spec.ts")?.stack).toBe(true);
 });
 
 test("the hand-named check finds a spec on a run line and ignores one in a comment", () => {

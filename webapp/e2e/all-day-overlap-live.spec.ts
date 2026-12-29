@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { hasServiceKey } from "./helpers/service-key";
+import { createOwnFamily, deleteOwnFamilies } from "./helpers/own-family";
 import { createAdminClient } from "../src/lib/db/server";
 import { overlapFilter } from "../src/lib/all-day";
 
@@ -13,30 +14,23 @@ import { overlapFilter } from "../src/lib/all-day";
  *
  * Needs a stack, as e2e/event-search-live.spec.ts: KINBOARD_SERVICE_ROLE_KEY
  * and POSTGREST_URL. Skipped without them unless FAMILY_CODE says a stack is
- * there. Creates one calendar, `claude-all-day-live`, in the first family and
- * deletes it (and, by cascade, its events) afterwards.
+ * there. Makes a family of its own and deletes it afterwards.
  */
 
 const HAS_STACK = hasServiceKey() && !!(process.env.POSTGREST_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
 test.skip(!HAS_STACK && !process.env.FAMILY_CODE, "needs KINBOARD_SERVICE_ROLE_KEY and POSTGREST_URL for a running stack");
 test.describe.configure({ mode: "serial" });
 
-const CALENDAR_NAME = "claude-all-day-live";
+// A family of its own: the first one the database returns may be another spec's, gone a moment later.
+const PREFIX = "e2e-all-day-overlap-live-";
 let db: any;
 let calendarId = "";
 const ids: Record<string, string> = {};
 
-async function removeCalendars() {
-  const { error } = await db.from("calendars").delete().eq("name", CALENDAR_NAME);
-  if (error) throw error;
-}
-
 test.beforeAll(async () => {
   db = createAdminClient();
-  await removeCalendars();
-  const { data: family, error: familyError } = await db.from("families").select("id").limit(1).single();
-  if (familyError) throw familyError;
-  const { data: calendar, error } = await db.from("calendars").insert({ family_id: family.id, name: CALENDAR_NAME }).select("id").single();
+  const family = createOwnFamily(PREFIX);
+  const { data: calendar, error } = await db.from("calendars").insert({ family_id: family.id, name: "All day" }).select("id").single();
   if (error) throw error;
   calendarId = calendar.id;
   const rows = [
@@ -53,9 +47,7 @@ test.beforeAll(async () => {
   expect(data.find((r: { title: string }) => r.title === "noon")).toMatchObject({ starts_on: "2026-12-05", ends_on: "2026-12-05" });
 });
 
-test.afterAll(async () => {
-  if (db) await removeCalendars();
-});
+test.afterAll(() => deleteOwnFamilies(PREFIX));
 
 async function found(range: { firstDay: string; lastDay: string; start: string; end: string }): Promise<string[]> {
   const { data, error } = await db.from("events").select("title").eq("calendar_id", calendarId).or(overlapFilter(range));

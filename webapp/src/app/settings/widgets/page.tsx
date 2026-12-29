@@ -237,8 +237,8 @@ export default function WidgetSettingsPage() {
                       </p>
 
                       {/* Preview */}
-                      <div className={`rounded-lg border border-border/40 bg-muted/40 px-3 py-2 transition-opacity ${
-                        enabled ? "opacity-100" : "opacity-40"
+                      <div className={`rounded-lg border px-3 py-2 ${
+                        enabled ? "border-border/40 bg-muted/40" : "border-dashed border-border"
                       }`}>
                         {widget.previewKeys.map((previewKey, i) => (
                           <p key={i} className="text-xs text-muted-foreground leading-relaxed">

@@ -19,7 +19,7 @@ const config = [
   ...next,
   {
     rules: {
-      "@typescript-eslint/no-explicit-any": "off",
+      "@typescript-eslint/no-explicit-any": "off", // on for src/, below
       "@typescript-eslint/no-empty-object-type": "off",
       "prefer-const": "error",
       // Tiedenwerk intentionally uses <img> for many surfaces:
@@ -121,6 +121,23 @@ const config = [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
       ],
+    },
+  },
+  // Two rules for the app's own code that older files still break. Where they
+  // do is counted per file in eslint-suppressions.json, and those counts only
+  // go down: one more in a file fails, and so does an entry that is no longer
+  // needed, until `npx eslint --prune-suppressions` takes it out. Don't add
+  // to the file; fix the new case.
+  //  - An `any` hides a renamed column or argument from tsc, so the mistake
+  //    shows only when it runs.
+  //  - A function of more than 400 lines (blank lines and comments not
+  //    counted) shares one scope between everything it does. Split it by
+  //    what the parts are for when you next change one.
+  {
+    files: ["src/**/*.ts", "src/**/*.tsx"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "error",
+      "max-lines-per-function": ["error", { max: 400, skipBlankLines: true, skipComments: true }],
     },
   },
 ];

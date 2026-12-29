@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { ownFiles } from "./helpers/own-files";
 import { hasServiceKey } from "./helpers/service-key";
 import { allowNewFamilies, lanPeer } from "./helpers/test-peer";
 import { NextRequest } from "next/server";
@@ -23,9 +24,10 @@ import { MAX_JSON_BYTES } from "../src/lib/backup/archive";
  */
 
 const HAS_STACK = hasServiceKey() && !!(process.env.POSTGREST_URL || process.env.SUPABASE_URL);
-test.skip(!HAS_STACK || !process.env.FILES_DIR, "needs a service-role key, POSTGREST_URL and FILES_DIR for a running stack");
+test.skip(!HAS_STACK, "needs a service-role key and POSTGREST_URL for a running stack");
 test.describe.configure({ mode: "serial" });
 allowNewFamilies();
+ownFiles("backup-limits");
 
 const NAME = `claude-backup-limits-${Date.now()}`;
 const RECIPES = 450;

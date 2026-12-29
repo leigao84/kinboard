@@ -470,10 +470,20 @@ jobs:
           RIG_PHASES: fresh
         run: scripts/rigs/test-one-file.sh
 
+  # On two runners: the rig's phases one after the other took 20 minutes. Each
+  # builds the image and starts a fresh install (about 7 minutes of it), since
+  # the later phases work on what that one made. Together they are every phase
+  # (e2e/aio-image-trigger.spec.ts).
   aio:
-    name: All-in-one image
+    name: All-in-one image (${{ matrix.name }})
     needs: aio-decide
     if: needs.aio-decide.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: gates and transfer, phases: fresh gates puid transfer measure }
+          - { name: migrations and upgrades, phases: fresh migrate upgrade symlinks }
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -485,6 +495,7 @@ jobs:
       - name: Run the rig
         env:
           KINBOARD_RIG: "1"
+          RIG_PHASES: ${{ matrix.phases }}
         run: scripts/rigs/test-aio.sh
 
   stock-postgres-decide:

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { hasServiceKey } from "./helpers/service-key";
+import { createOwnFamily, deleteOwnFamilies } from "./helpers/own-family";
 import { createAdminClient } from "../src/lib/db/server";
 import { searchCalendarEvents } from "../src/lib/calendar-search";
 
@@ -8,25 +9,19 @@ import { searchCalendarEvents } from "../src/lib/calendar-search";
  * and that what somebody types is looked for as it stands and never becomes
  * part of the filter.
  *
- * Needs a stack, like event-search-live.spec.ts. It creates one calendar,
- * `claude-calendar-search`, in the first family and deletes it, with its
- * events, afterwards. Every probe carries a word no real event has.
+ * Needs a stack, like event-search-live.spec.ts, and like it makes a family
+ * of its own and deletes it afterwards. Every probe carries a word no real event has.
  */
 const HAS_STACK = hasServiceKey() && !!(process.env.POSTGREST_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
 test.skip(!HAS_STACK && !process.env.FAMILY_CODE, "needs KINBOARD_SERVICE_ROLE_KEY and POSTGREST_URL for a running stack");
 test.describe.configure({ mode: "serial" });
 
-const NAME = "claude-calendar-search";
+const PREFIX = "e2e-calendar-search-live-";
 const NOW = new Date("2026-12-08T10:00:00Z");
 const WORD = "Qxzprobe";
 
 let db: ReturnType<typeof createAdminClient>;
 let familyId = "";
-
-async function removeCalendars() {
-  const { error } = await db.from("calendars").delete().eq("name", NAME);
-  if (error) throw error;
-}
 
 const event = (title: string, start: string, more: { location?: string; description?: string } = {}) => ({
   title,
@@ -40,11 +35,8 @@ const LITERAL = ["50% off", "a*b", "a_b", "a\\b", 'say "hi"', "(x),y", "c.d"];
 
 test.beforeAll(async () => {
   db = createAdminClient();
-  await removeCalendars();
-  const { data: family, error: familyError } = await db.from("families").select("id").limit(1).single();
-  if (familyError) throw familyError;
-  familyId = family.id;
-  const { data: calendar, error } = await db.from("calendars").insert({ family_id: familyId, name: NAME }).select("id").single();
+  familyId = createOwnFamily(PREFIX).id;
+  const { data: calendar, error } = await db.from("calendars").insert({ family_id: familyId, name: "Search" }).select("id").single();
   if (error) throw error;
   const rows = [
     ...Array.from({ length: 24 }, (_, i) => event(`${WORD} visit ${i}`, new Date(Date.UTC(2024, i, 10, 8)).toISOString())),
@@ -60,9 +52,7 @@ test.beforeAll(async () => {
   if (insertError) throw insertError;
 });
 
-test.afterAll(async () => {
-  if (db) await removeCalendars();
-});
+test.afterAll(() => deleteOwnFamilies(PREFIX));
 
 // The service client answers the same calls the browser's client does.
 const search = (query: string, limit = 20) =>

@@ -526,9 +526,12 @@ test.describe("one backup at a time: the lock kinboard-backup.sh shares", () => 
   test("kinboard-backup.sh (the update's dump) waits for a running scheduled backup, and gives up without dumping when it takes too long", () => {
     const root = tmp("kb-sb-lock2-");
     const lock = join(root, ".lock");
-    const scheduled = spawn("sh", ["-c", LOCKED, lock, "sleep", "4"], { stdio: "ignore" });
+    // It says so itself once it has the lock. Trying the lock to find out takes it for a moment, and the
+    // wrapper, which never waits, then gave up instead of running.
+    const holding = join(root, "holding");
+    const scheduled = spawn("sh", ["-c", LOCKED, lock, "sh", "-c", 'touch "$0"; exec sleep 4', holding], { stdio: "ignore" });
     try {
-      for (let i = 0; i < 50 && spawnSync("flock", ["-n", lock, "true"]).status === 0; i++) spawnSync("sleep", ["0.1"]);
+      for (let i = 0; i < 50 && !existsSync(holding); i++) spawnSync("sleep", ["0.1"]);
       const gaveUp = backupSh(root, { KINBOARD_BACKUP_LOCK: lock, KINBOARD_BACKUP_LOCK_WAIT: "1" });
       expect(gaveUp.status).toBe(1);
       expect(gaveUp.stderr).toContain("waiting for it to finish");

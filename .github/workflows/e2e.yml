@@ -42,9 +42,16 @@ jobs:
   # - blocking: "Boot stack + smoke" (Chromium) and "Boot stack + WebKit
   #   layout" run the specs these jobs ran by hand before December 2026.
   # - extended: "Stack specs, extended" runs every other spec that needs a
-  #   stack, in two halves.
+  #   stack.
   # - dev-server (the job below): the pages only `next dev` serves, and the
   #   first run on an empty database.
+  #
+  # Each of the three runs on three runners: on one each (two for the last,
+  # split by the number of tests) they took 29, 27 and 26 minutes in December
+  # 2026, and the pull request waited for the slowest. Four of those minutes
+  # are the stack itself, so more, smaller parts would mostly boot stacks.
+  # The files are shared out by how long they take (shardOf in
+  # e2e/ci-stack.ts; scripts/ci-spec-seconds.mjs renews the times).
   #
   # A failure in any of them fails the run. Until 2026-12-26 the extended half
   # only reported (continue-on-error), and 15 to 21 of its tests failed for
@@ -56,31 +63,22 @@ jobs:
   # mostly WebKit's gstreamer), for 45 min in all. Each now installs only its
   # own.
   smoke:
-    name: ${{ matrix.name }}
+    name: ${{ matrix.job }} (${{ matrix.part }} of 3)
     strategy:
       fail-fast: false
       matrix:
+        job: [Boot stack + smoke, Boot stack + WebKit layout, "Stack specs, extended"]
+        part: [1, 2, 3]
         include:
-          - engine: chromium
-            tier: blocking
-            name: Boot stack + smoke
-          - engine: webkit
-            tier: blocking
-            name: Boot stack + WebKit layout
-          - engine: chromium
-            tier: extended
-            shard: 1
-            name: Stack specs, extended (1 of 2)
-          - engine: chromium
-            tier: extended
-            shard: 2
-            name: Stack specs, extended (2 of 2)
+          - { job: Boot stack + smoke, engine: chromium, tier: blocking }
+          - { job: Boot stack + WebKit layout, engine: webkit, tier: blocking }
+          - { job: "Stack specs, extended", engine: chromium, tier: extended }
     # Not ubuntu-latest: that became 26.04 in November 2026, and Playwright
     # 1.59 has no Chromium for it ("does not support chromium on
     # ubuntu26.04-x64"), so every run failed before a test. Move on when
     # Playwright supports 26.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: 45  # one engine each since 2026-11-10; together they took 45 min on one runner
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: webapp
@@ -212,18 +210,13 @@ jobs:
       # mid-migration: a point redemption inserted between creatures-migration's
       # backfill and its NOT NULL failed the run (2026-11-19).
       - name: Run the migration specs, one at a time
-        if: matrix.engine == 'chromium' && (matrix.tier == 'blocking' || matrix.shard == 1)
+        if: matrix.engine == 'chromium' && matrix.part == 1
         env:
           FAMILY_CODE: DEMO01
           # Leave out e2e/ci-stack.ts's QUARANTINE (each tracked in an issue).
           E2E_QUARANTINE: "1"
-          # A storage folder for specs that call the file routes in this
-          # process (restore-series-live's .zip backups): the server in its
-          # container has its own, and these skip without one.
-          FILES_DIR: ${{ runner.temp }}/e2e-files
           PLAYWRIGHT_BASE_URL: http://localhost:3001
         run: |
-          mkdir -p "$FILES_DIR"
           TIEDENWERK_SERVICE_ROLE_KEY="$(grep -E '^SERVICE_ROLE_KEY=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"
           echo "::add-mask::$TIEDENWERK_SERVICE_ROLE_KEY"
           # A restore writes to the database directly, in one transaction (lib/backup/restore-db.ts).
@@ -256,10 +249,6 @@ jobs:
           FAMILY_CODE: DEMO01
           # Leave out e2e/ci-stack.ts's QUARANTINE (each tracked in an issue).
           E2E_QUARANTINE: "1"
-          # A storage folder for specs that call the file routes in this
-          # process (restore-series-live's .zip backups): the server in its
-          # container has its own, and these skip without one.
-          FILES_DIR: ${{ runner.temp }}/e2e-files
           PLAYWRIGHT_BASE_URL: http://localhost:3001
           PLAYWRIGHT_DEVICE_NAME: "CI Smoke (GH Actions)"
           # The family seeded above; without it home-frame's measurements skip.
@@ -271,7 +260,6 @@ jobs:
           # runner's 127.0.0.1 is out of its reach, and those tests skip.
           E2E_SERVER_IN_CONTAINER: "1"
         run: |
-          mkdir -p "$FILES_DIR"
           TIEDENWERK_SERVICE_ROLE_KEY="$(grep -E '^SERVICE_ROLE_KEY=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"
           JWT_SECRET="$(grep -E '^JWT_SECRET=' docker/.env | head -n1 | cut -d= -f2- | tr -d '"\r')"
           echo "::add-mask::$TIEDENWERK_SERVICE_ROLE_KEY"
@@ -283,16 +271,16 @@ jobs:
           export TIEDENWERK_SERVICE_ROLE_KEY JWT_SECRET SUPABASE_URL="http://localhost:3001" POSTGREST_URL="http://localhost:3010"
           if [ "${{ matrix.tier }}" = blocking ]; then
             # The hand-proven list (BLOCKING_CHROMIUM in e2e/ci-stack.ts).
-            npx playwright test $(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-stack-specs.mjs chromium) --project=desktop --project=unit
+            npx playwright test $(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-stack-specs.mjs chromium ${{ matrix.part }}/3) --project=desktop --project=unit
           else
             # Every other browser spec but the few e2e/ci-stack.ts opts out
             # (with the reason), and every other unit spec that needs the
-            # stack, in two halves. Both commands run; the step fails if either did.
+            # stack. Both commands run; the step fails if either did.
             rc=0
-            npx playwright test $(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-stack-specs.mjs extended) --project=desktop --project=unit --shard=${{ matrix.shard }}/2 || rc=$?
+            npx playwright test $(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-stack-specs.mjs extended ${{ matrix.part }}/3) --project=desktop --project=unit || rc=$?
             # Specs that only mean something on a phone skip in desktop. The
             # script exits non-zero when there are none.
-            if [ "${{ matrix.shard }}" = 1 ] && mobile="$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-stack-specs.mjs extended-mobile)"; then
+            if [ "${{ matrix.part }}" = 1 ] && mobile="$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-stack-specs.mjs extended-mobile)"; then
               npx playwright test $mobile --project=mobile || rc=$?
             fi
             exit $rc
@@ -310,10 +298,6 @@ jobs:
           FAMILY_CODE: DEMO01
           # Leave out e2e/ci-stack.ts's QUARANTINE (each tracked in an issue).
           E2E_QUARANTINE: "1"
-          # A storage folder for specs that call the file routes in this
-          # process (restore-series-live's .zip backups): the server in its
-          # container has its own, and these skip without one.
-          FILES_DIR: ${{ runner.temp }}/e2e-files
           PLAYWRIGHT_BASE_URL: http://localhost:3001
           PLAYWRIGHT_DEVICE_NAME: "CI WebKit (GH Actions)"
           SAME_ORIGIN_URLS: http://localhost:3001,http://127.0.0.1:3001
@@ -323,15 +307,14 @@ jobs:
         # The list is chosen by hand, in e2e/ci-stack.ts (WEBKIT), with why
         # two layout specs are not on it.
         run: |
-          mkdir -p "$FILES_DIR"
           export SUPABASE_URL="http://localhost:3001"
-          npx playwright test $(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-stack-specs.mjs webkit) --project=webkit
+          npx playwright test $(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-stack-specs.mjs webkit ${{ matrix.part }}/3) --project=webkit
 
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-report-${{ matrix.tier }}-${{ matrix.engine }}-${{ matrix.shard }}-${{ github.run_attempt }}
+          name: playwright-report-${{ matrix.tier }}-${{ matrix.engine }}-${{ matrix.part }}-${{ github.run_attempt }}
           path: webapp/playwright-report/
           retention-days: 7
 
@@ -339,7 +322,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-results-${{ matrix.tier }}-${{ matrix.engine }}-${{ matrix.shard }}-${{ github.run_attempt }}
+          name: playwright-results-${{ matrix.tier }}-${{ matrix.engine }}-${{ matrix.part }}-${{ github.run_attempt }}
           path: webapp/e2e/results/
           if-no-files-found: ignore
           retention-days: 7
@@ -360,7 +343,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: stack-logs-${{ matrix.tier }}-${{ matrix.engine }}-${{ matrix.shard }}-${{ github.run_attempt }}
+          name: stack-logs-${{ matrix.tier }}-${{ matrix.engine }}-${{ matrix.part }}-${{ github.run_attempt }}
           path: /tmp/stack-logs/
           retention-days: 7
 

@@ -567,14 +567,8 @@ export default function ThemeSettingsPage() {
                 {t("previewHeading")}
               </h2>
               <Card className="p-8 text-center">
-                <div
-                  className="inline-block p-4 rounded-xl mb-4"
-                  style={{ backgroundColor: `${MONTHLY_THEMES[activeTheme].color}20` }}
-                >
-                  <div
-                    className="text-6xl font-display font-extralight"
-                    style={{ color: MONTHLY_THEMES[activeTheme].color }}
-                  >
+                <div className="inline-block p-4 rounded-xl mb-4 bg-primary/10">
+                  <div className="text-6xl font-display font-extralight text-primary">
                     {use24Hour ? "14:30" : "2:30"}
                     {showSeconds && <span className="text-3xl">:45</span>}
                   </div>

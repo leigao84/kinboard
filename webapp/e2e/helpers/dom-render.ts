@@ -9,7 +9,10 @@ import * as reactJsx from "react/jsx-runtime";
  * every step inside act() so effects and timers have settled before a check.
  *
  * jsdom's window is put on the global object for the spec and taken off again
- * by close(), so other specs sharing the worker never see it.
+ * by close(), so other specs sharing the worker never see it. The timers what
+ * was rendered left behind end with it: the database client repeats a
+ * refused read after 1, 2 and 4 seconds, and that read went to whatever
+ * `fetch` the next spec had put in place.
  *
  * Playwright compiles the app's .tsx files with its own JSX runtime (made for
  * its component testing), whose elements React cannot render; a file with
@@ -65,6 +68,44 @@ class NoopObserver {
   takeRecords() {
     return [];
   }
+}
+
+/**
+ * Keeps the timers set from here on, but not the test runner's own (a test's
+ * timeout is one), and hands back what ends those still waiting. One that was
+ * about to run anyway runs now: a module may be collecting until it does
+ * (settings-batch.ts), and would collect for ever. A longer one is a retry or
+ * a poll, and is dropped.
+ */
+const ABOUT_TO_RUN_MS = 100;
+function holdTimers(): () => void {
+  const real = globalThis.setTimeout;
+  const waiting = new Map<ReturnType<typeof setTimeout>, (() => void) | null>();
+  const held = Object.assign(
+    (run: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) => {
+      const caller = new Error().stack?.split("\n")[2] ?? "";
+      if (/[\\/]node_modules[\\/](@playwright|playwright|playwright-core)[\\/]|\(?node:/.test(caller)) return real(run, ms, ...args);
+      const due = () => {
+        waiting.delete(timer);
+        run(...args);
+      };
+      const timer = real(due, ms);
+      waiting.set(timer, (ms ?? 0) <= ABOUT_TO_RUN_MS ? due : null);
+      return timer;
+    },
+    real,
+  ) as typeof setTimeout;
+  globalThis.setTimeout = held;
+  return () => {
+    // One that runs may set another; a Map walks those as well.
+    let ran = 0;
+    for (const [timer, due] of waiting) {
+      clearTimeout(timer);
+      if (due && ran++ < 100) due();
+    }
+    // A spec with a clock of its own put that in place meanwhile, and takes it off itself.
+    if (globalThis.setTimeout === held) globalThis.setTimeout = real;
+  };
 }
 
 export async function domRender(): Promise<DomRender> {
@@ -125,6 +166,8 @@ export async function domRender(): Promise<DomRender> {
   }
   win.matchMedia = values.matchMedia as typeof win.matchMedia;
 
+  const clearTimers = holdTimers();
+
   const pwJsx = require("playwright/jsx-runtime") as Record<string, unknown>;
   const pwSaved = { ...pwJsx };
   Object.assign(pwJsx, { jsx: reactJsx.jsx, jsxs: reactJsx.jsxs, Fragment });
@@ -147,6 +190,7 @@ export async function domRender(): Promise<DomRender> {
     wait: (ms) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms))),
     close() {
       act(() => root.unmount());
+      clearTimers();
       jsdom.window.close();
       Object.assign(pwJsx, pwSaved);
       for (const key of GLOBALS) {

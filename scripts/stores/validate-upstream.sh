@@ -31,6 +31,17 @@
 
 set -uo pipefail
 
+# A stalled connection to GitHub once held this check for the job's whole 30 minutes: three tries of two minutes.
+fetch_commit() {
+  local try
+  for try in 1 2 3; do
+    timeout 120 git -C "$1" fetch -q --depth 1 origin "$2" && return 0
+    echo "  fetch $2: try $try failed" >&2
+    sleep $((try * 5))
+  done
+  return 1
+}
+
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 PINS="$HERE/upstream.json"
@@ -62,7 +73,7 @@ checkout() { # checkout <dir> <url> <commit>
   fi
   rm -rf "$dir"; mkdir -p "$dir"
   git -C "$dir" init -q && git -C "$dir" remote add origin "$url" \
-    && git -C "$dir" fetch -q --depth 1 origin "$commit" && git -C "$dir" checkout -q FETCH_HEAD
+    && fetch_commit "$dir" "$commit" && git -C "$dir" checkout -q FETCH_HEAD
 }
 
 VENV="$WORK/.venv"
@@ -134,7 +145,7 @@ for store in "${STORES[@]}"; do
     say "portainer: templates.json against schema.json (v3) at $(pin portainer.commit | cut -c1-12)"
     python_env || { FAILED+=("portainer: python env"); continue; }
     schema="$WORK/portainer-schema.json"
-    curl -fsSL "https://raw.githubusercontent.com/portainer/templates/$(pin portainer.commit)/$(pin portainer.schema)" -o "$schema" \
+    curl -fsSL --retry 5 --retry-all-errors --max-time 60 "https://raw.githubusercontent.com/portainer/templates/$(pin portainer.commit)/$(pin portainer.schema)" -o "$schema" \
       || { FAILED+=("portainer: fetch schema"); continue; }
     "$VENV/bin/python" - "$schema" "$ROOT/dist/portainer/templates.json" <<'PY'
 import json, sys

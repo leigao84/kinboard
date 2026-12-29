@@ -29,6 +29,7 @@ let saveFailures: number;
 /** Every write to /api/settings that was asked for, as "METHOD key". */
 let writes: string[];
 let putStatus: { status: number; body: unknown };
+let loadedHere = false;
 
 test.beforeEach(async () => {
   down = true;
@@ -37,6 +38,14 @@ test.beforeEach(async () => {
   putStatus = { status: 500, body: { error: "down" } };
   useFamilyStore.setState({ family: { id: FAMILY, name: "Test" } as Family, device: { id: "dev", family_id: FAMILY } as Device });
   dom = await domRender();
+  // Radix decides while it loads whether there is a document. A spec before this one in the same worker
+  // may have loaded it without, and a select then shows no value and a dialog never opens.
+  if (!loadedHere) {
+    for (const key of Object.keys(require.cache)) {
+      if (/[\\/]@radix-ui[\\/]|[\\/]src[\\/](app|components|hooks|plugins)[\\/]/.test(key)) delete require.cache[key];
+    }
+    loadedHere = true;
+  }
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     if (init?.method && init.method !== "GET" && url === "/api/settings") writes.push(`${init.method} ${JSON.parse(String(init.body)).key}`);

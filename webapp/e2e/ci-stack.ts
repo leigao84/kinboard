@@ -11,12 +11,15 @@
 
   - blocking: the specs the jobs ran by hand before (BLOCKING_SERIAL,
     BLOCKING_CHROMIUM, WEBKIT), on CI's production-build stack.
-  - extended: every other stack spec, in two halves on stacks of their own.
+  - extended: every other stack spec, on stacks of their own.
     A new spec lands here without being registered. For its first three
     weeks the tier only reported, and up to 21 of its tests then failed for
     eight days on runs that showed green; hence it fails the run now.
   - dev server: the specs of pages only `next dev` serves, and the first run
     on an empty database (FIRST_RUN, ON_NEXT_DEV).
+
+  Each engine's list is shared out over several runners by how long its files
+  took before (shardOf, ci-spec-seconds.json).
 
   Leaving a spec out of all three takes NOT_ON_THE_CI_STACK with the reason;
   one known-broken test takes QUARANTINE, which every job leaves out.
@@ -197,12 +200,17 @@ export function isSerialMigrationSpec(name: string, source: string): boolean {
  * itself or through an e2e/ helper it imports, does the same with a stack
  * as without one, and has run already in the stack-free "Specs" check.
  *
+ * A name followed by `=` is not read but written, as in a stand-in
+ * container's environment ("POSTGREST_URL=http://rest:3000"): the update
+ * specs built on one took six minutes a run here for what "Specs (updater)"
+ * had checked already.
+ *
  * Deliberately not markers: JWT_SECRET and SERVICE_ROLE_KEY (specs set
  * them in-process to mint a token for a route handler they call directly)
  * and a `localhost:3000` in a fixture URL.
  */
 const STACK_MARKER =
-  /\b(FAMILY_CODE|PLAYWRIGHT_BASE_URL|POSTGREST_URL|SUPABASE_URL|hasServiceKey|SKIP_WITHOUT_DATABASE|HAS_STACK|DB_CONTAINER|dbContainer|acquireWholeDatabase)\b/;
+  /\b(FAMILY_CODE|PLAYWRIGHT_BASE_URL|POSTGREST_URL|SUPABASE_URL|hasServiceKey|SKIP_WITHOUT_DATABASE|HAS_STACK|DB_CONTAINER|dbContainer|acquireWholeDatabase)\b(?!=)/;
 const RELATIVE_IMPORT = /(?:from|import|require\s*\()\s*["'](\.{1,2}\/[^"']+)["']/g;
 
 /** Whether `file`, or an e2e/ module it imports, reads the stack (STACK_MARKER). */
@@ -254,6 +262,28 @@ export function ciList(list: CiList, specs: readonly SpecFile[]): string[] {
     case "extended-mobile": return stackSpecs("mobile", specs);
   }
 }
+
+/**
+ * One runner's part of a list: `part` of `parts`, counted from 1. The files
+ * that took longest are dealt out first, each to the runner with the least so
+ * far, so the parts take about as long as each other. Playwright's own
+ * --shard cuts the list by the number of tests with every unit test first,
+ * and one half ran five minutes while the other ran twenty-six.
+ *
+ * A file without a time (a new one, or one too quick to be listed) counts as
+ * NEW_FILE seconds. Which part a file is in changes nothing but the wait.
+ */
+export function shardOf(names: readonly string[], seconds: Readonly<Record<string, number>>, part: number, parts: number): string[] {
+  const cost = (n: string) => seconds[n] ?? NEW_FILE;
+  const all = Array.from({ length: parts }, () => ({ names: [] as string[], total: 0 }));
+  for (const n of [...names].sort((a, b) => cost(b) - cost(a) || (a < b ? -1 : 1))) {
+    const least = all.reduce((a, b) => (b.total < a.total ? b : a));
+    least.names.push(n);
+    least.total += cost(n);
+  }
+  return all[part - 1].names.sort();
+}
+const NEW_FILE = 2;
 
 /** What the classification finds for `job`, as names inside e2e/, sorted. */
 export function stackSpecs(job: StackJob, specs: readonly SpecFile[]): string[] {

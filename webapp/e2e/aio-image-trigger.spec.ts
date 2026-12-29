@@ -81,6 +81,13 @@ test("every file copied into the image triggers the all-in-one image test", () =
   expect(uncovered(guarded, [...webappSources(), ...aioSources()])).toEqual([]);
 });
 
+test("the all-in-one image test runs every phase of the rig, on one runner or another", () => {
+  const every = /RIG_PHASES="\$\{RIG_PHASES:-([^}]+)\}"/.exec(read("scripts/rigs/test-aio.sh"))![1].split(" ");
+  const jobs = (yaml.load(read(".github/workflows/ci.yml")) as { jobs: Record<string, { strategy?: { matrix: { include: { phases: string }[] } } }> }).jobs;
+  const run = jobs.aio.strategy!.matrix.include.flatMap((m) => m.phases.split(" "));
+  expect([...new Set(run)].sort()).toEqual([...every].sort());
+});
+
 test("red: a file of the image left off the trigger list is reported", () => {
   const guarded = guardedList(read(".github/workflows/ci.yml")).filter((p) => p !== "webapp/docker/env-names.sh");
   expect(uncovered(guarded, webappSources())).toEqual(["webapp/docker/env-names.sh"]);

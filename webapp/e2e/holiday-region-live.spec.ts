@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { hasServiceKey } from "./helpers/service-key";
+import { forgetLimits } from "./helpers/forget-limits";
 import { allowNewFamilies, lanPeer } from "./helpers/test-peer";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
@@ -36,6 +37,9 @@ let db: any;
 test.beforeAll(() => {
   db = createAdminClient();
 });
+
+// Restores and new families count against caps the whole server has, and every spec in this worker shares them.
+test.beforeEach(() => forgetLimits());
 
 // Whatever happened in the tests: by id for every family a route answered
 // with, and by name for one a route made before failing (a 500 that still

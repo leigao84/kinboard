@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { establishSession } from "./session";
 
 /**
@@ -28,6 +28,12 @@ import { establishSession } from "./session";
 
 const familyCode = process.env.FAMILY_CODE;
 test.skip(!familyCode, "needs FAMILY_CODE and a running stack");
+
+// The longest file of both stack jobs, and every page is checked on its own: they need not wait for each other.
+test.describe.configure({ mode: "parallel" });
+
+/** One device for each worker, as two screens are. */
+const deviceName = (info: TestInfo) => `claude-phone-top-${info.project.name}-${info.parallelIndex}`;
 
 const INSET = 59;
 // The page's own gap above its first content: 1rem of padding, plus the
@@ -161,7 +167,7 @@ test.describe("phone pages", () => {
   for (const route of ROUTES) {
     test(`${route} fits a phone, clears the top inset, and has 16 px fields`, async ({ page }, info) => {
       test.setTimeout(120_000);
-      await establishSession(page, familyCode!, `claude-phone-top-${info.project.name}`);
+      await establishSession(page, familyCode!, deviceName(info));
       for (const size of PHONES) {
         await page.setViewportSize(size);
         await open(page, route);
@@ -205,7 +211,7 @@ test.describe("phone dialogs", () => {
   for (const { route, button } of DIALOGS) {
     test(`the dialog on ${route} opens with 16 px fields`, async ({ page }, info) => {
       test.setTimeout(90_000);
-      await establishSession(page, familyCode!, `claude-phone-top-${info.project.name}`);
+      await establishSession(page, familyCode!, deviceName(info));
       await page.setViewportSize(PHONES[0]);
       await open(page, route);
       // dispatchEvent, not click: on a phone the FAB sits in the corner where

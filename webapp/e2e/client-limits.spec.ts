@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { NextRequest } from "next/server";
 import { STUB_DB, withStubSession } from "./helpers/stub-session";
+import { forgetLimits } from "./helpers/forget-limits";
 import { PEER_HEADER, peerStamp } from "../src/lib/client-ip";
 import { forgetAssistantsEnabled } from "../src/lib/oauth/enabled";
 import { GET as authorize } from "../src/app/api/oauth/authorize/route";
@@ -20,6 +21,8 @@ const realFetch = globalThis.fetch;
 let pending = 0;
 
 test.beforeEach(() => {
+  // Each test uses up a limit of its own; the caps for the whole server are shared with every spec before it.
+  forgetLimits();
   forgetAssistantsEnabled();
   pending = 0;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
