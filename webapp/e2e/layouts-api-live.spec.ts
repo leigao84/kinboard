@@ -168,6 +168,35 @@ test("PATCH: a valid change, a stale stamp, an overlap, unknown keys", async () 
   updatedAt = fresh;
 });
 
+test("PATCH keeps the boxes of a newer version's widgets, on both faces", async () => {
+  await unlock();
+  const created = await api.post("/api/layouts", { data: { grid: 48, name: `${P}newer`, width: 1080, height: 1920 } });
+  const id = (await created.json()).layout.id as string;
+  const clock = { id: "clock", widget: "clock", x: 0, y: 0, w: 24, h: 12, text: "M" };
+  const homeClock = { id: "clock", widget: "clock", x: 0, y: 0, w: 48, h: 8, text: "M" };
+  const tides = { id: "tides", widget: "tides", x: 24, y: 40, w: 16, h: 8, text: "M", options: { place: "north" } };
+  // As a newer version stored it.
+  psql(`UPDATE layouts SET screensaver = ${sqlText(JSON.stringify([clock, tides]))}::jsonb, home = ${sqlText(JSON.stringify([tides, homeClock]))}::jsonb WHERE id = '${id}'`);
+  const list = async () => ((await (await api.get("/api/layouts")).json()).layouts as { id: string; updated_at: string }[]).find((l) => l.id === id)!;
+  const patch = async (data: Record<string, unknown>) => {
+    const res = await api.patch(`/api/layouts/${id}`, { data: { grid: 48, updated_at: (await list()).updated_at, ...data } });
+    expect(res.status(), await res.text()).toBe(200);
+    return (await res.json()).layout as { home: unknown[]; screensaver: unknown[] };
+  };
+  const moved = { ...clock, x: 4 };
+  const after = await patch({ screensaver: [moved], home: [homeClock] });
+  expect(after.screensaver).toEqual([moved, tides]);
+  expect(after.home).toEqual([homeClock, tides]);
+  // One sent by a client is still refused: only what is stored stays.
+  const sent = await api.patch(`/api/layouts/${id}`, { data: { grid: 48, updated_at: (await list()).updated_at, screensaver: [clock, tides] } });
+  expect(sent.status()).toBe(400);
+  expect((await sent.json()).error).toBe("unknown_widget");
+  // A box in its place, or a cleared face, takes it away.
+  expect((await patch({ screensaver: [{ ...clock, x: 20, y: 36 }] })).screensaver).toHaveLength(1);
+  expect((await patch({ home: [] })).home).toEqual([]);
+  psql(`DELETE FROM layouts WHERE id = '${id}'`);
+});
+
 test("duplicate: 201, same size and items, new id", async () => {
   await unlock();
   const res = await api.post(`/api/layouts/${layoutId}/duplicate`, { data: { grid: 48, name: `${P}copy` } });

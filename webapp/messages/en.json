@@ -4048,16 +4048,17 @@
     },
     "layouts": {
       "title": "Layouts",
-      "subtitle": "Design the screensaver of your wall screens",
+      "subtitle": "Home and screensaver of your wall screens",
       "loadFailed": "The layouts could not be loaded.",
       "retry": "Try again",
-      "empty": "No layouts yet. Create one to arrange a wall screen's screensaver yourself.",
+      "empty": "No layouts yet. Create one to arrange a wall screen's Home and screensaver yourself.",
       "shape": "{width}×{height} · {orientation, select, portrait {portrait} other {landscape}}",
       "usedByNone": "Not shown on any screen",
       "usedByAssigned": "Assigned to {names}",
       "usedByDefault": "Default on {names}",
       "badgePortrait": "Portrait default",
       "badgeLandscape": "Landscape default",
+      "badgeHome": "Own Home",
       "edit": "Edit",
       "editAria": "Edit {name}",
       "duplicateAria": "Duplicate {name}",
@@ -4090,9 +4091,9 @@
         "button": "Delete",
         "title": "Delete “{name}”?",
         "description": "The layout is deleted for good.",
-        "devicesBuiltIn": "{names} will show the built-in screensaver again.",
+        "devicesBuiltIn": "{names} will show the built-in Home and screensaver again.",
         "devicesDefault": "{names} will use the default “{layout}” instead.",
-        "default": "It is the {orientation, select, portrait {portrait} other {landscape}} default; wall screens without a layout of their own will show the built-in screensaver again.",
+        "default": "It is the {orientation, select, portrait {portrait} other {landscape}} default; wall screens without a layout of their own will show the built-in Home and screensaver again.",
         "confirm": "Delete",
         "cancel": "Cancel",
         "done": "“{name}” deleted",
@@ -4100,7 +4101,7 @@
       },
       "defaults": {
         "title": "Default layouts",
-        "description": "Wall screens (kiosk devices) without a layout of their own use these, depending on how they are turned. Other screens keep the built-in screensaver.",
+        "description": "Wall screens (kiosk devices) without a layout of their own use these, depending on how they are turned. The screensaver always comes from the layout, Home only when the layout has its own. Other screens keep both built-in.",
         "portrait": "Portrait default",
         "landscape": "Landscape default",
         "builtIn": "Built-in",
@@ -4189,6 +4190,8 @@
         },
         "inspector": {
           "empty": "Select a widget on the screen to change it.",
+          "multi": "Select several",
+          "multiHint": "Tap widgets to add them to the selection or take them out again.",
           "box": {
             "title": "Position and size in steps",
             "x": "X",
@@ -4351,7 +4354,8 @@
         "homeWidgetForChild": "{widget} · {name}",
         "homeWidgetForEveryone": "{widget} · all children",
         "homePlaceholder": "Shown here once it can be drawn in a box",
-        "homeBuiltIn": "This layout has no Home of its own yet: this is today’s Home for this size. Screens keep today’s Home until you save a change here."
+        "homeBuiltIn": "This layout has no Home of its own yet: this is today’s Home for this size. Screens keep today’s Home until you save a change here.",
+        "unknownWidgets": "{count, plural, one {One widget belongs} other {# widgets belong}} to a newer version of Tiedenwerk and {count, plural, one {is} other {are}} not shown here. Saving keeps {count, plural, one {it} other {them}} in the layout, unless you put another widget in the same place or remove all widgets."
       }
     },
     "legacyImage": {

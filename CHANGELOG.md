@@ -88,6 +88,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Setup does not invite you to add people twice.** When the people already there could not be loaded, the step showed an empty row, as for a new family. It now says so, with *Retry*. The last page no longer briefly lists steps you have just done.
 - **A calendar left out of a sync says why in your language.** When the family's calendar settings could not be read, a CalDAV calendar showed an English sentence and an iCalendar feed blamed the feed.
 - **Restored recipes can be edited after going back to the previous version.** Every recipe restored with ingredients or tags counted as just changed, and no device could save it on the previous version for a day. They can now be saved there at once, whether you restore the backup before or after going back.
+- **Layout editor: select several widgets on a touch screen.** A new button, *Select several*, makes each tap add a widget to the selection or take it out, so aligning, distributing and matching sizes work on a wall panel or an iPad too. Their buttons are now a finger's size.
+- **Layouts: a newer version's widgets survive a save.** After going back to an older version, saving an edited layout dropped the widgets that version does not have. The editor now says how many there are, and they stay in the layout unless something else is put in their place. This works from this version on.
+- **Settings → Layouts says that a layout also changes Home.** The page spoke of the screensaver only. It now names both, and marks the layouts with a Home of their own, the ones that replace Home on a wall screen when set as its default.
+- **Hanukkah, Passover, Purim and Sukkot begin on the evening before.** Their decorations come on at dusk on the eve, so the first candle and the first Seder are no longer missed.
+- **Trivia and quotes carry on after a missed update.** When the server restarted or the Wi-Fi dropped just as the screensaver fetched new ones, the last question or quote stayed for good. The same set now starts over until new ones arrive.
+- **Smoother weather, festival visitors and creatures.** On a 60 Hz screen they moved at about 22 uneven frames a second instead of a steady 30.
+- **Creatures at rest cost nothing.** With *Animations: Reduced*, and at night once they are all asleep, the creatures no longer keep the screen's processor busy redrawing an unchanged picture.
 
 ### Security
 

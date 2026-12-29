@@ -102,11 +102,11 @@ test("a slot tick never cuts a trivia question short", () => {
   expect(saver).toContain("heldSlotTick.current = true");
   expect(saver).toContain("onQuestionCycleEnd={spendHeldSlotTick}");
   expect(saver).toContain("onBusyChange={noteTriviaBusy}");
-  // The card reports the run's end from its question timer — the
-  // same timer that advances the question, so the two cannot drift
-  // apart — and its busyness from whether a question is on stage, so
-  // a card with no question never holds the deal.
-  expect(triviaCard).toContain("onQuestionCycleEnd?.()");
+  // The card reports the run's end from the timer that advances the
+  // question (use-rotating-batch.ts; screensaver-refill.spec.ts runs
+  // it), so the two cannot drift apart — and its busyness from whether
+  // a question is on stage, so a card with no question never holds the deal.
+  expect(triviaCard).toContain("useRotatingBatch(loadQuestions, QUESTION_MS, onQuestionCycleEnd)");
   expect(triviaCard).toContain("const busy = Boolean(current && round)");
   expect(triviaCard).toContain("onBusyChange?.(busy)");
 });

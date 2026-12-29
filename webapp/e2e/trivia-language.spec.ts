@@ -125,7 +125,7 @@ test("the API route resolves the family's bank and names its source", () => {
 });
 
 test("the card credits the bank its batch came from", () => {
-  expect(card).toContain("setSource(data.source");
+  expect(card).toContain("source: data.source");
   expect(card).toContain('t("triviaCredit", {');
   expect(card).toContain("credit.name");
 });

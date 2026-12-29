@@ -33,6 +33,7 @@ import {
 import { orientationOf } from "@/lib/layouts/grid";
 import { fallbackAfterDelete, layoutUsage, leftOut, type LayoutUse } from "@/lib/layouts/usage";
 import type { Layout, LayoutDefaults } from "@/lib/layouts/types";
+import { knownWidgetItems } from "@/lib/layouts/widgets";
 import type { Device } from "@/types/database";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
 
@@ -42,7 +43,7 @@ type Orientation = "portrait" | "landscape";
 
 /**
  * Settings → Layouts: the family's layouts (shape, the screens using them,
- * which one is a default), a new one for a chosen screen size made from the
+ * which one is a default, which have a Home of their own), a new one for a chosen screen size made from the
  * built-in arrangement, copies, deletion, and the two defaults wall screens
  * without a layout of their own fall back to.
  */
@@ -171,6 +172,11 @@ function LayoutRow({
               {t("badgeLandscape")}
             </Badge>
           )}
+          {knownWidgetItems(layout.home, "home").length > 0 && (
+            <Badge variant="outline" className="text-xs" data-testid="layout-badge-home">
+              {t("badgeHome")}
+            </Badge>
+          )}
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground tabular-nums" data-testid="layout-shape">
           {t("shape", { width: layout.width, height: layout.height, orientation })}
@@ -214,7 +220,7 @@ function LayoutRow({
 }
 
 /**
- * The two defaults: each offers the built-in screensaver and the layouts drawn
+ * The two defaults: each offers the built-in Home and screensaver and the layouts drawn
  * in its orientation, and names the wall screens whose Home would lose a
  * widget with the one chosen. Until the stored ones have been read there is
  * nothing to pick from: "Built-in" would be a guess.

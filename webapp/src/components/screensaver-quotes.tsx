@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Quote } from "lucide-react";
 import { SectionLabel } from "@/components/screensaver-rows";
+import { useRotatingBatch } from "@/hooks/use-rotating-batch";
 import {
   DEFAULT_QUOTES_BANK_LANGUAGE,
   quotesBankSource,
@@ -22,6 +22,12 @@ interface FamousQuote {
 const QUOTE_MS = 24_000;
 const BATCH = 12;
 
+async function loadQuotes(signal: AbortSignal): Promise<FamousQuote[]> {
+  const res = await fetch(`/api/quotes?count=${BATCH}`, { signal });
+  if (!res.ok) return [];
+  return ((await res.json()) as { quotes?: FamousQuote[] }).quotes ?? [];
+}
+
 /**
  * A rotating famous quote on the screensaver, in the block under the
  * news (or in its place, when the news is off) — the block the family
@@ -37,46 +43,7 @@ const BATCH = 12;
  */
 export function ScreensaverQuotes({ large }: { large: boolean }) {
   const t = useTranslations("components.screensaver");
-  const [quotes, setQuotes] = useState<FamousQuote[]>([]);
-  const [index, setIndex] = useState(0);
-  const fetching = useRef(false);
-
-  const loadBatch = useCallback(async () => {
-    if (fetching.current) return;
-    fetching.current = true;
-    try {
-      const res = await fetch(`/api/quotes?count=${BATCH}`);
-      if (!res.ok) return;
-      const data = (await res.json()) as { quotes?: FamousQuote[] };
-      if (data.quotes && data.quotes.length > 0) {
-        setQuotes(data.quotes);
-        setIndex(0);
-      }
-    } catch {
-      // No quotes, no card: the screensaver carries on without one.
-    } finally {
-      fetching.current = false;
-    }
-  }, []);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches the first batch; its quotes are set when the answer arrives
-    void loadBatch();
-  }, [loadBatch]);
-
-  const current = quotes[index];
-
-  useEffect(() => {
-    if (!current) return;
-    const nextTimer = setTimeout(() => {
-      if (index + 1 < quotes.length) {
-        setIndex(index + 1);
-      } else {
-        void loadBatch();
-      }
-    }, QUOTE_MS);
-    return () => clearTimeout(nextTimer);
-  }, [current, index, quotes.length, loadBatch]);
+  const current = useRotatingBatch(loadQuotes, QUOTE_MS);
 
   if (!current) return null;
 

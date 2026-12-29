@@ -755,6 +755,89 @@ test("on a touch screen a tap selects a box, its corner is a 44px target and a d
   }
 });
 
+test("on a touch screen \"Select several\" makes taps add and take away, and the arrange buttons are a finger's size", async ({ browser }) => {
+  const restore = await seedLayout([
+    { id: "clock", widget: "clock", x: 0, y: 20, w: 16, h: 8, text: "M" },
+    { id: "date", widget: "date", x: 18, y: 10, w: 12, h: 4, text: "M" },
+    { id: "weatherNow", widget: "weatherNow", x: 32, y: 30, w: 16, h: 8, text: "M" },
+  ]);
+  try {
+    const page = await openEditor(browser, layoutId, { touch: true });
+    const item = (w: string) => page.locator(`[data-editor-item=${w}]`);
+    const tap = (w: string) => item(w).locator("[data-editor-box]").tap();
+    const selected = page.locator("[data-editor-item][data-selected=true]");
+    const multi = page.getByTestId("inspector-multi");
+    // Off, a tap picks one box, as before.
+    await tap("clock");
+    await tap("date");
+    await expect(selected).toHaveCount(1);
+    await multi.tap();
+    await expect(multi).toHaveAttribute("aria-pressed", "true");
+    await tap("clock");
+    await expect(selected).toHaveCount(2);
+    await tap("weatherNow");
+    await expect(selected).toHaveCount(3);
+    // A second tap takes one out again.
+    await tap("weatherNow");
+    await expect(selected).toHaveCount(2);
+    await tap("weatherNow");
+    await expect(page.getByTestId("inspector-arrange")).toBeVisible();
+    for (const button of await page.getByTestId("inspector-arrange").getByRole("button").all()) {
+      const b = (await button.boundingBox())!;
+      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByTestId("arrange-top").tap();
+    // Lined up with the first one selected.
+    for (const w of ["clock", "date", "weatherNow"]) await expect.poll(async () => (await boxOf(item(w))).y, { message: w }).toBe(10);
+    // Off again: the next tap picks just that box.
+    await multi.tap();
+    await tap("clock");
+    await expect(selected).toHaveCount(1);
+    await page.context().close();
+  } finally {
+    await restore();
+  }
+});
+
+test("\"Select several\" by keyboard: focus picks nothing, Enter and Space add and take away", async ({ browser }) => {
+  const page = await openEditor(browser);
+  const selected = page.locator("[data-editor-item][data-selected=true]");
+  await page.getByTestId("inspector-multi").click();
+  await page.locator("[data-editor-item=clock]").focus();
+  await expect(selected).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(selected).toHaveCount(1);
+  await page.locator("[data-editor-item=date]").focus();
+  await page.keyboard.press("Space");
+  await expect(selected).toHaveCount(2);
+  await page.keyboard.press("Space");
+  await expect(selected).toHaveCount(1);
+  await page.context().close();
+});
+
+test("a box of a newer version's widget is announced, and stays in the layout through a save", async ({ browser }) => {
+  const restore = await seedLayout([{ id: "clock", widget: "clock", x: 0, y: 20, w: 16, h: 8, text: "M" }]);
+  try {
+    psql(`UPDATE layouts SET screensaver = screensaver || '[{"id":"tides","widget":"tides","x":24,"y":40,"w":16,"h":8,"text":"M"}]'::jsonb WHERE id = '${layoutId}'`);
+    const page = await openEditor(browser);
+    const notice = page.getByTestId("editor-unknown-widgets");
+    await expect(notice).toContainText("One widget belongs to a newer version of Tiedenwerk");
+    await page.locator("[data-editor-item=clock]").focus();
+    await page.keyboard.press("ArrowRight");
+    await save(page);
+    expect(saved().map((i) => [i.id, i.x])).toEqual([["clock", 1], ["tides", 24]]);
+    await expect(notice).toBeVisible();
+    // Home has none.
+    await page.getByTestId("editor-surface-home").click();
+    await expect(notice).toHaveCount(0);
+    await page.context().close();
+  } finally {
+    // Gone before the restore, which would keep it.
+    psql(`UPDATE layouts SET screensaver = '[]'::jsonb WHERE id = '${layoutId}'`);
+    await restore();
+  }
+});
+
 test("the inspector's - and + buttons move and resize the selected box a step at a time, within its minimum", async ({ browser }) => {
   const restore = await seedLayout([
     { id: "clock", widget: "clock", x: 0, y: 20, w: 16, h: 8, text: "M" },

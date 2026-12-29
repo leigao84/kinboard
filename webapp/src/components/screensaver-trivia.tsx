@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Lightbulb } from "lucide-react";
 import { SectionLabel } from "@/components/screensaver-rows";
+import { useRotatingBatch } from "@/hooks/use-rotating-batch";
 import {
   DEFAULT_TRIVIA_BANK_LANGUAGE,
   triviaBankSource,
@@ -15,6 +16,8 @@ interface TriviaQuestion {
   a: string;
   c: string;
   wrong: string[];
+  /** The bank its batch came from. */
+  source?: TriviaBankSource;
 }
 
 interface Choice {
@@ -25,6 +28,13 @@ interface Choice {
 /** How long one question stays up. */
 const QUESTION_MS = 24_000;
 const BATCH = 12;
+
+async function loadQuestions(signal: AbortSignal): Promise<TriviaQuestion[]> {
+  const res = await fetch(`/api/trivia?count=${BATCH}`, { signal });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { questions?: TriviaQuestion[]; source?: TriviaBankSource };
+  return (data.questions ?? []).map((question) => ({ ...question, source: data.source }));
+}
 
 /**
  * When each wrong choice gets crossed out, spread across the question's
@@ -77,38 +87,11 @@ export function ScreensaverTrivia({
   onQuestionCycleEnd?: () => void;
 }) {
   const t = useTranslations("components.screensaver");
-  const [questions, setQuestions] = useState<TriviaQuestion[]>([]);
-  const [source, setSource] = useState<TriviaBankSource | null>(null);
-  const [index, setIndex] = useState(0);
   const [eliminated, setEliminated] = useState(0);
-  const fetching = useRef(false);
-
-  const loadBatch = useCallback(async () => {
-    if (fetching.current) return;
-    fetching.current = true;
-    try {
-      const res = await fetch(`/api/trivia?count=${BATCH}`);
-      if (!res.ok) return;
-      const data = (await res.json()) as { questions?: TriviaQuestion[]; source?: TriviaBankSource };
-      if (data.questions && data.questions.length > 0) {
-        setQuestions(data.questions);
-        setSource(data.source ?? null);
-        setIndex(0);
-        setEliminated(0);
-      }
-    } catch {
-      // No questions, no card: the screensaver carries on without one.
-    } finally {
-      fetching.current = false;
-    }
-  }, []);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches the first batch; its questions are set when the answer arrives
-    void loadBatch();
-  }, [loadBatch]);
-
-  const current = questions[index];
+  // The end of a run: the wrong answers struck, the correct one shown and
+  // left standing for its moment, so a slot tick the saver held for this
+  // question may be spent now.
+  const current = useRotatingBatch(loadQuestions, QUESTION_MS, onQuestionCycleEnd);
 
   /**
    * One stable layout per question: the choices shuffled once, and the
@@ -133,26 +116,14 @@ export function ScreensaverTrivia({
   }
 
   useEffect(() => {
-    if (!current || !round) return;
+    if (!round) return;
     const timers = eliminationTimes(round.strikeOrder.length).map((at, k) =>
       setTimeout(() => setEliminated(k + 1), at),
     );
-    const nextTimer = setTimeout(() => {
-      // The run is complete — the wrong answers struck, the correct
-      // one shown and left standing for its moment — so a slot tick
-      // the saver held for this question may be spent now.
-      onQuestionCycleEnd?.();
-      if (index + 1 < questions.length) {
-        setIndex(index + 1);
-      } else {
-        void loadBatch();
-      }
-    }, QUESTION_MS);
     return () => {
       for (const timer of timers) clearTimeout(timer);
-      clearTimeout(nextTimer);
     };
-  }, [current, round, index, questions.length, loadBatch, onQuestionCycleEnd]);
+  }, [round]);
 
   // Busy is simply "a question is on stage": a card whose fetch came
   // back empty has nothing the deal must wait for, and the cleanup
@@ -170,7 +141,7 @@ export function ScreensaverTrivia({
   const category = current.c.replace(/^(Entertainment|Science): /, "");
   // The credit names the bank this batch came from; the English bank is
   // the fallback for a response that doesn't name one.
-  const credit = source ?? triviaBankSource(DEFAULT_TRIVIA_BANK_LANGUAGE);
+  const credit = current.source ?? triviaBankSource(DEFAULT_TRIVIA_BANK_LANGUAGE);
 
   return (
     <div className="flex flex-col gap-2 landscape:lg:gap-3" data-testid="screensaver-trivia">

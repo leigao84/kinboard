@@ -37,7 +37,7 @@ test("one scene: the weather's clock, frame cap and pause drive the visitor too"
   const code = scene();
   // One requestAnimationFrame loop, capped at 30 fps, drawing the weather and then the visitor.
   expect(code.match(/window\.requestAnimationFrame\(tick\)/g)?.length).toBe(2);
-  expect(code.match(/if \(t - last < FRAME_MS\) return;/g)?.length).toBe(1);
+  expect(code.match(/if \(!frameDue\(t, last\)\) return;/g)?.length).toBe(1);
   expect(code).toMatch(/weather\?\.draw\(t, dt\);\s*drawVisitor\(t, dt\);/);
   // With no weather showing, the loop runs only for a pass, and nothing at all while hidden.
   expect(code).toContain("if (!weather && !pass) stop();");

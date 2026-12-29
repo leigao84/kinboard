@@ -4048,16 +4048,17 @@
     },
     "layouts": {
       "title": "Layouts",
-      "subtitle": "Gestalte den Bildschirmschoner deiner Wandbildschirme",
+      "subtitle": "Startseite und Bildschirmschoner deiner Wandbildschirme",
       "loadFailed": "Die Layouts konnten nicht geladen werden.",
       "retry": "Erneut versuchen",
-      "empty": "Noch keine Layouts. Lege eines an, um den Bildschirmschoner eines Wandbildschirms selbst anzuordnen.",
+      "empty": "Noch keine Layouts. Lege eines an, um Startseite und Bildschirmschoner eines Wandbildschirms selbst anzuordnen.",
       "shape": "{width}×{height} · {orientation, select, portrait {hochkant} other {quer}}",
       "usedByNone": "Auf keinem Bildschirm zu sehen",
       "usedByAssigned": "Zugewiesen: {names}",
       "usedByDefault": "Als Standard auf {names}",
       "badgePortrait": "Standard hochkant",
       "badgeLandscape": "Standard quer",
+      "badgeHome": "Eigene Startseite",
       "edit": "Bearbeiten",
       "editAria": "{name} bearbeiten",
       "duplicateAria": "{name} duplizieren",
@@ -4090,9 +4091,9 @@
         "button": "Löschen",
         "title": "„{name}“ löschen?",
         "description": "Das Layout wird endgültig gelöscht.",
-        "devicesBuiltIn": "{count, plural, one {{names} zeigt} other {{names} zeigen}} dann wieder den eingebauten Bildschirmschoner.",
+        "devicesBuiltIn": "{count, plural, one {{names} zeigt} other {{names} zeigen}} dann wieder die eingebaute Startseite und den eingebauten Bildschirmschoner.",
         "devicesDefault": "{count, plural, one {{names} nutzt} other {{names} nutzen}} dann das Standard-Layout „{layout}“.",
-        "default": "Es ist das Standard-Layout für {orientation, select, portrait {hochkant} other {quer}}; Wandbildschirme ohne eigenes Layout zeigen dann wieder den eingebauten Bildschirmschoner.",
+        "default": "Es ist das Standard-Layout für {orientation, select, portrait {hochkant} other {quer}}; Wandbildschirme ohne eigenes Layout zeigen dann wieder die eingebaute Startseite und den eingebauten Bildschirmschoner.",
         "confirm": "Löschen",
         "cancel": "Abbrechen",
         "done": "„{name}“ gelöscht",
@@ -4100,7 +4101,7 @@
       },
       "defaults": {
         "title": "Standard-Layouts",
-        "description": "Wandbildschirme (Kiosk-Geräte) ohne eigenes Layout nutzen diese – je nachdem, wie sie gedreht sind. Andere Bildschirme behalten den eingebauten Bildschirmschoner.",
+        "description": "Wandbildschirme (Kiosk-Geräte) ohne eigenes Layout nutzen diese – je nachdem, wie sie gedreht sind. Der Bildschirmschoner kommt immer aus dem Layout, die Startseite nur, wenn das Layout eine eigene hat. Andere Bildschirme behalten beides eingebaut.",
         "portrait": "Standard hochkant",
         "landscape": "Standard quer",
         "builtIn": "Eingebaut",
@@ -4189,6 +4190,8 @@
         },
         "inspector": {
           "empty": "Wähle ein Widget auf dem Bildschirm aus, um es zu ändern.",
+          "multi": "Mehrere auswählen",
+          "multiHint": "Tippe Widgets an, um sie zur Auswahl hinzuzufügen oder wieder herauszunehmen.",
           "box": {
             "title": "Position und Größe in Schritten",
             "x": "X",
@@ -4351,7 +4354,8 @@
         "homeWidgetForChild": "{widget} · {name}",
         "homeWidgetForEveryone": "{widget} · alle Kinder",
         "homePlaceholder": "Erscheint hier, sobald es in einem Kasten gezeichnet werden kann",
-        "homeBuiltIn": "Dieses Layout hat noch keine eigene Startseite: Das ist die heutige Startseite für diese Größe. Bildschirme behalten die heutige Startseite, bis du hier eine Änderung speicherst."
+        "homeBuiltIn": "Dieses Layout hat noch keine eigene Startseite: Das ist die heutige Startseite für diese Größe. Bildschirme behalten die heutige Startseite, bis du hier eine Änderung speicherst.",
+        "unknownWidgets": "{count, plural, one {Ein Widget gehört} other {# Widgets gehören}} zu einer neueren Version von Tiedenwerk und {count, plural, one {fehlt} other {fehlen}} hier. Beim Speichern {count, plural, one {bleibt es} other {bleiben sie}} im Layout, außer du legst ein anderes Widget an dieselbe Stelle oder entfernst alle Widgets."
       }
     },
     "legacyImage": {

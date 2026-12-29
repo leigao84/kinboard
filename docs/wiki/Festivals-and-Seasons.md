@@ -47,7 +47,7 @@ The community festivals, and Mother's and Father's Day, are never ticked for you
 | Midsummer (*Mittsommer*) | Two days around 24 June |
 | Lunar New Year (*Mondneujahr*) | New Year's Eve to the Lantern Festival |
 | Ramadan, Eid al-Fitr, Eid al-Adha | The month (lanterns after sunset); three days; four days |
-| Hanukkah (*Chanukka*), Passover (*Pessach*), Purim, Sukkot | Eight nights, one more light each night; eight days; one day; seven days |
+| Hanukkah (*Chanukka*), Passover (*Pessach*), Purim, Sukkot | Each from dusk on the evening before: eight nights, one more light each night; eight days; one day; seven days |
 | Nowruz, Yalda Night, Diwali, Holi | From the eve; one night; five days; eve and day |
 | Dragon Boat Festival, Mid-Autumn Festival | One day each |
 

@@ -35,10 +35,11 @@ test.describe("every year to 2045 against an independent calendar", () => {
     ["dragon-boat", 0, "the fifth day of the fifth month"],
     ["mid-autumn", 0, "the fifteenth day of the eighth month"],
     // From the browser's `Intl` calendars.
-    ["hanukkah", 0, "Kislev 25"],
-    ["passover", 0, "Nisan 15"],
-    ["sukkot", 0, "Tishri 15"],
-    ["purim", 0, "Adar 14, Adar II 14 in a leap year"],
+    // These open at dusk on the eve.
+    ["hanukkah", 1, "Kislev 25"],
+    ["passover", 1, "Nisan 15"],
+    ["sukkot", 1, "Tishri 15"],
+    ["purim", 1, "Adar 14, Adar II 14 in a leap year"],
     ["nowruz", 1, "Farvardin 1"],
     ["yalda", 0, "Azar 30"],
   ];

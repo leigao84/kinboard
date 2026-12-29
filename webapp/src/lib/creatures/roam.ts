@@ -188,6 +188,24 @@ export function snowAfter(r: Roamer, weather: RoamWeather, dt: number): number {
   const share = r.state === "walk" || r.state === "approach" || r.state === "toBed" ? SNOW_WALK_SHARE : 1;
   return Math.min(1, was + (dt / SNOW_FILL_MS) * share);
 }
+
+/** Lying down and getting up take this long, ms. */
+export const LIE_MS = 700;
+/** How often a resting floor is drawn while snow settles or melts on it, ms. */
+export const REST_MS = 1000;
+
+/**
+ * When the floor needs drawing again. `frame`: something moves, the next
+ * animation frame. `rest`: nobody moves (`still`, the Reduced animations, or
+ * all of them asleep) but the snow on them is settling or melting: every
+ * REST_MS. `wait`: the picture stays as it is until something changes it
+ * (bedtime, the weather, a child, a tap), and nothing runs until then.
+ */
+export function floorPace(roamers: readonly Roamer[], still: boolean, now: number, weather: RoamWeather): "frame" | "rest" | "wait" {
+  if (!still && !roamers.every((r) => r.state === "asleep" && now - r.since > LIE_MS)) return "frame";
+  return roamers.some((r) => snowAfter(r, weather, REST_MS) !== (r.snow ?? 0)) ? "rest" : "wait";
+}
+
 /**
  * Wind: how much one unit of wind speeds up a walk with it or slows one
  * against it; how fast it pushes one standing still, px/s, and for how long

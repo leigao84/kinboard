@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 // The pragma is a no-op for Next; see lib/pocket-money/creatures/skeleton.tsx.
 /**
- * Hanukkah (RFC-020 §3.3): eight nights from Kislev 25. Two dreidels spin
+ * Hanukkah (RFC-020 §3.3): eight nights, from the eve of Kislev 25. Two dreidels spin
  * along the bottom of the screen, wobbling on their points, and a tap drops
  * chocolate coins; a row of eight candles stands on the cards' top edge, one
  * more lit each night; the creatures wear a knitted blue hat; the wash is
@@ -128,9 +128,9 @@ export default defineFestival({
       ),
     },
   ],
-  // Nights from the eve's candle: one on the first day, a second from its
-  // dusk, ... eight on the last.
-  stage: (at) => NIGHTS[Math.min(7, Math.max(0, at.dayIndex + (at.afterDusk ? 1 : 0)))],
+  // The window opens at dusk on the eve, with the first candle; the next is
+  // lit at each dusk after, the eighth on the last evening but one.
+  stage: (at) => NIGHTS[Math.min(7, Math.max(0, at.dayIndex - (at.afterDusk ? 0 : 1)))],
   stages: NIGHTS,
   previewStage: "night-8",
 });

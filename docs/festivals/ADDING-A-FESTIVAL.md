@@ -97,10 +97,13 @@ export default defineFestival({
   dressing changes with. `stage(at)` gets the day, the window, `dayIndex`,
   `days`, `minutes`, `afterDusk`, `visitorReady` and the family's `country`,
   and returns one of `stages` (or null); it lands on
-  `<html data-festival-stage>`. St Nicholas: `eve`/`day`. Hanukkah would be
-  `night-1`…`night-8` (from `dayIndex` and `afterDusk`), Ramadan `day`/`night`
+  `<html data-festival-stage>`. St Nicholas: `eve`/`day`. Hanukkah is
+  `night-1`…`night-8` (from `dayIndex`, whose 0 is the eve, and `afterDusk`), Ramadan `day`/`night`
   (its dusk is 18:00 without the weather), a national day the country
   (`fr`, `us`, with `washByStage`).
+
+A festival that begins at dusk on its eve (the Hebrew calendar's) says so in
+its window: `startsAt: "dusk"`, with the eve as `start`.
 
 When the visitor flies is the date module's, not the kit's: St Martin's walk
 and a national day's fireworks wait for dusk, New Year's Eve's for the

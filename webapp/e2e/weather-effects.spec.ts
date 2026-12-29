@@ -202,8 +202,7 @@ test("the overlay never takes a tap, follows the device's animation switch, stop
   expect(overlay).toContain("{!reducedMotion && (moving.length > 0 || flying) && (");
   expect(overlay).toContain('{on.has("storm") && !reducedMotion && <StormGlow strength={strength} className={`${layer} ${above}`} />}');
   expect(overlay).toContain("const onVisibility = () => (document.hidden || covered() ? stop() : start());");
-  expect(overlay).toContain("if (t - last < FRAME_MS) return;");
-  expect(overlay).toContain("const FRAME_MS = 1000 / 30;");
+  expect(overlay).toContain("if (!frameDue(t, last)) return;"); // frame-cap.spec.ts
   expect(overlay.match(/const dpr = Math\.min\(window\.devicePixelRatio \|\| 1, 1\.5\);/g)?.length).toBe(2);
   // Lightning comes with the glow, and only in a storm.
   expect(overlay).toContain("window.dispatchEvent(new Event(LIGHTNING_EVENT));");

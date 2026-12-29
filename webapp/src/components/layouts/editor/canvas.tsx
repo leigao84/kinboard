@@ -149,7 +149,8 @@ const intersects = (a: Rect, b: Rect) =>
  *
  * Selecting: a click picks one box, Shift+click adds or takes one away, and
  * a frame dragged from the empty canvas selects the boxes it touches (with
- * Shift, adds them). A drag moves only the box under the pointer; one that
+ * Shift, adds them). With `multi` (the inspector's "Select several", for a
+ * screen without a Shift key) every press counts as one with Shift. A drag moves only the box under the pointer; one that
  * is part of a selection keeps the selection.
  *
  * Guides: while a box is dragged or resized, a line shows wherever its edges
@@ -166,6 +167,7 @@ export function EditorCanvas({
   editable,
   display,
   selectedIds,
+  multi = false,
   label,
   onSelect,
   onCommit,
@@ -177,6 +179,8 @@ export function EditorCanvas({
   editable: boolean;
   display: GridDisplay;
   selectedIds: string[];
+  /** Selecting several: a tap adds a box to the selection or takes it away, as Shift+click does. */
+  multi?: boolean;
   /** A box's name, for its accessible label (and a Home placeholder's title). */
   label: (item: Item) => string;
   onSelect: (ids: string[]) => void;
@@ -284,16 +288,19 @@ export function EditorCanvas({
     pointerFocus.current = true;
     window.setTimeout(() => (pointerFocus.current = false));
     pressed.current = null;
-    if (e.shiftKey || (selectedIds.includes(id) && selectedIds.length > 1)) pressed.current = { id, x: e.clientX, y: e.clientY, shift: e.shiftKey };
+    const shift = e.shiftKey || multi;
+    if (shift || (selectedIds.includes(id) && selectedIds.length > 1)) pressed.current = { id, x: e.clientX, y: e.clientY, shift };
     else onSelect([id]);
   };
+
+  const toggleBox = (id: string) => onSelect(selectedIds.includes(id) ? selectedIds.filter((s) => s !== id) : [...selectedIds, id]);
 
   const clickBox = (e: ReactMouseEvent, id: string) => {
     const p = pressed.current;
     pressed.current = null;
     if (!p || p.id !== id || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= FRAME_MIN_PX) return;
     if (!p.shift) onSelect([id]);
-    else onSelect(selectedIds.includes(id) ? selectedIds.filter((s) => s !== id) : [...selectedIds, id]);
+    else toggleBox(id);
   };
 
   /** A press on the empty canvas: a frame, or on letting go without one, a click that clears the selection. */
@@ -307,7 +314,7 @@ export function EditorCanvas({
     const origin = screenRef.current.getBoundingClientRect();
     const k = scale || 1;
     const start = { x: e.clientX, y: e.clientY };
-    const add = e.shiftKey;
+    const add = e.shiftKey || multi;
     const base = selectedIds;
     const rectTo = (x: number, y: number): Rect => ({
       left: (Math.min(start.x, x) - origin.left) / k,
@@ -445,9 +452,15 @@ export function EditorCanvas({
                     aria-label={label(item)}
                     aria-pressed={selected}
                     onFocus={() => {
-                      if (editable && !pointerFocus.current && !selectedIds.includes(item.id)) onSelect([item.id]);
+                      if (editable && !multi && !pointerFocus.current && !selectedIds.includes(item.id)) onSelect([item.id]);
                     }}
-                    className="pointer-events-none outline-none"
+                    // Selecting several, focus alone picks nothing: Enter or Space does.
+                    onKeyDown={(e) => {
+                      if (!editable || !multi || (e.key !== "Enter" && e.key !== " ")) return;
+                      e.preventDefault();
+                      toggleBox(item.id);
+                    }}
+                    className={`pointer-events-none ${multi ? "rounded-xl outline-none focus-visible:outline-4 focus-visible:outline-dashed focus-visible:outline-primary" : "outline-none"}`}
                     style={{
                       fontSize: fontSize(item),
                       ["--kb-em" as string]: `${fontSize(item)}px`,

@@ -11,6 +11,7 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   AlignVerticalDistributeCenter,
+  BoxSelect,
   Minus,
   MoveHorizontal,
   MoveVertical,
@@ -194,12 +195,16 @@ function BoxFields({
 /**
  * The selected widget: its position and size as numbers, its text size,
  * and removing it. With several selected, how many (`item` is null then) and the commands that
- * line them up: align, distribute (three or more) and same size.
+ * line them up: align, distribute (three or more) and same size. "Select
+ * several" stands here for screens without a Shift key: while it is on, the
+ * card stays by the canvas also with nothing selected.
  */
 export function EditorInspector({
   surface = "screensaver",
   item,
   count,
+  multi,
+  onMulti,
   disabled,
   label,
   onText,
@@ -214,6 +219,9 @@ export function EditorInspector({
   surface?: SurfaceAt;
   item: Item | null;
   count: number;
+  /** Whether taps on the canvas add to the selection, and the switch for it. */
+  multi: boolean;
+  onMulti: (on: boolean) => void;
   disabled: boolean;
   /** A box's name, as the palette and the canvas give it. */
   label: (item: Item) => string;
@@ -251,7 +259,21 @@ export function EditorInspector({
   }
 
   return (
-    <Card className={`min-w-0 flex flex-col gap-4 p-4 ${count > 0 ? "max-lg:order-[-1] border-primary/40" : ""}`} data-testid="inspector">
+    <Card className={`min-w-0 flex flex-col gap-4 p-4 ${count > 0 || multi ? "max-lg:order-[-1] border-primary/40" : ""}`} data-testid="inspector">
+      <div className="flex flex-col gap-1">
+        <Button
+          variant={multi ? "default" : "outline"}
+          className="min-h-11 h-auto gap-2 whitespace-normal"
+          aria-pressed={multi}
+          disabled={disabled}
+          onClick={() => onMulti(!multi)}
+          data-testid="inspector-multi"
+        >
+          <BoxSelect className="size-4 shrink-0" aria-hidden="true" />
+          {t("multi")}
+        </Button>
+        {multi && <p className="text-xs text-muted-foreground" data-testid="inspector-multi-hint">{t("multiHint")}</p>}
+      </div>
       {count > 1 ? (
         <>
           <h2 className="font-display text-base font-semibold text-primary [overflow-wrap:anywhere]" data-testid="inspector-selection">
@@ -262,7 +284,7 @@ export function EditorInspector({
               {t("arrange.title")}
             </span>
             {/* No role="group": arrow keys on a focused button still move the boxes. */}
-            <div className="grid grid-cols-6 gap-1">
+            <div className="grid grid-cols-[repeat(auto-fill,2.75rem)] gap-1">
               {ARRANGE.map(({ id, label, Icon, command }) => {
                 const tooFew = command.kind === "distribute" && count < 3;
                 const text = t(`arrange.${label}`);
@@ -271,7 +293,7 @@ export function EditorInspector({
                     key={id}
                     variant="outline"
                     size="icon"
-                    className="size-8"
+                    className="size-11"
                     data-testid={id}
                     aria-label={text}
                     title={tooFew ? `${text} — ${t("arrange.distributeHint")}` : text}

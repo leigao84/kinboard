@@ -170,11 +170,17 @@ per offered country. It is reviewed whenever a region is added.
 | Lunar New Year | eve → Lantern Festival (15th day) | `Intl` `chinese`, month 1 day 1 (2026-02-17, 2027-02-07 ✓) | — |
 | Eid al-Fitr | 3 days | `Intl` `islamic-umalqura`, Shawwal 1 (2026-03-20, 2027-03-09 ✓) | — |
 | Eid al-Adha | 4 days | `Intl` `islamic-umalqura`, Dhu al-Hijjah 10 (2026-05-27, 2027-05-16 ✓) | — |
-| Hanukkah | 8 nights | `Intl` `hebrew`, Kislev 25 (2026-12-05, 2027-12-25, 2028-12-13 ✓) | — |
-| Passover | 8 days | `Intl` `hebrew`, Nisan 15 (2026-04-02, 2027-04-22 ✓) | — |
+| Hanukkah | from dusk on the eve, 8 nights | `Intl` `hebrew`, Kislev 25 (2026-12-05, 2027-12-25, 2028-12-13 ✓) | — |
+| Passover | from dusk on the eve, 8 days | `Intl` `hebrew`, Nisan 15 (2026-04-02, 2027-04-22 ✓) | — |
 | Nowruz | the days around Farvardin 1 | `Intl` `persian` (2026-03-21 ✓) | — |
 | Diwali | 5 days | **a date table** (§3.2) | — |
 | Valentine's Day | 14 Feb | fixed | — |
+
+A day of the Hebrew calendar begins at the sunset before it, so Hanukkah,
+Passover, Purim and Sukkot come on at dusk on the eve (the weather's sunset;
+without one 17:00 at Hanukkah and 18:00 for the others). The dates in the
+table are the days themselves. That evening does not count towards a
+festival's length when two overlap (§2.4).
 
 "—" means it isn't common across any offered country as a whole, so a family
 ticks it. A religious or cultural festival is never assumed.
@@ -207,7 +213,7 @@ short table). And it can be marked festively, without devotional imagery. The
 dates added here were checked like the ones in §3.1: Mid-Autumn 2026-09-25
 and 2027-09-15, Dragon Boat 2026-06-19 and 2027-06-09, Ramadan from
 2026-02-18 and 2027-02-08, Purim 2026-03-03 and 2027-03-23 (Adar II in a leap
-year), Sukkot 2026-09-26 and 2027-10-16, Yalda 2026-12-21.
+year), Sukkot 2026-09-26 and 2027-10-16 (both from dusk on the eve), Yalda 2026-12-21.
 
 **Effort** counts new drawings: *low* reuses what exists (the shop's items,
 shapes already drawn for another festival), *medium* is a few new still
@@ -220,7 +226,7 @@ RFC-017's shop.
 |---|---|---|---|---|---|---|
 | **Advent → Christmas** | the sleigh | snow caps; one more candle lit in a card's corner each Advent Sunday | Santa hat, `snow` background | red / pine green | fixed; Advent from 25 Dec | high (the sleigh), then low |
 | **St Nicholas** (Nikolaus) | none | on the evening of 5 Dec an empty boot stands by the Tasks card; on the morning of 6 Dec it's filled with an orange, nuts and chocolate | `scarf` | red / gold | fixed | low |
-| **Hanukkah** | a dreidel spins across the bottom | a row of eight lights along a card's edge, one more lit each night | knitted blue hat | blue / silver | `Intl` `hebrew`, Kislev 25 | medium |
+| **Hanukkah** | a dreidel spins across the bottom | a row of eight lights along a card's edge, one on the eve and one more lit each night | knitted blue hat | blue / silver | `Intl` `hebrew`, Kislev 25 | medium |
 | **Yalda** | none | pomegranates and a slice of watermelon in a corner | `scarf` | deep red / night blue | `Intl` `persian`, Azar 30 | low |
 | **New Year's Eve** | fireworks over the clock at the family's midnight | confetti at the cards' corners | party hat, `star_glasses` | gold / midnight blue | fixed | medium |
 | **Three Kings** (ES, MX) | three crowns parade along the bottom | a ring cake in a corner | crown | gold / purple | fixed, 6 Jan | low |

@@ -71,6 +71,11 @@ export interface FestivalWindow {
   start: string;
   end: string;
   /**
+   * The first day is the eve, and the festival comes on at its dusk: a day of
+   * the Hebrew calendar begins at the sunset before it.
+   */
+  startsAt?: "dusk";
+  /**
    * When the visitor may fly (§3.3). `dusk`: from dusk on the first day (St
    * Martin's lantern walk; a national day's fireworks in the evening).
    * `midnight`: from the family's midnight into the last day (New Year's
@@ -81,7 +86,7 @@ export interface FestivalWindow {
   visitorFrom?: "dusk" | "midnight";
   /** The last day ends this many minutes after its midnight, not at its end: New Year's Eve, at 00:30. */
   endsAt?: number;
-  /** Dusk, when the weather has no sunset: Ramadan's evening is 18:00 (§3.3), the others' 17:00. */
+  /** Dusk, when the weather has no sunset: Ramadan's evening and the Hebrew eves outside winter are 18:00 (§3.3), the others' 17:00. */
   duskFallback?: number;
 }
 
@@ -558,6 +563,16 @@ const inYear = (table: readonly string[], year: number) => table.filter((d) => d
 
 const span = (start: string, days: number): FestivalWindow => ({ start, end: addDays(start, days - 1) });
 
+/** So many days of the Hebrew calendar from `first`, with the evening before: the first candle, the Seder. */
+const fromEve = (first: string, days: number, duskFallback?: number): FestivalWindow => ({
+  start: addDays(first, -1),
+  end: addDays(first, days - 1),
+  startsAt: "dusk",
+  ...(duskFallback === undefined ? {} : { duskFallback }),
+});
+/** Dusk on an eve in spring or early autumn, when the weather has no sunset. */
+const MILD_DUSK = 18 * 60;
+
 /**
  * The windows of `id` that start in `year`, in the family's calendar days.
  * Usually one; an Islamic festival, eleven days earlier each year, falls
@@ -619,11 +634,11 @@ export function festivalDates(id: FestivalId, year: number, country?: string | n
       // Dhu al-Hijjah 10, four days.
       return inYear(EID_AL_ADHA, year).map((d) => span(d, 4));
     case "hanukkah":
-      // Kislev 25, eight nights.
-      return findIn("hebrew", "Kislev", 25, iso(year, 11, 20), iso(year, 12, 31)).map((d) => span(d, 8));
+      // Kislev 25, eight nights, the first on its eve.
+      return findIn("hebrew", "Kislev", 25, iso(year, 11, 20), iso(year, 12, 31)).map((d) => fromEve(d, 8));
     case "passover":
-      // Nisan 15, eight days.
-      return findIn("hebrew", "Nisan", 15, iso(year, 3, 20), iso(year, 4, 30)).map((d) => span(d, 8));
+      // Nisan 15, eight days, from the Seder on its eve.
+      return findIn("hebrew", "Nisan", 15, iso(year, 3, 20), iso(year, 4, 30)).map((d) => fromEve(d, 8, MILD_DUSK));
     case "nowruz":
       // Farvardin 1, with its eve and the days after.
       return findIn("persian", "1", 1, iso(year, 3, 18), iso(year, 3, 24)).map((d) => ({ start: addDays(d, -1), end: addDays(d, 3) }));
@@ -649,8 +664,8 @@ export function festivalDates(id: FestivalId, year: number, country?: string | n
         return { start: first, end: addDays(eid, -1), duskFallback: 18 * 60 };
       });
     case "purim":
-      // Adar 14, or Adar II 14 in a leap year (Adar I is the one added).
-      return findIn("hebrew", ["Adar", "Adar II"], 14, iso(year, 2, 15), iso(year, 3, 31)).map((d) => span(d, 1));
+      // Adar 14 and its eve, or Adar II 14 in a leap year (Adar I is the one added).
+      return findIn("hebrew", ["Adar", "Adar II"], 14, iso(year, 2, 15), iso(year, 3, 31)).map((d) => fromEve(d, 1, MILD_DUSK));
     case "holi": {
       // The colours day and its eve, Holika Dahan.
       const day = HOLI[year];
@@ -681,8 +696,8 @@ export function festivalDates(id: FestivalId, year: number, country?: string | n
       // The full moon of the eighth month.
       return inYear(MID_AUTUMN, year).map((d) => span(d, 1));
     case "sukkot":
-      // Tishri 15, seven days.
-      return findIn("hebrew", "Tishri", 15, iso(year, 9, 15), iso(year, 10, 25)).map((d) => span(d, 7));
+      // Tishri 15, seven days, from its eve.
+      return findIn("hebrew", "Tishri", 15, iso(year, 9, 15), iso(year, 10, 25)).map((d) => fromEve(d, 7, MILD_DUSK));
   }
 }
 
@@ -779,16 +794,22 @@ export interface ActiveOptions {
 const lengthOf = (w: FestivalWindow) =>
   Math.round((Date.parse(`${w.end}T12:00:00Z`) - Date.parse(`${w.start}T12:00:00Z`)) / 86_400_000) + 1;
 
-/** Whether `day` at `minutes` is inside the window: its days, and on the last one, up to `endsAt`. */
-const inWindow = (w: FestivalWindow, day: string, minutes: number) =>
-  day >= w.start && day <= w.end && !(day === w.end && w.endsAt !== undefined && minutes >= w.endsAt);
+/** Today's dusk for a window: the weather's sunset, else the window's own fallback or 17:00. */
+const duskOf = (w: FestivalWindow, options: ActiveOptions) => options.duskMinutes ?? w.duskFallback ?? DUSK_FALLBACK_MINUTES;
+
+/** Whether `day` at `minutes` is inside the window: its days, on an eve from `dusk`, and on the last one, up to `endsAt`. */
+const inWindow = (w: FestivalWindow, day: string, minutes: number, dusk: number) =>
+  day >= w.start &&
+  day <= w.end &&
+  !(day === w.start && w.startsAt === "dusk" && minutes < dusk) &&
+  !(day === w.end && w.endsAt !== undefined && minutes >= w.endsAt);
 
 /**
  * The festival on at `now` in the family's zone, of those `chosen`, or null.
  *
  * When two overlap (Hanukkah in Advent, St Nicholas in Advent) the shorter one wins on its own days: it sets the
  * wash, the dressing and the visitor, and the longer one comes back after
- * (RFC-020 §2.4). Two of the same length: the one earlier in FESTIVALS.
+ * (RFC-020 §2.4). An eve that starts at dusk does not count as a day of it. Two of the same length: the one earlier in FESTIVALS.
  */
 export function activeFestival(
   now: Date,
@@ -803,14 +824,14 @@ export function activeFestival(
     if (!chosen.includes(id)) continue;
     // A window that started last year can still be on (Christmas into January).
     for (const window of [...festivalDates(id, year - 1, options.country), ...festivalDates(id, year, options.country)]) {
-      if (!inWindow(window, day, minutes)) continue;
-      const length = lengthOf(window);
+      if (!inWindow(window, day, minutes, duskOf(window, options))) continue;
+      const length = lengthOf(window) - (window.startsAt === "dusk" ? 1 : 0);
       if (!best || length < best.length) best = { id, window, length };
     }
   }
   if (!best) return null;
   const { window } = best;
-  const dusk = options.duskMinutes ?? window.duskFallback ?? DUSK_FALLBACK_MINUTES;
+  const dusk = duskOf(window, options);
   let visitorReady = true;
   let visitorIn: number | null = null;
   if (window.visitorFrom === "dusk") visitorReady = !(day === window.start && minutes < dusk);
@@ -827,7 +848,7 @@ export function activeFestival(
     start: window.start,
     end: window.end,
     dayIndex: lengthOf({ start: window.start, end: day }) - 1,
-    days: best.length,
+    days: lengthOf(window),
     minutes,
     afterDusk: minutes >= dusk,
     visitorReady,

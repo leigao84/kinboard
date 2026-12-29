@@ -5,7 +5,8 @@ import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
 import { UUID } from "@/lib/home/action-requests";
 import { validateItems } from "@/lib/layouts/validate";
-import { LAYOUT_GRID } from "@/lib/layouts/grid";
+import { LAYOUT_GRID, gridFor } from "@/lib/layouts/grid";
+import { keptUnknownItems } from "@/lib/layouts/keep-unknown";
 import { homeArea } from "@/lib/layouts/home-area";
 import { DEFAULTS_KEY, checkHomePeople, fail, gridChanged, gridOk, notFound, parseName, readDefaults, readJson } from "@/lib/layouts/server";
 import type { TableUpdate } from "@/types/database";
@@ -25,7 +26,9 @@ const PATCHABLE = new Set(["grid", "name", "home", "screensaver", "updated_at"])
  * and minimums, and each `options.personId` must be a person of this family
  * (checkHomePeople). A refused arrangement of either is 400
  * { error, itemId }, the codes of validateItems; nothing is written. An
- * empty `home` puts the screen back on the built-in Home.
+ * empty `home` puts the screen back on the built-in Home. Stored boxes whose
+ * widget this version does not have stay in a saved face (keptUnknownItems):
+ * the editor cannot show them, so it cannot send them back.
  *
  * Without `grid: 48` (a page on a bundle from before the steps), or on a row
  * not yet on the grid, 409 grid_changed and nothing is written.
@@ -51,7 +54,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const db = createAdminClient();
   const { data: row, error: rowErr } = await db
     .from("layouts")
-    .select("id, width, height, grid")
+    .select("id, width, height, grid, home, screensaver")
     .eq("id", id)
     .eq("family_id", familyId)
     .maybeSingle();
@@ -71,7 +74,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (body.screensaver !== undefined) {
     const checked = validateItems(body.screensaver, row.width, row.height);
     if (!checked.ok) return NextResponse.json({ error: checked.error, itemId: checked.itemId }, { status: 400 });
-    patch.screensaver = checked.items;
+    patch.screensaver = [...checked.items, ...keptUnknownItems(checked.items, row.screensaver, "screensaver", gridFor(row.width, row.height)?.rows ?? 0)];
   }
   if (body.home !== undefined) {
     const area = homeArea(row.width, row.height);
@@ -85,7 +88,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       }
       return NextResponse.json({ error: people.error, itemId: people.itemId }, { status: 400 });
     }
-    patch.home = checked.items;
+    patch.home = [...checked.items, ...keptUnknownItems(checked.items, row.home, "home", gridFor(area.width, area.height)?.rows ?? 0)];
   }
 
   // One statement: the stamp must still be the one the editor loaded.

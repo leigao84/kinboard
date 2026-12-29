@@ -24,6 +24,7 @@ import { homeArea } from "@/lib/layouts/home-area";
 import { alignItems, distribute, matchSize, moveBy, resizeBy, setBox, type ArrangeReason, type ArrangeResult, type Box } from "@/lib/layouts/arrange";
 import { fitItems, rescaleItems } from "@/lib/layouts/rescale";
 import type { SurfaceAt } from "@/lib/layouts/home-size";
+import { unknownWidgetItems } from "@/lib/layouts/keep-unknown";
 import { personOf, validateItems, type LayoutError } from "@/lib/layouts/validate";
 import { HOME_WIDGETS, SAVER_WIDGETS, knownWidgetItems } from "@/lib/layouts/widgets";
 import { useNameList } from "@/hooks/use-name-list";
@@ -42,6 +43,15 @@ const LAYOUT_ERRORS: readonly string[] = ["unknown_widget", "out_of_bounds", "be
 const WIDGET_KEYS = Object.keys(SAVER_WIDGETS) as SaverWidgetKey[];
 const HOME_KEYS = Object.keys(HOME_WIDGETS) as HomeWidgetKey[];
 const SURFACES: readonly Surface[] = ["home", "screensaver"];
+
+/** How many boxes of each face this build cannot draw, as the server counts them (keep-unknown.ts). */
+function countUnknown(l: Layout): Record<Surface, number> {
+  const area = homeArea(l.width, l.height);
+  return {
+    home: unknownWidgetItems(l.home, "home", gridFor(area.width, area.height)?.rows ?? 0).length,
+    screensaver: unknownWidgetItems(l.screensaver, "screensaver", gridFor(l.width, l.height)?.rows ?? 0).length,
+  };
+}
 
 /** A placed box of either surface. */
 type Item = LayoutItem<string>;
@@ -145,6 +155,7 @@ export function LayoutEditor({ layout, homeCards, onReload }: { layout: Layout; 
   const homeSize = useMemo(() => homeArea(layout.width, layout.height), [layout.width, layout.height]);
 
   // Only widgets this build knows: a key from a newer version is left out rather than crash the editor.
+  // The page says so (`unknown`), and a save keeps them.
   const [baseline, setBaseline] = useState<LayoutItem[]>(() => knownWidgetItems(layout.screensaver));
   // Home as saved, or today's Home for this size while the layout has none of its own.
   const [homeDesigned, setHomeDesigned] = useState(() => knownWidgetItems(layout.home, "home").length > 0);
@@ -168,6 +179,10 @@ export function LayoutEditor({ layout, homeCards, onReload }: { layout: Layout; 
   const dirty = saverHistory.dirty || homeHistory.dirty;
   // In the order they were selected: the first is the one commands on several boxes go by.
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  // "Select several": a tap adds to the selection, for a screen without a Shift key.
+  const [multi, setMulti] = useState(false);
+  // The boxes of each face this version has no widget for, as stored: the server keeps them through a save.
+  const [unknown, setUnknown] = useState(() => countUnknown(layout));
   // Why the last keyboard command changed nothing; `at` restarts the timer when the same reason comes again.
   const [refused, setRefused] = useState<{ reason: ArrangeReason; at: number } | null>(null);
   const [preview, setPreview] = useState<ScreenChoice>({ key: "own", width: layout.width, height: layout.height });
@@ -475,6 +490,7 @@ export function LayoutEditor({ layout, homeCards, onReload }: { layout: Layout; 
         updated_at: stamp,
       });
       setStamp(saved.updated_at);
+      setUnknown(countUnknown(saved));
       if (sendSaver) setBaseline(sentSaver);
       if (sendHome) {
         setHomeBaseline(sentHome);
@@ -658,6 +674,12 @@ export function LayoutEditor({ layout, homeCards, onReload }: { layout: Layout; 
           {t("homeBuiltIn")}
         </div>
       )}
+      {unknown[surface] > 0 && (
+        <div role="note" data-testid="editor-unknown-widgets" className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
+          <Info className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+          {t("unknownWidgets", { count: unknown[surface] })}
+        </div>
+      )}
       {notice && (
         <div role="status" data-testid="editor-draft-notice" className="rounded-lg border border-border bg-muted/50 px-4 py-3 text-sm">
           {t(`draft.${notice}`)}
@@ -717,6 +739,7 @@ export function LayoutEditor({ layout, homeCards, onReload }: { layout: Layout; 
               editable={editable}
               display={gridDisplay}
               selectedIds={selection}
+              multi={multi}
               label={label}
               onSelect={setSelectedIds}
               onCommit={commit}
@@ -727,6 +750,8 @@ export function LayoutEditor({ layout, homeCards, onReload }: { layout: Layout; 
           surface={on}
           item={selected}
           count={selection.length}
+          multi={multi}
+          onMulti={setMulti}
           disabled={!editable}
           label={label}
           onText={setText}

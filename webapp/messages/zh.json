@@ -4048,16 +4048,17 @@
     },
     "layouts": {
       "title": "布局",
-      "subtitle": "设计你墙上屏幕的屏保",
+      "subtitle": "设计你墙上屏幕的主页和屏保",
       "loadFailed": "布局无法加载。",
       "retry": "重试",
-      "empty": "尚无布局。创建一个，亲自为墙上屏幕排列屏保。",
+      "empty": "尚无布局。创建一个，亲自为墙上屏幕排列主页和屏保。",
       "shape": "{width}×{height} · {orientation, select, portrait {竖屏} other {横屏}}",
       "usedByNone": "未在任何屏幕上显示",
       "usedByAssigned": "分配给 {names}",
       "usedByDefault": "在 {names} 上为默认",
       "badgePortrait": "竖屏默认",
       "badgeLandscape": "横屏默认",
+      "badgeHome": "自有主页",
       "edit": "编辑",
       "editAria": "编辑 {name}",
       "duplicateAria": "复制 {name}",
@@ -4090,9 +4091,9 @@
         "button": "删除",
         "title": "删除“{name}”？",
         "description": "该布局将被永久删除。",
-        "devicesBuiltIn": "{names} 将再次显示内置屏保。",
+        "devicesBuiltIn": "{names} 将再次显示内置主页和屏保。",
         "devicesDefault": "{names} 将改用默认布局“{layout}”。",
-        "default": "它是 {orientation, select, portrait {竖屏} other {横屏}} 默认布局；没有自己布局的墙上屏幕将再次显示内置屏保。",
+        "default": "它是 {orientation, select, portrait {竖屏} other {横屏}} 默认布局；没有自己布局的墙上屏幕将再次显示内置主页和屏保。",
         "confirm": "删除",
         "cancel": "取消",
         "done": "“{name}”已删除",
@@ -4100,7 +4101,7 @@
       },
       "defaults": {
         "title": "默认布局",
-        "description": "没有自己布局的墙上屏幕（kiosk 设备）使用这些，取决于它们的方向。其他屏幕保留内置屏保。",
+        "description": "没有自己布局的墙上屏幕（kiosk 设备）使用这些，取决于它们的方向。屏保始终来自布局，主页仅在布局有自己的主页时才来自布局。其他屏幕两者都保留内置版本。",
         "portrait": "竖屏默认",
         "landscape": "横屏默认",
         "builtIn": "内置",
@@ -4189,6 +4190,8 @@
         },
         "inspector": {
           "empty": "在屏幕上选择一个小组件来更改它。",
+          "multi": "选择多个",
+          "multiHint": "点按小组件可将其加入选择或从中移除。",
           "box": {
             "title": "位置和大小（步）",
             "x": "X",
@@ -4351,7 +4354,8 @@
         "homeWidgetForChild": "{widget} · {name}",
         "homeWidgetForEveryone": "{widget} · 所有孩子",
         "homePlaceholder": "能在方框中绘制后会显示在这里",
-        "homeBuiltIn": "此布局还没有自己的主页：这是此尺寸下当前的主页。在你于此保存更改之前，屏幕会保留当前的主页。"
+        "homeBuiltIn": "此布局还没有自己的主页：这是此尺寸下当前的主页。在你于此保存更改之前，屏幕会保留当前的主页。",
+        "unknownWidgets": "{count} 个小组件属于更新版本的 Tiedenwerk，此处不显示。保存时它们会保留在布局中，除非你在同一位置放置其他小组件或移除所有小组件。"
       }
     },
     "legacyImage": {

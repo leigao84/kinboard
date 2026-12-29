@@ -26,6 +26,7 @@ import {
   type EffectPalette,
   type WeatherEffect,
 } from "@/lib/weather-effects";
+import { frameDue } from "@/lib/frame-cap";
 import { displayWindToKmh } from "@/lib/weather-units";
 import { weatherExpired } from "@/lib/weather-age";
 
@@ -466,8 +467,6 @@ interface Particle {
   sprite?: HTMLCanvasElement;
   far?: boolean;
 }
-
-const FRAME_MS = 1000 / 30;
 
 /**
  * The weather's layer of the scene: everything it draws behind the widgets,
@@ -1018,7 +1017,7 @@ function EffectsCanvas({
     let last = 0;
     const tick = (t: number) => {
       frame = window.requestAnimationFrame(tick);
-      if (t - last < FRAME_MS) return;
+      if (!frameDue(t, last)) return;
       const dt = Math.min(0.1, (t - last) / 1000);
       last = t;
       weather?.draw(t, dt);

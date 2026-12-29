@@ -4048,16 +4048,17 @@
     },
     "layouts": {
       "title": "Dispositions",
-      "subtitle": "Concevez l’économiseur d’écran de vos écrans muraux",
+      "subtitle": "Accueil et économiseur d’écran de vos écrans muraux",
       "loadFailed": "Les dispositions n’ont pas pu être chargées.",
       "retry": "Réessayer",
-      "empty": "Aucune disposition pour l’instant. Créez-en une pour agencer vous-même l’économiseur d’un écran mural.",
+      "empty": "Aucune disposition pour l’instant. Créez-en une pour agencer vous-même l’accueil et l’économiseur d’un écran mural.",
       "shape": "{width}×{height} · {orientation, select, portrait {portrait} other {paysage}}",
       "usedByNone": "Affichée sur aucun écran",
       "usedByAssigned": "Attribuée à {names}",
       "usedByDefault": "Par défaut sur {names}",
       "badgePortrait": "Par défaut en portrait",
       "badgeLandscape": "Par défaut en paysage",
+      "badgeHome": "Accueil propre",
       "edit": "Modifier",
       "editAria": "Modifier {name}",
       "duplicateAria": "Dupliquer {name}",
@@ -4090,9 +4091,9 @@
         "button": "Supprimer",
         "title": "Supprimer « {name} » ?",
         "description": "La disposition est supprimée définitivement.",
-        "devicesBuiltIn": "{names} {count, plural, one {affichera} other {afficheront}} de nouveau l’économiseur intégré.",
+        "devicesBuiltIn": "{names} {count, plural, one {affichera} other {afficheront}} de nouveau l’accueil et l’économiseur intégrés.",
         "devicesDefault": "{names} {count, plural, one {utilisera} other {utiliseront}} la disposition par défaut « {layout} ».",
-        "default": "C’est la disposition par défaut en {orientation, select, portrait {portrait} other {paysage}} ; les écrans muraux sans disposition propre afficheront de nouveau l’économiseur intégré.",
+        "default": "C’est la disposition par défaut en {orientation, select, portrait {portrait} other {paysage}} ; les écrans muraux sans disposition propre afficheront de nouveau l’accueil et l’économiseur intégrés.",
         "confirm": "Supprimer",
         "cancel": "Annuler",
         "done": "« {name} » supprimée",
@@ -4100,7 +4101,7 @@
       },
       "defaults": {
         "title": "Dispositions par défaut",
-        "description": "Les écrans muraux (appareils en mode kiosque) sans disposition propre utilisent celles-ci, selon leur orientation. Les autres écrans gardent l’économiseur intégré.",
+        "description": "Les écrans muraux (appareils en mode kiosque) sans disposition propre utilisent celles-ci, selon leur orientation. L’économiseur vient toujours de la disposition, l’accueil seulement si elle a le sien. Les autres écrans gardent les deux intégrés.",
         "portrait": "Par défaut en portrait",
         "landscape": "Par défaut en paysage",
         "builtIn": "Intégrée",
@@ -4189,6 +4190,8 @@
         },
         "inspector": {
           "empty": "Sélectionnez un widget sur l’écran pour le modifier.",
+          "multi": "Sélection multiple",
+          "multiHint": "Touchez des widgets pour les ajouter à la sélection ou les en retirer.",
           "box": {
             "title": "Position et taille en pas",
             "x": "X",
@@ -4351,7 +4354,8 @@
         "homeWidgetForChild": "{widget} · {name}",
         "homeWidgetForEveryone": "{widget} · tous les enfants",
         "homePlaceholder": "Apparaîtra ici dès qu’il pourra être dessiné dans un cadre",
-        "homeBuiltIn": "Cette disposition n’a pas encore d’accueil à elle : voici l’accueil actuel pour cette taille. Les écrans gardent l’accueil actuel jusqu’à ce que vous enregistriez une modification ici."
+        "homeBuiltIn": "Cette disposition n’a pas encore d’accueil à elle : voici l’accueil actuel pour cette taille. Les écrans gardent l’accueil actuel jusqu’à ce que vous enregistriez une modification ici.",
+        "unknownWidgets": "{count, plural, one {Un widget vient} other {# widgets viennent}} d’une version plus récente de Tiedenwerk et {count, plural, one {n’est pas affiché} other {ne sont pas affichés}} ici. L’enregistrement {count, plural, one {le} other {les}} garde dans la disposition, sauf si vous placez un autre widget au même endroit ou retirez tous les widgets."
       }
     },
     "legacyImage": {

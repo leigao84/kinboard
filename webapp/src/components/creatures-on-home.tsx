@@ -14,11 +14,12 @@ import { useSetting } from "@/hooks/use-queries";
 import { isSleepyTime } from "@/lib/creature-mood";
 import { creatureStage } from "@/lib/creatures/stage";
 import { creatureChildren } from "@/lib/creatures/surfaces";
+import { frameDue } from "@/lib/frame-cap";
 import { MINUTE_MS } from "@/lib/minute-clock";
 import { classicIsDrawn, effectiveStyle } from "@/lib/pocket-money/creatures";
 import { readLook } from "@/lib/pocket-money/creatures/look";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
-import { placeRoamers, poke, pose, roamWeather, snowAfter, stepRoamers, type Platform, type RoamEvent, type Roamer } from "@/lib/creatures/roam";
+import { LIE_MS, REST_MS, floorPace, placeRoamers, poke, pose, roamWeather, snowAfter, stepRoamers, type Platform, type RoamEvent, type Roamer } from "@/lib/creatures/roam";
 import { useFloorWeather } from "@/stores/home-weather";
 import type { Creature, Person } from "@/types/database";
 
@@ -78,7 +79,6 @@ export function CreaturesOnIdle({ dim = false }: { dim?: boolean }) {
   return <CreatureFloor kids={kids} still={motion !== "full"} placement="idle" dim={dim} />;
 }
 
-const FRAME_MS = 1000 / 30;
 /** Home's widget cards, whose top edges the creatures jump up onto (the festival dressing's cards, and the full-bleed ones). */
 const PLATFORM_SELECTOR = ".festival-grid > :not(button)";
 /** How often the cards are measured again: they move when the page scrolls, a widget loads or one is switched off. */
@@ -255,10 +255,9 @@ function CreatureFloor({ kids, still, placement, dim = false }: FloorProps) {
         const p = still ? { lift: 0, tilt: 0, lying: r.state === "asleep" } : pose(r, now, size, weatherRef.current);
         // Up on a card, or on the way: its feet that far above the floor.
         const up = r.y ?? 0;
-        // Lying down and getting up take 0.7 s.
         const down = r.state === "asleep" || r.state === "sunbathe";
         if (down) lastLying.current.set(r.id, r.state === "sunbathe" ? "sun" : "sleep");
-        const k = down ? Math.min(1, (now - r.since) / 700) : r.state === "waking" ? Math.max(0, 1 - (now - r.since) / 700) : 0;
+        const k = down ? Math.min(1, (now - r.since) / LIE_MS) : r.state === "waking" ? Math.max(0, 1 - (now - r.since) / LIE_MS) : 0;
         const ready = still ? (p.lying ? 1 : 0) : k;
         const why = lastLying.current.get(r.id) ?? "sleep";
         if (ready > 0.5) nextLying.set(r.id, why);
@@ -306,16 +305,24 @@ function CreatureFloor({ kids, still, placement, dim = false }: FloorProps) {
 
   // The loop: a step and a frame at most 30 times a second; none while the
   // page is hidden or the screensaver covers Home, which on a wall display is
-  // most of the day.
+  // most of the day, nor while nothing on the floor changes (floorPace):
+  // standing still under Reduced, or everyone asleep for the night.
+  const wake = useRef<() => void>(() => {});
   useEffect(() => {
     if (width === 0) return;
     let raf = 0;
+    let timer = 0;
     let last = performance.now();
+    // The longest step taken at once: a frame's, or a rest's.
+    let longest = 100;
     let random = Math.random;
     const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
-      if (now - last < FRAME_MS) return;
-      const dt = Math.min(100, now - last);
+      raf = 0;
+      if (longest === 100 && !frameDue(now, last)) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      const dt = Math.min(longest, now - last);
       last = now;
       if (!still) {
         const { roamers: next, events } = stepRoamers(
@@ -341,20 +348,28 @@ function CreatureFloor({ kids, still, placement, dim = false }: FloorProps) {
         });
       }
       draw(now);
+      const pace = floorPace(roamers.current, still, now, weatherRef.current);
+      longest = pace === "rest" ? REST_MS * 2 : 100;
+      if (pace === "frame") raf = requestAnimationFrame(tick);
+      else if (pace === "rest") timer = window.setTimeout(() => (raf = requestAnimationFrame(tick)), REST_MS);
     };
     // Home's floor is covered by the screensaver; the idle screen's is the screensaver.
     const covered = () =>
       document.hidden || (placement === "home" && document.documentElement.hasAttribute("data-screensaver"));
     const start = () => {
       if (!raf && !covered()) {
+        window.clearTimeout(timer);
+        longest = 100;
         last = performance.now();
         raf = requestAnimationFrame(tick);
       }
     };
     const stop = () => {
       cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
       raf = 0;
     };
+    wake.current = start;
     const onCover = () => (covered() ? stop() : start());
     random = Math.random;
     start();
@@ -363,15 +378,22 @@ function CreatureFloor({ kids, still, placement, dim = false }: FloorProps) {
     screensaver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-screensaver"] });
     return () => {
       stop();
+      wake.current = () => {};
       document.removeEventListener("visibilitychange", onCover);
       screensaver.disconnect();
     };
   }, [width, size, still, draw, show, placement]);
 
+  // What changes the picture of a floor at rest: bedtime, the weather, the children and their creatures.
+  useEffect(() => {
+    wake.current();
+  }, [bedtimeNow, weather, cast]);
+
   const tap = useCallback((id: string) => {
     const { roamers: next, events } = poke(roamers.current, id, performance.now());
     roamers.current = next;
     show(events);
+    wake.current();
   }, [show]);
 
   return (

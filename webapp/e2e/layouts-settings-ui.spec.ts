@@ -182,6 +182,13 @@ test("a new layout for the kitchen screen starts from the built-in one and opens
   await expect(r).toBeVisible({ timeout: 30_000 });
   await expect(r.getByTestId("layout-shape")).toHaveText("1080×1920 · portrait");
   await expect(r).toHaveAttribute("data-device-count", "0");
+  // Made from the built-in screensaver: no Home of its own. Once it has one the list says so, since a default then changes Home too.
+  await expect(r.getByTestId("layout-badge-home")).toHaveCount(0);
+  await expect(page.locator("#defaults")).toContainText("Home only when the layout has its own");
+  psql(`UPDATE layouts SET home = '[{"id":"clock","widget":"clock","x":0,"y":0,"w":48,"h":8,"text":"M"}]'::jsonb WHERE id = '${layoutId}'`);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(r.getByTestId("layout-badge-home")).toHaveText("Own Home", { timeout: 30_000 });
+  psql(`UPDATE layouts SET home = '[]'::jsonb WHERE id = '${layoutId}'`);
   await r.getByTestId("layout-edit").click();
   await expect(page).toHaveURL(new RegExp(`/settings/layouts/${layoutId}$`));
   await page.context().close();
@@ -340,7 +347,7 @@ test("deleting the layout names the screens that fall back; the devices and the 
   const dialog = page.getByTestId("delete-dialog");
   await expect(dialog).toBeVisible();
   // Both the screen it is assigned to and the one showing it as the default go back to built-in.
-  await expect(dialog.getByTestId("delete-devices")).toHaveText("Küche and Tablet will show the built-in screensaver again.");
+  await expect(dialog.getByTestId("delete-devices")).toHaveText("Küche and Tablet will show the built-in Home and screensaver again.");
   await expect(dialog.getByTestId("delete-default")).toContainText("portrait default");
   await dialog.getByTestId("delete-confirm").click();
   await expect(row(page, NAME)).toHaveCount(0, { timeout: 30_000 });

@@ -47,7 +47,7 @@ Leaving the editor with unsaved changes, by a link or with Back, asks whether to
 
 - **Grid** — the toolbar shows it as dots and lines, as lines, or not at all; the choice is remembered in this browser.
 - **Guides** — while you drag or resize, a box snaps within one step of another box's edge or centre, or of the screen's centre, and a line shows what it lined up with. Hold Alt (Option) while dragging to drop exactly where you let go.
-- **Several boxes** — Shift+click adds to the selection, or drag a frame on empty canvas. With several selected you can align left, right, top, bottom or centre, distribute horizontally or vertically (the outermost boxes stay), or give them the same width or height (as the first selected). Delete removes all of them.
+- **Several boxes** — Shift+click adds to the selection, or drag a frame on empty canvas. On a touch screen, switch on **Select several** (*Mehrere auswählen*) in the inspector: each tap then adds a widget or takes it out again. With several selected you can align left, right, top, bottom or centre, distribute horizontally or vertically (the outermost boxes stay), or give them the same width or height (as the first selected). Delete removes all of them.
 - **Exact values** — the inspector has X, Y, W and H as number fields, in steps. A value that doesn't fit is refused with the reason.
 - **Refused moves** — a move or command that can't be done says why and changes nothing. Each command is one undo.
 
