@@ -35,6 +35,7 @@ import { iconFor } from "@/components/home-assistant/room-icon";
 import { EntityDetailSheet } from "@/components/home-assistant/entity-detail-sheet";
 import { useBrowserValue } from "@/hooks/use-browser-value";
 import { EntityTile, PlainTile, RunChip } from "@/components/home-assistant/entity-tile";
+import { HaPollNotice } from "@/components/home-assistant/ha-poll-notice";
 import { RoomStatus } from "@/components/home-assistant/room-status";
 import { FavouritesRow, ScenesRow } from "@/components/home-assistant/room-shortcuts";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
@@ -429,54 +430,12 @@ export default function HausautomationPage() {
         )}
 
         {/*
-          Configured but not answering. Deliberately a different message from
-          the one above: "you have not set this up" and "the thing you set up
-          is down" ask the household for different things.
+          Configured but not answering, or refusing the token. Deliberately a
+          different message from the one above: "you have not set this up" and
+          "the thing you set up is down" ask the household for different things.
         */}
-        {/*
-          Home Assistant refused the token. Its own banner, because the next
-          step is its own: the settings page, which already knows how to ask
-          for a new one (its reconnect state).
-        */}
-        {tokenRejected && (
-          <div
-            role="alert"
-            className="flex flex-col gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 md:flex-row md:items-center"
-          >
-            <div className="flex min-w-0 items-center gap-3 md:flex-1">
-              <AlertTriangle className="size-5 shrink-0 text-destructive" strokeWidth={1.75} aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <p className="font-display text-base font-semibold">{t("tokenRejectedTitle")}</p>
-                <p className="text-sm text-muted-foreground">{t("tokenRejectedBody")}</p>
-              </div>
-            </div>
-            <Button variant="outline" className="min-h-11 md:min-h-9 md:shrink-0" asChild>
-              <Link href="/settings/homeassistant">{t("tokenRejectedAction")}</Link>
-            </Button>
-          </div>
-        )}
-
-        {isConnected && statesError && !tokenRejected && (
-          <div
-            role="alert"
-            className="flex flex-col gap-3 rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 md:flex-row md:items-center"
-          >
-            <div className="flex min-w-0 items-center gap-3 md:flex-1">
-              <WifiOff className="size-5 shrink-0 text-warning" strokeWidth={1.75} aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <p className="font-display text-base font-semibold">{t("unreachableTitle")}</p>
-                <p className="text-sm text-muted-foreground">{t("unreachableBody")}</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2 md:shrink-0">
-              <Button variant="outline" className="min-h-11 md:min-h-9" onClick={() => void refetchStates()} disabled={fetchingStates}>
-                {t("unreachableRetry")}
-              </Button>
-              <Button variant="ghost" className="min-h-11 md:min-h-9" asChild>
-                <Link href="/settings/homeassistant">{t("unreachableSettings")}</Link>
-              </Button>
-            </div>
-          </div>
+        {statesError && (
+          <HaPollNotice tokenRejected={tokenRejected} onRetry={() => void refetchStates()} retrying={fetchingStates} />
         )}
 
         {catalogueLoading ? (

@@ -105,12 +105,9 @@ test.describe("B4: a token Home Assistant refuses", () => {
   });
 
   test("the page shows a reconnect banner, not the unreachable one, and no refresh promise", () => {
-    const banner = page.slice(page.indexOf("{tokenRejected && ("));
-    expect(banner).toContain('t("tokenRejectedTitle")');
-    expect(banner).toContain('t("tokenRejectedBody")');
-    expect(banner).toContain('<Link href="/settings/homeassistant">{t("tokenRejectedAction")}</Link>');
-    // The unreachable banner stands aside for it.
-    expect(page).toContain("{isConnected && statesError && !tokenRejected && (");
+    // The banner itself, shared with the cars and the energy page, is rendered
+    // in vehicle-card-states.spec.ts and energy-page.spec.ts.
+    expect(page).toMatch(/\{statesError && \(\s*<HaPollNotice tokenRejected=\{tokenRejected\}/);
     // The footer was already gated on statesError; it must stay that way.
     expect(page).toContain("{catalogue.length > 0 && isConnected && !statesError && (");
   });

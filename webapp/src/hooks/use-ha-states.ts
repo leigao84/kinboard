@@ -45,7 +45,27 @@ export interface HaStates extends HaSnapshot {
 const NO_ENTITIES: HAEntity[] = [];
 const NOTHING: HaSnapshot = { byId: new Map(), fetchedAt: "" };
 
+/**
+ * The families whose last poll ended with Home Assistant refusing the token.
+ * React Query clears a query's error when it asks again with nothing read
+ * yet, so the reason is kept here until the next answer. Not in a component:
+ * a page opened during that request has to know it too.
+ */
+const lastRefused = new Set<string>();
+
 async function fetchHaStates(familyId: string): Promise<HaSnapshot> {
+  try {
+    const snapshot = await requestHaStates(familyId);
+    lastRefused.delete(familyId);
+    return snapshot;
+  } catch (error) {
+    if (isHaTokenRejected(error)) lastRefused.add(familyId);
+    else lastRefused.delete(familyId);
+    throw error;
+  }
+}
+
+async function requestHaStates(familyId: string): Promise<HaSnapshot> {
   const params = new URLSearchParams({ family_id: familyId });
   const response = await fetch(`/api/homeassistant/family-states?${params}`);
   if (!response.ok) {
@@ -155,20 +175,44 @@ export function useEntitiesQuery(
   return useHaStatesQuery(select, enabled, intervalMs);
 }
 
+/**
+ * Whether the poll's last attempt failed, whether that was a refused token,
+ * and whether its first answer is still to come. Not the query's own
+ * `isError`, `error` and `isLoading`: with nothing read yet, React Query goes
+ * back to "loading" for each new attempt, so a page would swap its notice for
+ * a skeleton, or for another reason, and back every time it asks.
+ */
+export function usePollState(query: Pick<UseQueryResult, "isError" | "error" | "isLoading" | "errorUpdateCount">): {
+  failed: boolean;
+  tokenRejected: boolean;
+  isLoading: boolean;
+} {
+  const familyId = useFamilyStore((s) => s.family?.id);
+  const tryingAgain = query.isLoading && query.errorUpdateCount > 0;
+  return {
+    failed: query.isError || tryingAgain,
+    tokenRejected: tryingAgain ? !!familyId && lastRefused.has(familyId) : isHaTokenRejected(query.error),
+    isLoading: query.isLoading && !tryingAgain,
+  };
+}
+
 export function useEntities(ids: readonly string[]): {
   entities: HAEntity[];
   isLoading: boolean;
   isError: boolean;
+  isFetching: boolean;
   tokenRejected: boolean;
   refetch: () => void;
 } {
   const query = useEntitiesQuery(ids);
   const { refetch } = query;
+  const { failed, tokenRejected, isLoading } = usePollState(query);
   return {
     entities: query.data ?? NO_ENTITIES,
-    isLoading: query.isLoading,
-    isError: query.isError,
-    tokenRejected: isHaTokenRejected(query.error),
+    isLoading,
+    isError: failed,
+    isFetching: query.isFetching,
+    tokenRejected,
     refetch: useMemo(() => () => void refetch(), [refetch]),
   };
 }

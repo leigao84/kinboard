@@ -83,6 +83,7 @@ export async function POST(request: NextRequest) {
     if (error) {
       bySource.refund();
       global.refund();
+      console.error("[session/recognize] could not look up the device:", error.message);
     }
 
     for (const row of (data ?? []) as unknown as {

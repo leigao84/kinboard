@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EntityTile, ValueTile } from "@/components/home-assistant/entity-tile";
+import { HaPollNotice } from "@/components/home-assistant/ha-poll-notice";
 import { EntityDetailSheet } from "@/components/home-assistant/entity-detail-sheet";
 import { useEntityAction } from "@/hooks/use-entity-action";
 import { invalidateHaStates } from "@/hooks/use-ha-states";
@@ -62,7 +63,8 @@ export function VehicleCard({ vehicle }: { vehicle: Vehicle }) {
   const { clockLocale } = useTimeFormat();
   const qc = useQueryClient();
   const familyId = useFamilyStore((s) => s.family?.id);
-  const { config, readings: r, entities, pluggedIn, haConnected, configured, isLoading } = useVehicleReadings(vehicle);
+  const { config, readings: r, entities, pluggedIn, haConnected, configured, isLoading, failed, tokenRejected, isFetching, refetch } =
+    useVehicleReadings(vehicle);
   const action = useEntityAction(entities);
   const [opened, setOpened] = useState<{ id: string; label: string } | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
@@ -179,6 +181,8 @@ export function VehicleCard({ vehicle }: { vehicle: Vehicle }) {
 
   return (
     <div className="flex flex-col gap-6" data-testid="vehicle-card">
+      {/* Otherwise a card of dashes looks like a car that is set up wrongly. */}
+      {failed && <HaPollNotice readOnly tokenRejected={tokenRejected} onRetry={refetch} retrying={isFetching} />}
       <Card className="vehicle-overview">
         <div className="p-4 sm:p-6">
           <div className="mb-2 flex items-center justify-end gap-2">

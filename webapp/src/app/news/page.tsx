@@ -16,7 +16,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
-import { useNews, type NewsItem } from "@/hooks/use-news";
+import { useFailedNewsSources, useNews, type NewsItem } from "@/hooks/use-news";
+import { useNameList } from "@/hooks/use-name-list";
 import { useKeyboardShortcuts, useSwipeNavigation } from "@/hooks";
 import { NewsArticleSheet } from "@/components/news-article-sheet";
 
@@ -26,6 +27,8 @@ export default function NewsPage() {
   const t = useTranslations("news");
   const router = useRouter();
   const { data: news, isLoading, isFetching, error, refetch } = useNews();
+  const failedSources = useFailedNewsSources();
+  const names = useNameList();
 
   const [query, setQuery] = useState("");
   const [activeSource, setActiveSource] = useState<string | null>(null);
@@ -119,6 +122,12 @@ export default function NewsPage() {
           </div>
         )}
 
+        {failedSources.length > 0 && (
+          <p className="mb-4 text-sm text-muted-foreground [overflow-wrap:anywhere]" role="status" data-testid="news-failed-sources">
+            {t("sourcesFailed", { names: names(failedSources) })}
+          </p>
+        )}
+
         {/* Articles */}
         {isLoading && (
           <div className="space-y-3">
@@ -133,7 +142,7 @@ export default function NewsPage() {
              read as "no headlines match the current filter" even when no
              filter was set. */
           error ? (
-            <ErrorState onRetry={() => refetch()} />
+            <ErrorState message={t("loadFailed")} onRetry={() => refetch()} />
           ) : news && news.length === 0 ? (
             <EmptyState
               icon={Newspaper}

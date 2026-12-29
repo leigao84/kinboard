@@ -8,6 +8,7 @@ import { domRender, type DomRender } from "./helpers/dom-render";
 import { catchSettles } from "./helpers/settle";
 import { useFamilyStore } from "../src/stores/family-store";
 import { CONTROL_FAILED_TOAST_ID } from "../src/components/home-assistant/dangerous-action-gate";
+import { HA_TOKEN_REJECTED } from "../src/lib/ha-connection";
 import type { Vehicle } from "../src/types/database";
 
 /*
@@ -59,6 +60,7 @@ test.describe("the vehicle card", () => {
   let hold: Promise<void> | null;
   let requests: string[];
   let calls: Array<Record<string, unknown>>;
+  let statesFail: { status: number; body: unknown } | null;
   let refuse: { status: number; body: unknown } | null;
   let toasts: Array<{ message: string; id: unknown }>;
   let currency: string | null;
@@ -76,6 +78,7 @@ test.describe("the vehicle card", () => {
     requests = [];
     calls = [];
     refuse = null;
+    statesFail = null;
     toasts = [];
     currency = null;
     dom = await domRender();
@@ -96,6 +99,7 @@ test.describe("the vehicle card", () => {
       }
       if (url.pathname === "/api/homeassistant/family-states") {
         if (hold) await hold;
+        if (statesFail) return Response.json(statesFail.body, { status: statesFail.status });
         return Response.json({ entities });
       }
       if (url.pathname === "/api/homeassistant/history") return Response.json({ histories });
@@ -188,6 +192,93 @@ test.describe("the vehicle card", () => {
     expect(doc().querySelector("img")?.getAttribute("src")).toBe("/images/tesla-model-y.png");
     await show(vehicle("generic-ev", CONFIG));
     expect(doc().querySelector("[data-vehicle-picture]")?.getAttribute("data-vehicle-picture")).toBe("icon");
+  });
+
+  test("Home Assistant not answering is said above the dashes, and Try again brings the values", async () => {
+    statesFail = { status: 502, body: { error: "unreachable" } };
+    await show(vehicle("tesla", CONFIG));
+    const alert = () => doc().querySelector('[role="alert"]');
+    expect(alert()?.textContent).toContain(en.homeAutomation.unreachableTitle);
+    expect(alert()?.textContent).toContain(en.homeAutomation.unreachableValuesBody);
+    expect(doc().querySelector('[data-testid="vehicle-battery"]')?.textContent).toBe("—");
+
+    // While it asks again the notice stays: no skeleton in between.
+    let release = () => {};
+    hold = new Promise<void>((resolve) => (release = resolve));
+    await click(buttonNamed(en.homeAutomation.unreachableRetry));
+    expect(alert(), "the notice while asking again").not.toBeNull();
+    expect(doc().querySelector('[data-testid="vehicle-loading"]')).toBeNull();
+
+    statesFail = null;
+    entities = READINGS();
+    release();
+    await until(() => !alert());
+    expect(alert()).toBeNull();
+    expect(doc().querySelector('[data-testid="vehicle-battery"]')?.textContent).toBe("80%");
+  });
+
+  test("a refused token is said as that, with the way to reconnect", async () => {
+    statesFail = { status: 502, body: { error: "refused", code: HA_TOKEN_REJECTED } };
+    await show(vehicle("tesla", CONFIG));
+    const alert = doc().querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain(en.homeAutomation.tokenRejectedTitle);
+    expect(alert?.textContent).not.toContain(en.homeAutomation.unreachableTitle);
+    expect(alert?.querySelector("a")?.getAttribute("href")).toBe("/settings/homeassistant");
+  });
+
+  test("a refused token stays the reason while the page asks again, and for a page opened meanwhile", async () => {
+    statesFail = { status: 502, body: { error: "refused", code: HA_TOKEN_REJECTED } };
+    await show(vehicle("tesla", CONFIG));
+    const reasons = () => Array.from(doc().querySelectorAll('[role="alert"]')).map((el) => el.textContent ?? "");
+    const holdStates = () => {
+      let release = () => {};
+      hold = new Promise<void>((resolve) => (release = resolve));
+      return () => release();
+    };
+    const askAgain = async () => {
+      const before = count("/api/homeassistant/family-states");
+      await act(async () => {
+        void client.invalidateQueries({ queryKey: ["ha-states"] });
+      });
+      await until(() => count("/api/homeassistant/family-states") > before);
+      expect(count("/api/homeassistant/family-states"), "a new request is under way").toBe(before + 1);
+    };
+    const cards = (...keys: string[]) =>
+      dom.render(
+        createElement(
+          QueryClientProvider,
+          { client },
+          createElement(NextIntlClientProvider, intl, ...keys.map((key) => createElement(Card, { key, vehicle: vehicle("tesla", CONFIG) }))),
+        ),
+      );
+
+    let release = holdStates();
+    await askAgain();
+    await cards("one", "two");
+    await dom.wait(100);
+    expect(client.isFetching({ queryKey: ["ha-states"] }), "still held").toBe(1);
+    expect(reasons()).toHaveLength(2);
+    for (const reason of reasons()) {
+      expect(reason).toContain(en.homeAutomation.tokenRejectedTitle);
+      expect(reason).not.toContain(en.homeAutomation.unreachableTitle);
+    }
+
+    // The next answer is a different failure: from then on that is the reason, also while asking.
+    statesFail = { status: 502, body: { error: "unreachable" } };
+    release();
+    await until(() => reasons().every((r) => r.includes(en.homeAutomation.unreachableTitle)));
+    release = holdStates();
+    await askAgain();
+    expect(reasons()).toHaveLength(2);
+    for (const reason of reasons()) expect(reason).toContain(en.homeAutomation.unreachableTitle);
+    release();
+    await until(() => client.isFetching({ queryKey: ["ha-states"] }) === 0);
+  });
+
+  test("a car whose readings arrive has no notice", async () => {
+    entities = READINGS();
+    await show(vehicle("tesla", CONFIG));
+    expect(doc().querySelector('[role="alert"]')).toBeNull();
   });
 
   test("an unknown battery is a neutral dash, not a red 0 %", async () => {

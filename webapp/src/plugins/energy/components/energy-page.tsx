@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { ErrorState } from "@/components/error-state";
+import { HaPollNotice } from "@/components/home-assistant/ha-poll-notice";
 import { EnergyFlow } from "@/components/home-assistant/energy-flow";
 import {
   useHomeAssistantStatus,
@@ -73,7 +74,15 @@ export function EnergyPage() {
   const config = useMemo(() => energyConfig ?? {}, [energyConfig]);
 
   // Every live sensor, from the family's shared snapshot (as Home's box and menu line read it).
-  const { live, evW, isLoading: loadingLive, isFetching, refetch: refetchLive } = useLiveEnergy(config, enabled, { cars: true });
+  const {
+    live,
+    evW,
+    isLoading: loadingLive,
+    failed: liveFailed,
+    tokenRejected,
+    isFetching,
+    refetch: refetchLive,
+  } = useLiveEnergy(config, enabled, { cars: true });
   // The same sensors, for the power chart's default lines.
   const powerEntityIds = useMemo(() => livePowerEntityIds(config), [config]);
 
@@ -147,6 +156,8 @@ export function EnergyPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Above everything: the charts and the totals come from Home Assistant as well. */}
+      {liveFailed && <HaPollNotice readOnly tokenRejected={tokenRejected} onRetry={refresh} retrying={isFetching} />}
       <SegmentedControl data-testid="energy-period" value={period} onValueChange={(v) => setPeriod(v as TimePeriod)} className="household-switch h-auto w-full flex-wrap sm:w-auto sm:self-start" aria-label={t("periodAria")}>
         {PERIODS.map((p) => (
           <SegmentedControlItem key={p} value={p} className="min-h-11 flex-1 px-2 sm:px-4">

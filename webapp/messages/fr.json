@@ -4103,6 +4103,7 @@
         "landscape": "Par défaut en paysage",
         "builtIn": "Intégrée",
         "failed": "La disposition par défaut n’a pas pu être enregistrée. Veuillez réessayer.",
+        "loadFailed": "Les dispositions par défaut n’ont pas pu être chargées.",
         "droppedHome": "{screen} : pas de place sur l’accueil pour {names}"
       },
       "editor": {
@@ -5540,11 +5541,13 @@
     },
     "unreachableTitle": "Home Assistant injoignable",
     "unreachableBody": "Rien n'est contrôlable ici tant que la connexion n'est pas rétablie.",
+    "unreachableValuesBody": "Les valeurs affichées ici manquent ou ne sont plus à jour tant que la connexion n'est pas rétablie.",
     "unreachableRetry": "Réessayer",
     "roomsUnavailable": "Impossible de charger les pièces pour le moment.",
     "unreachableSettings": "Vérifier la connexion",
     "tokenRejectedTitle": "Home Assistant a refusé le jeton enregistré",
     "tokenRejectedBody": "Il a peut-être été révoqué. Reconnectez-vous dans les paramètres pour retrouver les appareils.",
+    "tokenRejectedValuesBody": "Il a peut-être été révoqué. Reconnectez-vous dans les paramètres pour retrouver des valeurs à jour.",
     "tokenRejectedAction": "Se reconnecter dans les paramètres",
     "viewsAria": "Appareils et tableaux de bord",
     "tabDevices": "Appareils",
@@ -6093,6 +6096,8 @@
     "readArticle": "Lire l'article",
     "emptyNoSources": "Aucune source sélectionnée. Ouvrez les paramètres pour en choisir.",
     "emptyFiltered": "Aucun titre ne correspond au filtre actuel.",
+    "loadFailed": "Les titres n'ont pas pu être chargés. Vos sources sont toujours configurées.",
+    "sourcesFailed": "Injoignable pour le moment : {names}",
     "openOriginal": "Ouvrir le site original",
     "reader": {
       "loading": "Chargement de l'article…",

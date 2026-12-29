@@ -9,11 +9,12 @@ import {
 import { loadCustomFeeds } from "@/lib/news-custom-feeds";
 import { parseFeed } from "@/lib/rss-parser";
 import { validateExternalUrl } from "@/lib/validate-external-url";
-import { safeFetch } from "@/lib/safe-fetch";
+import { fetchErrorForLog, safeFetch } from "@/lib/safe-fetch";
 import { readCappedText } from "@/lib/http-text";
 import { isDemoMode, getDemoNewsItems } from "@/lib/demo-news";
 import { browserCompatibleUserAgent } from "@/lib/user-agent";
-import { newsFeedCache, feedCacheKey, isFresh } from "@/lib/news-feed-cache";
+import { failedFeeds, newsFeedCache, feedCacheKey, isFresh } from "@/lib/news-feed-cache";
+import { apiError } from "@/lib/api-error";
 import { requireSession, familyMatchesSession } from "@/lib/require-session";
 
 interface NewsItem {
@@ -33,6 +34,10 @@ interface NewsItem {
 // for 10 minutes (keeps RSS publishers happy, news fresh enough); bounded by
 // count and bytes, and kept by address as well as id (lib/news-feed-cache.ts).
 const providerCache = newsFeedCache<NewsItem>();
+const recentlyFailed = failedFeeds();
+
+// One feed that hangs holds up the whole answer for this long.
+const FEED_TIMEOUT_MS = 5_000;
 
 // Raised from 15/40. Fifteen headlines per source is roughly a day for a
 // wire service, which meant a household with two sources ran out of news
@@ -45,6 +50,10 @@ const MAX_ITEMS_TOTAL = 150;
 // rather than refuses): a custom feed is any URL a family typed.
 const MAX_FEED_BYTES = 8 * 1024 * 1024;
 
+class NotAFeedError extends Error {
+  readonly name = "NotAFeedError";
+}
+
 /**
  * Feed parsing moved to `lib/rss-parser` when custom feeds arrived —
  * the discovery endpoint needs the same logic, and the inline version
@@ -53,7 +62,9 @@ const MAX_FEED_BYTES = 8 * 1024 * 1024;
  */
 function toNewsItems(xml: string, provider: NewsProvider): NewsItem[] {
   const feed = parseFeed(xml, MAX_ITEMS_PER_SOURCE);
-  if (!feed) return [];
+  // A web page in the feed's place (a login page, an error page sent as 200)
+  // is a failure, not a feed without headlines.
+  if (!feed) throw new NotAFeedError();
   return feed.items.map((item) => ({
     title: item.title,
     link: item.link,
@@ -66,17 +77,26 @@ function toNewsItems(xml: string, provider: NewsProvider): NewsItem[] {
   }));
 }
 
-async function fetchProvider(provider: NewsProvider): Promise<NewsItem[]> {
+interface ProviderResult {
+  items: NewsItem[];
+  /** The feed could not be read; `items` are what it last had, if anything. */
+  failed: boolean;
+}
+
+async function fetchProvider(provider: NewsProvider): Promise<ProviderResult> {
   const key = feedCacheKey(provider);
   const cached = providerCache.get(key);
   if (cached && isFresh(cached)) {
-    return cached.items;
+    return { items: cached.items, failed: false };
   }
+  // Stale headlines win over none.
+  const failure: ProviderResult = { items: cached?.items ?? [], failed: true };
+  if (recentlyFailed.get(key)) return failure;
 
   // Catalog URLs are compiled in; custom ones came from a settings row
   // and are re-checked on every fetch. See lib/news-custom-feeds.ts.
   if (isCustomFeedId(provider.id) && !validateExternalUrl(provider.url).ok) {
-    return [];
+    return failure;
   }
 
   try {
@@ -87,21 +107,18 @@ async function fetchProvider(provider: NewsProvider): Promise<NewsItem[]> {
       // A feed is a web page, not an API: the browser-compatible header
       // (lib/user-agent.ts says why it carries no link).
       headers: { "User-Agent": browserCompatibleUserAgent("news") },
-      // 10s connection budget — slow feeds shouldn't block the others
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
     });
-    if (!response.ok) {
-      // Stale cache wins over hard failure
-      return cached?.items ?? [];
-    }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     // Capped, and in the feed's own charset (lib/http-text.ts).
     const xml = await readCappedText(response, MAX_FEED_BYTES);
     const items = toNewsItems(xml, provider);
     providerCache.set(key, { items, fetchedAt: Date.now() });
-    return items;
+    return { items, failed: false };
   } catch (err) {
-    console.error(`[news] fetch ${provider.id} failed:`, err);
-    return cached?.items ?? [];
+    console.error(`[news] fetch ${provider.id} failed:`, fetchErrorForLog(err));
+    recentlyFailed.set(key, true);
+    return failure;
   }
 }
 
@@ -163,7 +180,16 @@ export async function GET(request: NextRequest) {
 
   // Parallel fetch
   const results = await Promise.all(effective.map(fetchProvider));
-  const merged = results.flat();
+  const merged = results.flatMap((r) => r.items);
+  // The feeds a screen has nothing from because they could not be read.
+  const failed = effective.filter((_, i) => results[i].failed && results[i].items.length === 0);
+
+  // Nothing at all to show, and not because the feeds are empty: a failure,
+  // so that a screen keeps the headlines it has and does not say that no
+  // sources are selected.
+  if (merged.length === 0 && failed.length > 0) {
+    return apiError("the news sources could not be reached", "unavailable");
+  }
 
   // Dedupe by canonical link, sort newest-first, cap
   const seen = new Set<string>();
@@ -182,6 +208,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     news: deduped.slice(0, MAX_ITEMS_TOTAL),
     providers: effective.map((p) => ({ id: p.id, name: p.name, lang: p.lang })),
+    failed: failed.map((p) => ({ id: p.id, name: p.name })),
   });
 }
 

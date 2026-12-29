@@ -50,7 +50,7 @@ export default function LayoutsSettingsPage() {
   const t = useTranslations("settings.layouts");
   const { data: layouts, isLoading, error, refetch } = useLayouts();
   const { data: devices = [] } = useDevices();
-  const { data: defaults } = useLayoutDefaults();
+  const { data: defaults, isError: defaultsFailed, refetch: refetchDefaults } = useLayoutDefaults();
   const [newOpen, setNewOpen] = useState(false);
   const [duplicating, setDuplicating] = useState<Layout | null>(null);
   const [deleting, setDeleting] = useState<Layout | null>(null);
@@ -109,7 +109,15 @@ export default function LayoutsSettingsPage() {
           )}
         </Card>
 
-        {layouts && <DefaultsCard layouts={layouts} defaults={defaults} usageOf={usageOf} />}
+        {layouts && (
+          <DefaultsCard
+            layouts={layouts}
+            defaults={defaults}
+            failed={defaultsFailed}
+            onRetry={() => void refetchDefaults()}
+            usageOf={usageOf}
+          />
+        )}
       </div>
 
       <NewLayoutDialog open={newOpen} onOpenChange={setNewOpen} devices={devices} />
@@ -208,24 +216,29 @@ function LayoutRow({
 /**
  * The two defaults: each offers the built-in screensaver and the layouts drawn
  * in its orientation, and names the wall screens whose Home would lose a
- * widget with the one chosen.
+ * widget with the one chosen. Until the stored ones have been read there is
+ * nothing to pick from: "Built-in" would be a guess.
  */
 function DefaultsCard({
   layouts,
   defaults,
+  failed,
+  onRetry,
   usageOf,
 }: {
   layouts: Layout[];
   defaults: LayoutDefaults | undefined;
+  failed: boolean;
+  onRetry: () => void;
   usageOf: (id: string) => LayoutUse<Device>;
 }) {
   const t = useTranslations("settings.layouts.defaults");
+  const tList = useTranslations("settings.layouts");
   const names = useNameList();
   const homeNames = useHomeItemNames();
   const setDefaults = useSetLayoutDefaults();
   // What each picker shows: a stored id that is not one of the family's
-  // layouts of that orientation (deleted elsewhere, say) is the built-in, and
-  // is sent as null, so it can never make the other slot's change fail.
+  // layouts of that orientation (deleted elsewhere, say) is the built-in.
   const valid = (slot: Orientation): string | null => {
     const id = defaults?.[slot] ?? null;
     return id && layouts.some((l) => l.id === id && orientationOf(l.width, l.height) === slot) ? id : null;
@@ -234,7 +247,7 @@ function DefaultsCard({
 
   const change = async (slot: Orientation, value: string) => {
     try {
-      await setDefaults.mutateAsync({ ...current, [slot]: value === BUILT_IN ? null : value });
+      await setDefaults.mutateAsync({ [slot]: value === BUILT_IN ? null : value });
     } catch (err) {
       if (err instanceof LayoutRequestError && err.code === "pin_required") return;
       toast.error(t("failed"));
@@ -247,7 +260,22 @@ function DefaultsCard({
         <h2 className="font-medium">{t("title")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("description")}</p>
       </div>
-      {(["portrait", "landscape"] as const).map((slot) => {
+      {!defaults &&
+        (failed ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3" data-testid="defaults-failed">
+            <p className="text-sm font-medium text-destructive">{t("loadFailed")}</p>
+            <Button variant="outline" onClick={onRetry} className="min-h-11 gap-2">
+              <RefreshCw className="size-4" aria-hidden="true" />
+              {tList("retry")}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4" aria-busy="true">
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+          </div>
+        ))}
+      {defaults && (["portrait", "landscape"] as const).map((slot) => {
         const options = layouts.filter((l) => orientationOf(l.width, l.height) === slot);
         const value = current[slot] ?? BUILT_IN;
         const chosen = options.find((l) => l.id === current[slot]);

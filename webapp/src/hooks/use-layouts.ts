@@ -197,10 +197,11 @@ export function useAssignLayout() {
   });
 }
 
+/** Saves the slots given; one left out stays as the server has it. */
 export function useSetLayoutDefaults() {
   const onSuccess = useAfterWrite(["settings"]);
   return useMutation({
-    mutationFn: (defaults: LayoutDefaults) =>
+    mutationFn: (defaults: Partial<LayoutDefaults>) =>
       request<{ defaults: LayoutDefaults }>("/api/layouts/defaults", "PUT", defaults).then((r) => r.defaults),
     onSuccess,
   });

@@ -19,6 +19,12 @@ import { TtlCache } from "@/lib/ttl-cache";
 
 export const FEED_FRESH_MS = 10 * 60 * 1000;
 export const FEED_KEEP_MS = 6 * 60 * 60 * 1000;
+/**
+ * How long a feed that failed is left alone. Without it every request waited
+ * for a hanging feed's timeout again. Short, so that "Try again" works soon
+ * after the connection is back.
+ */
+export const FEED_RETRY_MS = 60 * 1000;
 /** Ten catalogue feeds, and up to twenty custom ones per family: room for several households. */
 export const MAX_CACHED_FEEDS = 200;
 export const MAX_CACHED_FEED_BYTES = 32 * 1024 * 1024;
@@ -34,6 +40,11 @@ export function newsFeedCache<T>(options: { now?: () => number } = {}): TtlCache
     maxBytes: MAX_CACHED_FEED_BYTES,
     sizeOf: (feed) => Buffer.byteLength(JSON.stringify(feed.items)),
   });
+}
+
+/** The feeds that failed within FEED_RETRY_MS, by the same key. */
+export function failedFeeds(options: { now?: () => number } = {}): TtlCache<true> {
+  return new TtlCache<true>(MAX_CACHED_FEEDS, FEED_RETRY_MS, { now: options.now ?? (() => Date.now()) });
 }
 
 /**

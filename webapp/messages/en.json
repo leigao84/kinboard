@@ -4103,6 +4103,7 @@
         "landscape": "Landscape default",
         "builtIn": "Built-in",
         "failed": "The default could not be saved. Please try again.",
+        "loadFailed": "The default layouts could not be loaded.",
         "droppedHome": "{screen}: no room on Home for {names}"
       },
       "editor": {
@@ -5540,11 +5541,13 @@
     },
     "unreachableTitle": "Home Assistant is unreachable",
     "unreachableBody": "Nothing here can be controlled until the connection is back.",
+    "unreachableValuesBody": "The values here are missing or out of date until the connection is back.",
     "unreachableRetry": "Try again",
     "roomsUnavailable": "Rooms couldn't be loaded right now.",
     "unreachableSettings": "Check connection",
     "tokenRejectedTitle": "Home Assistant refused the saved token",
     "tokenRejectedBody": "It may have been revoked. Reconnect in Settings to bring the devices back.",
+    "tokenRejectedValuesBody": "It may have been revoked. Reconnect in Settings to get current values again.",
     "tokenRejectedAction": "Reconnect in Settings",
     "viewsAria": "Devices and dashboards",
     "tabDevices": "Devices",
@@ -6093,6 +6096,8 @@
     "readArticle": "Read article",
     "emptyNoSources": "No sources selected. Open settings to pick a few.",
     "emptyFiltered": "No headlines match the current filter.",
+    "loadFailed": "The headlines could not be loaded. Your sources are still set up.",
+    "sourcesFailed": "Not reachable right now: {names}",
     "openOriginal": "Open original site",
     "reader": {
       "loading": "Loading article…",

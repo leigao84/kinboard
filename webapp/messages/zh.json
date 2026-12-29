@@ -4103,6 +4103,7 @@
         "landscape": "横屏默认",
         "builtIn": "内置",
         "failed": "默认布局无法保存。请重试。",
+        "loadFailed": "默认布局无法加载。",
         "droppedHome": "{screen}：主页上没有空间容纳{names}"
       },
       "editor": {
@@ -5540,11 +5541,13 @@
     },
     "unreachableTitle": "Home Assistant 无法访问",
     "unreachableBody": "在连接恢复之前，这里的任何东西都无法控制。",
+    "unreachableValuesBody": "在连接恢复之前，这里的数值会缺失或不是最新的。",
     "unreachableRetry": "重试",
     "roomsUnavailable": "房间目前无法加载。",
     "unreachableSettings": "检查连接",
     "tokenRejectedTitle": "Home Assistant 拒绝了已保存的令牌",
     "tokenRejectedBody": "令牌可能已被撤销。请在设置中重新连接，以恢复设备。",
+    "tokenRejectedValuesBody": "令牌可能已被撤销。请在设置中重新连接，以重新获取最新数值。",
     "tokenRejectedAction": "在设置中重新连接",
     "viewsAria": "设备和仪表盘",
     "tabDevices": "设备",
@@ -6093,6 +6096,8 @@
     "readArticle": "阅读文章",
     "emptyNoSources": "未选择来源。打开设置选择几个。",
     "emptyFiltered": "没有标题符合当前筛选。",
+    "loadFailed": "无法加载标题。你的来源设置没有改变。",
+    "sourcesFailed": "目前无法访问：{names}",
     "openOriginal": "打开原始网站",
     "reader": {
       "loading": "正在加载文章…",

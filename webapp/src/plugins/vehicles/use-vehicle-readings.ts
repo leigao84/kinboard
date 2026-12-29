@@ -21,6 +21,12 @@ export interface VehicleReadingsResult {
   configured: boolean;
   /** The poll has not answered yet. */
   isLoading: boolean;
+  /** The poll's last attempt failed: the readings are missing, or old. */
+  failed: boolean;
+  /** It failed because Home Assistant refused the saved token. */
+  tokenRejected: boolean;
+  isFetching: boolean;
+  refetch: () => void;
 }
 
 const NO_CONFIG = {};
@@ -38,9 +44,21 @@ export function useVehicleReadings(vehicle: Vehicle | undefined): VehicleReading
   const haConnected = isHaConnected(settings);
   const configured = isVehicleConfigured(config);
   const ids = useMemo(() => vehicleEntityIds(config), [config]);
-  const { entities: list, isLoading } = useEntities(ids);
+  const { entities: list, isLoading, isError, tokenRejected, isFetching, refetch } = useEntities(ids);
   const entities = useMemo(() => new Map(list.map((e) => [e.entity_id, e])), [list]);
   const readings = useMemo(() => readVehicle(config, entities), [config, entities]);
   const pluggedIn = useMemo(() => pluggedInOf(config, readings), [config, readings]);
-  return { config, readings, entities, pluggedIn, haConnected, configured, isLoading: haConnected && isLoading };
+  return {
+    config,
+    readings,
+    entities,
+    pluggedIn,
+    haConnected,
+    configured,
+    isLoading: haConnected && isLoading,
+    failed: haConnected && isError,
+    tokenRejected,
+    isFetching,
+    refetch,
+  };
 }

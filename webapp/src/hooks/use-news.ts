@@ -55,7 +55,26 @@ export function useNewsProviders() {
   });
 }
 
+/** /api/news's answer: the headlines, and the sources with none because they could not be read. */
+interface NewsAnswer {
+  news: NewsItem[];
+  failed?: Array<{ id: string; name: string }>;
+}
+
+const headlines = (answer: NewsAnswer) => answer.news;
+const NONE_FAILED: string[] = [];
+const failedNames = (answer: NewsAnswer) => answer.failed?.map((f) => f.name) ?? NONE_FAILED;
+
 export function useNews() {
+  return useNewsAnswer(headlines);
+}
+
+/** The names of the sources missing from `useNews` because they could not be read. The same request. */
+export function useFailedNewsSources(): string[] {
+  return useNewsAnswer(failedNames).data ?? NONE_FAILED;
+}
+
+function useNewsAnswer<T>(select: (answer: NewsAnswer) => T) {
   const { data: sources } = useNewsSources();
   const { family } = useFamilyStore();
   const familyId = family?.id ?? "";
@@ -66,16 +85,16 @@ export function useNews() {
     // otherwise switching families on one device would serve the previous
     // family's articles from cache.
     queryKey: ["news", sourcesParam, familyId],
-    queryFn: async (): Promise<NewsItem[]> => {
+    queryFn: async (): Promise<NewsAnswer> => {
       // No family_id: the server resolves custom feeds for the session's
       // family. familyId stays in the key only to keep caches apart.
       const response = await fetch(`/api/news?sources=${encodeURIComponent(sourcesParam)}`);
       if (!response.ok) {
         throw new Error("Failed to fetch news");
       }
-      const data = await response.json();
-      return data.news;
+      return (await response.json()) as NewsAnswer;
     },
+    select,
     enabled: !!sourcesParam,
     refetchInterval: 10 * 60 * 1000,
     staleTime: 5 * 60 * 1000,

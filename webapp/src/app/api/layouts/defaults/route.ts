@@ -5,20 +5,21 @@ import { requireSession } from "@/lib/require-session";
 import { requireSettingsUnlock } from "@/lib/settings-pin";
 import { UUID } from "@/lib/home/action-requests";
 import { LAYOUT_GRID, orientationOf } from "@/lib/layouts/grid";
-import { DEFAULTS_KEY, fail, gridChanged, readJson } from "@/lib/layouts/server";
+import { DEFAULTS_KEY, fail, gridChanged, readDefaults, readJson } from "@/lib/layouts/server";
 import type { LayoutDefaults } from "@/lib/layouts/types";
 import { asJson } from "@/lib/db/json";
 
 export const dynamic = "force-dynamic";
 
 /**
- * PUT /api/layouts/defaults  body: { portrait: <id> | null, landscape: <id> | null }
+ * PUT /api/layouts/defaults  body: { portrait?: <id> | null, landscape?: <id> | null }
  *
  * Which layout a screen without one of its own uses, per orientation. Each id
  * must be a layout of the family drawn in that orientation; otherwise 400
  * bad_default. An id with no layout behind it (deleted meanwhile, or a stale
  * value a client still holds) counts as null, so a dangling slot can always
- * be cleared by sending the other one. Stored as the family's
+ * be cleared by sending the other one. A slot left out keeps what is stored,
+ * so a screen changing one never writes its own idea of the other. Stored as the family's
  * `layout_defaults` setting, and the stored value is returned. A layout not
  * on the grid (still in cells) is 409 grid_changed: screens would not use it.
  */
@@ -31,8 +32,10 @@ export async function PUT(request: NextRequest) {
   const body = await readJson(request);
   if (!body) return fail("bad_body");
   const slots = ["portrait", "landscape"] as const;
-  const defaults: LayoutDefaults = { portrait: null, landscape: null };
-  for (const slot of slots) {
+  const sent = slots.filter((slot) => body[slot] !== undefined);
+  if (sent.length === 0) return fail("bad_body");
+  let defaults: LayoutDefaults = { portrait: null, landscape: null };
+  for (const slot of sent) {
     const v = body[slot];
     if (v !== null && typeof v !== "string") return fail("bad_body");
     defaults[slot] = v;
@@ -40,10 +43,30 @@ export async function PUT(request: NextRequest) {
 
   const familyId = auth.session.familyId;
   const db = createAdminClient();
+  if (sent.length < slots.length) {
+    const { data: stored, error } = await db
+      .from("settings")
+      .select("value")
+      .eq("family_id", familyId)
+      .eq("key", DEFAULTS_KEY)
+      .maybeSingle();
+    if (error) {
+      await logApiError("layouts/defaults PUT", error);
+      return apiError("could not save the default layouts", "internal_error");
+    }
+    const change = Object.fromEntries(sent.map((slot) => [slot, defaults[slot]]));
+    defaults = { ...readDefaults(stored?.value), ...change };
+  }
   for (const slot of slots) {
     const id = defaults[slot];
     if (id === null) continue;
-    if (!UUID.test(id)) return fail("bad_default");
+    // A stored slot nobody sent never makes the other one's change fail.
+    const kept = !sent.includes(slot);
+    if (!UUID.test(id)) {
+      if (!kept) return fail("bad_default");
+      defaults[slot] = null;
+      continue;
+    }
     const { data: row, error } = await db
       .from("layouts")
       .select("width, height, grid")
@@ -58,6 +81,7 @@ export async function PUT(request: NextRequest) {
       defaults[slot] = null;
       continue;
     }
+    if (kept) continue;
     if (row.grid !== LAYOUT_GRID) return gridChanged();
     if (orientationOf(row.width, row.height) !== slot) return fail("bad_default");
   }

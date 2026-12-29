@@ -4103,6 +4103,7 @@
         "landscape": "Standard quer",
         "builtIn": "Eingebaut",
         "failed": "Das Standard-Layout konnte nicht gespeichert werden. Bitte versuche es noch einmal.",
+        "loadFailed": "Die Standard-Layouts konnten nicht geladen werden.",
         "droppedHome": "{screen}: Auf der Startseite kein Platz für {names}"
       },
       "editor": {
@@ -5540,11 +5541,13 @@
     },
     "unreachableTitle": "Home Assistant nicht erreichbar",
     "unreachableBody": "Bis die Verbindung zurück ist, lässt sich hier nichts steuern.",
+    "unreachableValuesBody": "Die Werte hier fehlen oder sind veraltet, bis die Verbindung zurück ist.",
     "unreachableRetry": "Erneut versuchen",
     "roomsUnavailable": "Räume konnten gerade nicht geladen werden.",
     "unreachableSettings": "Verbindung prüfen",
     "tokenRejectedTitle": "Home Assistant hat den gespeicherten Token abgelehnt",
     "tokenRejectedBody": "Er wurde vielleicht widerrufen. Verbinde dich in den Einstellungen neu, damit die Geräte wieder erscheinen.",
+    "tokenRejectedValuesBody": "Er wurde vielleicht widerrufen. Verbinde dich in den Einstellungen neu, damit wieder aktuelle Werte kommen.",
     "tokenRejectedAction": "In den Einstellungen neu verbinden",
     "viewsAria": "Geräte und Dashboards",
     "tabDevices": "Geräte",
@@ -6093,6 +6096,8 @@
     "readArticle": "Artikel lesen",
     "emptyNoSources": "Keine Quellen ausgewählt. In den Einstellungen einige hinzufügen.",
     "emptyFiltered": "Keine Schlagzeilen passen zum aktuellen Filter.",
+    "loadFailed": "Die Schlagzeilen konnten nicht geladen werden. Deine Quellen sind weiterhin eingerichtet.",
+    "sourcesFailed": "Gerade nicht erreichbar: {names}",
     "openOriginal": "Originalseite öffnen",
     "reader": {
       "loading": "Artikel wird geladen…",

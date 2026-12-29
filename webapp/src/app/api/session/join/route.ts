@@ -95,10 +95,12 @@ export async function POST(request: NextRequest) {
   // apart would confirm which codes exist to someone guessing.
   const rejected = NextResponse.json({ error: "invalid join code" }, { status: 401 });
 
-  // A database error is not a wrong guess and spends nothing.
+  // A database error is not a wrong guess: it spends nothing, and is said as
+  // what it is (as in api/session/resume). It tells nothing about the code.
   if (familyError) {
     notAGuess();
-    return rejected;
+    console.error("[session/join] could not look up the family:", familyError.message);
+    return NextResponse.json({ error: "could not check the code, try again" }, { status: 503 });
   }
   if (!familyRow) return rejected;
 
@@ -114,12 +116,17 @@ export async function POST(request: NextRequest) {
 
   // Re-joining from a device we already know keeps its row rather than
   // accumulating a new one per join.
-  const { data: existing } = await db
+  const { data: existing, error: existingError } = await db
     .from("devices")
     .select("*")
     .eq("family_id", family.id)
     .eq("hardware_id", hardwareId)
     .maybeSingle();
+  // Not "a new device": going on would try to register a known one again.
+  if (existingError) {
+    console.error("[session/join] could not look up the device:", existingError.message);
+    return NextResponse.json({ error: "could not look up the device, try again" }, { status: 503 });
+  }
 
   const userAgent = request.headers.get("user-agent");
   let device: { id: string } & Record<string, unknown> | null = null;
@@ -148,6 +155,7 @@ export async function POST(request: NextRequest) {
       .select()
       .single();
     if (deviceError) {
+      console.error("[session/join] could not register the device:", deviceError.message);
       return NextResponse.json({ error: "could not register device" }, { status: 500 });
     }
     device = created as { id: string } & Record<string, unknown>;
