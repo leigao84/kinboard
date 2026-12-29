@@ -3640,7 +3640,8 @@
       "testFirstHint": "Adresse vor dem Hinzufügen testen.",
       "duplicateFeed": "Dieser Feed ist schon in der Liste.",
       "limitReached": "Du kannst bis zu {max} Feeds hinzufügen.",
-      "readerHint": "Der Lesemodus funktioniert auch bei eigenen Feeds."
+      "readerHint": "Der Lesemodus funktioniert auch bei eigenen Feeds.",
+      "openSite": "{name}: Website öffnen"
     },
     "itemCalendarLabel": "Kalender",
     "itemCalendarDescription": "Google Kalender verbinden oder iCalendar-Feeds (.ics) abonnieren — auch iCloud-Familienfreigabe.",
@@ -7010,7 +7011,15 @@
       "bestSoFar": "(Bestzeit: {seconds} s)",
       "newBest": "Neue Bestzeit!",
       "lost": "💥 Bumm! Tippe auf das Gesicht oder wähle eine Schwierigkeit für eine neue Runde.",
-      "how": "So geht's: Tippe auf ein Feld, um es aufzudecken. Zahlen zeigen, wie viele Minen das Feld berühren. Minen markierst du mit einer Flagge — am Computer per Rechtsklick, mit 🚩 Flaggen und Tippen oder durch langes Drücken auf ein Feld. Tippe auf eine Zahl, deren Flaggen alle gesetzt sind, um die Felder rundherum aufzudecken. Deck jedes sichere Feld auf, um zu gewinnen!"
+      "how": "So geht's: Tippe auf ein Feld, um es aufzudecken. Zahlen zeigen, wie viele Minen das Feld berühren. Minen markierst du mit einer Flagge — am Computer per Rechtsklick, mit 🚩 Flaggen und Tippen oder durch langes Drücken auf ein Feld. Tippe auf eine Zahl, deren Flaggen alle gesetzt sind, um die Felder rundherum aufzudecken. Deck jedes sichere Feld auf, um zu gewinnen! Mit der Tastatur: Pfeiltasten zum Bewegen, Enter zum Aufdecken, F für eine Flagge.",
+      "board": "Minenfeld",
+      "cell": "Zeile {row}, Spalte {column}: {state}",
+      "cellCovered": "verdeckt",
+      "cellEmpty": "leer",
+      "cellCount": "{count, plural, one {# Mine daneben} other {# Minen daneben}}",
+      "cellFlag": "Flagge",
+      "cellMine": "Mine",
+      "cellWrongFlag": "falsche Flagge"
     },
     "sudoku": {
       "name": "Sudoku",

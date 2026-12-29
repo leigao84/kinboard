@@ -3640,7 +3640,8 @@
       "testFirstHint": "Testez l'adresse avant de l'ajouter.",
       "duplicateFeed": "Ce flux est déjà dans votre liste.",
       "limitReached": "Vous pouvez ajouter jusqu'à {max} flux.",
-      "readerHint": "Le mode lecture fonctionne aussi pour vos propres flux."
+      "readerHint": "Le mode lecture fonctionne aussi pour vos propres flux.",
+      "openSite": "{name} : ouvrir le site"
     },
     "itemCalendarLabel": "Calendrier",
     "itemCalendarDescription": "Connectez Google Agenda ou abonnez-vous à des flux iCalendar (.ics) — y compris le partage familial iCloud.",
@@ -7010,7 +7011,15 @@
       "bestSoFar": "(record : {seconds} s)",
       "newBest": "Nouveau record !",
       "lost": "💥 Boum ! Touchez le visage ou choisissez une difficulté pour rejouer.",
-      "how": "Comment jouer : touchez une case pour la découvrir. Les chiffres indiquent combien de mines touchent cette case. Marquez les mines d'un drapeau — clic droit sur un ordinateur, mode 🚩 drapeau puis toucher, ou appui long sur une case. Touchez un chiffre dont tous les drapeaux sont posés pour découvrir les cases autour. Découvrez toutes les cases sûres pour gagner !"
+      "how": "Comment jouer : touchez une case pour la découvrir. Les chiffres indiquent combien de mines touchent cette case. Marquez les mines d'un drapeau — clic droit sur un ordinateur, mode 🚩 drapeau puis toucher, ou appui long sur une case. Touchez un chiffre dont tous les drapeaux sont posés pour découvrir les cases autour. Découvrez toutes les cases sûres pour gagner ! Au clavier : flèches pour se déplacer, Entrée pour découvrir, F pour un drapeau.",
+      "board": "Champ de mines",
+      "cell": "Ligne {row}, colonne {column} : {state}",
+      "cellCovered": "couverte",
+      "cellEmpty": "vide",
+      "cellCount": "{count, plural, one {# mine à côté} other {# mines à côté}}",
+      "cellFlag": "drapeau",
+      "cellMine": "mine",
+      "cellWrongFlag": "drapeau mal placé"
     },
     "sudoku": {
       "name": "Sudoku",

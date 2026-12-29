@@ -105,6 +105,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Trivia and quotes carry on after a missed update.** When the server restarted or the Wi-Fi dropped just as the screensaver fetched new ones, the last question or quote stayed for good. The same set now starts over until new ones arrive.
 - **Smoother weather, festival visitors and creatures.** On a 60 Hz screen they moved at about 22 uneven frames a second instead of a steady 30.
 - **Creatures at rest cost nothing.** With *Animations: Reduced*, and at night once they are all asleep, the creatures no longer keep the screen's processor busy redrawing an unchanged picture.
+- **Keyboard shortcuts work on a Mac.** Option with H, C, T, E, B or S now opens the page it stands for, and the help (press `?`) says Option instead of Alt there.
+- **Minesweeper can be played with a keyboard or a screen reader.** Arrow keys move, Enter reveals, F sets a flag, and every square says where it is and what it shows.
+- **Sudoku fits a tablet or laptop on its side.** The number pad stands beside the board instead of behind the navigation.
+- **Page titles no longer stick to the top edge.** From tablet size up, Calendar, Tasks, Shopping, Notes, Meals, Schedule and Recipes start as far down as the other pages.
+- **No more pale strip along the bottom of Home,** and Photos, Pocket money, Games and Videos have the back button the other pages have.
+- **News sources and rooms in Settings:** the link to each news site has a name and is large enough to tap, and the chosen room icon is announced.
 
 ### Security
 

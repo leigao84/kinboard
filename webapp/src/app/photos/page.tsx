@@ -288,6 +288,7 @@ export default function PhotosPage() {
     <main id="main-content" className="min-h-page p-4 md:p-8 relative safe-area-inset">
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-6">
         <PageHeader
+          backHref="/"
           icon={Images}
           title={t("title")}
           subtitle={subtitle}

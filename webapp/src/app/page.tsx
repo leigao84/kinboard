@@ -131,7 +131,7 @@ function BuiltInHome() {
     // `calc(100vh - var(--nav-spacing))`, and PageShell adds the nav height back
     // as padding. Stacking all three made every page exactly one nav-height
     // taller than its viewport, so pages that fit still scrolled (audit KB-21).
-    <main id="main-content" className="relative overflow-hidden hide-status-bar">
+    <main id="main-content" className="relative overflow-hidden">
       <div className="page-gradient pointer-events-none fixed inset-0 z-0" />
       <WeatherEffects />
       <CreaturesOnHome />

@@ -35,9 +35,9 @@ export function MinesweeperGame() {
         <span className="lcd" id="timer">000</span>
       </div>
 
-      <div className="boardwrap"><div id="board"></div></div>
+      <div className="boardwrap"><div id="board" role="group" aria-label={t("board")}></div></div>
 
-      <div id="banner"></div>
+      <div role="status"><div id="banner"></div></div>
 
       <div className="how">{t("how")}</div>
     </div>
@@ -155,27 +155,54 @@ function initMinesweeper(root: HTMLElement, t: Translate) {
 
   function fmt(v: number) { return String(Math.max(-99, Math.min(999, v))).padStart(3, "0"); }
 
-  function render() {
+  /* The board's buttons, kept for the whole game: replacing them on every
+     move would take the keyboard focus away with them. Only one is a Tab
+     stop; the arrow keys move between them. */
+  let cells: HTMLButtonElement[] = [], cursor = 0;
+
+  function buildBoard() {
     boardEl.style.gridTemplateColumns = `repeat(${G.cols}, var(--cell))`;
-    boardEl.innerHTML = "";
-    for (let i = 0; i < G.n; i++) {
+    cursor = 0;
+    cells = Array.from({ length: G.n }, (_, i) => {
       const b = document.createElement("button");
-      b.className = "cell";
+      b.type = "button";
       b.dataset.i = String(i);
-      if (G.open[i]) {
-        b.classList.add("open");
-        if (G.mine[i]) { b.classList.add(i === G.boomAt ? "boom" : "mine"); b.textContent = "💣"; }
-        else if (G.count[i] > 0) { b.classList.add("n" + G.count[i]); b.textContent = String(G.count[i]); }
-      } else if (G.flag[i]) {
-        b.classList.add("flag");
-        b.textContent = (G.over && !G.mine[i]) ? "💣" : "🚩";
-        if (G.over && !G.mine[i]) b.classList.add("wrongflag");
-      } else if (G.over && G.mine[i]) {
-        b.classList.add("open", "mine");
-        b.textContent = "💣";
-      }
-      boardEl.appendChild(b);
+      b.tabIndex = i === cursor ? 0 : -1;
+      return b;
+    });
+    boardEl.replaceChildren(...cells);
+  }
+
+  function moveCursor(i: number) {
+    cells[cursor].tabIndex = -1;
+    cursor = i;
+    cells[cursor].tabIndex = 0;
+  }
+
+  /* What a cell shows, and the same in words. */
+  function cellView(i: number): { cls: string; text: string; state: string } {
+    if (G.open[i]) {
+      if (G.mine[i]) return { cls: i === G.boomAt ? "open boom" : "open mine", text: "💣", state: t("cellMine") };
+      if (G.count[i] > 0) return { cls: "open n" + G.count[i], text: String(G.count[i]), state: t("cellCount", { count: G.count[i] }) };
+      return { cls: "open", text: "", state: t("cellEmpty") };
     }
+    if (G.flag[i]) {
+      if (G.over && !G.mine[i]) return { cls: "flag wrongflag", text: "💣", state: t("cellWrongFlag") };
+      return { cls: "flag", text: "🚩", state: t("cellFlag") };
+    }
+    if (G.over && G.mine[i]) return { cls: "open mine", text: "💣", state: t("cellMine") };
+    return { cls: "", text: "", state: t("cellCovered") };
+  }
+
+  function render() {
+    cells.forEach((b, i) => {
+      const { cls, text, state } = cellView(i);
+      const label = t("cell", { row: Math.floor(i / G.cols) + 1, column: (i % G.cols) + 1, state });
+      if (b.getAttribute("aria-label") === label) return;
+      b.className = ("cell " + cls).trim();
+      b.textContent = text;
+      b.setAttribute("aria-label", label);
+    });
     mineEl.textContent = fmt(G.mines - G.flagCount);
     faceEl.textContent = G.won ? "😎" : G.over ? "😵" : "🙂";
   }
@@ -218,6 +245,7 @@ function initMinesweeper(root: HTMLElement, t: Translate) {
     stopTimer();
     timerEl.textContent = "000";
     bannerEl.style.display = "none";
+    buildBoard();
     render();
   }
 
@@ -225,12 +253,16 @@ function initMinesweeper(root: HTMLElement, t: Translate) {
      flag, press-and-hold = flag. A long-press sets suppressClick so the
      release doesn't also reveal. */
   let pressTimer: ReturnType<typeof setTimeout> | null = null, suppressClick = false;
+  // A finger or mouse acts on pointerup; the click that follows it is not a
+  // second move. A click without one is Enter, Space or a screen reader.
+  let pointerActed = false;
   boardEl.addEventListener("contextmenu", e => {
     e.preventDefault();
     const i = +(e.target as HTMLElement).dataset?.i!;
     if (Number.isInteger(i) && toggleFlag(G, i)) render();
   });
   boardEl.addEventListener("pointerdown", e => {
+    pointerActed = false;
     const i = +(e.target as HTMLElement).dataset?.i!;
     if (!Number.isInteger(i) || G.over) return;
     suppressClick = false;
@@ -240,13 +272,41 @@ function initMinesweeper(root: HTMLElement, t: Translate) {
     }, 550);
   });
   boardEl.addEventListener("pointerup", e => {
+    pointerActed = true;
     if (pressTimer) clearTimeout(pressTimer);
     if (suppressClick) { suppressClick = false; return; }
-    const i = +(e.target as HTMLElement).dataset?.i!;
+    press(+(e.target as HTMLElement).dataset?.i!);
+  });
+  function press(i: number) {
     if (!Number.isInteger(i) || G.over) return;
     if (flagMode) { if (toggleFlag(G, i)) { blip(500); render(); } return; }
     if (G.open[i]) afterAction(chord(G, i));
     else if (!G.flag[i]) afterAction(reveal(G, i));
+  }
+  boardEl.addEventListener("click", e => {
+    if (pointerActed) { pointerActed = false; return; }
+    press(+(e.target as HTMLElement).dataset?.i!);
+  });
+  boardEl.addEventListener("focusin", e => {
+    const i = +(e.target as HTMLElement).dataset?.i!;
+    if (Number.isInteger(i)) moveCursor(i);
+  });
+  boardEl.addEventListener("keydown", e => {
+    pointerActed = false;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key.toLowerCase() === "f") {
+      if (toggleFlag(G, cursor)) { blip(500); render(); }
+      return;
+    }
+    const x = cursor % G.cols, y = Math.floor(cursor / G.cols);
+    let to = cursor;
+    if (e.key === "ArrowLeft" && x > 0) to -= 1;
+    else if (e.key === "ArrowRight" && x < G.cols - 1) to += 1;
+    else if (e.key === "ArrowUp" && y > 0) to -= G.cols;
+    else if (e.key === "ArrowDown" && y < G.rows - 1) to += G.cols;
+    if (!e.key.startsWith("Arrow")) return;
+    e.preventDefault(); // the page and the board would scroll as well
+    cells[to].focus();
   });
   boardEl.addEventListener("pointerleave", () => { if (pressTimer) clearTimeout(pressTimer); });
 

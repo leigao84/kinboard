@@ -41,3 +41,7 @@
 @media (max-width: 767px), (pointer: coarse) and (max-width: 1023px) {
   .kb-game-minesweeper select { font-size: 16px; }
 }
+
+/* The app's focus ring is a box-shadow, and a cell has one of its own. Dark
+   and inside the cell, which is light in both themes. */
+.kb-game-minesweeper .cell:focus-visible { outline: 3px solid #26324B; outline-offset: -3px; }

@@ -44,3 +44,25 @@
 @media (max-width: 767px), (pointer: coarse) and (max-width: 1023px) {
   .kb-game-sudoku select { font-size: 16px; }
 }
+
+/* A tablet or laptop on its side: under the board, the number pad ended up
+   behind the navigation. Here everything stands beside the board, and the
+   board takes the height that is left (11rem: the page header above it and
+   the gap below), so both are in view without scrolling. Taller screens keep
+   the pad underneath. */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 880px) {
+  .kb-game-sudoku {
+    --board: clamp(18rem, calc(100dvh - var(--nav-spacing) - var(--safe-top) - var(--safety-banner-h, 0px) - 11rem), 470px);
+    display: grid; grid-template-columns: var(--board) minmax(0, 17rem); grid-template-rows: repeat(4, auto) 1fr;
+    justify-content: center; column-gap: 24px; padding-bottom: 16px;
+    grid-template-areas: "board bar" "board stats" "board pad" "board msg" "board win" "how how"; }
+  .kb-game-sudoku .bar { grid-area: bar; }
+  .kb-game-sudoku .stats { grid-area: stats; justify-content: center; }
+  .kb-game-sudoku #board { grid-area: board; width: var(--board); align-self: start; }
+  .kb-game-sudoku .cell { font-size: calc(var(--board) * .057); }
+  .kb-game-sudoku #pad { grid-area: pad; display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 0; }
+  .kb-game-sudoku #pad button { width: 100%; }
+  .kb-game-sudoku #msg { grid-area: msg; }
+  .kb-game-sudoku #win { grid-area: win; align-self: start; }
+  .kb-game-sudoku .how { grid-area: how; justify-self: center; }
+}

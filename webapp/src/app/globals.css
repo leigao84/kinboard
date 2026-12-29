@@ -796,39 +796,14 @@ body[data-font-style-cjk="zcool-kuaile"] {
       Shopping, Meals, Notes, Schedule and Recipes put their header on the
       top edge of a phone. Phones now keep the wrapper's own padding.
 
-      From md up the wrappers keep the top they had (0 on a non-<main>
-      wrapper; md:p-8 lost to the old rule there too), so the wall display
-      and desktop look exactly as before.
+      From md up it kept that 0, so those pages had their title on the top
+      edge while the rest started 2rem down. Now every page's own padding
+      counts, at every size; only the built-in Home, which is anchored to the
+      bottom of the screen, still starts at the top (.home-column).
     */
-    @media (min-width: 768px) {
-      &:not(main) {
-        padding-top: 0;
-      }
-    }
     /* padding-bottom handled centrally by PageShell via --nav-spacing */
     padding-left: max(1rem, env(safe-area-inset-left, 0));
     padding-right: max(1rem, env(safe-area-inset-right, 0));
-  }
-
-
-  /* Hide browser URL status bar on hover - covers bottom left corner */
-  /* Only show on desktop/kiosk - hidden on mobile where navbar is present */
-  /* z-index 40 keeps it below nav (z-50) and screensaver (z-100) */
-  @media (min-width: 768px) {
-    .hide-status-bar::after {
-      content: "";
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      width: 50%;
-      height: 28px;
-      /* Opaque rather than blurred: this strip exists only to mask the
-         browser's link-status tooltip, and blur is banned on kiosk surfaces
-         for ARM GPUs — a rule this file states four times (audit KB-29). */
-      background: hsl(var(--card));
-      z-index: 40;
-      pointer-events: none;
-    }
   }
 
   /* Soft warm elevation (no glass for ARM-GPU kiosk surfaces) */
@@ -1580,6 +1555,11 @@ body:has([data-toasts-reachable][data-state="open"]) [data-sonner-toast] {
 .home-column {
   max-width: calc(2200px + 4rem);
   margin-inline: auto;
+}
+/* From tablets up its widgets need the height; the clock has its own air.
+   Two classes, to win over the wrapper's own md:p-6 and lg:p-8. */
+@media (min-width: 768px) {
+  .home-column.safe-area-inset { padding-top: 0; }
 }
 /* A clock with seconds and a localised period (e.g. "NACHM.") can be
    wider than a phone or a compact column. Custom wall clocks size themselves. */

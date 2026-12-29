@@ -3640,7 +3640,8 @@
       "testFirstHint": "在添加之前测试该地址。",
       "duplicateFeed": "该订阅源已在你的清单中。",
       "limitReached": "你最多可以添加 {max} 个订阅源。",
-      "readerHint": "阅读模式也适用于你自己的订阅源。"
+      "readerHint": "阅读模式也适用于你自己的订阅源。",
+      "openSite": "{name}：打开网站"
     },
     "itemCalendarLabel": "日历",
     "itemCalendarDescription": "连接 Google 日历或订阅 iCalendar（.ics）订阅源 — 包括 iCloud 家庭共享。",
@@ -7010,7 +7011,15 @@
       "bestSoFar": "（最佳：{seconds} 秒）",
       "newBest": "新纪录！",
       "lost": "💥 砰！点笑脸或选择难度再来一局。",
-      "how": "玩法：点一个方块把它翻开。数字表示周围有几颗雷。用旗子标记地雷——在电脑上右键，打开 🚩 插旗模式后点按，或长按方块。点一个周围旗子已插满的数字，可以翻开它周围的方块。翻开所有安全方块即可获胜！"
+      "how": "玩法：点一个方块把它翻开。数字表示周围有几颗雷。用旗子标记地雷——在电脑上右键，打开 🚩 插旗模式后点按，或长按方块。点一个周围旗子已插满的数字，可以翻开它周围的方块。翻开所有安全方块即可获胜！用键盘：方向键移动，回车翻开，F 键插旗。",
+      "board": "雷区",
+      "cell": "第 {row} 行，第 {column} 列：{state}",
+      "cellCovered": "未翻开",
+      "cellEmpty": "空",
+      "cellCount": "{count, plural, other {周围有 # 颗雷}}",
+      "cellFlag": "旗子",
+      "cellMine": "地雷",
+      "cellWrongFlag": "插错的旗子"
     },
     "sudoku": {
       "name": "数独",

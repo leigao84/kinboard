@@ -288,6 +288,7 @@ export default function PocketMoneyPage() {
   );
   const header = (
     <PageHeader
+      backHref="/"
       title={t("title")}
       icon={PiggyBank}
       className="max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:[&>div:last-child]:w-auto max-sm:[&>div:last-child]:shrink-0"

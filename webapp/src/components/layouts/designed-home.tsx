@@ -173,7 +173,7 @@ export function DesignedHome({
     <main
       id="main-content"
       data-testid="designed-home"
-      className="relative overflow-hidden hide-status-bar"
+      className="relative overflow-hidden"
       // The screen less the navigation bar and the top safe area: PageShell
       // pads both, so the page is exactly the screen tall and nothing scrolls.
       // Less the safety banner too while it is up (safety-banner.tsx sets it).

@@ -3640,7 +3640,8 @@
       "testFirstHint": "Test the address before adding it.",
       "duplicateFeed": "That feed is already in your list.",
       "limitReached": "You can add up to {max} feeds.",
-      "readerHint": "Reader mode works for your own feeds too."
+      "readerHint": "Reader mode works for your own feeds too.",
+      "openSite": "{name}: open website"
     },
     "itemCalendarLabel": "Calendar",
     "itemCalendarDescription": "Connect Google Calendar or subscribe to iCalendar (.ics) feeds — including iCloud Family Sharing.",
@@ -7010,7 +7011,15 @@
       "bestSoFar": "(best: {seconds} s)",
       "newBest": "A new best!",
       "lost": "💥 Boom! Tap the face or pick a difficulty to try again.",
-      "how": "How to play: tap a square to reveal it. Numbers tell you how many mines touch that square. Mark mines with a flag — right-click on a computer, turn on 🚩 Flag mode and tap, or press and hold a square. Tap a number whose flags are all placed to clear the squares around it. Clear every safe square to win!"
+      "how": "How to play: tap a square to reveal it. Numbers tell you how many mines touch that square. Mark mines with a flag — right-click on a computer, turn on 🚩 Flag mode and tap, or press and hold a square. Tap a number whose flags are all placed to clear the squares around it. Clear every safe square to win! With a keyboard: arrow keys to move, Enter to reveal, F for a flag.",
+      "board": "Minefield",
+      "cell": "Row {row}, column {column}: {state}",
+      "cellCovered": "covered",
+      "cellEmpty": "empty",
+      "cellCount": "{count, plural, one {# mine nearby} other {# mines nearby}}",
+      "cellFlag": "flag",
+      "cellMine": "mine",
+      "cellWrongFlag": "wrong flag"
     },
     "sudoku": {
       "name": "Sudoku",

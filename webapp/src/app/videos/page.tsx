@@ -36,7 +36,7 @@ export default function VideosPage() {
   return (
     <main id="main-content" className="min-h-page p-4 sm:p-6 relative safe-area-inset">
       <div className="relative z-10 mx-auto max-w-5xl space-y-5">
-        <PageHeader icon={Clapperboard} title={t("title")} />
+        <PageHeader backHref="/" icon={Clapperboard} title={t("title")} />
 
         {mode && (
           <p

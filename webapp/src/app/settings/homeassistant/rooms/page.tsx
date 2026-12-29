@@ -127,14 +127,16 @@ function RoomEditorDialog({
 
           {/* Icon picker */}
           <div className="flex flex-col gap-2">
-            <Label>{t("iconLabel")}</Label>
-            <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+            <Label id="room-icon-label">{t("iconLabel")}</Label>
+            <div role="group" aria-labelledby="room-icon-label" className="grid grid-cols-4 sm:grid-cols-6 gap-2">
               {ROOM_ICONS.map((iconValue) => {
                 const Icon = ICON_MAP[iconValue];
                 const isSelected = icon === iconValue;
                 return (
                   <button
                     key={iconValue}
+                    type="button"
+                    aria-pressed={isSelected}
                     onClick={() => setIcon(iconValue)}
                     className={`p-3 rounded-lg border-2 transition-all ${
                       isSelected

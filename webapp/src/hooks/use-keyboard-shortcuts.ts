@@ -14,6 +14,23 @@ interface ShortcutConfig {
 }
 
 /**
+ * The letter a key press stands for. With Alt held, a Mac's Option key types a
+ * special character instead ("†" for T, a dead key for E), and a non-Latin
+ * layout has no Latin letter to give; there the key's position decides. A
+ * layout that does give a Latin letter keeps it, wherever that key sits.
+ */
+function pressedKey(event: KeyboardEvent): string {
+  const key = event.key.toLowerCase();
+  if (!event.altKey || /^[a-z0-9]$/.test(key)) return key;
+  return /^Key([A-Z])$/.exec(event.code)?.[1].toLowerCase() ?? key;
+}
+
+/** Apple keyboards call the Alt key Option. */
+function altKeyName(): string {
+  return typeof navigator !== "undefined" && /^(Mac|iPhone|iPad)/.test(navigator.platform) ? "Option" : "Alt";
+}
+
+/**
  * Hook for global keyboard shortcuts
  * Provides navigation shortcuts and custom action bindings
  */
@@ -46,8 +63,12 @@ export function useKeyboardShortcuts(customShortcuts: ShortcutConfig[] = []) {
         return;
       }
 
+      // Cmd (or the Windows key) with a letter belongs to the browser or system.
+      if (event.metaKey) return;
+
+      const pressed = pressedKey(event);
       for (const shortcut of allShortcuts) {
-        const keyMatch = event.key.toLowerCase() === shortcut.key.toLowerCase();
+        const keyMatch = pressed === shortcut.key.toLowerCase();
         const ctrlMatch = shortcut.ctrlKey ? event.ctrlKey : !event.ctrlKey;
         const altMatch = shortcut.altKey ? event.altKey : !event.altKey;
         const shiftMatch = shortcut.shiftKey ? event.shiftKey : !event.shiftKey;
@@ -75,13 +96,14 @@ export function useKeyboardShortcuts(customShortcuts: ShortcutConfig[] = []) {
  */
 export function useShortcutsHelp() {
   const t = useTranslations("components.shortcuts");
+  const alt = altKeyName();
   const shortcuts = [
-    { keys: "Alt + H", description: t("navHome") },
-    { keys: "Alt + C", description: t("navCalendar") },
-    { keys: "Alt + T", description: t("navTodos") },
-    { keys: "Alt + E", description: t("navShopping") },
-    { keys: "Alt + B", description: t("navBirthdays") },
-    { keys: "Alt + S", description: t("navSettings") },
+    { keys: `${alt} + H`, description: t("navHome") },
+    { keys: `${alt} + C`, description: t("navCalendar") },
+    { keys: `${alt} + T`, description: t("navTodos") },
+    { keys: `${alt} + E`, description: t("navShopping") },
+    { keys: `${alt} + B`, description: t("navBirthdays") },
+    { keys: `${alt} + S`, description: t("navSettings") },
     { keys: "Tab", description: t("nextElement") },
     { keys: "Shift + Tab", description: t("prevElement") },
     { keys: "Enter / Space", description: t("activate") },

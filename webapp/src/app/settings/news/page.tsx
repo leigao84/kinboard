@@ -419,7 +419,7 @@ export default function NewsSettingsPage() {
                         key={p.id}
                         className="flex items-center justify-between gap-3 p-3"
                       >
-                        <div className="flex-1 min-w-0">
+                        <div className="flex flex-1 min-w-0 items-center">
                           <Label
                             htmlFor={`news-source-${p.id}`}
                             className="cursor-pointer font-medium"
@@ -431,9 +431,11 @@ export default function NewsSettingsPage() {
                               href={p.homepage}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="ml-2 inline-flex items-center text-2xs text-muted-foreground hover:text-foreground transition-colors"
+                              aria-label={t("openSite", { name: p.name })}
+                              // 44 px to tap, as tall as the row: the margin takes back what p-3 already gives.
+                              className="-my-3 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
                             >
-                              <ExternalLink className="size-3" />
+                              <ExternalLink className="size-3.5" aria-hidden="true" />
                             </a>
                           )}
                         </div>
