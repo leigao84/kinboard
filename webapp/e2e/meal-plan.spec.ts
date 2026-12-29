@@ -264,6 +264,21 @@ test.describe("Für die Woche einkaufen", () => {
     expect(weekShoppingRows([week[1], week[4]])).toEqual([]);
   });
 
+  test("the week is rounded once: two meals of 1.25 packs are 3, not 2 + 2", () => {
+    const dish = (id: string, name: string, unit: string | null) => ({
+      id, title: id, servings: 4,
+      ingredients: [{ id: `${id}-1`, name, quantity: 1, unit, notes: null, category: null }],
+    });
+    // Five servings of a recipe for four, twice.
+    const rows = weekShoppingRows([
+      meal("a", TODAY, "lunch", 5, dish("r1", "Tomaten", "Dose")),
+      meal("b", TODAY, "dinner", 5, dish("r2", "Tomate", "Dose")),
+      // Another unit is another amount.
+      meal("c", "2026-12-10", "dinner", 5, dish("r3", "Tomaten", "g")),
+    ]);
+    expect(rows.map((r) => [r.name, r.quantity, r.unit, r.recipe_id])).toEqual([["Tomaten", 3, "Dose", "r1"], ["Tomaten", 1.3, "g", "r3"]]);
+  });
+
   test("two meals' flour is one item on the list, its note kept", async () => {
     const inserted: Record<string, unknown>[] = [];
     let n = 0;
@@ -280,8 +295,7 @@ test.describe("Für die Woche einkaufen", () => {
     // Milk from Pfannkuchen twice and Bolognese once is one milk.
     expect(inserted.filter((r) => r.name === "Milch")).toHaveLength(1);
     expect(inserted.find((r) => r.name === "Rotwein")).toMatchObject({ notes: "trocken" });
-    // What the toast counts: the items on the list now, not the rows sent.
-    expect(rows.length).toBeGreaterThan(inserted.length);
+    // What the toast counts: the items on the list now.
     expect(itemsTouched(outcomes)).toBe(inserted.length);
   });
 

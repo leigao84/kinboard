@@ -28,6 +28,7 @@ import { KioskProvider } from "@/components/kiosk-provider";
 import { MotionProvider } from "@/components/motion-provider";
 import { useOfflineQueueAutoSync } from "@/hooks/use-offline-queue";
 import { TimerAlarm } from "@/components/timer-alarm";
+import { TimerBanner } from "@/components/timer-banner";
 import { ThemeSettingsProvider } from "@/components/theme-settings-provider";
 import { usePathname } from "next/navigation";
 import { ShellChrome } from "@/components/shell-chrome";
@@ -314,6 +315,19 @@ function SafetyBannerSlot() {
   return isSafetyBannerSkipPath(pathname) ? null : <SafetyBanner />;
 }
 
+/**
+ * What stays in sight above every page: an alarm, and under it a timer that
+ * has run out. Both over a dialog and its dimming overlay (z-50).
+ */
+function TopBanners() {
+  return (
+    <div className="sticky z-[60]" style={{ top: "var(--safe-top, 0px)" }}>
+      <SafetyBannerSlot />
+      <TimerBanner />
+    </div>
+  );
+}
+
 /** Sends shopping changes made offline, on whatever page the app opens. */
 function OfflineQueueSync() {
   useOfflineQueueAutoSync();
@@ -358,7 +372,7 @@ export function Providers({ children }: { children: ReactNode }) {
                     <RealtimeProvider>
                       <ErrorBoundary>
                         <ScreensaverProvider>
-                          <PageShell top={<SafetyBannerSlot />}>
+                          <PageShell top={<TopBanners />}>
                             {children}
                           </PageShell>
                           <ShellChrome />

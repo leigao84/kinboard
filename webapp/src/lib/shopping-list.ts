@@ -98,6 +98,11 @@ const UNIT_MESSAGE: Record<string, string> = {
   Scheiben: "slice",
   EL: "tbsp",
   TL: "tsp",
+  // From recipes only.
+  Tasse: "cup",
+  Zehe: "clove",
+  Prise: "pinch",
+  Stick: "stick",
 };
 
 /** The `shopping.units.*` message for a stored unit, or null for one typed freely ("Kiste"). */

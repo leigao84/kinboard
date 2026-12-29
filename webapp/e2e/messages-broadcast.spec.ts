@@ -312,4 +312,29 @@ test.describe("a message reaches the other screens", () => {
       await watcher.context.close();
     }
   });
+
+  test("a \"Got it\" that fails says so, and the message stays", async ({ browser }, testInfo) => {
+    test.setTimeout(120_000);
+    // The service worker would answer before the route below.
+    const context = await browser.newContext({ serviceWorkers: "block" });
+    const page = await context.newPage();
+    try {
+      let hits = 0;
+      await page.route("**/api/messages/*", (route) => {
+        hits++;
+        return route.fulfill({ status: 500, body: "{}" });
+      });
+      await establishSession(page, FAMILY_CODE, `Messages Failing ${testInfo.project.name}`);
+      const body = `fails-${testInfo.project.name}-${Date.now()}`;
+      psql(`INSERT INTO messages (family_id, body) VALUES ('${familyId}', '${body}')`);
+      await page.goto("/");
+      const card = page.locator("[data-message-takeover], [data-message-row]").filter({ hasText: body });
+      await card.getByRole("button", { name: "Got it" }).click({ timeout: 60_000 });
+      await expect(page.getByText("Could not confirm that message")).toBeVisible();
+      await expect(card).toBeVisible();
+      expect(hits).toBeGreaterThan(0);
+    } finally {
+      await context.close();
+    }
+  });
 });

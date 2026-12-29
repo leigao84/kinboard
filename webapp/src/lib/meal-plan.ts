@@ -9,8 +9,8 @@
  * zone can move a meal by a day.
  */
 
-import { shoppingQuantity } from "@/lib/recipe-amount";
-import { findMergeTarget, type OpenShoppingItem } from "@/lib/shopping-merge";
+import { roundAmount, scaledQuantity } from "@/lib/recipe-amount";
+import { findMergeTarget, sameItemName, sameUnit, type OpenShoppingItem } from "@/lib/shopping-merge";
 import type { MealType } from "@/types/database";
 
 export const MEAL_ORDER: readonly MealType[] = ["breakfast", "lunch", "dinner", "snack"];
@@ -232,17 +232,6 @@ export interface WeekShoppingRow {
   recipe_id: string;
 }
 
-/**
- * What the chosen meals put on the list: each meal's ingredients scaled to
- * its planned servings and rounded for buying, exactly as a single recipe's
- * "Auf die Einkaufsliste" does (lib/recipe-amount.ts shoppingQuantity), with
- * the ingredient's note and its recipe. The list's merge
- * (lib/shopping-add.ts) then adds two meals' flour up into one item.
- *
- * It used to multiply without rounding ("666,67 g Mehl", "2,33 Glas
- * Rotkohl"), replace every note with "Für 1 Rezept", and leave recipe_id
- * empty.
- */
 /** A week's meals in the order they are eaten: by day, then breakfast to snack. */
 export function inMealOrder<E extends { date: string; meal_type: string }>(entries: readonly E[]): E[] {
   return [...entries].sort((a, b) =>
@@ -250,19 +239,33 @@ export function inMealOrder<E extends { date: string; meal_type: string }>(entri
   );
 }
 
+/**
+ * What the chosen meals put on the list: each meal's ingredients scaled to
+ * its planned servings, the same ingredient in the same unit added up across
+ * them, and only then rounded for buying (lib/recipe-amount.ts), so two meals
+ * of 1.25 packs are 3 packs, not 2 + 2. A row carries the note and the recipe
+ * of the first meal it is for. The list's merge (lib/shopping-add.ts) then
+ * adds it to what is on the list already.
+ */
 export function weekShoppingRows(entries: readonly WeekShoppingEntry[]): WeekShoppingRow[] {
-  return inMealOrder(entries).flatMap((entry) => {
+  const rows: WeekShoppingRow[] = [];
+  for (const entry of inMealOrder(entries)) {
     const recipe = entry.recipe;
-    if (!recipe) return [];
-    return recipe.ingredients.map((ing) => ({
-      name: ing.name,
-      quantity: shoppingQuantity(ing.quantity, ing.unit, recipe.servings, entry.servings ?? recipe.servings),
-      unit: ing.unit,
-      notes: ing.notes?.trim() || null,
-      category: ing.category,
-      recipe_id: recipe.id,
-    }));
-  });
+    if (!recipe) continue;
+    for (const ing of recipe.ingredients) {
+      const quantity = scaledQuantity(ing.quantity, recipe.servings, entry.servings ?? recipe.servings);
+      const notes = ing.notes?.trim() || null;
+      const twin = quantity === null ? undefined : rows.find((r) => r.quantity !== null && sameItemName(r.name, ing.name) && sameUnit(r.unit, ing.unit));
+      if (twin) {
+        twin.quantity = twin.quantity! + quantity!;
+        twin.notes ??= notes;
+        twin.category ??= ing.category;
+      } else {
+        rows.push({ name: ing.name, quantity, unit: ing.unit, notes, category: ing.category, recipe_id: recipe.id });
+      }
+    }
+  }
+  return rows.map((row) => ({ ...row, quantity: row.quantity === null ? null : roundAmount(row.quantity, row.unit, "shop") }));
 }
 
 /**

@@ -206,4 +206,32 @@ test.describe("the meal sheet", () => {
       .poll(() => psql(`SELECT recipe_id || ' ' || note FROM meal_plan_entries WHERE id = '${entry}'`))
       .toBe(`${recipeId} ${name}`);
   });
+
+  test("\"to tomorrow\" takes what was changed in the sheet along, and closing a changed sheet asks", async ({ page }) => {
+    const title = `${PREFIX} Tomorrow ${test.info().project.name} ${Date.now()}`;
+    written.push(title);
+    const entry = planToday("recipe_id, servings", `'${muffins(title)}', 4`);
+    const day = psql(`SELECT date + 1 FROM meal_plan_entries WHERE id = '${entry}'`);
+    const stored = () => psql(`SELECT date || ' ' || servings || ' ' || coalesce(note, '-') FROM meal_plan_entries WHERE id = '${entry}'`);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const sheet = page.getByTestId("meal-sheet");
+    const open = () => page.locator(`[data-meal-card="${entry}"] [data-meal-open]`).click();
+
+    // Untouched: closes at once.
+    await open();
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+
+    // Changed: asks, and "keep editing" keeps it.
+    await open();
+    await sheet.getByRole("textbox", { name: "Note" }).fill(`${title} note`);
+    await page.keyboard.press("Escape");
+    const ask = page.getByRole("alertdialog", { name: "Discard changes?" });
+    await ask.getByRole("button", { name: "Keep editing" }).click();
+    await expect(sheet.getByRole("textbox", { name: "Note" })).toHaveValue(`${title} note`);
+    await sheet.getByRole("button", { name: /tomorrow/i }).click();
+    await expect(sheet).toHaveCount(0, { timeout: 30_000 });
+    await expect.poll(stored).toBe(`${day} 4 ${title} note`);
+  });
 });

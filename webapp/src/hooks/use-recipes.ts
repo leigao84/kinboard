@@ -9,7 +9,7 @@ import { addOrMergeShoppingItems, shoppingStore } from "@/lib/shopping-add";
 import { syncRecipeTags } from "@/lib/recipe-tags";
 import { saveImportedRecipe } from "@/lib/recipe-import";
 import { shoppingQuantity } from "@/lib/recipe-amount";
-import type { IngredientSavePlan } from "@/lib/recipe-ingredient-line";
+import { isEmptySave, mergeRecipeEdit, type RecipeConflict, type RecipeEditPatch } from "@/lib/recipe-edit";
 import { importErrorCode, RecipeImportError } from "@/lib/recipe-import-errors";
 import type {
   Recipe,
@@ -19,7 +19,6 @@ import type {
   RecipeInstruction,
 } from "@/types/database";
 import { asJson } from "@/lib/db/json";
-import type { TableUpdate } from "@/types/database";
 
 // Query keys for recipes
 export const recipeQueryKeys = {
@@ -112,41 +111,22 @@ export interface CreateRecipeInput {
   tags?: string[];
 }
 
-export interface UpdateRecipeInput
-  extends Omit<
-    Partial<CreateRecipeInput>,
-    | "description"
-    | "image_url"
-    | "prep_time_minutes"
-    | "cook_time_minutes"
-    | "total_time_minutes"
-    | "source_url"
-    | "ingredients"
-  > {
-  id: string;
-  is_favorite?: boolean;
-
+/** An edit of a recipe: what the form changed (lib/recipe-edit.ts), and the recipe it was filled from. */
+export interface UpdateRecipeInput {
+  base: RecipeWithIngredients;
+  changes: RecipeEditPatch;
   /**
-   * What to write to the ingredients (lib/recipe-ingredient-line.ts
-   * planIngredientSave): only the rows that changed. Leave it out to leave
-   * them alone. This used to be the whole list, written by deleting every
-   * row and inserting the form's — groups, categories and ids went with it.
+   * The user's answer to a conflict: whose version to keep, for the recipe
+   * they were shown. When it changed once more since, they are asked again.
    */
-  ingredientPlan?: IngredientSavePlan;
-
-  /**
-   * Nullable columns have to be settable to null, or a field can never be
-   * emptied. `undefined` looks like it would work and doesn't: supabase-js
-   * serialises the update to JSON, which drops undefined keys, so the
-   * column keeps its old value while the save reports success.
-   */
-  description?: string | null;
-  image_url?: string | null;
-  prep_time_minutes?: number | null;
-  cook_time_minutes?: number | null;
-  total_time_minutes?: number | null;
-  source_url?: string | null;
+  answer?: { seen: RecipeWithIngredients; keep: "mine" | "theirs" };
 }
+
+export type UpdateRecipeResult =
+  /** `merged`: somebody else's changes were in the recipe already, and still are. */
+  | { status: "saved"; merged: boolean }
+  /** Nothing was written: both changed the same thing. */
+  | { status: "conflict"; conflicts: RecipeConflict[]; current: RecipeWithIngredients };
 
 // Fetch all recipes for the family
 export function useRecipes(options?: { favorites?: boolean }) {
@@ -186,6 +166,26 @@ export function useRecipes(options?: { favorites?: boolean }) {
   return result;
 }
 
+async function fetchRecipe(db: ReturnType<typeof createClient>, familyId: string, recipeId: string) {
+  const { data, error } = await db
+    .from("recipes")
+    .select(
+      `
+      *,
+      ingredients:recipe_ingredients(*),
+      tags:recipe_tags(*)
+    `
+    )
+    .eq("id", recipeId)
+    .eq("family_id", familyId)
+    // A recipe that is gone is an answer (null), not an error: on an error
+    // the last copy stays on screen.
+    .maybeSingle();
+
+  if (error) throw error;
+  return data as RecipeWithIngredients | null;
+}
+
 // Fetch a single recipe with all details
 export function useRecipe(recipeId: string | null) {
   const db = createClient();
@@ -197,23 +197,7 @@ export function useRecipe(recipeId: string | null) {
       if (!recipeId) return null;
 
        
-      const { data, error } = await db
-        .from("recipes")
-        .select(
-          `
-          *,
-          ingredients:recipe_ingredients(*),
-          tags:recipe_tags(*)
-        `
-        )
-        .eq("id", recipeId)
-        .eq("family_id", requireFamilyId(family))
-        // A recipe that is gone is an answer (null), not an error: on an error
-        // the last copy stays on screen.
-        .maybeSingle();
-
-      if (error) throw error;
-      return data as RecipeWithIngredients | null;
+      return fetchRecipe(db, requireFamilyId(family), recipeId);
     },
     enabled: !!family?.id && !!recipeId,
   });
@@ -304,64 +288,52 @@ export function useCreateRecipe() {
   });
 }
 
-// Update a recipe
+/** Other people's saves landing between our read and our write, before giving up. */
+const SAVE_TRIES = 5;
+
+/**
+ * Save an edit of a recipe without undoing anybody else's. The edit is worked
+ * out against the recipe as it is now (lib/recipe-edit.ts mergeRecipeEdit)
+ * and written whole by save_recipe_edit() (143_recipe_edits_keep_both.sql),
+ * which refuses when the recipe changed after that read; then it is worked
+ * out again. When both changed the same thing, nothing is written and the
+ * page asks.
+ */
 export function useUpdateRecipe() {
   const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
-    mutationFn: async (input: UpdateRecipeInput): Promise<{ id: string }> => {
-      const { id, ingredientPlan, tags, ...updates } = input;
-
-      // Only the columns the caller sends. The trigger stamps updated_at.
-      const { instructions, ...columns } = updates;
-      const updateData: TableUpdate<"recipes"> = {
-        ...columns,
-        ...(instructions !== undefined ? { instructions: asJson(instructions) } : {}),
-      };
-
-      if (Object.keys(updateData).length > 0) {
-        const { error: recipeError } = await db
-          .from("recipes")
-          .update(updateData)
-          .eq("id", id)
-          .eq("family_id", requireFamilyId(family));
-        if (recipeError) throw recipeError;
+    mutationFn: async ({ base, changes, answer }: UpdateRecipeInput): Promise<UpdateRecipeResult> => {
+      const familyId = requireFamilyId(family);
+      for (let attempt = 0; attempt < SAVE_TRIES; attempt++) {
+        const answered = attempt === 0 ? answer : undefined;
+        const current = answered?.seen ?? (await fetchRecipe(db, familyId, base.id));
+        if (!current) throw new Error("the recipe was deleted");
+        const { save, conflicts } = mergeRecipeEdit(base, current, changes, answered?.keep);
+        if (conflicts.length > 0 && !answered) return { status: "conflict", conflicts, current };
+        const merged = current.content_rev !== base.content_rev;
+        if (isEmptySave(save)) return { status: "saved", merged };
+        const { data, error } = await db.rpc("save_recipe_edit", {
+          p_recipe_id: base.id,
+          p_rev: current.content_rev,
+          p_fields: asJson(save.fields),
+          p_ingredients: asJson(save.ingredients),
+          p_tags_add: save.tagsAdd,
+          p_tags_remove: save.tagsRemove,
+        });
+        if (error) throw error;
+        if (data === "saved") return { status: "saved", merged };
+        if (data !== "changed") throw new Error("the recipe was deleted");
       }
-
-      if (ingredientPlan && !ingredientPlan.unchanged) {
-        if (ingredientPlan.deletes.length > 0) {
-          const { error } = await db.from("recipe_ingredients").delete().eq("recipe_id", id).in("id", ingredientPlan.deletes);
-          if (error) throw error;
-        }
-        for (const { id: rowId, patch } of ingredientPlan.updates) {
-          const { error } = await db.from("recipe_ingredients").update(patch).eq("recipe_id", id).eq("id", rowId);
-          if (error) throw error;
-        }
-        if (ingredientPlan.inserts.length > 0) {
-          const { error } = await db
-            .from("recipe_ingredients")
-            .insert(ingredientPlan.inserts.map((row) => ({ ...row, recipe_id: id })));
-          if (error) throw error;
-        }
-      }
-
-      // Editing tags did nothing at all — they were destructured off the
-      // input and never used. `undefined` still means "leave them alone", so
-      // callers that don't touch tags are unaffected.
-      if (tags !== undefined) {
-        await syncRecipeTags(db, requireFamilyId(family), id, tags);
-      }
-
-      return { id };
+      throw new Error("the recipe keeps changing");
     },
-    onSuccess: (data) => {
+    onSuccess: (result) => {
+      if (result.status !== "saved") return;
+      // `all` is a prefix of every recipe's own key.
       queryClient.invalidateQueries({
         queryKey: recipeQueryKeys.all(requireFamilyId(family)),
-      });
-      queryClient.invalidateQueries({
-        queryKey: recipeQueryKeys.detail(requireFamilyId(family), data.id),
       });
       queryClient.invalidateQueries({
         queryKey: recipeQueryKeys.tags(requireFamilyId(family)),

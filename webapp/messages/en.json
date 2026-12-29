@@ -1000,7 +1000,11 @@
       "lunch": "Lunch",
       "dinner": "Dinner",
       "snack": "Snack"
-    }
+    },
+    "discardTitle": "Discard changes?",
+    "discardDescription": "Your changes to this meal will be lost.",
+    "discardConfirm": "Discard",
+    "discardCancel": "Keep editing"
   },
   "recipes": {
     "title": "Recipes",
@@ -1147,7 +1151,8 @@
     "edit": {
       "title": "Edit recipe",
       "updateFailed": "Failed to update recipe",
-      "saved": "Saved"
+      "saved": "Saved",
+      "savedMerged": "Saved. What was changed on another device is in there too."
     },
     "favoriteAria": "Favorite: {title}",
     "deleteAria": "Delete {title}",
@@ -1194,6 +1199,16 @@
       "finish": "Done",
       "finished": "Enjoy your meal!",
       "ingredientsHint": "Tap what you have ready."
+    },
+    "conflict": {
+      "title": "Also changed somewhere else",
+      "description": "The same thing you changed was changed on another device. It now says:",
+      "removed": "“{name}” removed",
+      "empty": "empty",
+      "rest": "Your other changes are saved either way.",
+      "mine": "Save my version",
+      "theirs": "Keep the other version",
+      "back": "Back to the form"
     }
   },
   "shopping": {
@@ -1277,7 +1292,11 @@
       "bunch": "{count, plural, one {bunch} other {bunches}}",
       "slice": "{count, plural, one {slice} other {slices}}",
       "tbsp": "tbsp",
-      "tsp": "tsp"
+      "tsp": "tsp",
+      "cup": "{count, plural, one {cup} other {cups}}",
+      "clove": "{count, plural, one {clove} other {cloves}}",
+      "pinch": "{count, plural, one {pinch} other {pinches}}",
+      "stick": "{count, plural, one {stick} other {sticks}}"
     },
     "bring": {
       "syncing": "Bring! · syncing …",
@@ -6900,7 +6919,8 @@
     "resumeFailed": "Could not resume that timer",
     "startFailed": "Could not start that timer",
     "soundOff": "Sound is off until someone touches this screen",
-    "soundOffShort": "Tap for sound"
+    "soundOffShort": "Tap for sound",
+    "dismissFailed": "Could not stop that timer"
   },
   "games": {
     "title": "Games",
@@ -7146,7 +7166,8 @@
     "empty": "Nothing to pass on",
     "close": "Close",
     "alreadySeen": "Somebody has already seen this",
-    "via": "via {label}"
+    "via": "via {label}",
+    "acknowledgeFailed": "Could not confirm that message"
   },
   "oauthConsent": {
     "title": "Connect {client} to Tiedenwerk",

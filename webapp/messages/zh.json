@@ -1000,7 +1000,11 @@
       "lunch": "午餐",
       "dinner": "晚餐",
       "snack": "零食"
-    }
+    },
+    "discardTitle": "放弃更改？",
+    "discardDescription": "你对这顿饭的更改将会丢失。",
+    "discardConfirm": "放弃",
+    "discardCancel": "继续编辑"
   },
   "recipes": {
     "title": "食谱",
@@ -1147,7 +1151,8 @@
     "edit": {
       "title": "编辑食谱",
       "updateFailed": "更新食谱失败",
-      "saved": "已保存"
+      "saved": "已保存",
+      "savedMerged": "已保存。其他设备上的更改也已保留。"
     },
     "favoriteAria": "收藏：{title}",
     "deleteAria": "删除{title}",
@@ -1194,6 +1199,16 @@
       "finish": "完成",
       "finished": "请慢用！",
       "ingredientsHint": "点一下已备好的食材。"
+    },
+    "conflict": {
+      "title": "其他设备也做了更改",
+      "description": "你更改的内容在另一台设备上也被更改了。现在的内容是：",
+      "removed": "“{name}”已移除",
+      "empty": "空",
+      "rest": "无论选择哪个，你的其他更改都会保存。",
+      "mine": "保存我的版本",
+      "theirs": "保留另一个版本",
+      "back": "返回表单"
     }
   },
   "shopping": {
@@ -1277,7 +1292,11 @@
       "bunch": "{count, plural, other {把}}",
       "slice": "{count, plural, other {片}}",
       "tbsp": "汤匙",
-      "tsp": "茶匙"
+      "tsp": "茶匙",
+      "cup": "{count, plural, other {杯}}",
+      "clove": "{count, plural, other {瓣}}",
+      "pinch": "{count, plural, other {撮}}",
+      "stick": "{count, plural, other {条}}"
     },
     "bring": {
       "syncing": "Bring! · 正在同步…",
@@ -6900,7 +6919,8 @@
     "resumeFailed": "无法恢复该计时器",
     "startFailed": "无法启动该计时器",
     "soundOff": "声音关闭，直到有人触摸此屏幕",
-    "soundOffShort": "点按开启声音"
+    "soundOffShort": "点按开启声音",
+    "dismissFailed": "无法停止该计时器"
   },
   "games": {
     "title": "游戏",
@@ -7146,7 +7166,8 @@
     "empty": "没有什么要转达的",
     "close": "关闭",
     "alreadySeen": "已经有人看到这个了",
-    "via": "通过 {label}"
+    "via": "通过 {label}",
+    "acknowledgeFailed": "无法确认该消息"
   },
   "oauthConsent": {
     "title": "将 {client} 连接到 Tiedenwerk",

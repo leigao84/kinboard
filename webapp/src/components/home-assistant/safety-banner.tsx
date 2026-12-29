@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { ChevronRight, ShieldCheck, ShieldOff, WifiOff, X } from "lucide-react";
 import {
@@ -11,6 +11,7 @@ import {
   type SafetyAlert,
   type SafetyUnwatched,
 } from "@/hooks/use-safety-alerts";
+import { useBannerSpace } from "@/hooks/use-banner-space";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { ALL_CLEAR_MAX_LINES, type AllClear, type ClearedSensor } from "@/lib/ha/safety-all-clear";
 import { useHaStates } from "@/hooks/use-ha-states";
@@ -19,14 +20,6 @@ import { EntityDetailSheet } from "@/components/on-demand";
 import { iconFor } from "@/lib/ha/domains";
 import type { HAEntity } from "@/types/home-assistant";
 
-/** The banner's height on the root, for a page that is exactly one screen tall (globals.css, designed-home.tsx). */
-const HEIGHT_VAR = "--safety-banner-h";
-/**
- * Where the banner's bottom edge is, from the top of the screen: its height plus
- * the notch (the banner sits below `--safe-top`). What a top-pinned sheet or a
- * dialog's height budget must clear; 0 with no banner.
- */
-const OFFSET_VAR = "--safety-banner-offset";
 const NO_STATES: ReadonlyMap<string, HAEntity> = new Map();
 
 /**
@@ -60,28 +53,7 @@ export function SafetyBanner() {
   const mode = alerts.length > 0 ? "alert" : allClear ? "clear" : unwatched ? "unwatched" : null;
 
   // The page under it is one banner shorter (a designed Home fits the screen exactly).
-  useEffect(() => {
-    const el = ref.current;
-    const root = document.documentElement;
-    if (!el) {
-      root.style.removeProperty(HEIGHT_VAR);
-      root.style.removeProperty(OFFSET_VAR);
-      return;
-    }
-    const update = () => {
-      const h = el.getBoundingClientRect().height;
-      root.style.setProperty(HEIGHT_VAR, `${h}px`);
-      root.style.setProperty(OFFSET_VAR, `calc(${h}px + var(--safe-top, 0px))`);
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      root.style.removeProperty(HEIGHT_VAR);
-      root.style.removeProperty(OFFSET_VAR);
-    };
-  }, [mode]);
+  useBannerSpace(ref, mode);
 
   const opened = alerts.find((a) => a.entityId === openId) ?? null;
 

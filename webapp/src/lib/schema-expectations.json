@@ -647,6 +647,9 @@
     "name"
   ],
   "recipes": [
+    "content_changed_at",
+    "content_changed_by",
+    "content_rev",
     "cook_time_minutes",
     "created_at",
     "deleted_at",

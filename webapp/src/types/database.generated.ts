@@ -2781,6 +2781,9 @@ export type Database = {
       }
       recipes: {
         Row: {
+          content_changed_at: string | null
+          content_changed_by: string | null
+          content_rev: string
           cook_time_minutes: number | null
           created_at: string | null
           deleted_at: string | null
@@ -2800,6 +2803,9 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          content_changed_at?: string | null
+          content_changed_by?: string | null
+          content_rev?: string
           cook_time_minutes?: number | null
           created_at?: string | null
           deleted_at?: string | null
@@ -2819,6 +2825,9 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          content_changed_at?: string | null
+          content_changed_by?: string | null
+          content_rev?: string
           cook_time_minutes?: number | null
           created_at?: string | null
           deleted_at?: string | null
@@ -4066,6 +4075,17 @@ export type Database = {
           p_manual_only?: boolean
         }
         Returns: Json
+      }
+      save_recipe_edit: {
+        Args: {
+          p_recipe_id: string
+          p_rev: string
+          p_fields: Json
+          p_ingredients: Json
+          p_tags_add: string[]
+          p_tags_remove: string[]
+        }
+        Returns: string
       }
       schedule_family_periods: {
         Args: {

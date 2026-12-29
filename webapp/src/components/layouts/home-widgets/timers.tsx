@@ -30,7 +30,7 @@ interface Step {
 export function TimersHomeWidget({ box }: HomeWidgetProps) {
   const t = useTranslations("timers");
   const tl = useTranslations("components.layouts");
-  const { presets, handlePreset, togglePause, dismiss, serverNow, visible, soundOff } = useTimerControls();
+  const { presets, handlePreset, togglePause, stop, serverNow, visible, soundOff } = useTimerControls();
 
   const count = visible.length;
   const steps = useMemo<Step[]>(() => {
@@ -107,7 +107,7 @@ export function TimersHomeWidget({ box }: HomeWidgetProps) {
               size="icon"
               className={`${TOUCH} shrink-0`}
               aria-label={state === "finished" ? t("dismiss") : t("stop")}
-              onClick={() => dismiss.mutate(timer.id)}
+              onClick={() => stop(timer.id)}
             >
               <X className="size-5" />
             </Button>

@@ -1000,7 +1000,11 @@
       "lunch": "Mittagessen",
       "dinner": "Abendessen",
       "snack": "Snack"
-    }
+    },
+    "discardTitle": "Änderungen verwerfen?",
+    "discardDescription": "Deine Änderungen an der Mahlzeit sind dann weg.",
+    "discardConfirm": "Verwerfen",
+    "discardCancel": "Weiter bearbeiten"
   },
   "recipes": {
     "title": "Rezepte",
@@ -1147,7 +1151,8 @@
     "edit": {
       "title": "Rezept bearbeiten",
       "updateFailed": "Rezept konnte nicht aktualisiert werden",
-      "saved": "Gespeichert"
+      "saved": "Gespeichert",
+      "savedMerged": "Gespeichert. Was auf einem anderen Gerät geändert wurde, ist auch drin."
     },
     "favoriteAria": "Favorit: {title}",
     "deleteAria": "{title} löschen",
@@ -1194,6 +1199,16 @@
       "finish": "Fertig",
       "finished": "Guten Appetit!",
       "ingredientsHint": "Tipp an, was bereitsteht."
+    },
+    "conflict": {
+      "title": "Inzwischen auch woanders geändert",
+      "description": "Auf einem anderen Gerät wurde dasselbe geändert wie bei dir. Dort steht jetzt:",
+      "removed": "„{name}“ entfernt",
+      "empty": "leer",
+      "rest": "Deine übrigen Änderungen werden in beiden Fällen gespeichert.",
+      "mine": "Meine Fassung speichern",
+      "theirs": "Andere Fassung behalten",
+      "back": "Zurück zum Formular"
     }
   },
   "shopping": {
@@ -1277,7 +1292,11 @@
       "bunch": "{count, plural, one {Bund} other {Bund}}",
       "slice": "{count, plural, one {Scheibe} other {Scheiben}}",
       "tbsp": "EL",
-      "tsp": "TL"
+      "tsp": "TL",
+      "cup": "{count, plural, one {Tasse} other {Tassen}}",
+      "clove": "{count, plural, one {Zehe} other {Zehen}}",
+      "pinch": "{count, plural, one {Prise} other {Prisen}}",
+      "stick": "{count, plural, one {Stick} other {Sticks}}"
     },
     "bring": {
       "syncing": "Bring! · wird abgeglichen …",
@@ -6900,7 +6919,8 @@
     "resumeFailed": "Timer konnte nicht fortgesetzt werden",
     "startFailed": "Timer konnte nicht gestartet werden",
     "soundOff": "Ton aus, bis jemand diesen Bildschirm berührt",
-    "soundOffShort": "Tippen für Ton"
+    "soundOffShort": "Tippen für Ton",
+    "dismissFailed": "Timer konnte nicht gestoppt werden"
   },
   "games": {
     "title": "Spiele",
@@ -7146,7 +7166,8 @@
     "empty": "Nichts auszurichten",
     "close": "Schließen",
     "alreadySeen": "Das hat schon jemand gesehen",
-    "via": "über {label}"
+    "via": "über {label}",
+    "acknowledgeFailed": "Das konnte nicht bestätigt werden"
   },
   "oauthConsent": {
     "title": "{client} mit Tiedenwerk verbinden",

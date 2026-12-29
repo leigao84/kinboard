@@ -73,6 +73,7 @@ import {
 import { holdWhileCooking } from "@/lib/cooking-hold";
 import type { MealType, RecipeIngredient, RecipeInstruction } from "@/types/database";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { useUnitWord } from "@/hooks/use-unit-word";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
 import { RecipeShoppingSheet } from "@/components/recipes/recipe-shopping-sheet";
 import { RecipeIngredientList } from "@/components/recipes/recipe-ingredient-list";
@@ -131,6 +132,7 @@ export default function RecipeDetailPage() {
   const router = useRouter();
   const recipeId = params.id as string;
   const locale = useIntlLocale();
+  const unitWord = useUnitWord();
 
   const [pickedServings, setPickedServings] = useState<number | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -170,7 +172,7 @@ export default function RecipeDetailPage() {
   const factor = scaleFactor(recipe?.servings, servings);
   const instructions: RecipeInstruction[] = parseInstructions(recipe?.instructions);
   const formatTime = (m: number | null) => formatRecipeTime(t, m);
-  const amountOf = (ing: RecipeIngredient) => ingredientAmount(ing, factor, locale);
+  const amountOf = (ing: RecipeIngredient) => ingredientAmount(ing, factor, locale, unitWord);
 
   const setServings = (value: number) => {
     const next = Math.max(1, Math.min(99, value));

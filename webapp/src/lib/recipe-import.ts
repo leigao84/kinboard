@@ -169,16 +169,20 @@ const VULGAR_FRACTIONS: Record<string, number> = {
 const VULGAR = `[${Object.keys(VULGAR_FRACTIONS).join("")}]`;
 
 /**
- * One amount: "1.000", "1 1/2", "1½", "1 ½", "½", "1/2", "0,5", "1.5", "200".
+ * One amount: "1.000", "1,000", "1 1/2", "1½", "1 ½", "½", "1/2", "0,5", "1.5", "200".
  * Order matters — the mixed forms before the bare number.
  */
-const AMOUNT = `(?:[1-9]\\d{0,2}(?:\\.\\d{3})+(?!\\d)|\\d+\\s+\\d+\\s*[/⁄]\\s*\\d+|\\d*\\s*${VULGAR}|\\d+\\s*[/⁄]\\s*\\d+|\\d+(?:[.,]\\d+)?)`;
+const AMOUNT = `(?:[1-9]\\d{0,2}(?:(?:\\.\\d{3})+|(?:,\\d{3})+)(?!\\d)|\\d+\\s+\\d+\\s*[/⁄]\\s*\\d+|\\d*\\s*${VULGAR}|\\d+\\s*[/⁄]\\s*\\d+|\\d+(?:[.,]\\d+)?)`;
 
 /** "1.000": a German thousands dot — or, before kilos and litres, a decimal point. */
 const GROUPED = /^[1-9]\d{0,2}(?:\.\d{3})+$/;
 
+/** "1,000": an English thousands comma, read as one only before grams and millilitres; nobody weighs 1.000 g. */
+const COMMA_GROUPED = /^[1-9]\d{0,2}(?:,\d{3})+$/;
+
 function amountValue(text: string, unit: string | null = null): number {
   const t = text.trim();
+  if (COMMA_GROUPED.test(t) && (unit === "g" || unit === "ml")) return Number(t.replace(/,/g, ""));
   if (GROUPED.test(t) && unit !== "kg" && unit !== "L") return Number(t.replace(/\./g, ""));
   const mixed = t.match(/^(\d+)\s+(\d+)\s*[/⁄]\s*(\d+)$/);
   if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
@@ -224,6 +228,10 @@ const INGREDIENT_UNITS: Record<string, string> = {
   stiel: "Stiel", stiele: "Stiel",
   beutel: "Beutel",
   "tüte": "Tüte", "tüten": "Tüte",
+  oz: "oz", "oz.": "oz", ounce: "oz", ounces: "oz",
+  lb: "lb", "lb.": "lb", lbs: "lb", "lbs.": "lb", pound: "lb", pounds: "lb",
+  clove: "Zehe", cloves: "Zehe",
+  stick: "Stick", sticks: "Stick",
 };
 
 /** A written unit ("Zehen", "Pck.") as the app's label, or null when it is not one the parser knows. */
@@ -243,7 +251,7 @@ const UNIT_WORDS = Object.keys(INGREDIENT_UNITS)
  * at a space — "2 Gurken" is two Gurken, not 2 g of "urken".
  */
 const LEADING_QUANTITY = new RegExp(
-  `^(${AMOUNT})(?:\\s*[-–]\\s*(${AMOUNT}))?\\s*(?:(${UNIT_WORDS})(?=\\s))?\\s+`,
+  `^(${AMOUNT})(?:(?:\\s*[-–]\\s*|\\s+(?:bis|to|à)\\s+)(${AMOUNT}))?\\s*(?:(${UNIT_WORDS})(?=\\s))?\\s+`,
   "iu",
 );
 
@@ -251,15 +259,21 @@ const LEADING_QUANTITY = new RegExp(
 const APPROXIMATELY = /^(ca\.|circa|etwa|approx\.|about)\s+/i;
 
 /**
+ * A plural ending offered beside the word: "Zwiebel(n)", "Dose/n", "Ei(er)",
+ * as Chefkoch writes them. The word alone is what is on the shopping list.
+ */
+const OPTIONAL_PLURAL = /(\p{L}{2,})(?:\((?:e|n|en|er|s|es)\)|\/(?:e|n|en|er|s)(?=[\s,]|$))/giu;
+
+/**
  * An ingredient line to structured data.
  * - "200 g Mehl" → 200 g Mehl
  * - "0,5 l Milch" → 0.5 L Milch
  * - "½ TL Salz", "1/2 TL Salz" → 0.5 TL Salz
- * - "2-3 Zwiebeln, gewürfelt" → 2.5 Zwiebeln, note "gewürfelt" (a range reads as its middle)
+ * - "2-3 Zwiebeln, gewürfelt", "2 bis 3 …", "2 to 3 …" → 2.5 Zwiebeln, note "gewürfelt" (a range reads as its middle)
  * - "Pfeffer" → just the name
  */
 export function parseIngredient(text: string): ParsedIngredient {
-  let cleaned = text.trim();
+  let cleaned = text.trim().replace(OPTIONAL_PLURAL, "$1");
   const notes: string[] = [];
 
   const parenMatch = cleaned.match(/\(([^)]+)\)/);

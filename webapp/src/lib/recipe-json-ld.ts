@@ -84,6 +84,45 @@ function findRecipe(data: unknown): SchemaOrgRecipe | null {
   return null;
 }
 
+/** The fields a family reads, and the picture, whose address may be escaped too ("?a=1&amp;b=2"). */
+const TEXT_FIELDS = ["name", "description", "image", "recipeYield", "recipeIngredient", "recipeInstructions"] as const;
+
+/** The text of a piece of HTML, a line per block. Parsed, never rendered: a fragment runs and loads nothing. */
+function readAsHtml(text: string): string {
+  if (!/[&<]/.test(text)) return text;
+  const fragment = JSDOM.fragment(text);
+  for (const el of fragment.querySelectorAll("script, style")) el.remove();
+  for (const el of fragment.querySelectorAll("br, p, div, li, h1, h2, h3, h4, h5, h6")) el.append("\n");
+  return fragment.textContent ?? "";
+}
+
+/**
+ * Many sites put HTML into these fields: "Mac &amp; Cheese", "180 &deg;C",
+ * "<p>…</p>". Their entities are decoded and their tags dropped, a break or
+ * the end of a block becoming a new line.
+ */
+function withPlainText(recipe: SchemaOrgRecipe): SchemaOrgRecipe {
+  const plain = (text: string): string => {
+    // In an address "&copy=" is a parameter, not a sign.
+    if (/^(?:https?:\/)?\/\S*$/i.test(text.trim())) return text.trim().replace(/&amp;/g, "&");
+    const out = readAsHtml(text);
+    // Tags that were escaped ("&lt;p&gt;") are tags only now.
+    return (/<\/?[a-z]/i.test(out) ? readAsHtml(out) : out).replace(/\u00a0/g, " ").trim();
+  };
+  const walk = (value: unknown): unknown => {
+    if (typeof value === "string") return plain(value);
+    if (Array.isArray(value)) return value.map(walk);
+    if (value && typeof value === "object") {
+      return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, key.startsWith("@") ? v : walk(v)]));
+    }
+    return value;
+  };
+  const out = { ...recipe } as Record<string, unknown>;
+  for (const field of TEXT_FIELDS) if (field in out) out[field] = walk(out[field]);
+  if (typeof out.name === "string") out.name = out.name.replace(/\s+/g, " ");
+  return out as unknown as SchemaOrgRecipe;
+}
+
 /** Find the first Schema.org Recipe in a page's JSON-LD scripts. */
 export function extractRecipeFromHtml(html: string): SchemaOrgRecipe | null {
   const dom = new JSDOM(html);
@@ -95,7 +134,7 @@ export function extractRecipeFromHtml(html: string): SchemaOrgRecipe | null {
 
       try {
         const recipe = findRecipe(JSON.parse(script.textContent?.trim() ?? ""));
-        if (recipe) return recipe;
+        if (recipe) return withPlainText(recipe);
       } catch {
         // A malformed JSON-LD script must not hide a valid one later on.
       }

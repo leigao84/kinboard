@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { BOTTOM_SHEET } from "@/components/ui/sheet-placement";
 import { useAddRecipeToShoppingList, useOpenShoppingItems } from "@/hooks";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
+import { useUnitWord } from "@/hooks/use-unit-word";
 import { roundAmount, scaleFactor } from "@/lib/recipe-amount";
 import { formatNumber } from "@/i18n/format-number";
 import { findMergeTarget } from "@/lib/shopping-merge";
@@ -46,6 +47,7 @@ export function RecipeShoppingSheet({
   const tCommon = useTranslations("common");
   const router = useRouter();
   const locale = useIntlLocale();
+  const unitWord = useUnitWord();
   const add = useAddRecipeToShoppingList();
   const { data: onList = [] } = useOpenShoppingItems(open);
   // Unticked: what is left out. Fresh every time the sheet opens.
@@ -58,9 +60,9 @@ export function RecipeShoppingSheet({
 
   const factor = scaleFactor(recipeServings, servings);
   const amount = (ing: RecipeIngredient) => {
-    if (!ing.quantity) return ing.unit ?? "";
+    if (!ing.quantity) return ing.unit ? unitWord(ing.unit, 1) : "";
     const n = roundAmount(ing.quantity * factor, ing.unit, "shop");
-    return [formatNumber(n, locale, 0, 2), ing.unit].filter(Boolean).join(" ");
+    return [formatNumber(n, locale, 0, 2), ing.unit && unitWord(ing.unit, n)].filter(Boolean).join(" ");
   };
   const chosen = ingredients.filter((ing) => !left.has(ing.id));
 

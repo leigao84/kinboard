@@ -1000,7 +1000,11 @@
       "lunch": "Déjeuner",
       "dinner": "Dîner",
       "snack": "Goûter"
-    }
+    },
+    "discardTitle": "Abandonner les modifications ?",
+    "discardDescription": "Vos modifications de ce repas seront perdues.",
+    "discardConfirm": "Abandonner",
+    "discardCancel": "Continuer"
   },
   "recipes": {
     "title": "Recettes",
@@ -1147,7 +1151,8 @@
     "edit": {
       "title": "Modifier la recette",
       "updateFailed": "Échec de la mise à jour de la recette",
-      "saved": "Enregistré"
+      "saved": "Enregistré",
+      "savedMerged": "Enregistré. Les modifications faites sur un autre appareil y sont aussi."
     },
     "favoriteAria": "Favori : {title}",
     "deleteAria": "Supprimer {title}",
@@ -1194,6 +1199,16 @@
       "finish": "Terminé",
       "finished": "Bon appétit !",
       "ingredientsHint": "Touchez ce qui est prêt."
+    },
+    "conflict": {
+      "title": "Aussi modifié ailleurs",
+      "description": "Ce que vous avez modifié l’a aussi été sur un autre appareil. On y lit maintenant :",
+      "removed": "« {name} » supprimé",
+      "empty": "vide",
+      "rest": "Vos autres modifications sont enregistrées dans les deux cas.",
+      "mine": "Enregistrer ma version",
+      "theirs": "Garder l’autre version",
+      "back": "Retour au formulaire"
     }
   },
   "shopping": {
@@ -1277,7 +1292,11 @@
       "bunch": "{count, plural, one {botte} other {bottes}}",
       "slice": "{count, plural, one {tranche} other {tranches}}",
       "tbsp": "c. à s.",
-      "tsp": "c. à c."
+      "tsp": "c. à c.",
+      "cup": "{count, plural, one {tasse} other {tasses}}",
+      "clove": "{count, plural, one {gousse} other {gousses}}",
+      "pinch": "{count, plural, one {pincée} other {pincées}}",
+      "stick": "{count, plural, one {plaquette} other {plaquettes}}"
     },
     "bring": {
       "syncing": "Bring! · synchronisation …",
@@ -6900,7 +6919,8 @@
     "resumeFailed": "Impossible de reprendre ce minuteur",
     "startFailed": "Impossible de lancer ce minuteur",
     "soundOff": "Son coupé jusqu'à ce que quelqu'un touche cet écran",
-    "soundOffShort": "Touchez pour le son"
+    "soundOffShort": "Touchez pour le son",
+    "dismissFailed": "Impossible d'arrêter ce minuteur"
   },
   "games": {
     "title": "Jeux",
@@ -7146,7 +7166,8 @@
     "empty": "Rien à transmettre",
     "close": "Fermer",
     "alreadySeen": "Quelqu'un l'a déjà vu",
-    "via": "via {label}"
+    "via": "via {label}",
+    "acknowledgeFailed": "Impossible de confirmer ce message"
   },
   "oauthConsent": {
     "title": "Connecter {client} à Tiedenwerk",

@@ -12,8 +12,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
 import { useRecipe, useUpdateRecipe, useKeyboardShortcuts, useSwipeNavigation, type UpdateRecipeInput } from "@/hooks";
+import type { RecipeWithIngredients } from "@/types/database";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
-import { formFromRecipe, recipeChanges, type RecipeFormValues } from "@/lib/recipe-edit";
+import { formFromRecipe, recipeChanges, type RecipeConflict, type RecipeFormValues } from "@/lib/recipe-edit";
+import { RecipeConflictDialog } from "@/components/recipes/recipe-conflict-dialog";
 import { RecipeForm } from "@/components/recipes/recipe-form";
 
 export default function EditRecipePage() {
@@ -31,25 +33,34 @@ export default function EditRecipePage() {
 
   // Filled once per recipe, during render: a refetch (a window focus) leaves
   // what is being typed alone, and another recipe's edit page fills the form
-  // with that one.
-  const [loaded, setLoaded] = useState<{ id: string; values: RecipeFormValues } | null>(null);
+  // with that one. The recipe it was filled from is kept with it: a save
+  // writes the difference to that one, not to a newer one the form never
+  // showed.
+  const [loaded, setLoaded] = useState<{ recipe: RecipeWithIngredients; values: RecipeFormValues } | null>(null);
+  const [conflict, setConflict] = useState<{ conflicts: RecipeConflict[]; current: RecipeWithIngredients } | null>(null);
   const [values, setValues] = useState<RecipeFormValues | null>(null);
-  if (recipe && recipe.id !== loaded?.id) {
+  if (recipe && recipe.id !== loaded?.recipe.id) {
     const initial = formFromRecipe(recipe, locale);
-    setLoaded({ id: recipe.id, values: initial });
+    setLoaded({ recipe, values: initial });
     setValues(initial);
   }
 
-  const handleSave = async () => {
-    if (!recipe || !values || !loaded || !values.title.trim()) return;
-    const patch: Omit<UpdateRecipeInput, "id"> = recipeChanges(recipe, loaded.values, values, locale);
-    if (Object.keys(patch).length === 0) {
+  const handleSave = async (answer?: UpdateRecipeInput["answer"]) => {
+    if (!values || !loaded || !values.title.trim()) return;
+    const base = loaded.recipe;
+    const changes = recipeChanges(base, loaded.values, values, locale);
+    if (Object.keys(changes).length === 0) {
       router.push(`/recipes/${recipeId}`);
       return;
     }
     try {
-      await updateRecipe.mutateAsync({ id: recipeId, ...patch });
-      toast.success(t("edit.saved"));
+      const result = await updateRecipe.mutateAsync({ base, changes, answer });
+      if (result.status === "conflict") {
+        setConflict(result);
+        return;
+      }
+      setConflict(null);
+      toast.success(t(result.merged ? "edit.savedMerged" : "edit.saved"));
       router.push(`/recipes/${recipeId}`);
     } catch {
       toast.error(t("edit.updateFailed"));
@@ -115,7 +126,7 @@ export default function EditRecipePage() {
           <RecipeForm
             values={values}
             onChange={setValues}
-            onSubmit={handleSave}
+            onSubmit={() => void handleSave()}
             submitting={updateRecipe.isPending}
             submitLabel={tCommon("save")}
             cancel={
@@ -124,6 +135,15 @@ export default function EditRecipePage() {
               </Button>
             }
           />
+          {conflict && (
+            <RecipeConflictDialog
+              conflicts={conflict.conflicts}
+              pending={updateRecipe.isPending}
+              locale={locale}
+              onKeep={(keep) => void handleSave({ seen: conflict.current, keep })}
+              onBack={() => setConflict(null)}
+            />
+          )}
         </div>
       </main>
     </TooltipProvider>

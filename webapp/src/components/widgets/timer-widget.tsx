@@ -7,7 +7,7 @@ import { Pause, Play, Timer as TimerIcon, VolumeX, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WidgetCard } from "@/components/widget-card";
-import { useTimers, useStartTimer, useDismissTimer, usePauseTimer, useResumeTimer } from "@/hooks/use-timers";
+import { useTimers, useStartTimer, usePauseTimer, useResumeTimer, useStopTimer } from "@/hooks/use-timers";
 import { useTimerPresets } from "@/hooks/use-timer-presets";
 import { remainingSeconds, timerState } from "@/lib/timer-math";
 import { applyOffset } from "@/lib/server-clock";
@@ -30,7 +30,7 @@ export function useTimerControls() {
   const t = useTranslations("timers");
   const { data: timers = [] } = useTimers();
   const start = useStartTimer();
-  const dismiss = useDismissTimer();
+  const stop = useStopTimer();
   const pause = usePauseTimer();
   const resume = useResumeTimer();
   // The family's own (Settings → Widgets → Timers). 3, 5, 10 and 15 until
@@ -91,12 +91,12 @@ export function useTimerControls() {
   );
   const soundOff = (device?.is_kiosk ?? false) && !toneReady && visible.length > 0;
 
-  return { presets, handlePreset, togglePause, dismiss, serverNow, visible, soundOff };
+  return { presets, handlePreset, togglePause, stop, serverNow, visible, soundOff };
 }
 
 export function TimerWidget() {
   const t = useTranslations("timers");
-  const { presets, handlePreset, togglePause, dismiss, serverNow, visible, soundOff } = useTimerControls();
+  const { presets, handlePreset, togglePause, stop, serverNow, visible, soundOff } = useTimerControls();
 
   return (
     <WidgetCard
@@ -155,7 +155,7 @@ export function TimerWidget() {
                 size="icon"
                 className="min-h-[44px] min-w-[44px]"
                 aria-label={state === "finished" ? t("dismiss") : t("stop")}
-                onClick={() => dismiss.mutate(timer.id)}
+                onClick={() => stop(timer.id)}
               >
                 <X className="size-4" />
               </Button>

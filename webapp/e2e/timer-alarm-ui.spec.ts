@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "child_process";
+import { createOwnFamily, deleteOwnFamilies } from "./helpers/own-family";
 import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
 
@@ -8,10 +9,9 @@ import { dbContainer } from "./whole-database";
  * touches the screen it says the sound is off; the first touch turns it on
  * and still does what it was for; and a timer that runs out while the panel
  * shows another page rings there, again and again. Every tone the page schedules is counted (two oscillators each).
- * Needs FAMILY_CODE.
+ * Needs a running stack: FAMILY_CODE says there is one.
  */
-const familyCode = process.env.FAMILY_CODE;
-test.skip(!familyCode, "Set FAMILY_CODE for the local stack");
+test.skip(!process.env.FAMILY_CODE, "Set FAMILY_CODE for the local stack");
 // One device for the file, joined once (see time-zone-ui.spec.ts).
 test.describe.configure({ mode: "serial" });
 const DEVICE = "timer-alarm-ui";
@@ -24,19 +24,20 @@ function psql(sql: string): string {
   ).trim();
 }
 
-test.beforeAll(() => {
+// A family of its own: a timer that rings is on every page of the family,
+// which would push down the pages other specs are measuring.
+let familyCode = "";
+let prefix = "";
+test.beforeAll(({}, testInfo) => {
+  prefix = `e2e-timer-alarm-ui-${testInfo.project.name}-`;
+  const family = createOwnFamily(prefix);
+  familyCode = family.joinCode;
   // A kiosk, as the wall tablet is: the join keeps a known device's row,
   // is_kiosk included.
-  const familyId = psql(`SELECT id FROM families WHERE join_code = '${familyCode}'`);
-  psql(
-    `INSERT INTO devices (family_id, name, hardware_id, is_kiosk)
-     SELECT '${familyId}', '${DEVICE}', 'e2e-${DEVICE}', true
-     WHERE NOT EXISTS (SELECT 1 FROM devices WHERE family_id = '${familyId}' AND hardware_id = 'e2e-${DEVICE}')`,
-  );
-  psql(`UPDATE devices SET is_kiosk = true WHERE family_id = '${familyId}' AND hardware_id = 'e2e-${DEVICE}'`);
+  psql(`INSERT INTO devices (family_id, name, hardware_id, is_kiosk) VALUES ('${family.id}', '${DEVICE}', 'e2e-${DEVICE}', true)`);
 });
 test.afterAll(() => {
-  psql(`DELETE FROM devices WHERE hardware_id = 'e2e-${DEVICE}'`);
+  if (prefix) deleteOwnFamilies(prefix);
 });
 
 async function startTimer(page: Page, label: string, seconds: number) {
@@ -69,7 +70,7 @@ test("a kiosk says its sound is off until touched, keeps the first tap, then rin
       return create.call(this);
     };
   });
-  await establishSession(page, familyCode!, DEVICE);
+  await establishSession(page, familyCode, DEVICE);
   await page.goto("/");
   await page.waitForSelector(".hero-block", { timeout: 20_000 });
   await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute("data-kiosk"))).toBe(true);
@@ -102,12 +103,15 @@ test("a kiosk says its sound is off until touched, keeps the first tap, then rin
   // Rung again a few seconds later, still on the calendar.
   await expect.poll(() => tones(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(first + 2);
 
-  // Back home, answered: both stopped, so nothing of this spec stays on the board.
+  // Answered right there: the banner says which timer, and its button stops it.
+  const banner = page.getByTestId("timer-banner");
+  await expect(banner).toContainText(`${label}-short`);
+  await banner.getByRole("listitem").filter({ hasText: `${label}-short` }).getByRole("button", { name: "Dismiss" }).click();
+  await expect(banner.getByText(`${label}-short`)).toHaveCount(0, { timeout: 10_000 });
+
+  // Back home, so nothing of this spec stays on the board.
   await page.getByRole("link", { name: "Home", exact: true }).first().click();
   await page.waitForSelector(".hero-block", { timeout: 20_000 });
-  for (const which of ["short", "long"]) {
-    const row = page.getByText(`${label}-${which}`).locator("..");
-    await row.getByRole("button", { name: which === "short" ? "Dismiss" : "Stop" }).click();
-    await expect(page.getByText(`${label}-${which}`)).toHaveCount(0, { timeout: 10_000 });
-  }
+  await page.getByText(`${label}-long`).locator("..").getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByText(`${label}-long`)).toHaveCount(0, { timeout: 10_000 });
 });

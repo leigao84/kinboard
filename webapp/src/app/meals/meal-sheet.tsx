@@ -1,7 +1,7 @@
 "use client";
 
 import { TYPE } from "@/components/type-scale";
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { BOTTOM_SHEET } from "@/components/ui/sheet-placement";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PersonChip } from "@/components/person-chip";
 import { RecipeIngredientList } from "@/components/recipes/recipe-ingredient-list";
 import { formatDate, useRecipe } from "@/hooks";
@@ -59,6 +60,8 @@ export function MealSheet({
   const router = useRouter();
   const id = useId();
   const { draft } = sheet;
+  const [discarding, setDiscarding] = useState(false);
+  const requestClose = () => (sheet.dirty ? setDiscarding(true) : sheet.close());
   const editing = !!draft?.entry;
 
   // The planned recipe in full, for its ingredients. Only once it is saved:
@@ -244,7 +247,7 @@ export function MealSheet({
   );
 
   return (
-    <Dialog open onOpenChange={(open) => !open && sheet.close()}>
+    <Dialog open onOpenChange={(open) => !open && requestClose()}>
       <DialogContent
         className={`sm:max-w-lg max-h-[min(90vh,calc(100dvh-2rem-var(--safety-banner-offset,0px)))] p-0 gap-0 flex flex-col ${BOTTOM_SHEET}`}
         data-testid="meal-sheet"
@@ -304,11 +307,8 @@ export function MealSheet({
               <Button
                 variant="ghost"
                 className="min-h-11"
-                onClick={() => {
-                  const entry = draft.entry!;
-                  sheet.close();
-                  void actions.postpone(entry);
-                }}
+                onClick={() => void sheet.postpone()}
+                disabled={sheet.pending || (sheet.dirty && !canSave)}
               >
                 {t("postponeShort")}
               </Button>
@@ -319,7 +319,7 @@ export function MealSheet({
             </>
           ) : (
             <>
-              <Button variant="outline" className="min-h-11" onClick={sheet.close}>
+              <Button variant="outline" className="min-h-11" onClick={requestClose}>
                 {tCommon("cancel")}
               </Button>
               <Button className="ml-auto min-h-11" onClick={() => void sheet.plan(draft.recipe)} disabled={!canSave || sheet.pending} data-testid="meal-plan-button">
@@ -329,6 +329,16 @@ export function MealSheet({
             </>
           )}
         </DialogFooter>
+        <ConfirmDialog
+          open={discarding}
+          onOpenChange={setDiscarding}
+          title={t("discardTitle")}
+          description={t("discardDescription")}
+          confirmLabel={t("discardConfirm")}
+          cancelLabel={t("discardCancel")}
+          destructive
+          onConfirm={sheet.close}
+        />
       </DialogContent>
     </Dialog>
   );

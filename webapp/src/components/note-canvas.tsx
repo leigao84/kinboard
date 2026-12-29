@@ -43,6 +43,14 @@ export interface NoteCanvasProps {
  *  resting finger should not mint a thousand identical points. */
 const MIN_POINT_DISTANCE = 2.5;
 const MAX_UNDO_STEPS = 60;
+/** A touch that has moved less than this (view-box units, of 1920) is a hand put down, not a line. */
+const RESTING_REACH = 25;
+
+function isResting(stroke: NoteStroke | null): boolean {
+  if (!stroke) return true;
+  const [first] = stroke.points;
+  return stroke.points.every((p) => Math.hypot(p.x - first.x, p.y - first.y) < RESTING_REACH);
+}
 
 function paintCanvas(
   canvas: HTMLCanvasElement | null,
@@ -75,6 +83,8 @@ export function NoteCanvas({
 }: NoteCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef<NoteStroke | null>(null);
+  /** The pointer that is drawing it. */
+  const pointerRef = useRef<{ id: number; type: string } | null>(null);
   const historyRef = useRef<NoteStroke[][]>([]);
   const lastUndoSignal = useRef(undoSignal);
   const lastClearSignal = useRef(clearSignal);
@@ -148,6 +158,15 @@ export function NoteCanvas({
   const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (event.button !== 0 && event.pointerType === "mouse") return;
     event.preventDefault();
+    // One pointer draws at a time. A second finger or a palm is ignored,
+    // unless what is down already only rests there, or it is a hand that came
+    // down before the pen: then the newcomer is the one writing.
+    const active = pointerRef.current;
+    if (active && active.id !== event.pointerId) {
+      const penTakesOver = event.pointerType === "pen" && active.type !== "pen";
+      if (!penTakesOver && (active.type === "pen" || !isResting(drawingRef.current))) return;
+    }
+    pointerRef.current = { id: event.pointerId, type: event.pointerType };
     event.currentTarget.setPointerCapture(event.pointerId);
     drawingRef.current = {
       color: erasing ? NOTE_PAPER_COLOR : color,
@@ -159,7 +178,7 @@ export function NoteCanvas({
 
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const stroke = drawingRef.current;
-    if (!stroke) return;
+    if (!stroke || pointerRef.current?.id !== event.pointerId) return;
     const point = toNotePoint(event);
     const last = stroke.points[stroke.points.length - 1];
     if (last && Math.hypot(point.x - last.x, point.y - last.y) < MIN_POINT_DISTANCE) return;
@@ -167,9 +186,10 @@ export function NoteCanvas({
     paintCanvas(canvasRef.current, strokesRef.current, drawingRef.current, paperRef.current);
   };
 
-  const endStroke = () => {
+  const endStroke = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const stroke = drawingRef.current;
-    if (!stroke) return;
+    if (!stroke || pointerRef.current?.id !== event.pointerId) return;
+    pointerRef.current = null;
     drawingRef.current = null;
     historyRef.current.push(strokesRef.current);
     if (historyRef.current.length > MAX_UNDO_STEPS) historyRef.current.shift();

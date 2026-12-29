@@ -118,6 +118,9 @@ function unitKey(unit: string | null): string {
   return label === null || label === COUNT ? "" : label.toLocaleLowerCase("de");
 }
 
+/** Whether two units are the same one: "cups" and "cup", no unit and "Stück". */
+export const sameUnit = (a: string | null, b: string | null) => unitKey(a) === unitKey(b);
+
 // ── numbers ─────────────────────────────────────────────────────────────────
 
 /** DECIMAL(10,2): what the column keeps. */

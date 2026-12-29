@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "fs";
 import { join } from "path";
-import { RING_EVERY_MS, RING_FOR_MS, alarmRinging } from "../src/lib/timer-alarm";
+import { RING_EVERY_MS, RING_FOR_MS, alarmRinging, bannerTimers } from "../src/lib/timer-alarm";
 import { msPastEnd } from "../src/lib/timer-math";
 import type { Timer } from "../src/types/database";
 import { codeOnly } from "./source-helpers";
@@ -45,6 +45,12 @@ test("one fresh alarm is enough, whatever else is on the board", () => {
   const fresh = timer({ id: "fresh", duration_seconds: 30 });
   expect(alarmRinging([old, running], at(40))).toBe(false);
   expect(alarmRinging([old, running, fresh], at(40))).toBe(true);
+});
+
+test("every page names a timer that ran out for an hour, unless dismissed", () => {
+  const shown = (after: number, over: Partial<Timer> = {}) => bannerTimers([timer(over)], at(after)).length;
+  expect([shown(59), shown(60), shown(60 + 3599), shown(60 + 3600)]).toEqual([0, 1, 1, 0]);
+  expect(shown(62, { dismissed_at: at(61).toISOString() })).toBe(0);
 });
 
 test("how long ago a timer ran out", () => {

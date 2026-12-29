@@ -57,6 +57,10 @@ Full ingredients list, full instructions (numbered, large readable type for kitc
 
 The "Add to shopping list" pre-fills quantities by current serving size, so doubling the recipe doubles the list items. Deleting a recipe or a meal-plan entry shows an "Undo" toast that restores it exactly as it was.
 
+### Editing together
+
+Two people can edit the same recipe. A save writes only what you changed, so an ingredient somebody added on another device in the meantime stays. If both of you changed the same line, field or the steps, nothing is saved yet: the page shows the other version and you choose which one to keep.
+
 ### Tags
 
 Each recipe can have multiple tags. Tiedenwerk's catalog suggests common ones (`schnell`, `vegetarisch`, `kinderfreundlich`, etc.) but tags are free-form. Tag a recipe `meal-prep` and you can quick-filter to it later.
@@ -77,7 +81,7 @@ Tap a meal to open it in the same sheet. You can change the dish, the day, the m
 
 ### Shopping for the week
 
-**Shop** in the header lists the week's planned recipes with tick boxes. Meals from today on are ticked; past days and recipes without ingredients start unticked, and you can still tick them. The ingredients are added at each meal's planned servings, rounded the way a single recipe rounds them, and merged with what is already on the list. The message afterwards says how many items were added, or that nothing was.
+**Shop** in the header lists the week's planned recipes with tick boxes. Meals from today on are ticked; past days and recipes without ingredients start unticked, and you can still tick them. The ingredients are added at each meal's planned servings, added up across the week and rounded once for buying, and merged with what is already on the list. The message afterwards says how many items were added, or that nothing was.
 
 Empty slots show a subtle hint ("Pizza?") to spark ideas, and an empty week suggests a few of your recipes.
 

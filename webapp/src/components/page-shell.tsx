@@ -8,7 +8,7 @@ import { RouteTransition } from "@/components/route-transition";
 /**
  * Every page's frame. `top` is drawn above the page, inside the top safe
  * area and outside the route transition, so it stays put while pages change
- * under it: the live safety banner (providers.tsx).
+ * under it: the safety banner and a finished timer (providers.tsx).
  */
 export function PageShell({ children, top }: { children: ReactNode; top?: ReactNode }) {
   const pathname = usePathname();

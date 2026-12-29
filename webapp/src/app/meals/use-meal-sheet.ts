@@ -2,7 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useAddMealPlanEntry, useUpdateMealPlanEntry } from "@/hooks";
-import { mealEditPatch, normaliseAttendees, plannedServings, recipeInBin } from "@/lib/meal-plan";
+import { mealEditPatch, normaliseAttendees, plannedServings, recipeInBin, shiftDay } from "@/lib/meal-plan";
 import type { MealPlanEntryWithRecipe, MealType, Person, Recipe } from "@/types/database";
 import type { MealActions } from "./use-meal-actions";
 
@@ -29,6 +29,13 @@ export interface MealDraft {
   recipeChanged: boolean;
   /** The recipe list is open (always for a new meal without a recipe). */
   picking: boolean;
+}
+
+/** What a draft would save, for telling a changed sheet from an untouched one. */
+function contents(d: MealDraft): string {
+  // "Rezept wählen" moves a name into the note; without a recipe it is one text (see save).
+  const text = d.recipe ? d.note.trim() : d.name.trim() || d.note.trim();
+  return JSON.stringify([d.date, d.mealType, d.recipe?.id ?? null, text, d.servings, d.attendees]);
 }
 
 /**
@@ -61,22 +68,25 @@ export function useMealSheet({ people, weekOf, actions }: { people: Person[]; we
       picking: !recipe,
     });
 
-  const openEntry = (entry: MealPlanEntryWithRecipe) =>
-    setDraft({
-      entry,
-      date: entry.date,
-      mealType: entry.meal_type as MealType,
-      recipe: entry.recipe,
-      // A recipe in the bin: no name of its own; its note is still a note.
-      name: entry.recipe || recipeInBin(entry) ? "" : entry.note ?? "",
-      note: entry.recipe || recipeInBin(entry) ? entry.note ?? "" : "",
-      servings: entry.servings ?? entry.recipe?.servings ?? null,
-      servingsTouched: true,
-      attendees: entry.attendees && entry.attendees.length > 0 ? normaliseAttendees(entry.attendees, everyone) : null,
-      attendeesChanged: false,
-      recipeChanged: false,
-      picking: false,
-    });
+  const draftOf = (entry: MealPlanEntryWithRecipe): MealDraft => ({
+    entry,
+    date: entry.date,
+    mealType: entry.meal_type as MealType,
+    recipe: entry.recipe,
+    // A recipe in the bin: no name of its own; its note is still a note.
+    name: entry.recipe || recipeInBin(entry) ? "" : entry.note ?? "",
+    note: entry.recipe || recipeInBin(entry) ? entry.note ?? "" : "",
+    servings: entry.servings ?? entry.recipe?.servings ?? null,
+    servingsTouched: true,
+    attendees: entry.attendees && entry.attendees.length > 0 ? normaliseAttendees(entry.attendees, everyone) : null,
+    attendeesChanged: false,
+    recipeChanged: false,
+    picking: false,
+  });
+  const openEntry = (entry: MealPlanEntryWithRecipe) => setDraft(draftOf(entry));
+
+  /** Changed since it was opened. For a new meal only a note counts: the rest is a tap or two. */
+  const dirty = draft !== null && (draft.entry ? contents(draft) !== contents(draftOf(draft.entry)) : draft.note.trim() !== "");
 
   const close = () => setDraft(null);
   const update = (patch: Partial<MealDraft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -129,22 +139,22 @@ export function useMealSheet({ people, weekOf, actions }: { people: Person[]; we
     }
   };
 
-  /** Save a planned meal; a new day or meal gets the move's undo. */
-  const save = async () => {
-    if (!draft?.entry || pending) return;
+  /** Save a planned meal, on `date` when given; a new day or meal gets the move's undo. */
+  const save = async (date = draft?.date) => {
+    if (!draft?.entry || !date || pending) return;
     const entry = draft.entry;
     // "Rezept wählen" on a name-only meal moved its name into the note;
     // saved without a recipe after all, that is its name again.
     const name = draft.name.trim() || (draft.recipe ? "" : draft.note.trim());
     const keepsBinned = !draft.recipeChanged && recipeInBin(entry);
     if (!draft.recipe && !name && !keepsBinned) return;
-    const moved = entry.date !== draft.date || entry.meal_type !== draft.mealType;
+    const moved = entry.date !== date || entry.meal_type !== draft.mealType;
     try {
       await updateEntry.mutateAsync({
         weekStart: weekOf(entry.date),
         update: {
           id: entry.id,
-          ...(moved ? { date: draft.date, meal_type: draft.mealType } : {}),
+          ...(moved ? { date, meal_type: draft.mealType } : {}),
           ...mealEditPatch({
             entry,
             recipeId: draft.recipe?.id ?? null,
@@ -158,13 +168,22 @@ export function useMealSheet({ people, weekOf, actions }: { people: Person[]; we
         },
       });
       close();
-      if (moved) actions.announceMove(entry, draft.date, draft.mealType);
+      if (moved) actions.announceMove(entry, date, draft.mealType);
     } catch {
       toast.error(t("saveFailed"));
     }
   };
 
-  return { draft, openNew, openEntry, close, update, setAttendees, setServings, servingsWith, plan, save, pending };
+  /** "Auf morgen": the day after the meal's own, with whatever was changed in the sheet. */
+  const postpone = async () => {
+    const entry = draft?.entry;
+    if (!entry || pending) return;
+    if (dirty) return save(shiftDay(entry.date, 1));
+    close();
+    await actions.postpone(entry);
+  };
+
+  return { draft, dirty, postpone, openNew, openEntry, close, update, setAttendees, setServings, servingsWith, plan, save, pending };
 }
 
 export type MealSheetState = ReturnType<typeof useMealSheet>;

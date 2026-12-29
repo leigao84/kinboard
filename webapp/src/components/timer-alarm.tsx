@@ -10,6 +10,7 @@ import { playTone, unlockTone } from "@/lib/timer-tone";
 
 /**
  * The timer alarm's sound on a wall display, on every page (RFC-004 §4.2).
+ * What it looks like there is TimerBanner's.
  *
  * Mounted once for the whole app, not in the timer widget: the widget is only
  * on Home, and a timer runs out just as often while the kitchen panel shows a

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createOwnFamily, deleteOwnFamilies } from "./helpers/own-family";
 import { establishSession } from "./session";
 
 /**
@@ -13,14 +14,27 @@ import { establishSession } from "./session";
  * clears itself is not an alarm.
  */
 
-const FAMILY_CODE = process.env.FAMILY_CODE ?? "";
 const DEVICE_NAME = process.env.PLAYWRIGHT_DEVICE_NAME ?? "Timer Widget Test";
 
 test.describe("the timer widget", () => {
-  test.skip(!FAMILY_CODE, "needs FAMILY_CODE to reach the dashboard");
+  test.skip(!process.env.FAMILY_CODE, "needs FAMILY_CODE: a running stack");
+  // One worker, so the family below is made and joined once.
+  test.describe.configure({ mode: "serial" });
+
+  // A family of its own: a timer that rings is on every page of the family,
+  // which would push down the pages other specs are measuring.
+  let familyCode = "";
+  let prefix = "";
+  test.beforeAll(({}, testInfo) => {
+    prefix = `e2e-timer-widget-${testInfo.project.name}-`;
+    familyCode = createOwnFamily(prefix).joinCode;
+  });
+  test.afterAll(() => {
+    if (prefix) deleteOwnFamilies(prefix);
+  });
 
   test("is present when no timer is running", async ({ page }) => {
-    await establishSession(page, FAMILY_CODE, DEVICE_NAME);
+    await establishSession(page, familyCode, DEVICE_NAME);
     await page.goto("/");
     await page.waitForSelector(".hero-block", { timeout: 20_000 });
     await page.waitForTimeout(2500);
@@ -30,15 +44,12 @@ test.describe("the timer widget", () => {
   });
 
   test("a started timer counts down, and a finished one stays until dismissed", async ({ page }, testInfo) => {
-    await establishSession(page, FAMILY_CODE, DEVICE_NAME);
+    await establishSession(page, familyCode, DEVICE_NAME);
     await page.goto("/");
     await page.waitForSelector(".hero-block", { timeout: 20_000 });
     await page.waitForTimeout(2500);
 
-    // Every projection of this spec shares one family, so the desktop and
-    // WebKit runs see each other's timers on the same board — which is the
-    // product working as intended, and fatal to a locator that assumes one.
-    // The label carries the project and the clock so each run owns its row.
+    // The label marks this run's row, a retry's included.
     const label = `probe-${testInfo.project.name}-${Date.now()}`;
 
     // Start the shortest thing we can and let it elapse: a 3-minute preset is
@@ -64,11 +75,13 @@ test.describe("the timer widget", () => {
     await page.reload();
     await page.waitForSelector(".hero-block", { timeout: 20_000 });
 
-    await expect(page.getByText(label)).toBeVisible({ timeout: 10_000 });
+    const widget = page.locator("main").getByText(label);
+    await expect(widget).toBeVisible({ timeout: 10_000 });
     // Everything after this is scoped to that one row: "Time's up" belongs to
     // whichever timer ended, and the dashboard's install prompt has a close
     // button with the same accessible name as the dismiss control.
-    const row = page.getByText(label).locator("..");
+    // The banner above the page says it too (timer-banner-ui.spec.ts).
+    const row = widget.locator("..");
     // It rings, and then it waits.
     await expect(row.getByText("Time's up")).toBeVisible({ timeout: 15_000 });
     await page.waitForTimeout(3000);

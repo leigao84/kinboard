@@ -34,6 +34,7 @@ export function useWaitingMessages() {
   const { device } = useFamilyStore();
   const { data: messages = [] } = useMessages();
   const boardMessage = useBoardMessage();
+  const t = useTranslations("messages");
   const acknowledge = useAcknowledgeMessage();
 
   // Whatever `useBoardMessage()` has put on the takeover panel is not also a
@@ -60,7 +61,8 @@ export function useWaitingMessages() {
   const isMine = (message: { sender_device_id: string | null }) =>
     myDeviceId !== null && message.sender_device_id === myDeviceId;
 
-  return { waiting, isMine, acknowledge: (id: string) => acknowledge.mutate(id) };
+  const gotIt = (id: string) => acknowledge.mutate(id, { onError: () => toast.error(t("acknowledgeFailed")) });
+  return { waiting, isMine, acknowledge: gotIt };
 }
 
 /** "Say something": the dialog that sends a message, opened by `trigger`. */

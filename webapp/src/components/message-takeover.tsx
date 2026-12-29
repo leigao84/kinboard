@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { MessageSquare, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -53,7 +54,7 @@ export function MessageTakeover() {
       ) : (
         <Button
           className="min-h-[44px] gap-2"
-          onClick={() => acknowledge.mutate(shown.id)}
+          onClick={() => acknowledge.mutate(shown.id, { onError: () => toast.error(t("acknowledgeFailed")) })}
         >
           <Check className="size-4" />
           {t("gotIt")}

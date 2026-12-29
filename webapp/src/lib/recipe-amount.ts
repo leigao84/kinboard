@@ -19,8 +19,8 @@
 export type AmountPurpose = "cook" | "shop";
 
 /** Units measured on a scale or in a jug: rounded by size, never to fractions. */
-const FINE_UNITS = new Set(["g", "ml"]);
-const COARSE_UNITS = new Set(["kg", "l"]);
+const FINE_UNITS = new Set(["g", "ml", "oz"]);
+const COARSE_UNITS = new Set(["kg", "l", "lb"]);
 /** Units you measure with a spoon or a cup. */
 const SPOON_UNITS = new Set(["el", "tl", "prise", "tasse", "msp", "msp."]);
 
@@ -119,15 +119,18 @@ export function formatAmount(value: number | null | undefined, unit: string | nu
  * An ingredient's amount and unit as the recipe page lists it, scaled by
  * `factor` ("170 g", "¼ EL", "2"): the recipe page and the meal plan's sheet
  * both list a recipe's ingredients with this. A unit without an amount
- * ("Prise") stays; nothing at all is "".
+ * ("Prise") stays; nothing at all is "". `unitWord` puts the unit into the
+ * family's language (hooks/use-unit-word.ts).
  */
 export function ingredientAmount(
   ing: { quantity: number | null | undefined; unit: string | null | undefined },
   factor: number,
   locale: string | undefined,
+  unitWord: (unit: string, count: number) => string = (unit) => unit,
 ): string {
-  if (!ing.quantity) return ing.unit ?? "";
-  return [formatAmount(ing.quantity * factor, ing.unit, locale), ing.unit].filter(Boolean).join(" ");
+  if (!ing.quantity) return ing.unit ? unitWord(ing.unit, 1) : "";
+  const amount = ing.quantity * factor;
+  return [formatAmount(amount, ing.unit, locale), ing.unit && unitWord(ing.unit, roundAmount(amount, ing.unit, "cook"))].filter(Boolean).join(" ");
 }
 
 /**
@@ -159,9 +162,19 @@ export function shoppingQuantity(
   recipeServings: number | null | undefined,
   target: number | null | undefined,
 ): number | null {
+  const scaled = scaledQuantity(quantity, recipeServings, target);
+  return scaled === null ? null : roundAmount(scaled, unit, "shop");
+}
+
+/** The same amount not rounded yet, for adding several meals up first (lib/meal-plan.ts weekShoppingRows). */
+export function scaledQuantity(
+  quantity: number | null | undefined,
+  recipeServings: number | null | undefined,
+  target: number | null | undefined,
+): number | null {
   const n = Number(quantity);
   if (quantity === null || quantity === undefined || !Number.isFinite(n) || n <= 0) return null;
-  return roundAmount(n * scaleFactor(recipeServings, target ?? recipeServings), unit, "shop");
+  return n * scaleFactor(recipeServings, target ?? recipeServings);
 }
 
 export function scaleFactor(recipeServings: number | null | undefined, target: number | null | undefined): number {
