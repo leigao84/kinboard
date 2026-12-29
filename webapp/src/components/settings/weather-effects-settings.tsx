@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EffectsEffortNote } from "@/components/settings/effects-effort-note";
 import { WeatherEffects } from "@/components/weather-effects";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -100,6 +101,8 @@ export function WeatherEffectsSettings({ units }: { units: UnitSystem }) {
           disabled={update.isPending}
         />
       </div>
+
+      {value.enabled && <EffectsEffortNote />}
 
       {value.enabled && (
         <div className="mt-4 space-y-5">

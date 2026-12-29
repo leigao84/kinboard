@@ -32,8 +32,8 @@ const NOT_IN_THE_SHELL = [
   "src/lib/constants.ts",
   // Re-exports every hook of the app: import the one that is needed from its own file.
   "src/hooks/index.ts",
-  // Every country's holiday rules, 35 kB gzipped: for the pages that show dates.
-  "src/lib/holidays/data/holidays.json",
+  // Reads the holiday rules; the pages that show dates fetch it with their country's.
+  "date-holidays-parser",
 ];
 
 test.describe("what every page imports", () => {
@@ -47,6 +47,19 @@ test.describe("what every page imports", () => {
     for (const name of ["recharts", "lightweight-charts"]) expect(chainOf("src/app/page.tsx", name)).toBeNull();
     // Fetched once the weather is on screen, for the tap on it.
     expect(chainOf("src/app/page.tsx", "src/components/widgets/weather-modal.tsx")).toBeNull();
+  });
+
+  test("a page with dates fetches one country's holiday rules after its first load, and no page brings them along", () => {
+    const root = join(__dirname, "..");
+    const pages = readdirSync(join(root, "src/app"), { recursive: true, encoding: "utf8" }).filter((file) => /(^|\/)page\.tsx$/.test(file));
+    for (const page of pages) {
+      const { files, packages } = reach(`src/app/${page}`);
+      expect(files.filter((file) => file.startsWith("src/lib/holidays/data/countries/")), page).toEqual([]);
+      expect(packages, page).not.toContain("date-holidays-parser");
+    }
+    const { files, packages } = reach("src/app/calendar/page.tsx", { dynamic: true });
+    expect(files).toContain("src/lib/holidays/data/countries/DE.json");
+    expect(packages).toContain("date-holidays-parser");
   });
 
   test("Home reads a day's lessons without the rules for editing and drawing the week", () => {

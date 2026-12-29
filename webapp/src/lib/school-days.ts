@@ -17,6 +17,7 @@ import { addDays } from "@/lib/family-time";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { resolveFamilyLanguage } from "@/lib/family-language";
 import { parseRegionSetting } from "@/lib/holidays/region";
+import { loadHolidayRules } from "@/lib/holidays/rules";
 import { getTranslator } from "@/lib/notifications/messages";
 import { holidayLabel, type HolidayTranslator } from "@/lib/holidays/label";
 import {
@@ -120,6 +121,7 @@ export async function fetchSchoolBreaks(
   const setting = (key: string) =>
     ((settings.data ?? []) as { key: string; value: unknown }[]).find((r) => r?.key === key)?.value;
   const region = parseRegionSetting(setting(SETTINGS_KEYS.holidayRegion));
+  await loadHolidayRules(region?.code);
   const locale = region?.code ? resolveFamilyLanguage(setting(SETTINGS_KEYS.locale), region.code) : "en";
   // Only read when there is a region: without one, nothing is named.
   let t: HolidayTranslator | null = null;

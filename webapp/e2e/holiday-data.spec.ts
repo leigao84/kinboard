@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   OFFERED_COUNTRIES,
@@ -11,6 +11,7 @@ import {
   resolveRegion,
   subdivisionsOf,
 } from "../src/lib/holidays/region";
+import { SUPPORTED_LOCALES } from "../src/i18n/locales";
 
 /**
  * RFC-014 §4.1/§4.3/§4.6: the bundled holiday data is exactly what the pinned
@@ -28,16 +29,81 @@ import {
 const generatorModule = import("../scripts/generate-holidays-data.mjs");
 
 test("the committed holiday data is what the pinned date-holidays generates", async () => {
-  const { buildHolidayData, DATA_DIR } = await generatorModule;
+  const { buildHolidayData, generatedFiles, COUNTRIES_DIR } = await generatorModule;
   const built = buildHolidayData();
-  expect(readFileSync(join(DATA_DIR, "holidays.json"), "utf8")).toBe(built.holidaysJson);
-  expect(readFileSync(join(DATA_DIR, "offered.json"), "utf8")).toBe(built.offeredJson);
-  expect(readFileSync(join(DATA_DIR, "LICENSE"), "utf8")).toBe(built.license);
+  const files = generatedFiles(built) as Map<string, string>;
+  for (const [path, wanted] of files) expect(readFileSync(path, "utf8"), path).toBe(wanted);
+  expect(readdirSync(COUNTRIES_DIR).map((file) => join(COUNTRIES_DIR, file)).filter((path) => !files.has(path))).toEqual([]);
+
+  // A country's file alone says exactly what the rules of all countries together say.
+  type Rules = { holidays: object; names: object };
+  const Parser = (await import("date-holidays-parser")).default;
+  const says = (data: Rules, country: string, state: string | null, language: string) => {
+    const languages = [language, "en"];
+    const parser = state ? new Parser(data, country, state, { languages }) : new Parser(data, country, { languages });
+    parser.setTimezone(undefined);
+    const days = [2026, 2027].flatMap((year) => parser.getHolidays(year).map((h) => [h.date, h.name, h.type, h.rule, h.substitute]));
+    return JSON.stringify([days, parser.getStates(country, language)]);
+  };
+  for (const country of OFFERED_COUNTRIES) {
+    const own = JSON.parse(built.countryJson[country]) as Rules;
+    for (const state of [null, ...subdivisionsOf(country)]) {
+      for (const language of SUPPORTED_LOCALES) {
+        expect(says(own, country, state, language), `${country} ${state ?? ""} ${language}`).toBe(says(built.all, country, state, language));
+      }
+    }
+  }
+});
+
+/** lib/holidays with nothing loaded yet: an earlier spec in this worker may have loaded every country. */
+function freshHolidays() {
+  for (const id of Object.keys(require.cache)) {
+    if (/\/src\/lib\/holidays\/|\/helpers\/holiday-rules/.test(id)) delete require.cache[id];
+  }
+  (require("./helpers/holiday-rules") as typeof import("./helpers/holiday-rules")).countryFilesFromDisk();
+  return {
+    ...(require("../src/lib/holidays") as typeof import("../src/lib/holidays")),
+    ...(require("../src/lib/holidays/rules") as typeof import("../src/lib/holidays/rules")),
+    files: (require("../src/lib/holidays/country-files") as typeof import("../src/lib/holidays/country-files")).COUNTRY_FILES as Record<
+      string,
+      () => Promise<unknown>
+    >,
+  };
+}
+
+test("a family loads its own country's rules, and no other's", async () => {
+  const { getHolidays, holidayRules, holidayRulesState, loadHolidayRules } = freshHolidays();
+  expect(holidayRulesState("DE")).toBe("missing");
+  // Not loaded is not "no holidays": that would call a day off a school day.
+  expect(() => getHolidays("DE-NI", 2026)).toThrow("not loaded");
+  await loadHolidayRules("DE-NI");
+  expect(getHolidays("DE-NI", 2026).length).toBeGreaterThan(5);
+  expect(Object.keys(holidayRules("DE").data.holidays)).toEqual(["DE"]);
+  expect(holidayRulesState("AT")).toBe("missing");
+  // Spain's Canary Islands borrow a list; it comes with Spain's.
+  await loadHolidayRules("ES-CN");
+  expect(getHolidays("ES-CN", 2026).length).toBeGreaterThan(5);
+  // Nothing to load, nothing to fail.
+  await loadHolidayRules(null);
+  await loadHolidayRules("JP");
+});
+
+test("rules that cannot be loaded are said to have failed, and load at the next attempt", async () => {
+  const { files, holidayRulesState, loadHolidayRules } = freshHolidays();
+  const working = files.NL;
+  files.NL = async () => {
+    throw new Error("offline");
+  };
+  await expect(loadHolidayRules("NL")).rejects.toThrow("offline");
+  expect(holidayRulesState("NL")).toBe("failed");
+  files.NL = working;
+  await loadHolidayRules("NL");
+  expect(holidayRulesState("NL")).toBe("ready");
 });
 
 test("the data carries no build date, so regenerating it tomorrow changes nothing", async () => {
-  const { DATA_DIR } = await generatorModule;
-  const data = JSON.parse(readFileSync(join(DATA_DIR, "holidays.json"), "utf8"));
+  const { COUNTRIES_DIR } = await generatorModule;
+  const data = JSON.parse(readFileSync(join(COUNTRIES_DIR, "DE.json"), "utf8"));
   expect(data.version).toBeUndefined();
   expect(Object.keys(data)).toEqual(expect.arrayContaining(["holidays", "names"]));
 });

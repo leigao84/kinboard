@@ -8,6 +8,9 @@ import { getNlHolidays } from "./fixtures/holidays-oracle/nl";
 import { getUkHolidays } from "./fixtures/holidays-oracle/uk";
 import { getUsHolidays, getUsObservances } from "./fixtures/holidays-oracle/us";
 import { oracleObservedDays } from "./fixtures/holidays-oracle/observed";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /**
  * RFC-014 §4.6: the date-holidays adapter must reproduce #319's hand-written

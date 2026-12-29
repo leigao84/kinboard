@@ -11,6 +11,7 @@ import { useHomeDataContext } from "@/components/layouts/home-data-context";
 import { useSetting } from "@/hooks";
 import { useHolidayEntries } from "@/hooks/use-holiday-entries";
 import { useHolidayRegion } from "@/hooks/use-holiday-region";
+import { useHolidayRules } from "@/hooks/use-holiday-rules";
 import { holidaysByDay } from "@/lib/holidays/by-day";
 import { useTodoHistory } from "@/hooks/use-todo-history";
 import { useMinuteClock } from "@/hooks/use-creature-mood";
@@ -65,7 +66,8 @@ export function CalendarHomeWidget({ editing }: HomeWidgetProps) {
   const { data: display } = useSetting<CalendarDisplaySettings>(SETTINGS_KEYS.calendarDisplay, DEFAULT_CALENDAR_DISPLAY);
   const showHolidays = display?.showHolidays ?? false;
   const showTasks = display?.showTasks ?? false;
-  const { region } = useHolidayRegion();
+  const { region: chosen } = useHolidayRegion();
+  const { ready: region } = useHolidayRules(showHolidays ? chosen : null);
   const holidayMarkers = useMemo(
     () => (showHolidays && region ? holidaysByDay(region, first, last, locale) : undefined),
     [showHolidays, region, first, last, locale],

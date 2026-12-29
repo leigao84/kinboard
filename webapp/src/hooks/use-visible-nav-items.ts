@@ -6,9 +6,7 @@ import { useHomeAssistantStatus } from "./use-home-assistant";
 import { useIsPluginEnabled } from "./use-enabled-plugins";
 import { useNavOrder } from "./use-nav-order";
 import { useHiddenNavItems } from "./use-hidden-nav-items";
-import { useSubjects, useSchedules } from "./use-queries";
-import { useCreatures } from "./use-creatures";
-import { rewardsNavVisible } from "@/lib/creatures/surfaces";
+import { useNavSummary } from "./use-nav-summary";
 import { PLUGINS } from "@/plugins/registry";
 import type { NavGatingContext } from "@/plugins/types";
 
@@ -29,7 +27,9 @@ const HA_DEPENDENT_HREFS = new Set(["/home-automation"]);
 const SCHEDULE_HREF = "/schedule";
 
 // The Rewards page (RFC-017 §8.1): only once a child of the family has a
-// creature switched on. Core, not a plugin -- creatures and rewards need no
+// creature switched on. Hidden while that is not known: for most families the
+// answer is no, and an item that flashes in and out is worse than one that
+// arrives a moment late. Core, not a plugin -- creatures and rewards need no
 // pocket money -- so it is gated here rather than by a plugin predicate.
 const REWARDS_HREF = "/rewards";
 
@@ -55,9 +55,7 @@ export function useVisibleNavItems(includeUserHidden = false): NavEntry[] {
   const { data: haSettings, isPending: haPending } = useHomeAssistantStatus();
   const navOrder = useNavOrder();
   const hiddenItems = useHiddenNavItems();
-  const { data: subjects, isPending: subjectsPending } = useSubjects();
-  const { data: schedules, isPending: schedulesPending } = useSchedules();
-  const { data: creatures } = useCreatures();
+  const { data: summary } = useNavSummary();
 
   // Call every plugin's useOwnDataCount in stable registry order.
   // PLUGINS is module-level + readonly (see plugins/registry.ts), so
@@ -86,11 +84,12 @@ export function useVisibleNavItems(includeUserHidden = false): NavEntry[] {
       return haConnected;
     }
 
-    if (item.href === REWARDS_HREF) return rewardsNavVisible(creatures);
+    if (item.href === REWARDS_HREF) return (summary?.creatures ?? 0) > 0;
 
     if (item.href === SCHEDULE_HREF) {
-      if (subjectsPending || schedulesPending) return true; // avoid flicker-hide while loading
-      return (subjects?.length ?? 0) > 0 || (schedules?.length ?? 0) > 0;
+      // Shown while loading, and when it could not be read: no flicker-hide.
+      if (summary?.subjects == null || summary.schedules == null) return true;
+      return summary.subjects > 0 || summary.schedules > 0;
     }
 
     // Plugin-contributed nav items: first check if the plugin is enabled

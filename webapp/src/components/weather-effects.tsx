@@ -10,7 +10,7 @@ import { cheerCreatures } from "@/stores/creature-reactions";
 import type { FestivalId } from "@/lib/festivals";
 import { festivalKit } from "@/lib/festivals/kits";
 import { kitVisitor } from "@/lib/festivals/kit";
-import { PASS_EVERY_MS, PASS_MS, createPass, prepareVisitorSprites, visitorScale, type Box, type Pass, type VisitorSprites } from "@/lib/festivals/visitors";
+import { PASS_EVERY_MS, PASS_MS, createPass, fewerParts, prepareVisitorSprites, visitorScale, type Box, type Pass, type VisitorSprites } from "@/lib/festivals/visitors";
 import { useSetting } from "@/hooks/use-queries";
 import { useWeather, useWeatherForecast, useWeatherUnits } from "@/hooks/use-weather";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
@@ -27,6 +27,8 @@ import {
   type EffectPalette,
   type WeatherEffect,
 } from "@/lib/weather-effects";
+import { FEWER, STILL, effortFrameMs, effortLevel, frameMeter, subscribeEffects, type Effort } from "@/lib/effects-effort";
+import { useEffectsEffort } from "@/hooks/use-effects-effort";
 import { frameDue } from "@/lib/frame-cap";
 import { displayWindToKmh } from "@/lib/weather-units";
 import { weatherExpired } from "@/lib/weather-age";
@@ -45,7 +47,11 @@ import { weatherExpired } from "@/lib/weather-age";
  * (Settings -> Theme, lib/motion.ts): Reduced, or a device asking for reduced
  * motion, gets the still layers only (frost, a plain haze, the warm edge, a
  * darker sky in rain) and no lightning; Off draws nothing at all, for a
- * display such as a Raspberry Pi that can't afford even those.
+ * display such as a Raspberry Pi that can't afford even those. A device that
+ * draws too slowly steps down by itself (lib/effects-effort.ts): half the
+ * particles fade out, then fewer frames are drawn, then the scene comes to
+ * rest and stays as a still picture. The scene takes each step while it
+ * runs; it is never started again for it.
  *
  * `preview` shows those effects whatever the weather (the settings page's
  * Preview buttons, in place). On Home, `?weather-preview=snow,wind` does the
@@ -109,6 +115,7 @@ export function WeatherEffects({
   const [preview, setPreview] = useState<WeatherEffect[]>([]);
   const motion = useMotion();
   const reducedMotion = motion !== "full";
+  const atRest = useEffectsEffort().level === STILL;
   const dark = useDarkTheme() || onPhoto;
 
   useEffect(() => {
@@ -198,7 +205,7 @@ export function WeatherEffects({
         />
       )}
       {on.has("fog") && (
-        <div className={`weather-fog${fogTone} pointer-events-none ${layer} inset-0 ${behind}`} style={{ opacity: 0.5 * strength }} />
+        <div className={`weather-fog${fogTone} pointer-events-none ${layer} inset-0 ${behind}`} style={{ opacity: 0.5 * strength, animationPlayState: atRest ? "paused" : undefined }} />
       )}
       {!reducedMotion && (moving.length > 0 || flying) && (
         <EffectsCanvas
@@ -219,7 +226,7 @@ export function WeatherEffects({
       {on.has("heat") && (
         <div className={`weather-heat pointer-events-none ${layer} inset-0 ${above}`} style={{ opacity: strength }} />
       )}
-      {on.has("storm") && !reducedMotion && <StormGlow strength={strength} className={`${layer} ${above}`} />}
+      {on.has("storm") && !reducedMotion && !atRest && <StormGlow strength={strength} className={`${layer} ${above}`} />}
     </div>
     {/* Outside the overlay: the one thing here that takes a tap, and only the visitor's own shape. */}
     {flying && <VisitorTap ref={tapRef} placement={placement} />}
@@ -467,7 +474,12 @@ interface Particle {
   age: number;
   sprite?: HTMLCanvasElement;
   far?: boolean;
+  /** On its way to this alpha, by so much a second; at 0 it is gone for good. */
+  fade?: { to: number; by: number };
 }
+
+/** How long particles take to fade when a device steps down, or gets its full effects back, s. */
+const FADE_S = 1.5;
 
 /**
  * The weather's layer of the scene: everything it draws behind the widgets,
@@ -484,6 +496,7 @@ function weatherLayer(
   colours: EffectPalette,
 ) {
   const has = new Set(effects);
+  let thinned = effortLevel() >= FEWER;
   const share = intensity === "normal" ? 1 : 0.6;
   let width = 0;
   let height = 0;
@@ -544,8 +557,28 @@ function weatherLayer(
   };
 
   const particles: Particle[] = [];
+  /** How many of each kind there are at full effects. */
+  const full: Array<[Kind, number]> = [];
   const add = (kind: Kind, n: number) => {
-    for (let i = 0; i < Math.round(n * share); i++) particles.push(spawn(kind, true));
+    full.push([kind, Math.round(n * share)]);
+    for (let i = 0; i < Math.round(n * share * (thinned ? 0.5 : 1)); i++) particles.push(spawn(kind, true));
+  };
+  /** Every second one fades away. */
+  const thin = () => {
+    particles.forEach((p, i) => {
+      // One that is still faint itself goes at the same pace, not slower.
+      if (i % 2 === 1) p.fade = { to: 0, by: -Math.max(p.alpha, 0.3) / FADE_S };
+    });
+  };
+  /** The missing ones fade in where they are; those on their way out still go. */
+  const refill = () => {
+    for (const [kind, count] of full) {
+      const staying = particles.filter((p) => p.kind === kind && p.fade?.to !== 0).length;
+      for (let i = staying; i < count; i++) {
+        const p = spawn(kind, true);
+        particles.push({ ...p, alpha: 0, fade: { to: p.alpha, by: p.alpha / FADE_S } });
+      }
+    }
   };
   if (has.has("snow")) {
     add("flake", 55);
@@ -671,8 +704,13 @@ function weatherLayer(
     }
   };
 
-  const drawFrame = (t: number, dt: number) => {
+  const drawFrame = (t: number, dt: number, level: Effort) => {
     ctx.clearRect(0, 0, width, height);
+    if (level >= FEWER !== thinned) {
+      thinned = !thinned;
+      if (thinned) thin();
+      else refill();
+    }
 
     if (has.has("heat")) {
       // The sun's glare in the top corner, breathing slowly, with a few
@@ -693,13 +731,31 @@ function weatherLayer(
 
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
+      if (p.fade) {
+        const { to, by } = p.fade;
+        p.alpha += by * dt;
+        if (to === 0 && p.alpha <= 0) {
+          particles.splice(i--, 1);
+          continue;
+        }
+        if (by > 0 && p.alpha >= to) {
+          p.alpha = to;
+          p.fade = undefined;
+        }
+      }
       p.x += (p.vx + (p.kind === "flake" || p.kind === "speck" ? Math.sin(t / 1100 + p.phase) * 16 : 0)) * dt;
       p.y += (p.vy + (p.kind === "leaf" ? Math.sin(t / 420 + p.phase) * 45 : 0)) * dt;
       p.angle += p.spin * dt;
-      if (p.kind === "mist" && p.x - (p.sprite!.width * p.size) / 2 > width) {
+      // Out of sight before it had faded: gone as well, no new one for it.
+      const mistOut = p.kind === "mist" && p.x - (p.sprite!.width * p.size) / 2 > width;
+      if (p.fade?.to === 0 && (mistOut || offscreen(p))) {
+        particles.splice(i--, 1);
+        continue;
+      }
+      if (mistOut) {
         particles[i] = spawn("mist", false);
       } else if (offscreen(p)) {
-        if (p.kind === "drop" && !p.far && splashes.length < 24) splashes.push(spawn("splash", false));
+        if (p.kind === "drop" && !p.far && splashes.length < (level >= FEWER ? 8 : 24)) splashes.push(spawn("splash", false));
         particles[i] = spawn(p.kind, false);
       }
       draw(particles[i], t);
@@ -754,6 +810,8 @@ function weatherLayer(
 
 /** A pass every two minutes (§2.1, decision 2: PASS_EVERY_MS, or the kit's own); a preview shows one at once and then every 20 seconds. */
 const PREVIEW_EVERY_MS = 20_000;
+/** How long the scene takes to come to rest, ms, on a device that gets a still picture. */
+const REST_MS = 2_000;
 /** The first pass after a screen opens: soon enough to be seen, not on the frame the page loads. */
 const FIRST_PASS_MS = 15_000;
 
@@ -796,6 +854,9 @@ const join = (a: Box | null, b: Box | null): Box | null => {
  * - The weather's gust pushes the visitor too, a few of its flakes or drops
  *   fall in front of it, it fades in and out of fog and darkens in a storm
  *   until the lightning lights it.
+ * - A device that cannot keep up steps down (lib/effects-effort.ts), read
+ *   every frame. At the last step the weather slows to a halt and the loop
+ *   ends; a visitor on its way still leaves the screen, and no other comes.
  */
 function EffectsCanvas({
   effects,
@@ -852,6 +913,9 @@ function EffectsCanvas({
       width = window.innerWidth;
       height = window.innerHeight;
       weather?.resize();
+      // A picture at rest is gone with the old size: draw it once more.
+      resting = false;
+      start();
     };
 
     // ---- the visitor: its bitmaps, its passes, and a few flakes in front of it
@@ -918,6 +982,7 @@ function EffectsCanvas({
       // Not while the page is hidden, nor on Home under the screensaver, which flies its own.
       if (!flies || !spec || !front || !fctx || pass || document.hidden) return;
       if (placement === "home" && document.documentElement.hasAttribute("data-screensaver")) return;
+      if (effortLevel() === STILL) return;
       const scale = visitorScale(spec.size, width, height);
       if (!sprites || Math.abs(sprites.scale - scale) / scale > 0.15) {
         // Not drawn yet, or drawn for a screen of another size: draw them, and fly as soon as they are.
@@ -931,7 +996,7 @@ function EffectsCanvas({
       fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       front.dataset.state = "flying";
       front.dataset.passes = String(++passes);
-      pass = createPass(spec, sprites, { width, height, seed: passes, bottom: bottomInset(), clock: clockBox(), clockNow: clockBox });
+      pass = createPass(effortLevel() >= FEWER ? fewerParts(spec) : spec, sprites, { width, height, seed: passes, bottom: bottomInset(), clock: clockBox(), clockNow: clockBox });
       passStart = performance.now();
       start();
     };
@@ -959,7 +1024,7 @@ function EffectsCanvas({
       const kind = weather?.front;
       if (!kind || kind.sprites.length === 0) return null;
       const area = grow(box, 40);
-      while (frontFlakes.length < 14) {
+      while (frontFlakes.length < (effortLevel() >= FEWER ? 6 : 14)) {
         frontFlakes.push({
           x: rand(area.x, area.x + area.w),
           y: rand(area.y, area.y + area.h),
@@ -1017,22 +1082,35 @@ function EffectsCanvas({
 
     let frame = 0;
     let last = 0;
+    const meter = frameMeter();
+    // The weather's own clock: it slows down with the weather when that comes to rest.
+    let clock = 0;
+    /** 1 while everything moves, 0 at rest. */
+    let pace = effortLevel() === STILL ? 0 : 1;
+    let resting = false;
     const tick = (t: number) => {
       frame = window.requestAnimationFrame(tick);
-      if (!frameDue(t, last)) return;
+      const level = effortLevel();
+      if (!frameDue(t, last, effortFrameMs(level))) return;
       const dt = Math.min(0.1, (t - last) / 1000);
       last = t;
-      weather?.draw(t, dt);
+      meter.drawn(t);
+      pace = level === STILL ? Math.max(0, pace - (dt * 1000) / REST_MS) : 1;
+      clock = clock === 0 ? t : clock + dt * 1000 * pace;
+      if (!resting) weather?.draw(clock, dt * pace, level);
+      resting = pace === 0;
       drawVisitor(t, dt);
-      // With no weather to draw, the loop runs only for a pass.
-      if (!weather && !pass) stop();
+      // With no weather to draw, or with it at rest, the loop runs only for a pass.
+      if ((!weather || resting) && !pass) stop();
     };
     // Home's scene under the screensaver draws nothing anyone sees: it stops
     // until the screensaver goes, which matters now that the screensaver can
     // run a weather scene of its own.
     const covered = () => placement === "home" && document.documentElement.hasAttribute("data-screensaver");
     const start = () => {
-      if (!frame && !document.hidden && !covered() && (weather || pass)) frame = window.requestAnimationFrame(tick);
+      if (frame || document.hidden || covered() || !((weather && !resting) || pass)) return;
+      meter.begin(performance.now());
+      frame = window.requestAnimationFrame(tick);
     };
     const stop = () => {
       window.cancelAnimationFrame(frame);
@@ -1044,9 +1122,16 @@ function EffectsCanvas({
     if (placement === "home") screensaver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-screensaver"] });
     window.addEventListener("resize", resize);
     document.addEventListener("visibilitychange", onVisibility);
+    // Full effects chosen again: a scene at rest moves on.
+    const offEffects = subscribeEffects(() => {
+      if (effortLevel() === STILL) return;
+      resting = false;
+      start();
+    });
     return () => {
       disposed = true;
       stop();
+      offEffects();
       screensaver.disconnect();
       window.clearTimeout(passTimer);
       if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idle);

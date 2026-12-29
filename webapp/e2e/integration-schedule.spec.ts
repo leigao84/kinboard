@@ -20,6 +20,9 @@ import { closesSchool } from "../src/lib/no-school-calendars";
 import { readSchedule } from "../src/lib/integration-schedule";
 import { codeOnly } from "./source-helpers";
 import { seedStoredDays } from "./helpers/stored-days";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /**
  * RFC-012 task 6: the school timetable for assistants, and the summary's

@@ -12,6 +12,9 @@ import { addDays } from "../src/lib/local-date";
 import type { Holiday } from "../src/lib/holidays";
 import { holidayLabel } from "../src/lib/holidays/label";
 import en from "../messages/en.json";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /**
  * #330: "is there school on day X" as one pure rule, run by the server

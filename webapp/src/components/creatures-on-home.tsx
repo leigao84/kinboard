@@ -14,6 +14,8 @@ import { useSetting } from "@/hooks/use-queries";
 import { isSleepyTime } from "@/lib/creature-mood";
 import { creatureStage } from "@/lib/creatures/stage";
 import { creatureChildren } from "@/lib/creatures/surfaces";
+import { FEWER, STILL, effortFrameMs, effortLevel, frameMeter } from "@/lib/effects-effort";
+import { useEffectsEffort } from "@/hooks/use-effects-effort";
 import { frameDue } from "@/lib/frame-cap";
 import { MINUTE_MS } from "@/lib/minute-clock";
 import { classicIsDrawn, effectiveStyle } from "@/lib/pocket-money/creatures";
@@ -35,7 +37,9 @@ import type { Creature, Person } from "@/types/database";
  * animation frame loop (at most 30 a second, stopped while the page is
  * hidden), so nothing re-renders while they walk. The device's animation
  * switch decides: Reduced keeps them standing at their spots (lying down at
- * bedtime), Off leaves them out. Only a creature itself catches a tap: it
+ * bedtime), Off leaves them out. A device that draws too slowly steps down by
+ * itself (lib/effects-effort.ts): fewer hearts, then fewer frames, then they
+ * stand still as with Reduced. Only a creature itself catches a tap: it
  * hops and sends up hearts.
  *
  * Asleep, a drawn creature lies on its side with its eyes closed; a classic
@@ -102,7 +106,20 @@ interface FloorProps {
   dim?: boolean;
 }
 
-function CreatureFloor({ kids, still, placement, dim = false }: FloorProps) {
+/** How long the floor takes to fade out before its creatures are put back to their spots, ms (its class says the same). */
+const REPLACE_MS = 400;
+
+function CreatureFloor({ kids, still: calm, placement, dim = false }: FloorProps) {
+  const wantStill = useEffectsEffort().level === STILL || calm;
+  // From walking to standing they are put back to their spots, out of sight: no one of them jumps there.
+  const [still, setStill] = useState(wantStill);
+  const replacing = still !== wantStill;
+  useEffect(() => {
+    if (!replacing) return;
+    const timer = window.setTimeout(() => setStill(wantStill), REPLACE_MS);
+    return () => window.clearTimeout(timer);
+  }, [replacing, wantStill]);
+
   const t = useTranslations("creaturesOnHome");
   const floorRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -226,7 +243,7 @@ function CreatureFloor({ kids, still, placement, dim = false }: FloorProps) {
       { width, size, now: performance.now() },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [castKey, width, size]);
+  }, [castKey, width, size, still]);
 
   const show = useCallback(
     (events: RoamEvent[]) => {
@@ -234,7 +251,7 @@ function CreatureFloor({ kids, still, placement, dim = false }: FloorProps) {
         // The hearts go up from the creature nearest to where they belong.
         let near: Roamer | undefined;
         for (const r of roamers.current) if (!near || Math.abs(r.x - e.x) < Math.abs(near.x - e.x)) near = r;
-        if (near) bursts.current.get(near.id)?.(e.count);
+        if (near) bursts.current.get(near.id)?.(effortLevel() >= FEWER ? Math.ceil(e.count / 2) : e.count);
       }
     },
     [],
@@ -316,14 +333,18 @@ function CreatureFloor({ kids, still, placement, dim = false }: FloorProps) {
     // The longest step taken at once: a frame's, or a rest's.
     let longest = 100;
     let random = Math.random;
+    const meter = frameMeter();
     const tick = (now: number) => {
       raf = 0;
-      if (longest === 100 && !frameDue(now, last)) {
+      if (longest === 100 && !frameDue(now, last, effortFrameMs(effortLevel()))) {
         raf = requestAnimationFrame(tick);
         return;
       }
       const dt = Math.min(longest, now - last);
       last = now;
+      // A floor at rest draws once a second on purpose: only the walking is measured.
+      if (longest === 100) meter.drawn(now);
+      else meter.begin(now);
       if (!still) {
         const { roamers: next, events } = stepRoamers(
           roamers.current,
@@ -361,6 +382,7 @@ function CreatureFloor({ kids, still, placement, dim = false }: FloorProps) {
         window.clearTimeout(timer);
         longest = 100;
         last = performance.now();
+        meter.begin(last);
         raf = requestAnimationFrame(tick);
       }
     };
@@ -399,8 +421,9 @@ function CreatureFloor({ kids, still, placement, dim = false }: FloorProps) {
   return (
     <div
       ref={floorRef}
-      className={`creature-floor pointer-events-none inset-x-0 ${placement === "home" ? "fixed z-[15]" : "absolute"} ${dim ? "opacity-40" : ""}`}
+      className={`creature-floor pointer-events-none inset-x-0 ${placement === "home" ? "fixed z-[15]" : "absolute"} transition-opacity duration-[400ms] ${replacing ? "opacity-0" : dim ? "opacity-40" : ""}`}
       style={{ bottom: placement === "home" ? "var(--nav-spacing, 0px)" : 0, height: floorHeight }}
+      data-still={still}
       data-testid={placement === "home" ? "home-creatures" : "idle-creatures"}
       // On the idle screen a tap on a creature is for the creature, not a wake-up.
       data-no-wake={placement === "idle" ? "" : undefined}

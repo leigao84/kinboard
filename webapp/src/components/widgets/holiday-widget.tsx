@@ -9,6 +9,7 @@ import { WidgetStatus, WidgetCard, widgetHeaderLink } from "@/components/widget-
 import { useHolidayRegion, useToday } from "@/hooks";
 import { daysUntilHoliday, nextHolidays } from "@/lib/holidays";
 import { holidayLabel } from "@/lib/holidays/label";
+import { useHolidayRules } from "@/hooks/use-holiday-rules";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
 
@@ -29,12 +30,14 @@ export function useNextHolidays(count: number) {
   // Re-render at midnight so the countdown moves on without a reload.
   const today = useToday();
   const { region, isError, query } = useHolidayRegion();
+  const rules = useHolidayRules(region);
   const holidays = useMemo(
-    () => (region ? nextHolidays(region, new Date(today), count, locale) : []),
-    [region, today, count, locale],
+    () => (rules.ready ? nextHolidays(rules.ready, new Date(today), count, locale) : []),
+    [rules.ready, today, count, locale],
   );
-  // Until the region has been read it is unknown, not unset.
-  return { today, region, unread: query.data === undefined, isError, holidays };
+  // Until the region and its country's rules have been read, the holidays are unknown, not none.
+  const unread = query.data === undefined || (region !== null && rules.ready === null);
+  return { today, region, unread, isError: isError || rules.isError, holidays };
 }
 
 /** A holiday's day, "Mon, 27. Dec", in one piece. */
@@ -109,7 +112,7 @@ export function HolidayWidget({ maxItems = 3, className = "" }: HolidayWidgetPro
               </div>
             );
           })}
-          {holidays.length === 0 && region !== null && (
+          {holidays.length === 0 && region !== null && !unread && (
             <WidgetStatus message={t("emptyState")} />
           )}
           {/* Only when the region is known to be unset: a read that failed says

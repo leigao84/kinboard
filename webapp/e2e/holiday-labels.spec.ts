@@ -5,6 +5,9 @@ import { getHolidays, getObservances } from "../src/lib/holidays";
 import { CURATED } from "../src/lib/holidays/curated";
 import { holidayLabel, type HolidayTranslator } from "../src/lib/holidays/label";
 import { subdivisionsOf } from "../src/lib/holidays/region";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /** RFC-014 §4.3: Tiedenwerk's name first, then upstream in the UI language, English, native. */
 

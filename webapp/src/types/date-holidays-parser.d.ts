@@ -25,10 +25,16 @@ declare module "date-holidays-parser" {
     types?: HolidayKind[];
   }
 
+  /** A rules file as scripts/generate-holidays-data.mjs writes it. */
+  export interface HolidayData {
+    holidays: object;
+    names: object;
+  }
+
   export default class Holidays {
-    constructor(data: object, opts?: ParserOptions);
-    constructor(data: object, country: string, opts?: ParserOptions);
-    constructor(data: object, country: string, state: string, opts?: ParserOptions);
+    constructor(data: HolidayData, opts?: ParserOptions);
+    constructor(data: HolidayData, country: string, opts?: ParserOptions);
+    constructor(data: HolidayData, country: string, state: string, opts?: ParserOptions);
     getHolidays(year?: number, lang?: string): ParsedHoliday[];
     getStates(country: string, lang?: string): Record<string, string> | undefined;
     getCountries(lang?: string): Record<string, string>;

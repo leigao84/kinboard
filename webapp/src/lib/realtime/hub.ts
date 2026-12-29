@@ -9,9 +9,9 @@ import type { HaLiveDelta, HaLiveStatus } from "@/lib/ha/live/messages";
  * The database announces each row change on the `tiedenwerk_changes` channel (and, for an older webapp, `kinboard_changes`, until 2.0)
  * (migrations/084_change_feed.sql). Postgres delivers a NOTIFY only to a
  * session that is listening at the moment it commits; there is no replay. So
- * whenever the connection is lost and comes back, every subscriber is told to
- * `resync` — refetch what it shows — because anything committed in between is
- * gone for good.
+ * whenever the connection comes up, the first time and after a loss, every
+ * subscriber that was there before it is told to `resync` — refetch what it
+ * shows — because anything committed until then is gone for good.
  *
  * Kept on `globalThis` so the dev server's hot reload, which re-evaluates this
  * module, reuses the one connection instead of opening another per edit.
@@ -252,16 +252,17 @@ export class RealtimeHub {
       }
       // After a `down` — a lost connection, or a first one that was refused
       // (a server that started before its database) — every stream was told
-      // the feed is paused, and only a resync tells it otherwise.
+      // the feed is paused, and only a resync tells it otherwise. A stream
+      // that opened while the first connection was being made was told
+      // nothing: what changed since then was heard by nobody, so it reads
+      // again as well, and knows from this that changes arrive now.
       const wasDown = this.status === "down";
       this.connection = connection;
       this.status = "listening";
       this.listeningSince = this.now();
       this.attempts = 0;
-      if (wasDown) {
-        console.info("[realtime] listening again; asking every screen to resync");
-        this.broadcast({ kind: "resync" });
-      }
+      if (wasDown) console.info("[realtime] listening again; asking every screen to resync");
+      this.broadcast({ kind: "resync" });
       this.pingTimer = setInterval(() => void this.ping(gen), PING_INTERVAL_MS);
       this.pingTimer.unref?.();
     } catch (err) {

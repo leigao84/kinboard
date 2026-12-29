@@ -110,8 +110,3 @@ export function useReorderTickers() {
   });
 }
 
-/** For the plugin's nav-gating predicate. */
-export function useTickersCount(): { count: number | undefined; loading: boolean } {
-  const { data, isPending } = useTickers();
-  return { count: data?.length, loading: isPending };
-}

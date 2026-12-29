@@ -297,6 +297,9 @@ test("a route that still takes family_id checks it against the session", () => {
     // column of the update and auth.session.familyId it is compared with; the
     // body carries the points and the PIN only.
     "points/task-approval/route.ts",
+    // What the navigation shows (#908): the regex matches auth.session.familyId;
+    // the request carries nothing (nav-summary.spec.ts holds it to that).
+    "nav-summary/route.ts",
     // Layouts (webapp/src/lib/layouts): the regex matches the `family_id`
     // column each query is scoped by and the local `familyId`, both from
     // auth.session.familyId; the requests carry layout and device ids only.

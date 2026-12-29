@@ -49,6 +49,7 @@ test.describe("realtime hub", () => {
     await settle();
     expect(hub.getStatus()).toBe("listening");
 
+    a.length = b.length = 0;
     state.notify(change(FAMILY_A));
     state.notify(change(FAMILY_A, "settings", { key: "theme" }));
 
@@ -63,6 +64,7 @@ test.describe("realtime hub", () => {
     const a: HubMessage[] = [];
     const off = hub.subscribe(FAMILY_A, (m) => a.push(m));
     await settle();
+    a.length = 0;
     state.notify(change(FAMILY_B));
     expect(a).toEqual([]);
     off();
@@ -90,7 +92,7 @@ test.describe("realtime hub", () => {
     hub.subscribe(FAMILY_A, (m) => a.push(m));
     hub.subscribe(FAMILY_B, (m) => b.push(m));
     await settle();
-    expect(a).toEqual([]); // the first connection is not a resync
+    a.length = b.length = 0;
 
     state.close();
     expect(hub.getStatus()).toBe("down");
@@ -102,6 +104,27 @@ test.describe("realtime hub", () => {
     expect(state.attempts).toBe(2);
     expect(a).toEqual([{ kind: "down" }, { kind: "resync" }]);
     expect(b).toEqual([{ kind: "down" }, { kind: "resync" }]);
+  });
+
+  test("a screen that connects while the first connection is still being made is told once it listens", async () => {
+    // Until then nobody hears a change, and the screen has read its lists already.
+    let listening = () => {};
+    const hub = new RealtimeHub(async () => {
+      await new Promise<void>((resolve) => (listening = resolve));
+      return { ping: async () => {}, end: async () => {} };
+    });
+    const early: HubMessage[] = [];
+    hub.subscribe(FAMILY_A, (m) => early.push(m));
+    await settle();
+    expect(early).toEqual([]);
+    listening();
+    await settle();
+    expect(early).toEqual([{ kind: "resync" }]);
+
+    const late: HubMessage[] = [];
+    hub.subscribe(FAMILY_A, (m) => late.push(m));
+    await settle();
+    expect(late).toEqual([]);
   });
 
   test("a refused connection is retried, and a subscriber joining meanwhile is told it is down", async () => {

@@ -7,6 +7,9 @@ import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
 import { getHolidays } from "../src/lib/holidays";
 import { holidayLabel } from "../src/lib/holidays/label";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /**
  * The timetable widget on a day off, rendered (#330). It went by the weekday

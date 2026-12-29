@@ -37,6 +37,9 @@ import {
   parseFestivalPreviewStage,
   withFestivalOutfit,
 } from "../src/lib/festival-settings";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /**
  * RFC-020's dates (§3.1, §3.3), the pre-tick table, the overlap rule (§2.4)

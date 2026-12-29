@@ -202,9 +202,9 @@ test("the overlay never takes a tap, follows the device's animation switch, stop
   expect(overlay).toContain('if (effects.length === 0 || motion === "off") return null;');
   // The scene runs for the weather, or for a festival's visitor (RFC-020, festivals-scene.spec.ts).
   expect(overlay).toContain("{!reducedMotion && (moving.length > 0 || flying) && (");
-  expect(overlay).toContain('{on.has("storm") && !reducedMotion && <StormGlow strength={strength} className={`${layer} ${above}`} />}');
+  expect(overlay).toContain('{on.has("storm") && !reducedMotion && !atRest && <StormGlow strength={strength} className={`${layer} ${above}`} />}');
   expect(overlay).toContain("const onVisibility = () => (document.hidden || covered() ? stop() : start());");
-  expect(overlay).toContain("if (!frameDue(t, last)) return;"); // frame-cap.spec.ts
+  expect(overlay).toContain("if (!frameDue(t, last, effortFrameMs(level))) return;"); // frame-cap.spec.ts
   expect(overlay.match(/const dpr = Math\.min\(window\.devicePixelRatio \|\| 1, 1\.5\);/g)?.length).toBe(2);
   // Lightning comes with the glow, and only in a storm.
   expect(overlay).toContain("window.dispatchEvent(new Event(LIGHTNING_EVENT));");

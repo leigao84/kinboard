@@ -7,12 +7,14 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
+import { HolidaysNotLoaded } from "@/components/holidays-not-loaded";
 import { HolidayRegionPicker } from "@/components/settings/holiday-region-picker";
 import { SchoolHolidaysCard } from "@/components/settings/school-holidays-card";
 import { SchoolHolidaySyncSection } from "@/components/settings/school-holiday-sync-section";
 import { useHolidayRegion, useSaveHolidayRegion, useToday } from "@/hooks";
 import { nextHolidays } from "@/lib/holidays";
 import { holidayLabel } from "@/lib/holidays/label";
+import { useHolidayRules } from "@/hooks/use-holiday-rules";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
 import { SettingsLoadGate } from "@/components/settings/settings-load-gate";
@@ -39,6 +41,7 @@ export default function HolidaySettingsPage() {
   const intlLocale = useIntlLocale();
   const today = useToday();
   const { setting, region, query: regionQuery } = useHolidayRegion();
+  const { ready } = useHolidayRules(region);
   const saveRegion = useSaveHolidayRegion();
 
   async function save(code: string) {
@@ -55,8 +58,8 @@ export default function HolidaySettingsPage() {
   const preview = useMemo(
     // Ask for more than five: marked days that are not off (Christmas Eve,
     // Leopold in Lower Austria) are dropped, and five should remain.
-    () => (region ? nextHolidays(region, new Date(today), 15, locale).filter((h) => h.dayOff).slice(0, 5) : []),
-    [region, today, locale],
+    () => (ready ? nextHolidays(ready, new Date(today), 15, locale).filter((h) => h.dayOff).slice(0, 5) : []),
+    [ready, today, locale],
   );
 
   return (
@@ -83,6 +86,7 @@ export default function HolidaySettingsPage() {
               </div>
             )}
 
+            <HolidaysNotLoaded region={region} className="mt-6" />
             {preview.length > 0 && (
               <div className="mt-6">
                 <p className="text-xs font-medium text-muted-foreground mb-2">{t("previewHeading")}</p>

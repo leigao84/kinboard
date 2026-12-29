@@ -25,8 +25,9 @@ export const dynamic = "force-dynamic";
  *           screen read again only what changed while it was loading. Left out
  *           while the server itself is not listening
  *   change  {table, eventType, new, old} — the shape use-realtime.ts handles
- *   resync  the server lost its database connection and has it back; changes
- *           in between are lost, so refetch everything
+ *   resync  the server's database connection is there, after a loss or for the
+ *           first time since this stream opened; changes until now are lost,
+ *           so refetch everything. After this or `recent` changes arrive
  *   presence  {} — the sensor of the session's own device saw somebody come or
  *           go (api/presence); sent to that device alone
  *   ha_live {up, link, seq} — whether the server hears Home Assistant's

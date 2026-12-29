@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { creatureChildren, rewardsNavVisible, stageProgress } from "../src/lib/creatures/surfaces";
+import { creatureChildren, stageProgress } from "../src/lib/creatures/surfaces";
 import { mayStartElsewhere, parseDeviceOwner, rewardsHref, startRouteFor } from "../src/lib/device-owner";
 import { documentStartPath, isAppStartAtDashboard, noteRoute, resetAppStart } from "../src/lib/app-start";
 import { avatarStage } from "../src/lib/pocket-money/points";
@@ -29,22 +29,12 @@ const SIB = "00000000-0000-4000-8000-0000000000a2";
 const MUM = "00000000-0000-4000-8000-0000000000b1";
 
 test.describe("the Rewards nav item (RFC-017 §8.1)", () => {
-  test("appears once a child has a creature switched on, and not before", () => {
-    expect(rewardsNavVisible([{ person_id: KID, enabled: true }])).toBe(true);
-    expect(rewardsNavVisible([{ person_id: KID, enabled: false }, { person_id: SIB, enabled: true }])).toBe(true);
-    // Switched off keeps the creature, and hides the page.
-    expect(rewardsNavVisible([{ person_id: KID, enabled: false }])).toBe(false);
-    expect(rewardsNavVisible([])).toBe(false);
-    // Still loading: hidden, not flashed in and out.
-    expect(rewardsNavVisible(undefined)).toBe(false);
-  });
-
+  // That it appears with the first creature switched on, and not before: nav-summary.spec.ts.
   test("is a nav item with its own rule, and hideable per device like any other", () => {
     const constants = codeOnly(read("src/lib/constants.ts"));
     expect(constants).toMatch(/\{ href: "\/rewards", icon: Gift, labelKey: "rewards" \}/);
     const hook = codeOnly(read("src/hooks/use-visible-nav-items.ts"));
     expect(hook).toContain('const REWARDS_HREF = "/rewards"');
-    expect(hook).toMatch(/if \(item\.href === REWARDS_HREF\) return rewardsNavVisible\(creatures\);/);
     // The user's own hiding still applies first: the rule sits below it.
     expect(hook.indexOf("hiddenItems.includes(item.href)")).toBeLessThan(hook.indexOf("REWARDS_HREF) return"));
     // Settings -> Navigation may switch it off on any device, kiosk or not.

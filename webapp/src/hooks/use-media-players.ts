@@ -21,15 +21,6 @@ export function useMediaPlayers() {
   });
 }
 
-/** Nav gating: the Media entry appears only once a player exists. */
-export function useMediaPlayersCount(): {
-  count: number | undefined;
-  loading: boolean;
-} {
-  const { data, isLoading } = useMediaPlayers();
-  return { count: data?.length, loading: isLoading };
-}
-
 export function useSaveMediaPlayer() {
   const qc = useQueryClient();
   const { family } = useFamilyStore();

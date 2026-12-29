@@ -1,6 +1,6 @@
 import { Car } from "lucide-react";
 import type { SurfacePlugin } from "../types";
-import { useVehiclesCount } from "@/hooks/use-vehicles";
+import { useVehiclesCount } from "@/hooks/use-nav-summary";
 
 export const vehiclesPlugin: SurfacePlugin = {
   id: "vehicles",

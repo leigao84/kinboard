@@ -12,6 +12,9 @@ import { toLocalDateKey } from "../src/lib/local-date";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { codeOnly } from "./source-helpers";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /**
  * A US state's calendar adds the federal holidays the state does not observe,

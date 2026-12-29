@@ -86,6 +86,10 @@ async function positions(page: Page): Promise<Record<string, number>> {
 test.describe("creatures on Home", () => {
   test.skip(!FAMILY_CODE, "needs a running stack");
   test.use({ serviceWorkers: "block", viewport: { width: 1280, height: 800 } });
+  // Everything drawn, however slow this machine is (lib/effects-effort.ts).
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("tiedenwerk_effects", "full"));
+  });
   test.describe.configure({ timeout: 240_000 });
 
   test("hatched creatures walk and hop on Home, lie down at bedtime, and keep still or go with the animation switch", async ({ page, baseURL }) => {

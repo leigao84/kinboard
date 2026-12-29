@@ -12,6 +12,9 @@ import {
 import { holidaysByDay } from "../src/lib/holidays/by-day";
 import { isRecurringTaskDue, recurringDueDayKeys, type RecurringFields } from "../src/lib/todo-recurrence";
 import { toLocalDateKey } from "../src/lib/local-date";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /**
  * The calendar could only show events. Public holidays appeared only in a

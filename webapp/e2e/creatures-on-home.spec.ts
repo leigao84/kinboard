@@ -360,7 +360,7 @@ test("Home: off unless switched on, gone with animations off, still with reduced
   const home = codeOnly(read("src/components/creatures-on-home.tsx"));
   expect(home).toContain('if (on !== true || motion === "off" || kids.length === 0) return null;');
   expect(home).toContain('return <CreatureFloor kids={kids} still={motion !== "full"} placement="home" />;');
-  expect(home).toContain("!frameDue(now, last)"); // frame-cap.spec.ts
+  expect(home).toContain("!frameDue(now, last, effortFrameMs(effortLevel()))"); // frame-cap.spec.ts
   // No steps while the page is hidden or the screensaver covers Home.
   expect(home).toContain('document.hidden || (placement === "home" && document.documentElement.hasAttribute("data-screensaver"));');
   expect(home).toContain('screensaver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-screensaver"] });');

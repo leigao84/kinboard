@@ -442,6 +442,7 @@
     "insecureTransportBody": "你是从家庭网络之外通过未加密的 http 打开 Tiedenwerk 的，因此这里无法登录。请使用它的 https 地址，或在家庭网络中打开。"
   },
   "holidays": {
+    "loadFailed": "无法加载节假日，稍后会重试。",
     "federalHoliday": "{name}（联邦假日）",
     "neujahr": "元旦",
     "karfreitag": "耶稣受难日",
@@ -4618,6 +4619,14 @@
     "insecureTransport": {
       "title": "从互联网通过未加密的 http 打开",
       "body": "此页面是通过来自家庭网络之外的未加密连接传来的。发送的内容在途中可能被他人读取，因此来自这里的登录和访问令牌会被拒绝。请将服务器放在 https 反向代理之后，或在家庭网络中使用。"
+    },
+    "effectsEffort": {
+      "fewer": "此设备跟不上天气、节日和小伙伴的动画，因此显示的雪花、雨滴和火花较少。",
+      "slower": "此设备跟不上天气、节日和小伙伴的动画，因此显示的雪花、雨滴和火花较少，每秒的画面也较少。",
+      "still": "此设备跟不上天气、节日和小伙伴的动画，因此只显示静止的画面。",
+      "full": "此设备始终显示完整效果，即使画面卡顿。",
+      "fullButton": "显示完整效果",
+      "measureButton": "重新自动调整"
     }
   },
   "settingsSearch": {

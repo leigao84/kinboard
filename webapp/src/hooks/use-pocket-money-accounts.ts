@@ -240,8 +240,3 @@ export function useUndoPocketMoneyTransaction() {
   });
 }
 
-/** Used by the SurfacePlugin's useOwnDataCount hook for nav-gating. */
-export function usePocketMoneyAccountsCount(): { count: number | undefined; loading: boolean } {
-  const { data, isPending } = usePocketMoneyAccounts();
-  return { count: data?.length, loading: isPending };
-}

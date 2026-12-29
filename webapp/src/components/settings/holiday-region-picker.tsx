@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { OFFERED_COUNTRIES, regionCode, resolveRegion, subdivisionsOf } from "@/lib/holidays/region";
 import { subdivisionOptions } from "@/lib/holidays/adapter";
+import { useHolidayRules } from "@/hooks/use-holiday-rules";
 
 const WHOLE_COUNTRY = "__whole__";
 
@@ -24,6 +25,9 @@ interface Props {
  * states by date-holidays, without its "Kanton"/"Canton de" prefix so the
  * list is alphabetical and type-to-search works. State or canton level only: sub-regions are a
  * documented gap.
+ *
+ * The states' names come with the country's holiday rules, loaded when it is
+ * picked. Their codes stand in when that fails, so a state can still be picked.
  */
 export function HolidayRegionPicker({ value, onChange, disabled, idPrefix = "holiday-region" }: Props) {
   const t = useTranslations("settings.holidays");
@@ -39,10 +43,12 @@ export function HolidayRegionPicker({ value, onChange, disabled, idPrefix = "hol
     );
   }, [locale]);
 
+  const { ready, isLoading: naming } = useHolidayRules(country);
   const states = useMemo(() => {
     if (!country) return [];
+    if (!ready) return subdivisionsOf(country).map((code) => ({ code, name: code }));
     return subdivisionOptions(country, subdivisionsOf(country), locale);
-  }, [country, locale]);
+  }, [country, ready, locale]);
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -67,9 +73,9 @@ export function HolidayRegionPicker({ value, onChange, disabled, idPrefix = "hol
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor={`${idPrefix}-state`}>{t("stateLabel")}</Label>
           <Select
-            value={state ?? WHOLE_COUNTRY}
-            onValueChange={(s) => onChange(regionCode(country, s === WHOLE_COUNTRY ? null : s))}
-            disabled={disabled}
+            value={naming ? "" : state ?? WHOLE_COUNTRY}
+            onValueChange={(s) => s && onChange(regionCode(country, s === WHOLE_COUNTRY ? null : s))}
+            disabled={disabled || naming}
           >
             <SelectTrigger id={`${idPrefix}-state`} className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-left [&>span]:line-clamp-none [&>span]:[overflow-wrap:anywhere]">
               <SelectValue />

@@ -38,6 +38,10 @@ async function tapsBlocked(page: Page) {
 test.describe("weather effects on Home", () => {
   test.skip(!FAMILY_CODE, "needs a running stack");
   test.use({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
+  // Everything drawn, however slow this machine is (lib/effects-effort.ts).
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("tiedenwerk_effects", "full"));
+  });
   test.describe.configure({ timeout: 180_000 });
 
   test("switched on in settings, previewed on Home, and never in the way", async ({ page, baseURL }) => {

@@ -442,6 +442,7 @@
     "insecureTransportBody": "You opened Tiedenwerk over plain http from outside the home network, so signing in is turned off here. Use its https address, or open it from your home network."
   },
   "holidays": {
+    "loadFailed": "The public holidays could not be loaded. Trying again shortly.",
     "federalHoliday": "{name} (federal)",
     "neujahr": "New Year's Day",
     "karfreitag": "Good Friday",
@@ -4618,6 +4619,14 @@
     "insecureTransport": {
       "title": "Opened over plain http from the internet",
       "body": "This page came over an unencrypted connection from outside your home network. Anyone along the way can read what is sent, so sign-ins and access tokens are refused from here. Put the server behind an https reverse proxy, or use it from your home network."
+    },
+    "effectsEffort": {
+      "fewer": "This device could not keep up with the weather, festivals and creatures. It shows fewer flakes, drops and sparks.",
+      "slower": "This device could not keep up with the weather, festivals and creatures. It shows fewer flakes, drops and sparks, and fewer pictures a second.",
+      "still": "This device could not keep up with the weather, festivals and creatures. It shows only a still picture of them.",
+      "full": "This device always shows full effects, even when the picture stutters.",
+      "fullButton": "Show full effects",
+      "measureButton": "Adjust by itself again"
     }
   },
   "settingsSearch": {

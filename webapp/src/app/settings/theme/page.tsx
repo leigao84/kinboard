@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useSetting, useUpdateSetting, useTextScale, type TextScale, useMotionPreference } from "@/hooks";
+import { EffectsEffortNote } from "@/components/settings/effects-effort-note";
 import { MOTION_PREFERENCES } from "@/lib/motion";
 import { useTheme } from "next-themes";
 import { PageHeader } from "@/components/page-header";
@@ -526,6 +527,7 @@ export default function ThemeSettingsPage() {
                     ))}
                   </div>
                   <p className="text-xs text-muted-foreground mt-2">{t("motionHint")}</p>
+                  <EffectsEffortNote />
                 </div>
               </Card>
             </div>

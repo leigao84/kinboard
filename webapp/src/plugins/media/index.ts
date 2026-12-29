@@ -1,6 +1,6 @@
 import { Music } from "lucide-react";
 import type { SurfacePlugin } from "../types";
-import { useMediaPlayersCount } from "@/hooks/use-media-players";
+import { useMediaPlayersCount } from "@/hooks/use-nav-summary";
 
 export const mediaPlugin: SurfacePlugin = {
   id: "media",

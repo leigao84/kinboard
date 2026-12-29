@@ -15,6 +15,9 @@ import {
 } from "../src/lib/holiday-entries";
 import { toLocalDateKey } from "../src/lib/local-date";
 import { codeOnly } from "./source-helpers";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /**
  * Holidays in the event lists (the Events widget, the week overview, the

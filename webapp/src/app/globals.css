@@ -1376,6 +1376,8 @@ html [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled="t
   70% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -26px) scale(1); }
 }
+/* Standing still on a device that cannot keep up (lib/effects-effort.ts). */
+.creature-floor[data-still="true"] .creature-animated * { animation: none !important; }
 @keyframes creature-label-fade { 0% { opacity: 0; } 15%, 70% { opacity: 1; } 100% { opacity: 0; } }
 
 /* Reduced or off on this device (lib/motion.ts; the OS setting feeds in there). */

@@ -93,9 +93,3 @@ export function useDeleteVehicle() {
   });
 }
 
-/** For the nav-gating predicate — the registry calls this to populate
- *  the plugin's `ownDataCount` field. */
-export function useVehiclesCount(): { count: number | undefined; loading: boolean } {
-  const { data, isPending } = useVehicles();
-  return { count: data?.length, loading: isPending };
-}

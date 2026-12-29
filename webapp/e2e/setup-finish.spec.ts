@@ -12,6 +12,9 @@ import en from "../messages/en.json";
 import { domRender, type DomRender } from "./helpers/dom-render";
 import { settingRows } from "./helpers/setting-rows";
 import { STUB_FAMILY_ID, stubSessionCookie, withStubSession } from "./helpers/stub-session";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /**
  * The last steps of the setup (#914), rendered against answers made up here:

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSchoolHolidays, useSetting } from "./use-queries";
 import { useHolidayRegion } from "./use-holiday-region";
+import { useHolidayRules } from "./use-holiday-rules";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { DEFAULT_CALENDAR_DISPLAY, type CalendarDisplaySettings } from "@/lib/calendar-markers";
 import { holidayLabel } from "@/lib/holidays/label";
@@ -59,7 +60,8 @@ export function useHolidayEntries(
   const showHolidays = calendarDisplay?.showHolidays ?? false;
   const inLists = calendarDisplay?.holidaysAsEvents ?? true;
   const listed = options.eventList ? showHolidays && inLists : showHolidays;
-  const { region } = useHolidayRegion();
+  const { region: chosen } = useHolidayRegion();
+  const { ready: region } = useHolidayRules(listed ? chosen : null);
   const { data: schoolRows } = useSchoolHolidays({
     enabled: showHolidays,
     refetchInterval: showHolidays ? SCHOOL_HOLIDAY_REFRESH_MS : false,

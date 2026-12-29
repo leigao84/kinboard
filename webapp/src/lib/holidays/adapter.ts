@@ -1,15 +1,17 @@
-import Holidays, { type HolidayKind } from "date-holidays-parser";
+import type Holidays from "date-holidays-parser";
+import type { HolidayKind } from "date-holidays-parser";
 import { differenceInCalendarDays } from "date-fns";
-import data from "./data/holidays.json";
 import type { Holiday } from "./types";
 import { resolveRegion } from "./region";
 import { CURATED } from "./curated";
+import { holidayRules } from "./rules";
 import { overrideFor, PUBLIC_HOLIDAYS_KEEP_SCHOOL_OPEN } from "./overrides";
 
 /**
  * date-holidays, mapped onto #319's concepts (RFC-014 §4.4). Synchronous and
  * memoised, so the calendar and the widget keep calling it on render, on the
- * client, exactly as they called the hand-written lists.
+ * client, exactly as they called the hand-written lists. The country's rules
+ * have to be loaded first (./rules.ts); without them everything here throws.
  */
 
 /** One date-holidays day for a region and year, mapped. */
@@ -75,9 +77,10 @@ function parser(country: string, state: string | null, languages: string[]): Hol
   const key = `${country}|${state ?? ""}|${languages.join(",")}`;
   let p = parsers.get(key);
   if (!p) {
+    const { Parser, data } = holidayRules(country);
     p = state
-      ? new Holidays(data, country, state, { languages })
-      : new Holidays(data, country, { languages });
+      ? new Parser(data, country, state, { languages })
+      : new Parser(data, country, { languages });
     // Local dates only. The parser otherwise defaults to the country's first
     // timezone and runs every date through moment-timezone, which is both a
     // timezone dependency §4.1 forbids and ~730 KB the browser need not load.
@@ -243,7 +246,8 @@ export function subdivisionNames(country: string, locale: string): Record<string
   const key = `${country}|${locale}`;
   let names = stateNames.get(key);
   if (!names) {
-    names = new Holidays(data).getStates(country, locale) ?? {};
+    const { Parser, data } = holidayRules(country);
+    names = new Parser(data).getStates(country, locale) ?? {};
     stateNames.set(key, names);
   }
   return names;

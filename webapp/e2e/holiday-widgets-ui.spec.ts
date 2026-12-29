@@ -8,6 +8,9 @@ import { dbContainer } from "./whole-database";
 import { getHolidays } from "../src/lib/holidays";
 import { holidayLabel } from "../src/lib/holidays/label";
 import { routeSetting } from "./helpers/route-setting";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /**
  * Holidays in the Events widget, the week overview and the screensaver,

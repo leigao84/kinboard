@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEvents, useSchoolHolidays } from "./use-queries";
 import { useHolidayRegion } from "./use-holiday-region";
+import { useHolidayRules } from "./use-holiday-rules";
 import { holidayLabel } from "@/lib/holidays/label";
 import { addDays } from "@/lib/local-date";
 import { holidayCalendarBreaks, schoolBreaks } from "@/lib/school-day-rule";
@@ -17,7 +18,7 @@ const SCHOOL_HOLIDAY_REFRESH_MS = 30 * 60 * 1000;
 export interface SchoolBreaksState {
   /** Every break between the two days, in the order that names a day. */
   breaks: SignalSchoolBreak[];
-  /** True until the region, the school holidays and the holiday calendars have all been read once. */
+  /** True until the region with its rules, the school holidays and the holiday calendars have all been read once. */
   isLoading: boolean;
   /** One of them has no answer yet, whether it is being asked for, waits for a network or has failed. */
   unread: boolean;
@@ -44,6 +45,7 @@ export function useSchoolBreaks(fromKey: string, toKey: string): SchoolBreaksSta
   const locale = useLocale();
   const tHolidays = useTranslations("holidays");
   const { region, isLoading: loadingRegion, isError: regionFailed, query: regionQuery } = useHolidayRegion();
+  const rules = useHolidayRules(region);
   const displayZone = useFamilyDisplayZone();
   const { data: schoolRows, isLoading: loadingRows, isError: rowsFailed } = useSchoolHolidays({
     refetchInterval: SCHOOL_HOLIDAY_REFRESH_MS,
@@ -62,7 +64,7 @@ export function useSchoolBreaks(fromKey: string, toKey: string): SchoolBreaksSta
     const timeZone = displayZone ?? deviceTimeZone();
     return schoolBreaks(
       {
-        region,
+        region: rules.ready,
         schoolHolidays: schoolRows,
         holidayCalendarDays: holidayCalendarBreaks(calendarEvents, timeZone),
         locale,
@@ -71,13 +73,14 @@ export function useSchoolBreaks(fromKey: string, toKey: string): SchoolBreaksSta
       fromKey,
       toKey,
     );
-  }, [region, schoolRows, calendarEvents, locale, tHolidays, fromKey, toKey, displayZone]);
+  }, [rules.ready, schoolRows, calendarEvents, locale, tHolidays, fromKey, toKey, displayZone]);
 
   const regionUnread = regionQuery.data === undefined;
+  const rulesUnread = region !== null && rules.ready === null;
   return {
     breaks,
-    isLoading: loadingRegion || loadingRows || loadingEvents,
-    unread: regionUnread || !schoolRows || !calendarEvents,
-    failed: (regionFailed && regionUnread) || (rowsFailed && !schoolRows) || (eventsFailed && !calendarEvents),
+    isLoading: loadingRegion || rules.isLoading || loadingRows || loadingEvents,
+    unread: regionUnread || rulesUnread || !schoolRows || !calendarEvents,
+    failed: (regionFailed && regionUnread) || rules.isError || (rowsFailed && !schoolRows) || (eventsFailed && !calendarEvents),
   };
 }

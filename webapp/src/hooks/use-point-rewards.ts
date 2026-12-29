@@ -275,12 +275,6 @@ export function useRemoveAdjustment() {
   });
 }
 
-/** Requests waiting for a parent, family-wide: feeds the navigation badge. */
-export function usePendingRedemptionCount(): number {
-  const { data = [] } = usePointRedemptions();
-  return data.filter((r) => r.status === "pending").length;
-}
-
 /** The error a route answered with, as a code the screens translate. */
 async function failure(r: Response, fallback: string): Promise<Error> {
   if (await isPinRequired(r)) {

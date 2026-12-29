@@ -418,6 +418,8 @@ export interface Shell {
   sparks: Array<[number, number]>;
 }
 
+/** Sparks a shell, when the kit does not say. */
+export const DEFAULT_SPARKS = 36;
 /** How long a burst's sparks live, s. */
 export const BURST_S = 1.9;
 const CLIMB_S = 0.9;
@@ -438,7 +440,7 @@ export function fireworksPlan(spec: FireworksSpec, env: PassEnv, rand: Rand = Ma
     const side = i % 2 === 0 ? -1 : 1;
     const cx = clamp(clock.x + clock.w / 2 + side * clock.w * (0.1 + rand() * 0.4), radius * 0.6, env.width - radius * 0.6);
     const cy = clamp(clock.y + clock.h * (0.1 + rand() * 0.4) - radius * 0.3, radius * 0.6, env.height * 0.6);
-    const n = spec.sparks ?? 36;
+    const n = spec.sparks ?? DEFAULT_SPARKS;
     const sparks: Array<[number, number]> = [];
     // A shell is a sphere seen from the side: most sparks reach the rim, a few stay inside it.
     for (let k = 0; k < n; k++) {

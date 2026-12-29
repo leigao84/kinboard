@@ -6,6 +6,9 @@ import { subdivisionLabel, subdivisionOptions } from "../src/lib/holidays/adapte
 import { OFFERED_COUNTRIES, subdivisionsOf } from "../src/lib/holidays/region";
 import { codeOnly } from "./source-helpers";
 import { SETTINGS_ENTRIES } from "../src/lib/settings-search/registry";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 const read = (p: string) => codeOnly(readFileSync(join(process.cwd(), p), "utf8"));
 
@@ -129,8 +132,8 @@ test("states and cantons are listed by their own name, alphabetically, in every 
 
 test("the preview asks for more than five days, so five days off remain after the filter", () => {
   const page = read("src/app/settings/holidays/page.tsx");
-  expect(page).toMatch(/nextHolidays\(region, new Date\(today\), (\d+), locale\)\.filter\(\(h\) => h\.dayOff\)\.slice\(0, 5\)/);
-  const asked = Number(/nextHolidays\(region, new Date\(today\), (\d+)/.exec(page)![1]);
+  expect(page).toMatch(/nextHolidays\(ready, new Date\(today\), (\d+), locale\)\.filter\(\(h\) => h\.dayOff\)\.slice\(0, 5\)/);
+  const asked = Number(/nextHolidays\(ready, new Date\(today\), (\d+)/.exec(page)![1]);
   expect(asked).toBeGreaterThan(5);
   // Lower Austria from 1 Nov 2026: Leopold and Christmas Eve are marked, not
   // off, and used to push Christmas out of a five-row list.

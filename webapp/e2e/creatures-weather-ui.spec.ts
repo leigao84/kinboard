@@ -54,6 +54,10 @@ async function preview(page: Page, effects: string) {
 test.describe("creatures and the weather on Home", () => {
   test.skip(!FAMILY_CODE, "needs a running stack");
   test.use({ serviceWorkers: "block", viewport: { width: 1280, height: 800 } });
+  // Everything drawn, however slow this machine is (lib/effects-effort.ts).
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("tiedenwerk_effects", "full"));
+  });
   test.describe.configure({ timeout: 240_000 });
 
   test("umbrellas in rain, shaking in a storm, snow on their heads, a towel in the heat (up with a tap), and nothing on a calm day", async ({ page, baseURL }) => {

@@ -1,10 +1,13 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { holidaysByDay } from "../src/lib/holidays/by-day";
 import { SETTINGS_KEYS } from "../src/lib/settings-keys";
 import { codeOnly } from "./source-helpers";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 const read = (p: string) => codeOnly(readFileSync(join(process.cwd(), p), "utf8"));
 
@@ -26,7 +29,7 @@ test("the widget asks for a region only when the region is known to be unset, no
   // and it is gated on a read that succeeded.
   expect(widget.match(/region === null/g)).toHaveLength(1);
   // (e2e/failed-loads.spec.ts renders Home's card with a failed one).
-  expect(widget).toContain("unread: query.data === undefined");
+  expect(widget).toContain("const unread = query.data === undefined || (region !== null && rules.ready === null);");
   expect(widget).toContain("{region === null && !unread && (");
 });
 
@@ -69,7 +72,8 @@ test("the bundled holiday data has no rule that needs zone data (plan ruling 4)"
   const Parser = requireHere("./node_modules/date-holidays-parser/lib/Parser.cjs") as new () => {
     parse(rule: string): Token[];
   };
-  const data = JSON.parse(readFileSync(join(process.cwd(), "src/lib/holidays/data/holidays.json"), "utf8"));
+  const folder = join(process.cwd(), "src/lib/holidays/data/countries");
+  const data = Object.fromEntries(readdirSync(folder).map((file) => [file, JSON.parse(readFileSync(join(folder, file), "utf8"))]));
 
   const kinds = new Map<string, number>();
   const zoned: string[] = [];

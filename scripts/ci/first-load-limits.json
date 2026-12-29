@@ -1,5 +1,5 @@
 {
   "layoutKb": 370,
-  "pagesKb": { "/": 840, "/einkaufen": 420, "/join": 395, "/settings": 525, "/calendar": 681 },
+  "pagesKb": { "/": 715, "/einkaufen": 420, "/join": 395, "/settings": 525, "/calendar": 520 },
   "largestServerChunkKb": 1700
 }

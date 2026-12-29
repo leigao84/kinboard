@@ -442,6 +442,7 @@
     "insecureTransportBody": "Du hast Tiedenwerk von außerhalb des Heimnetzes über unverschlüsseltes http geöffnet, deshalb ist die Anmeldung hier abgeschaltet. Nutze die https-Adresse oder öffne es im Heimnetz."
   },
   "holidays": {
+    "loadFailed": "Die Feiertage konnten nicht geladen werden. Es wird gleich noch einmal versucht.",
     "federalHoliday": "{name} (Bundesfeiertag)",
     "neujahr": "Neujahr",
     "karfreitag": "Karfreitag",
@@ -4618,6 +4619,14 @@
     "insecureTransport": {
       "title": "Über unverschlüsseltes http aus dem Internet geöffnet",
       "body": "Diese Seite kam über eine unverschlüsselte Verbindung von außerhalb deines Heimnetzes. Alles, was gesendet wird, kann unterwegs mitgelesen werden, deshalb werden Anmeldungen und Zugangstokens von hier abgelehnt. Stell den Server hinter einen https-Reverse-Proxy oder nutze ihn im Heimnetz."
+    },
+    "effectsEffort": {
+      "fewer": "Dieses Gerät kam bei Wetter, Festen und Kreaturen nicht mit. Deshalb zeigt es weniger Flocken, Tropfen und Funken.",
+      "slower": "Dieses Gerät kam bei Wetter, Festen und Kreaturen nicht mit. Deshalb zeigt es weniger Flocken, Tropfen und Funken und weniger Bilder pro Sekunde.",
+      "still": "Dieses Gerät kam bei Wetter, Festen und Kreaturen nicht mit. Deshalb zeigt es davon nur ein stehendes Bild.",
+      "full": "Dieses Gerät zeigt immer die vollen Effekte, auch wenn das Bild ruckelt.",
+      "fullButton": "Volle Effekte zeigen",
+      "measureButton": "Wieder anpassen lassen"
     }
   },
   "settingsSearch": {

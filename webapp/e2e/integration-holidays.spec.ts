@@ -9,6 +9,9 @@ import { schoolDayStatus } from "../src/lib/school-days";
 import { GET as holidaysRoute } from "../src/app/api/integration/v1/holidays/route";
 import { codeOnly } from "./source-helpers";
 import { seedStoredDays } from "./helpers/stored-days";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /**
  * `GET /api/integration/v1/holidays` and `list_school_holidays`: the family's

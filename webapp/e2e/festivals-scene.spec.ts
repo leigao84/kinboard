@@ -24,24 +24,24 @@ test("the weather's own drawing is exactly the code it was before the festivals 
   // to the scene: the same particles, sprites, lightning and heat, line for
   // line (diffed against 6bb59951 when it was split). The hash makes any
   // change to it a deliberate one: update it with the change, not instead of
-  // looking at it. Last changed when its canvas got a limit on its pixels
-  // (weatherCanvasDensity: up to 1920x1200 it draws exactly as before).
+  // looking at it. Last changed when they learned to fade back in
+  // (lib/effects-effort.ts: at full effort it draws exactly as before).
   const source = read("src/components/weather-effects.tsx");
   const body = source.slice(source.indexOf("function weatherLayer("), source.indexOf("  return {\n    resize,"));
   const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
-  expect(lines.length).toBe(255);
-  expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe("11ae234018b4574ea0786e1121f81a4f11369c0d475c338f200cb2f81de4e10a");
+  expect(lines.length).toBe(299);
+  expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe("f35142d68a10045e17bf9e5d578761b7e127858b1ec15f6bd284da8bdf3392e7");
 });
 
 test("one scene: the weather's clock, frame cap and pause drive the visitor too", () => {
   const code = scene();
   // One requestAnimationFrame loop, capped at 30 fps, drawing the weather and then the visitor.
   expect(code.match(/window\.requestAnimationFrame\(tick\)/g)?.length).toBe(2);
-  expect(code.match(/if \(!frameDue\(t, last\)\) return;/g)?.length).toBe(1);
-  expect(code).toMatch(/weather\?\.draw\(t, dt\);\s*drawVisitor\(t, dt\);/);
+  expect(code.match(/if \(!frameDue\(t, last, effortFrameMs\(level\)\)\) return;/g)?.length).toBe(1);
+  expect(code).toMatch(/weather\?\.draw\(clock, dt \* pace, level\);\s*resting = pace === 0;\s*drawVisitor\(t, dt\);/);
   // With no weather showing, the loop runs only for a pass, and nothing at all while hidden.
-  expect(code).toContain("if (!weather && !pass) stop();");
-  expect(code).toContain("if (!frame && !document.hidden && !covered() && (weather || pass)) frame = window.requestAnimationFrame(tick);");
+  expect(code).toContain("if ((!weather || resting) && !pass) stop();");
+  expect(code).toContain("if (frame || document.hidden || covered() || !((weather && !resting) || pass)) return;");
   expect(code).toContain("const onVisibility = () => (document.hidden || covered() ? stop() : start());");
   // One wind: the visitor gets the weather's gust.
   expect(code).toContain("const wind = gust * (0.8 + 0.2 * Math.sin(t / 2300));");

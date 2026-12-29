@@ -442,6 +442,7 @@
     "insecureTransportBody": "Vous avez ouvert Tiedenwerk en http non chiffré depuis l'extérieur du réseau domestique, la connexion est donc désactivée ici. Utilisez son adresse https, ou ouvrez-le depuis le réseau de la maison."
   },
   "holidays": {
+    "loadFailed": "Les jours fériés n'ont pas pu être chargés. Nouvel essai dans un instant.",
     "federalHoliday": "{name} (fédéral)",
     "neujahr": "Jour de l'an",
     "karfreitag": "Vendredi saint",
@@ -4618,6 +4619,14 @@
     "insecureTransport": {
       "title": "Ouvert en http non chiffré depuis Internet",
       "body": "Cette page est arrivée par une connexion non chiffrée depuis l'extérieur de votre réseau domestique. Tout ce qui est envoyé peut être lu en chemin, donc les connexions et les jetons d'accès sont refusés depuis ici. Placez le serveur derrière un proxy inverse https, ou utilisez-le depuis le réseau de la maison."
+    },
+    "effectsEffort": {
+      "fewer": "Cet appareil ne suivait pas pour la météo, les fêtes et les créatures. Il montre donc moins de flocons, de gouttes et d’étincelles.",
+      "slower": "Cet appareil ne suivait pas pour la météo, les fêtes et les créatures. Il montre donc moins de flocons, de gouttes et d’étincelles, et moins d’images par seconde.",
+      "still": "Cet appareil ne suivait pas pour la météo, les fêtes et les créatures. Il n’en montre donc qu’une image fixe.",
+      "full": "Cet appareil montre toujours tous les effets, même quand l’image saccade.",
+      "fullButton": "Montrer tous les effets",
+      "measureButton": "Laisser s’adapter à nouveau"
     }
   },
   "settingsSearch": {

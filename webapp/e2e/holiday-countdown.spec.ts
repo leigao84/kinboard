@@ -4,6 +4,9 @@ import { join } from "node:path";
 import { COUNTRIES, daysUntilHoliday, getHolidays, getObservances, nextHolidays } from "../src/lib/holidays";
 import { holidaysByDay } from "../src/lib/holidays/by-day";
 import { DEFAULT_WIDGET_ORDER, DEFAULT_WIDGET_VISIBILITY } from "../src/types/widgets";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /**
  * The Holidays widget counts down to the next holidays and marks the ones

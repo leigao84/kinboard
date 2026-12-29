@@ -63,6 +63,7 @@ import { EventFormFields } from "@/components/calendar/event-form-fields";
 import { useGridDrag, type GridDrag } from "@/components/calendar/grid-drag";
 import { WallAgenda } from "@/components/calendar/wall-agenda";
 import { ErrorState } from "@/components/error-state";
+import { HolidaysNotLoaded } from "@/components/holidays-not-loaded";
 import { LocationAutocomplete } from "@/components/location-autocomplete";
 import {
   NO_REPEAT,
@@ -137,6 +138,7 @@ import type { DayStatus } from "@/lib/todo-turns";
 import { useTodoHistory } from "@/hooks/use-todo-history";
 import { schoolBreaks, schoolBreaksOn, schoolBreakText } from "@/lib/calendar-school-breaks";
 import { useHolidayRegion } from "@/hooks/use-holiday-region";
+import { useHolidayRules } from "@/hooks/use-holiday-rules";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { useWeekStart } from "@/hooks/use-week-start";
 
@@ -387,7 +389,8 @@ export default function CalendarPage() {
 
   const { data: calendars, isLoading: loadingCalendars, error: calendarsError, refetch: refetchCalendars } = useCalendars();
   const { data: defaultCalendarId } = useSetting<string | null>("default_calendar_id", null);
-  const { region: holidayRegion } = useHolidayRegion();
+  const { region: chosenRegion } = useHolidayRegion();
+  const { ready: holidayRegion } = useHolidayRules(chosenRegion);
   // Calendars a new event can go to: not a subscription, whose next sync
   // would drop it, nor the waste or holiday calendar.
   const writableCalendars = useMemo(() => (calendars ?? []).filter(takesNewEvents), [calendars]);
@@ -1361,6 +1364,7 @@ export default function CalendarPage() {
           </div>
 
           {shownHistoryNote && <div className="mb-3">{shownHistoryNote}</div>}
+          <HolidaysNotLoaded region={showHolidayMarkers ? chosenRegion : null} className="mb-3" />
 
           {isWall ? (
             /* The kitchen's portrait screen: the month, and the week ahead under it in large type. */

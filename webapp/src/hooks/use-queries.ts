@@ -2,6 +2,7 @@
 
 import { useKeepRemoteImages } from "./use-keep-remote-images";
 import { useLiveBackstop } from "./use-live-backstop";
+import { useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -78,8 +79,6 @@ export const queryKeys = {
   subjects: (familyId: string) => ["subjects", familyId] as const,
   schoolHolidays: (familyId: string) => ["school-holidays", familyId] as const,
   schedules: (familyId: string) => ["schedules", familyId] as const,
-  schedulesByPerson: (familyId: string, personId: string) =>
-    ["schedules", familyId, personId] as const,
   scheduleChanges: (familyId: string) => ["schedule-changes", familyId] as const,
   birthdays: (familyId: string) => ["birthdays", familyId] as const,
   giftIdeas: (birthdayId: string) => ["giftIdeas", birthdayId] as const,
@@ -2127,25 +2126,21 @@ export function useDeleteSubject() {
 // SCHEDULES HOOKS
 // ===================
 
+/** The family's timetables, or one child's out of them: one read for a page that shows both. */
 export function useSchedules(personId?: string) {
   const db = createClient();
   const { family } = useFamilyStore();
+  const ofOne = useCallback((rows: Schedule[]) => rows.filter((row) => row.person_id === personId), [personId]);
 
   return useQuery({
-    queryKey: personId
-      ? queryKeys.schedulesByPerson(family?.id ?? "", personId)
-      : queryKeys.schedules(family?.id ?? ""),
+    queryKey: queryKeys.schedules(family?.id ?? ""),
+    select: personId ? ofOne : undefined,
     queryFn: async () => {
-      let query = db
+      const { data, error } = await db
         .from("schedules")
         .select("*")
-        .eq("family_id", requireFamilyId(family));
-
-      if (personId) {
-        query = query.eq("person_id", personId);
-      }
-
-      const { data, error } = await query.order("day_of_week");
+        .eq("family_id", requireFamilyId(family))
+        .order("day_of_week");
 
       if (error) throw error;
       return data as Schedule[];

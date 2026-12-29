@@ -1,6 +1,6 @@
 import { PiggyBank } from "lucide-react";
 import type { SurfacePlugin } from "../types";
-import { usePocketMoneyAccountsCount } from "@/hooks/use-pocket-money-accounts";
+import { usePocketMoneyAccountsCount } from "@/hooks/use-nav-summary";
 
 export const pocketMoneyPlugin: SurfacePlugin = {
   id: "pocket-money",

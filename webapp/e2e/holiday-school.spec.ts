@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { publicHolidayBreaks } from "../src/lib/holidays/school";
 import type { Holiday } from "../src/lib/holidays";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /** RFC-014 §6.3: a day off, a substitute day or a date-holidays `school` day means no school -- except in the US. */
 

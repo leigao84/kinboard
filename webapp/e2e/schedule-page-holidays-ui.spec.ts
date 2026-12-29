@@ -7,6 +7,9 @@ import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
 import { getHolidays } from "../src/lib/holidays";
 import { holidayLabel } from "../src/lib/holidays/label";
+import { withHolidayRules } from "./helpers/holiday-rules";
+
+withHolidayRules();
 
 /**
  * The /schedule page on a day off, rendered: the follow-up to the timetable

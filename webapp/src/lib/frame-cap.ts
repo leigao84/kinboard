@@ -12,5 +12,5 @@ export const FRAME_MS = 1000 / 30;
  */
 const EARLY_MS = 4;
 
-/** Whether the animation frame at `now` is due, the last one drawn at `last` (both ms, the browser's timestamps). */
-export const frameDue = (now: number, last: number) => now - last >= FRAME_MS - EARLY_MS;
+/** Whether the animation frame at `now` is due, the last one drawn at `last` (both ms, the browser's timestamps), with `every` ms between draws. */
+export const frameDue = (now: number, last: number, every = FRAME_MS) => now - last >= every - EARLY_MS;

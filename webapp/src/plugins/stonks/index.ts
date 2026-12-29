@@ -1,6 +1,6 @@
 import { LineChart } from "lucide-react";
 import type { SurfacePlugin } from "../types";
-import { useTickersCount } from "@/hooks/use-tickers";
+import { useTickersCount } from "@/hooks/use-nav-summary";
 
 export const stonksPlugin: SurfacePlugin = {
   id: "stonks",

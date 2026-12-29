@@ -1,4 +1,5 @@
 import { MutationCache, QueryClient, type MutationOptions } from "@tanstack/react-query";
+import { freshFor } from "@/lib/realtime/feed-state";
 import { isSettingsPath } from "@/lib/pin-session";
 import { SettingNotReadError } from "@/lib/setting-read";
 
@@ -33,7 +34,7 @@ export class AppQueryClient extends QueryClient {
       }),
       defaultOptions: {
         queries: {
-          staleTime: 60 * 1000, // 1 minute
+          staleTime: freshFor,
           gcTime: 5 * 60 * 1000, // Garbage collect after 5 min
           refetchOnWindowFocus: true,
         },

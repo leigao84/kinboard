@@ -5,6 +5,7 @@ import { ThemeProvider } from "next-themes";
 import { useState, useEffect, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
+import { useNavSummaryAfterSaves } from "@/hooks/use-nav-summary";
 import { useRealtimeSync } from "@/hooks/use-realtime";
 import { ShellExtras } from "@/components/on-demand";
 import { AppQueryClient } from "@/lib/app-query-client";
@@ -60,6 +61,7 @@ function useMigrateStorage() {
 // Component to enable realtime subscriptions
 function RealtimeProvider({ children }: { children: ReactNode }) {
   useRealtimeSync();
+  useNavSummaryAfterSaves();
   return <>{children}</>;
 }
 

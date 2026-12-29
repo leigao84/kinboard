@@ -216,6 +216,10 @@ async function snowOnCards(page: Page) {
 test.describe("festivals on Home", () => {
   test.skip(!FAMILY_CODE, "needs a running stack");
   test.use({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
+  // Everything drawn, however slow this machine is (lib/effects-effort.ts).
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("tiedenwerk_effects", "full"));
+  });
   // 33 kits and their stages, twice: the dressing tests walk all of them.
   test.describe.configure({ timeout: 900_000 });
 
