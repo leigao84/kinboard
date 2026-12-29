@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -12,7 +11,6 @@ import {
   Trash2,
   Check,
   AlertCircle,
-  Loader2,
   Eye,
   EyeOff,
   Power,
@@ -20,6 +18,7 @@ import {
   Bell,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { BusyIcon } from "@/components/busy-icon";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
@@ -114,24 +113,19 @@ function Go2rtcCard() {
         action={{
           label: t("emptyAction"),
           onClick: () => router.push("/settings/cameras"),
-          variant: "default",
         }}
       />
     );
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.1 }}
-    >
+    <div>
       <CameraGrid
         cameras={cameras}
         columns={cameras.length === 1 ? 1 : cameras.length <= 4 ? 2 : 3}
         openCameraId={liveCameraId}
       />
-    </motion.div>
+    </div>
   );
 }
 
@@ -370,10 +364,7 @@ function Go2rtcConfigForm() {
   return (
     <div className="flex flex-col gap-6">
       {/* Camera List */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
+      <div>
         <Card>
           <CardContent className="p-3 sm:p-5">
             {cameras.length === 0 ? (
@@ -474,7 +465,7 @@ function Go2rtcConfigForm() {
             )}
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Add Camera button (only shown when list is non-empty) */}
       {cameras.length > 0 && (
@@ -487,11 +478,7 @@ function Go2rtcConfigForm() {
       )}
 
       {/* Info */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-      >
+      <div>
         <Card>
           <CardContent className="p-3 sm:p-5">
             <h2 className="font-medium mb-3">{t("streamTypesHeading")}</h2>
@@ -517,7 +504,7 @@ function Go2rtcConfigForm() {
             </div>
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Add/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={(open) => {
@@ -761,17 +748,8 @@ function Go2rtcConfigForm() {
               disabled={addCamera.isPending || updateCamera.isPending}
               className="w-full"
             >
-              {addCamera.isPending || updateCamera.isPending ? (
-                <>
-                  <Loader2 className="size-4 mr-2 animate-spin" />
-                  {t("savingButton")}
-                </>
-              ) : (
-                <>
-                  <Check className="size-4 mr-2" />
-                  {editingCamera ? t("saveButton") : t("addSubmitButton")}
-                </>
-              )}
+              <BusyIcon busy={addCamera.isPending || updateCamera.isPending} icon={Check} className="size-4 mr-2" />
+              {addCamera.isPending || updateCamera.isPending ? t("savingButton") : editingCamera ? t("saveButton") : t("addSubmitButton")}
             </Button>
           </div>
         </DialogContent>

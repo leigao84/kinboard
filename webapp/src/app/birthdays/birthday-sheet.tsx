@@ -74,7 +74,7 @@ export function BirthdaySheet({
           (event.currentTarget as HTMLElement | null)?.focus();
         }}
       >
-        <DialogHeader className={`${SHEET_HEADING} flex-row items-center gap-3 space-y-0 pb-4`}>
+        <DialogHeader data-entry={row?.id ?? entry.key} className={`${SHEET_HEADING} flex-row items-center gap-3 space-y-0 pb-4`}>
           <PersonAvatar name={entry.name} color={color} avatarUrl={entry.imageUrl} size={64} />
           <div className="min-w-0">
             <DialogTitle className="break-words">{entry.name}</DialogTitle>

@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { Check, Unplug } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -117,9 +116,7 @@ export function IntegrationStatusBanner({
   // ── Reconnect needed (destructive) ──
   if (needsReauth) {
     return (
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
+      <div
         className={cn(
           "flex flex-wrap items-center gap-4 rounded-2xl border border-destructive/30 bg-destructive/10 p-4",
           className
@@ -144,16 +141,14 @@ export function IntegrationStatusBanner({
           )}
           {disconnect}
         </div>
-      </motion.div>
+      </div>
     );
   }
 
   // ── Connected (success) ──
   if (connected) {
     return (
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
+      <div
         className={cn(
           "flex flex-wrap items-center gap-4 rounded-2xl border p-4",
           unreachable ? "border-warning/40 bg-warning/10" : "border-success/30 bg-success/10",
@@ -201,15 +196,13 @@ export function IntegrationStatusBanner({
         ) : (
           disconnect
         )}
-      </motion.div>
+      </div>
     );
   }
 
   // ── Disconnected (neutral) ──
   return (
-    <motion.div
-      initial={{ opacity: 0, y: -10 }}
-      animate={{ opacity: 1, y: 0 }}
+    <div
       className={cn(
         "flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-card p-4 elev-sm",
         className
@@ -231,7 +224,7 @@ export function IntegrationStatusBanner({
           {connectLabel}
         </Button>
       )}
-    </motion.div>
+    </div>
   );
 }
 

@@ -56,6 +56,7 @@ export function NoteCard({
       onClick={onOpen}
       data-testid="note-card"
       data-note-id={note.id}
+      data-entry={note.id}
       data-on-wall={onWall || undefined}
       data-pinned={note.pinned || undefined}
       style={style}

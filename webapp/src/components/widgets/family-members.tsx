@@ -1,8 +1,6 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { motion } from "framer-motion";
-import { useEntrance } from "@/hooks/use-entrance";
 import Link from "next/link";
 import { User, Calendar, Check, CheckSquare, GraduationCap, AlertCircle, Gift } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -139,9 +137,6 @@ export function FamilyMembers({ className = "", events: givenEvents, variant = "
   const instant = minute ? minute * MINUTE_MS : undefined;
   const now = familyNow(zone, instant);
   const todayKey = familyTodayKey(zone, instant);
-
-  // A larger household should not have to wait longer to see the last person.
-  const entrance = useEntrance({ duration: 0.18 });
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
   const pointThresholds = useGrowthPoints();
 
@@ -207,8 +202,7 @@ export function FamilyMembers({ className = "", events: givenEvents, variant = "
 
   return (
     <TooltipProvider>
-      <motion.div
-        {...entrance}
+      <div
         className={variant === "box" ? `flex w-fit shrink-0 items-center gap-[1em] ${className}` : `profile-row flex flex-wrap items-start justify-center gap-x-2 gap-y-4 sm:gap-4 md:gap-6 ${className}`}
       >
         {people.map((member) => {
@@ -271,7 +265,7 @@ export function FamilyMembers({ className = "", events: givenEvents, variant = "
             </Tooltip>
           );
         })}
-      </motion.div>
+      </div>
 
       {/* Person Details Dialog */}
       <PersonDetailsDialog

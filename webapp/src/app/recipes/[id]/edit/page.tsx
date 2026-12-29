@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ChefHat, ArrowLeft } from "lucide-react";
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +16,7 @@ import { useRecipe, useUpdateRecipe, useKeyboardShortcuts, useSwipeNavigation, t
 import type { RecipeWithIngredients } from "@/types/database";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formFromRecipe, recipeChanges, type RecipeConflict, type RecipeFormValues } from "@/lib/recipe-edit";
+import { goBackTo } from "@/lib/page-memory";
 import { RecipeConflictDialog } from "@/components/recipes/recipe-conflict-dialog";
 import { RecipeForm } from "@/components/recipes/recipe-form";
 
@@ -30,6 +32,7 @@ export default function EditRecipePage() {
 
   const { data: recipe, isLoading, error } = useRecipe(recipeId);
   const updateRecipe = useUpdateRecipe();
+  const showSaved = useShowSaved();
 
   // Filled once per recipe, during render: a refetch (a window focus) leaves
   // what is being typed alone, and another recipe's edit page fills the form
@@ -45,12 +48,17 @@ export default function EditRecipePage() {
     setValues(initial);
   }
 
+  const backToRecipe = () => {
+    goBackTo(`/recipes/${recipeId}`);
+    router.push(`/recipes/${recipeId}`);
+  };
+
   const handleSave = async (answer?: UpdateRecipeInput["answer"]) => {
     if (!values || !loaded || !values.title.trim()) return;
     const base = loaded.recipe;
     const changes = recipeChanges(base, loaded.values, values, locale);
     if (Object.keys(changes).length === 0) {
-      router.push(`/recipes/${recipeId}`);
+      backToRecipe();
       return;
     }
     try {
@@ -60,8 +68,10 @@ export default function EditRecipePage() {
         return;
       }
       setConflict(null);
-      toast.success(t(result.merged ? "edit.savedMerged" : "edit.saved"));
-      router.push(`/recipes/${recipeId}`);
+      // What somebody else changed meanwhile is worth words; otherwise the recipe itself lights up.
+      if (result.merged) toast.success(t("edit.savedMerged"));
+      else showSaved(recipeId, t("edit.saved"));
+      backToRecipe();
     } catch {
       toast.error(t("edit.updateFailed"));
     }
@@ -98,7 +108,7 @@ export default function EditRecipePage() {
               <p className="text-destructive font-medium">{t("detail.notFoundTitle")}</p>
               <p className="text-sm text-muted-foreground mt-1 mb-4">{t("detail.notFoundDescription")}</p>
               <Button asChild variant="outline">
-                <Link href="/recipes">
+                <Link href="/recipes" data-way-back="">
                   <ArrowLeft className="size-4" />
                   {t("detail.backToRecipes")}
                 </Link>

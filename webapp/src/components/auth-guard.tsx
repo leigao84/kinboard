@@ -12,6 +12,7 @@ import {
 } from "@/hooks/use-queries";
 import { Button } from "@/components/ui/button";
 import { Loader2, MonitorX, ServerOff } from "lucide-react";
+import { forgetFamily, forgetOthersWaiting } from "@/lib/forget-family";
 import { onFamilySessionRevoked } from "@/lib/db/family-token";
 import { screenWasRemoved } from "@/lib/stored-family-check";
 import { useSharedDemoHousehold } from "@/components/public-demo";
@@ -77,6 +78,16 @@ export function AuthGuard({ children }: AuthGuardProps) {
   // immediate jump to the join page.
   const removed = !!family && screenWasRemoved(validateFamily.data);
   const demoEnded = sharedDemo && (removed || validateFamily.data === "signed-out");
+
+  // Removed elsewhere: what this browser kept of the family goes at once, not
+  // only when somebody taps Join. Not for "signed-out": that device is still
+  // the family's.
+  useEffect(() => {
+    if (removed && !demoEnded) void forgetFamily({ keepWaiting: true });
+  }, [removed, demoEnded]);
+  useEffect(() => {
+    if (family?.id) void forgetOthersWaiting(family.id);
+  }, [family?.id]);
 
   // The token request is where a removed device first hears it; check the
   // family then rather than at the next five-minute recheck, during which
@@ -157,8 +168,10 @@ export function AuthGuard({ children }: AuthGuardProps) {
       // none of the previous household's queries or drafts survive the reset.
       // Joining still takes an explicit tap and the normal server-side checks.
       leavingDemo.current = true;
-      clearSession();
-      window.location.replace(`/join?reset=demo&next=${encodeURIComponent(pathname)}`);
+      void forgetFamily().then(() => {
+        clearSession();
+        window.location.replace(`/join?reset=demo&next=${encodeURIComponent(pathname)}`);
+      });
       return;
     }
 

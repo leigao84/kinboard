@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useShowSaved } from "@/hooks/use-show-saved";
+import { SaveButton, useSavedFlash } from "@/components/save-button";
 import { PageHeader } from "@/components/page-header";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -94,6 +96,9 @@ export default function HaDashboardsSettingsPage() {
     }
   };
 
+  const showSaved = useShowSaved();
+  const [addressSaved, flashAddress] = useSavedFlash();
+
   const add = async () => {
     const cleanPath = cleanDashboardPath(typing ? path : (choice?.path ?? ""));
     if (!cleanPath) {
@@ -105,26 +110,25 @@ export default function HaDashboardsSettingsPage() {
       return;
     }
     const name = title.trim() || (choice ? labelFor(choice) : cleanPath);
+    const id = safeRandomUUID();
     const added = await save({
       embedded_dashboards: [
         ...dashboards,
-        { id: safeRandomUUID(), title: name, path: cleanPath, hide_sidebar: true, hide_header: true },
+        { id, title: name, path: cleanPath, hide_sidebar: true, hide_header: true },
       ],
     });
     if (added) {
       setPicked("");
       setPath("");
       setTitle("");
-      toast.success(t("toastAdded", { name }));
+      showSaved(id, t("toastAdded", { name }));
     }
   };
 
   // A new name for a tab, from its own field: the page's first tab, or one dashboard's.
   const saveName = async (patch: Partial<HomeAssistantSettings> | null): Promise<boolean> => {
     if (!patch) return false;
-    const saved = await save(patch);
-    if (saved) toast.success(t("toastNameSaved"));
-    return saved;
+    return save(patch);
   };
 
   const saveAddress = async () => {
@@ -136,7 +140,7 @@ export default function HaDashboardsSettingsPage() {
     }
     if (await save({ embed_url: value })) {
       addressDraft.reset();
-      toast.success(t("toastAddressSaved"));
+      flashAddress();
     }
   };
 
@@ -207,7 +211,7 @@ export default function HaDashboardsSettingsPage() {
                 <p className="text-sm text-muted-foreground">{t("listEmpty")}</p>
               ) : (
                 dashboards.map((dashboard, index) => (
-                  <Card key={dashboard.id} className="p-4 flex flex-col gap-3" data-testid="ha-dashboard-tab">
+                  <Card key={dashboard.id} data-entry={dashboard.id} className="p-4 flex flex-col gap-3" data-testid="ha-dashboard-tab">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1 flex flex-col gap-1">
                         <TabNameField
@@ -438,15 +442,16 @@ export default function HaDashboardsSettingsPage() {
                 spellCheck={false}
               />
               <p className="text-xs text-muted-foreground">{t("addressHint", { url: settings?.url ?? "" })}</p>
-              <Button
+              <SaveButton
                 variant="outline"
                 size="sm"
                 className="self-start"
                 onClick={() => void saveAddress()}
+                saved={addressSaved}
                 disabled={busy || address.trim() === (settings?.embed_url ?? "").trim()}
               >
                 {t("addressSave")}
-              </Button>
+              </SaveButton>
             </Card>
           </>
         )}
@@ -478,8 +483,14 @@ function TabNameField({ id, value, placeholder, ariaLabel, allowEmpty, busy, sav
   const draft = nameDraft.value;
   const name = draft.trim().slice(0, TAB_NAME_MAX);
   const canSave = !busy && name !== value.trim() && (allowEmpty || name !== "");
+  const [saved, flash] = useSavedFlash();
   const submit = () => {
-    if (canSave) void onSave(name).then((saved) => saved && nameDraft.reset());
+    if (!canSave) return;
+    void onSave(name).then((ok) => {
+      if (!ok) return;
+      nameDraft.reset();
+      flash();
+    });
   };
   return (
     <div className="flex gap-2">
@@ -494,9 +505,9 @@ function TabNameField({ id, value, placeholder, ariaLabel, allowEmpty, busy, sav
         aria-label={ariaLabel}
         maxLength={TAB_NAME_MAX}
       />
-      <Button variant="outline" onClick={submit} disabled={!canSave}>
+      <SaveButton variant="outline" onClick={submit} saved={saved} disabled={!canSave}>
         {saveLabel}
-      </Button>
+      </SaveButton>
     </div>
   );
 }

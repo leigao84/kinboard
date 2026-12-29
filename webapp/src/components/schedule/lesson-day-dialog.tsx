@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Ban, CalendarDays, Undo2 } from "lucide-react";
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -90,6 +91,7 @@ type FormProps<K extends LessonDayTarget["kind"]> = {
 function OneLesson({ target, child, style, formatTime, onClose }: FormProps<"lesson">) {
   const t = useTranslations("schedule");
   const { lesson, regular, date, dateLabel, week } = target;
+  const showSaved = useShowSaved();
   const save = useSaveScheduleChange();
   const clear = useClearScheduleChange();
   const busy = save.isPending || clear.isPending;
@@ -103,6 +105,7 @@ function OneLesson({ target, child, style, formatTime, onClose }: FormProps<"les
     try {
       await write;
       onClose();
+      showSaved(`${date}|${lesson.period}`);
     } catch {
       toast.error(t("changeSaveFailed"));
     }
@@ -206,6 +209,7 @@ function OneLesson({ target, child, style, formatTime, onClose }: FormProps<"les
 
 function ExtraLesson({ target, child, style, formatTime, onClose }: FormProps<"extra">) {
   const t = useTranslations("schedule");
+  const showSaved = useShowSaved();
   const save = useSaveScheduleChange();
   const [date, setDate] = useState(target.days[0]?.date ?? "");
   const day = target.days.find((d) => d.date === date);
@@ -230,6 +234,7 @@ function ExtraLesson({ target, child, style, formatTime, onClose }: FormProps<"e
         note: note.trim() || null,
       });
       onClose();
+      showSaved(`${date}|${bell.num}`);
     } catch {
       toast.error(t("changeSaveFailed"));
     }

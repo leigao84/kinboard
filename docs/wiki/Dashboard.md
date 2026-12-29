@@ -70,6 +70,14 @@ Tapping an avatar surfaces upcoming events / pending todos for that person speci
 
 Configure people in [Settings → Family members](People-and-Devices).
 
+## Finding your way back
+
+The arrow at the top of a page leads to the page you came from, just like the browser's Back: a long list is where you left it, with your search and filters, and the entry you had open is outlined for two seconds. From the meal plan into a recipe, the arrow says *Meals* and leads back to the same week. Going to another page through the navigation bar or a notification starts it at the top, with no search or filter left over. So does one opened by any other link: tap a day on Home and the calendar shows that day, whatever it was on before. A wall screen that goes back to Home by itself forgets all of it, and so does a reload.
+
+## What you see after saving
+
+What you saved lights up in its place for two seconds with *Saved* on it, and the page scrolls there if it is out of sight. In Settings the Save button says it itself. A message at the edge of the screen comes when there is something to undo, when something failed, when a child asks for something, and when the saved entry is not on the page, for example because a filter hides it.
+
 ## Real-time sync
 
 Every value on the dashboard updates within ~100 ms of a database change anywhere — events synced from Google, todos checked off on a phone, shopping items ticked at the supermarket. See [Architecture](Architecture#real-time-invalidation).

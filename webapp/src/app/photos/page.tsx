@@ -393,7 +393,7 @@ export default function PhotosPage() {
             icon={Images}
             title={t("screensaverOnlyTitle")}
             description={t("screensaverOnlyBody")}
-            action={{ label: t("emptyAction"), onClick: () => router.push("/settings/photos"), variant: "outline" }}
+            action={{ label: t("emptyAction"), onClick: () => router.push("/settings/photos") }}
           />
         )}
 
@@ -431,7 +431,7 @@ export default function PhotosPage() {
             icon={FolderOpen}
             title={t("emptyAlbumTitle")}
             description={t("emptyAlbumBody")}
-            action={{ label: t("allAlbums"), onClick: () => upTo(0), variant: "outline" }}
+            action={{ label: t("allAlbums"), onClick: () => upTo(0), calm: true }}
           />
         )}
 
@@ -441,14 +441,14 @@ export default function PhotosPage() {
               icon={Images}
               title={t("emptyTitle")}
               description={t("emptyUploadBody")}
-              action={{ label: t("add"), onClick: pick, variant: "default" }}
+              action={{ label: t("add"), onClick: pick }}
             />
           ) : (
             <EmptyState
               icon={Images}
               title={t("emptyTitle")}
               description={t("emptyBody")}
-              action={{ label: t("emptyAction"), onClick: () => router.push("/settings/photos"), variant: "outline" }}
+              action={{ label: t("emptyAction"), onClick: () => router.push("/settings/photos") }}
             />
           )
         )}

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { rememberNext } from "@/lib/page-memory";
 
 /**
  * Asks before a page with unsaved changes is left inside the app, which
@@ -16,7 +17,7 @@ import { useRouter } from "next/navigation";
  */
 export function useLeaveGuard(on: boolean) {
   const router = useRouter();
-  const [target, setTarget] = useState<{ href: string } | "back" | null>(null);
+  const [target, setTarget] = useState<{ href: string; sayHow: () => void } | "back" | null>(null);
   const leaving = useRef(false);
 
   useEffect(() => {
@@ -31,7 +32,7 @@ export function useLeaveGuard(on: boolean) {
       // Another site is a real page load: beforeunload asks.
       if (url.origin !== window.location.origin || url.pathname === pathname) return;
       e.preventDefault();
-      setTarget({ href: `${url.pathname}${url.search}${url.hash}` });
+      setTarget({ href: `${url.pathname}${url.search}${url.hash}`, sayHow: rememberNext() });
     };
     const onPopState = (e: PopStateEvent) => {
       if (leaving.current || window.location.pathname === pathname) return;
@@ -53,7 +54,10 @@ export function useLeaveGuard(on: boolean) {
     leaving.current = true;
     setTarget(null);
     if (target === "back") window.history.back();
-    else router.push(target.href);
+    else {
+      target.sayHow();
+      router.push(target.href);
+    }
   }, [target, router]);
 
   return { asking: target !== null, stay, leave };

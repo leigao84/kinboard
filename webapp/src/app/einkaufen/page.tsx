@@ -24,6 +24,7 @@ import { useOfflineShopping, type OfflineShoppingItem } from "@/hooks/use-offlin
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useWakeLock } from "@/hooks/use-wake-lock";
 import { readEinkaufenEntry } from "@/lib/einkaufen-entry";
+import { goBackTo } from "@/lib/page-memory";
 import { canReachServer, checkServer } from "@/lib/server-connection";
 import { formatAmount } from "@/lib/shopping-list";
 
@@ -131,8 +132,10 @@ export default function EinkaufenPage() {
     const reachable = canReachServer() && (await checkServer());
     setLeaving(false);
     closeSheet();
-    if (reachable) router.push(enteredFrom ?? "/shopping");
-    else toast.warning(t("stayOffline"), { id: "einkaufen-stay" });
+    if (reachable) {
+      goBackTo(enteredFrom ?? "/shopping");
+      router.push(enteredFrom ?? "/shopping");
+    } else toast.warning(t("stayOffline"), { id: "einkaufen-stay" });
   };
   const clearAndLeave = async () => {
     setLeaving(true);

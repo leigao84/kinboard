@@ -8,7 +8,6 @@ import type { CalendarSyncRangeDays } from "@/lib/calendar-sync-range";
 import { requireCronAuth } from "@/lib/cron-auth";
 import { FAMILY_SETTINGS_UNREADABLE } from "@/lib/ics-failure";
 import { recordJobRun } from "@/lib/job-runs";
-import { jsonObject } from "@/lib/db/json";
 
 // Force Node.js runtime + dynamic — node-ical (transitive: http, https,
 // fs) is Node-only and Next's static page-data collector fails to bundle

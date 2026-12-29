@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { Cake, Gift, PartyPopper, ChevronRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +14,6 @@ import { birthdayEntries } from "@/lib/birthday-list";
 import type { Birthday, Person } from "@/types/database";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
-import { useEntrance } from "@/hooks/use-entrance";
 
 interface BirthdayWidgetProps {
   maxItems?: number;
@@ -95,7 +93,6 @@ export function BirthdayWidget({
   maxItems = 3,
   className = "",
 }: BirthdayWidgetProps) {
-  const entrance = useEntrance({ y: 8, delay: 0.09, duration: 0.24 });
   const t = useTranslations("birthdayWidget");
   const intlLocale = useIntlLocale();
   const { data: birthdays, isLoading: loadingBirthdays, isError } = useBirthdays();
@@ -143,10 +140,7 @@ export function BirthdayWidget({
   );
 
   return (
-    <motion.div
-      {...entrance}
-      className={className}
-    >
+    <div className={className}>
       <WidgetCard icon={Cake} title={t("title")} headerRight={headerRight}>
         <div className="flex flex-col gap-3">
           {upcomingBirthdays.map((birthday) => {
@@ -193,7 +187,7 @@ export function BirthdayWidget({
           </Link>
         )}
       </WidgetCard>
-    </motion.div>
+    </div>
   );
 }
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { Plus, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -20,12 +19,7 @@ export function TodoQuickAdd({
 }) {
   const t = useTranslations("todos");
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.08 }}
-      className="mb-4"
-    >
+    <div className="mb-4">
       <div className="quick-entry flex items-center gap-2 px-4 py-1 rounded-2xl bg-card border border-border elev-sm">
         <Plus className="size-5 text-primary shrink-0" />
         <input
@@ -48,13 +42,17 @@ export function TodoQuickAdd({
             disabled={createTodo.isPending}
           >
             {createTodo.isPending ? (
-              <Loader2 className="size-3 animate-spin" />
+              // The word stays for the first half second, like an icon does (busy-icon.tsx).
+              <span className="busy-icon">
+                <span>{t("quickAddSubmit")}</span>
+                <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+              </span>
             ) : (
               t("quickAddSubmit")
             )}
           </Button>
         )}
       </div>
-    </motion.div>
+    </div>
   );
 }

@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Loader2, ShoppingCart } from "lucide-react";
+import { ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
+import { BusyIcon } from "@/components/busy-icon";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -138,7 +139,7 @@ export function WeekShoppingSheet({
             {tCommon("cancel")}
           </Button>
           <Button onClick={submit} disabled={add.isPending || chosenEntries.length === 0} data-testid="week-shopping-submit">
-            {add.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ShoppingCart className="size-4" aria-hidden="true" />}
+            <BusyIcon busy={add.isPending} icon={ShoppingCart} className="size-4" />
             {t("weekShoppingButton", { count: chosenEntries.length })}
           </Button>
         </DialogFooter>

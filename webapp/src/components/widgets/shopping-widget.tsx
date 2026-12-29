@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import { motion } from "framer-motion";
 import { ShoppingCart, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "@/components/intent-link";
@@ -12,7 +11,6 @@ import { WidgetStatus, WidgetCard, widgetHeaderLink } from "@/components/widget-
 import { ChecklistItem } from "@/components/checklist-item";
 import { useOfflineUpdateShoppingItem, useShoppingItemsWithQueue } from "@/hooks";
 import { toast } from "sonner";
-import { useEntrance } from "@/hooks/use-entrance";
 
 interface ShoppingWidgetProps {
   maxItems?: number;
@@ -55,7 +53,6 @@ function ShoppingWidgetSkeleton() {
 }
 
 export function ShoppingWidget({ maxItems = 4, className = "" }: ShoppingWidgetProps) {
-  const entrance = useEntrance({ y: 16, delay: 0.5, duration: 0.5 });
   const t = useTranslations("shoppingWidget");
   const { items, isLoading, isError } = useShoppingItemsWithQueue();
   const handleToggle = useTickShoppingItem();
@@ -85,17 +82,8 @@ export function ShoppingWidget({ maxItems = 4, className = "" }: ShoppingWidgetP
     );
   }
 
-  const container = {
-    hidden: { opacity: 0 },
-    show: { opacity: 1, transition: { staggerChildren: 0.05 } },
-  };
-  const item = {
-    hidden: { opacity: 0, y: 6 },
-    show: { opacity: 1, y: 0, transition: { duration: 0.22 } },
-  };
-
   return (
-    <motion.div {...entrance}>
+    <div>
       <WidgetCard
         icon={ShoppingCart}
         title={t("title")}
@@ -110,9 +98,9 @@ export function ShoppingWidget({ maxItems = 4, className = "" }: ShoppingWidgetP
         }
         className={`h-full ${className}`}
       >
-        <motion.div variants={container} initial="hidden" animate="show" className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2">
           {displayItems.map((it) => (
-            <motion.div key={it.id} variants={item}>
+            <div key={it.id}>
               <ChecklistItem
                 checked={false}
                 onCheckedChange={() => handleToggle(it.id)}
@@ -120,12 +108,12 @@ export function ShoppingWidget({ maxItems = 4, className = "" }: ShoppingWidgetP
                 label={it.name}
                 meta={it.quantity ? <span className="tabular-nums">{it.quantity}{it.unit ? ` ${it.unit}` : ""}</span> : undefined}
               />
-            </motion.div>
+            </div>
           ))}
           {displayItems.length === 0 && (
             <WidgetStatus message={t("emptyState")} />
           )}
-        </motion.div>
+        </div>
         {totalOpen > maxItems && (
           <Link href="/shopping" className="mt-3 flex min-h-11 w-full items-center justify-center gap-1 border-t border-border/40 pt-3 text-sm text-primary transition-colors hover:text-foreground">
             <span>{t("moreCount", { count: totalOpen - maxItems })}</span>
@@ -133,7 +121,7 @@ export function ShoppingWidget({ maxItems = 4, className = "" }: ShoppingWidgetP
           </Link>
         )}
       </WidgetCard>
-    </motion.div>
+    </div>
   );
 }
 

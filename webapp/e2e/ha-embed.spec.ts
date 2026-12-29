@@ -335,7 +335,7 @@ test("the settings page saves each change with the Home Assistant settings and t
   expect(settings).toContain("const saveSettings = useSaveHomeAssistantSettings();");
   expect(settings).toContain("const choicesQuery = useHaDashboardChoices(isConnected);");
   expect(settings).toContain("const typing = picked === OTHER_PATH || choicesQuery.isError;");
-  expect(settings).toContain("{ id: safeRandomUUID(), title: name, path: cleanPath, hide_sidebar: true, hide_header: true },");
+  expect(settings).toContain("{ id, title: name, path: cleanPath, hide_sidebar: true, hide_header: true },");
   // Each tab has a switch for the sidebar and one for the header, which keeps a dashboard's own tabs.
   expect(settings).toMatch(/checked=\{dashboard\.hide_sidebar\}[\s\S]*?d\.id === dashboard\.id \? \{ \.\.\.d, hide_sidebar \} : d/);
   expect(settings).toMatch(/checked=\{dashboard\.hide_header\}[\s\S]*?d\.id === dashboard\.id \? \{ \.\.\.d, hide_header \} : d/);

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import {
   ArrowUp,
@@ -33,7 +32,6 @@ import { WidgetCard } from "@/components/widget-card";
 import { weatherIcon } from "@/lib/weather-icon";
 import { compassPoint, windArrowRotation } from "@/lib/wind-direction";
 import { aqiDotClass, aqiOnCard, isAqiLevel } from "@/lib/air-quality";
-import { useEntrance } from "@/hooks/use-entrance";
 
 // The shared condition-to-icon table, for anything that draws this card's sky
 // elsewhere (the RFC-022 weather box) and would otherwise keep its own copy.
@@ -156,7 +154,6 @@ export function WeatherAsOf({ time, icon = true, className = "text-xs" }: { time
 }
 
 export function Weather({ className = "" }: WeatherProps) {
-  const entrance = useEntrance({ scale: 0.98, delay: 0.03, duration: 0.24 });
   const t = useTranslations("weather");
   const [modalOpen, setModalOpen] = useState(false);
   const { weather: weatherData, isPending, error, range, upcomingDays, asOf } = useHomeWeather();
@@ -194,9 +191,7 @@ export function Weather({ className = "" }: WeatherProps) {
 
   return (
     <TooltipProvider>
-      <motion.div
-        {...entrance}
-      >
+      <div>
         <WidgetCard
           icon={CloudSun}
           title={t("title")}
@@ -356,7 +351,7 @@ export function Weather({ className = "" }: WeatherProps) {
           )}
         </WidgetCard>
         <WeatherModal open={modalOpen} onOpenChange={setModalOpen} />
-      </motion.div>
+      </div>
     </TooltipProvider>
   );
 }

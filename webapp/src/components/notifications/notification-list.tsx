@@ -6,6 +6,7 @@ import { BellOff } from "lucide-react";
 import { safeDesktopPath } from "@/lib/notifications/desktop";
 import { useDeviceNotifications, useDeviceNotificationsOn, useMarkNotificationsRead } from "@/hooks/use-device-notifications";
 import { useTimeFormat } from "@/hooks/use-time-format";
+import { openAfresh } from "@/lib/page-memory";
 import type { AreaNotification } from "@/lib/notifications/area";
 
 /** "5 minutes ago", "yesterday"; the full date and time in the tooltip. */
@@ -41,10 +42,15 @@ export function NotificationRow({
 }) {
   const t = useTranslations("notificationArea");
   const unread = !item.read_at;
+  const href = safeDesktopPath(item.url);
   return (
     <Link
-      href={safeDesktopPath(item.url)}
-      onClick={() => onOpen(item)}
+      href={href}
+      onClick={() => {
+        // An old search on that page could hide the very entry this is about.
+        openAfresh(new URL(href, window.location.href).pathname);
+        onOpen(item);
+      }}
       data-testid="notification-row"
       data-unread={unread ? "true" : "false"}
       // shrink-0: in the bell's sheet the rows sit in a fixed-height flex

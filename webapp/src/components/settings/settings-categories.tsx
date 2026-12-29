@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown } from "lucide-react";
+import { isPuttingBack } from "@/lib/page-memory";
 import {
   categoryForIndexHash,
   SETTINGS_CATEGORIES,
@@ -43,7 +44,8 @@ export function useOpenSettingsCategory() {
       setOpen(category);
       // The operator-only install card has no data-setting anchor. Its
       // legacy link needs the same delayed scroll as the category itself.
-      if (hash === category || hash === "instance") setScrollTo(category);
+      // Back from one of its pages, the overview is put back where it was (lib/page-memory.ts).
+      if ((hash === category || hash === "instance") && !isPuttingBack()) setScrollTo(category);
     };
     fromHash();
     window.addEventListener("hashchange", fromHash);

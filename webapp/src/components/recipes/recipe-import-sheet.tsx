@@ -1,5 +1,7 @@
 "use client";
 
+import { useShowSaved } from "@/hooks/use-show-saved";
+import { BusyIcon } from "@/components/busy-icon";
 import { TYPE } from "@/components/type-scale";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -47,6 +49,7 @@ export function RecipeImportPreview({
   const locale = useIntlLocale();
   const unitWord = useUnitWord();
   const save = useSaveParsedRecipe();
+  const showSaved = useShowSaved();
   const { data: recipes = [] } = useRecipes();
   const existing = findBySource(recipes, parsed.source_url || url);
   const [again, setAgain] = useState(false);
@@ -56,7 +59,7 @@ export function RecipeImportPreview({
   const handleSave = async () => {
     try {
       const recipe = await save.mutateAsync({ parsed, title });
-      toast.success(t("importSheet.saved", { title }));
+      showSaved(recipe.id, t("importSheet.saved", { title }));
       onSaved?.();
       router.push(`/recipes/${recipe.id}`);
     } catch {
@@ -125,11 +128,7 @@ export function RecipeImportPreview({
         </div>
       ) : (
         <Button onClick={handleSave} disabled={save.isPending} className="w-full">
-          {save.isPending ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Download className="size-4" aria-hidden="true" />
-          )}
+          <BusyIcon busy={save.isPending} icon={Download} className="size-4" />
           {save.isPending ? t("importSheet.saving") : t("importSheet.save")}
         </Button>
       )}

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { Cloud, Check, Loader2, Images } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -72,11 +71,7 @@ export function IcloudSection() {
   if (isUnread(settingsQuery)) return <SettingsLoadGate queries={[settingsQuery]} />;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="flex flex-col gap-4"
-    >
+    <div className="flex flex-col gap-4">
       <Card>
         <div className="p-6 flex flex-col gap-4">
           <div className="flex items-center gap-3">
@@ -173,6 +168,6 @@ export function IcloudSection() {
           </div>
         </Card>
       )}
-    </motion.div>
+    </div>
   );
 }

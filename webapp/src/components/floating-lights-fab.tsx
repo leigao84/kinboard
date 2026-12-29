@@ -214,7 +214,7 @@ export function FloatingLightsFab() {
           One component, two triggers, one sheet. */}
       <button
         onClick={() => setIsOpen(true)}
-        className="hidden sm:block fixed right-4 z-50 p-4 rounded-full bg-primary text-primary-foreground elev-md shadow-[0_0_20px_hsl(var(--primary)/0.3)] hover:elev-lg transition-all hover:scale-105 active:scale-95 fab-above-nav"
+        className="hidden sm:block fixed right-4 z-50 p-4 rounded-full bg-primary text-primary-foreground elev-md shadow-[0_0_20px_hsl(var(--primary)/0.3)] hover:elev-lg transition-all hover:scale-105 fab-above-nav"
         aria-label={t("fabAria")}
         aria-expanded={isOpen}
         aria-controls="lights-control-panel"
@@ -229,7 +229,7 @@ export function FloatingLightsFab() {
 
       <button
         onClick={() => setIsOpen(true)}
-        className="sm:hidden flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left elev-sm transition-colors hover:bg-accent active:scale-[0.99]"
+        className="sm:hidden flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left elev-sm transition-colors hover:bg-accent"
         aria-label={t("fabAria")}
         aria-expanded={isOpen}
         aria-controls="lights-control-panel"
@@ -250,7 +250,7 @@ export function FloatingLightsFab() {
           five tiles across on the 1080×1920 kitchen panel and six on the
           1920×1080 wall.
         */}
-        <SheetContent side="bottom" className="h-[min(80vh,var(--bottom-sheet-ceiling))] rounded-t-xl p-0 overflow-hidden sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-[min(76rem,calc(100vw-4rem))] sm:rounded-xl sm:border sm:data-[state=open]:slide-in-from-bottom-0 sm:data-[state=closed]:slide-out-to-bottom-0 sm:data-[state=open]:zoom-in-95 sm:data-[state=closed]:zoom-out-95 sm:data-[state=open]:fade-in-0 sm:data-[state=closed]:fade-out-0" id="lights-control-panel">
+        <SheetContent side="center" className="h-[min(80vh,var(--bottom-sheet-ceiling))] overflow-hidden p-0 sm:h-[min(80vh,var(--bottom-sheet-ceiling))] sm:w-[min(76rem,calc(100vw-4rem))] sm:max-w-none" id="lights-control-panel">
           <div className="flex h-full flex-col">
             <SheetHeader className="flex shrink-0 flex-row flex-wrap items-center gap-x-3 gap-y-2 space-y-0 border-b p-4 pr-14">
               <SheetTitle className="flex items-center gap-2">

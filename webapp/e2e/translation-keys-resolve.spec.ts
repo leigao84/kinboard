@@ -7,7 +7,7 @@ import { keyUses, keyUsesUnder, unresolved, type Catalogue } from "./helpers/tra
  * Every translation key the code names by a literal exists in the catalogue.
  *
  * next-intl renders a missing key as the key: the vehicle edit page's button
- * read "settings.vehicles.saving" while saving, and a failed save toasted
+ * read "settings.vehicles.save" while saving, and a failed save toasted
  * "settings.vehicles.saveError". i18n:check compares the four catalogues
  * with each other, so a key that is in none of them passed it. English is
  * checked here; i18n:check keeps the other three level with it.
@@ -34,9 +34,9 @@ test("every dynamic key's literal start matches some key in the English catalogu
 
 test("a key removed from the catalogue is reported where it is used", () => {
   const broken = structuredClone(en) as { settings: { vehicles: Record<string, unknown> } };
-  delete broken.settings.vehicles.saving;
+  delete broken.settings.vehicles.save;
   const missing = show(unresolved(uses, broken as unknown as Catalogue));
-  expect(missing.some((m) => m.startsWith("src/app/settings/vehicles/[id]/page.tsx:") && m.endsWith(" settings.vehicles.saving"))).toBe(true);
+  expect(missing.some((m) => m.startsWith("src/app/settings/vehicles/[id]/page.tsx:") && m.endsWith(" settings.vehicles.save"))).toBe(true);
 });
 
 test("a dynamic key whose start names nothing is reported", () => {

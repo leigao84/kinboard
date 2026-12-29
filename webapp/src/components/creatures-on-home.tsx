@@ -559,7 +559,7 @@ function FloorCreature({
         <div ref={inner} className="home-creature-body relative size-full" style={{ transformOrigin: "50% 100%" }}>
           <button
             type="button"
-            className="pointer-events-auto flex size-full items-end justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-month-primary/50"
+            className="no-press pointer-events-auto flex size-full items-end justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-month-primary/50"
             aria-label={t("tapAria", { name: person.name })}
             onClick={onTap}
           >

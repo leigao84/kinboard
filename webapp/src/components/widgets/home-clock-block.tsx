@@ -1,8 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { motion } from "framer-motion";
-import { useEntrance } from "@/hooks/use-entrance";
 import { useTranslations } from "next-intl";
 import { ClockProvider, ClockTime } from "@/components/widgets/clock";
 import { DateAndWeek } from "@/components/widgets/date-week";
@@ -31,7 +29,6 @@ const NOTE_SLOT =
 
 export function HomeClockBlock({ layout, showSeconds, note, strip = true }: HomeClockBlockProps) {
   const t = useTranslations("dashboard");
-  const entrance = useEntrance({ y: 8, duration: 0.22 });
   const compact = layout === "compact";
   const beside = !compact && note;
 
@@ -48,8 +45,7 @@ export function HomeClockBlock({ layout, showSeconds, note, strip = true }: Home
         <div className={compact ? "w-full min-w-0 text-center" : "contents"}>
           {/* One tick for the clock, the date and the greeting. */}
           <ClockProvider showSeconds={showSeconds}>
-            <motion.div
-              {...entrance}
+            <div
               role="timer"
               // NOT a live region. This value changes every 60s — every second when
               // seconds are shown — and `aria-live="polite"` made a screen reader
@@ -63,7 +59,7 @@ export function HomeClockBlock({ layout, showSeconds, note, strip = true }: Home
               <ClockTime size={compact ? "lg" : "xl"} showSeconds={showSeconds} />
               <DateAndWeek className="mt-4" />
               <Greeting className="mt-2" />
-            </motion.div>
+            </div>
           </ClockProvider>
         </div>
         <div className={compact ? "w-full min-w-0" : "contents"}>

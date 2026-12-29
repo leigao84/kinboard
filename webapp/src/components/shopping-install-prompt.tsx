@@ -2,9 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { usePublicDemo } from "@/components/public-demo";
-import { useEntrance } from "@/hooks/use-entrance";
 import { useIsStandalone } from "@/hooks";
-import { motion, AnimatePresence } from "framer-motion";
 import { ShoppingCart, X, Smartphone, ExternalLink, Compass } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -62,7 +60,6 @@ export function ShoppingInstallPrompt() {
 
 function PhoneInstallPrompt() {
   const t = useTranslations("components.shoppingPrompt");
-  const entrance = useEntrance({ duration: 0.18 });
   const [showPrompt, setShowPrompt] = useState(false);
   const isIOS = useBrowserValue(() => /iPad|iPhone|iPod/.test(navigator.userAgent), false);
   const isStandalone = useIsStandalone();
@@ -120,10 +117,7 @@ function PhoneInstallPrompt() {
   // the PWA hit a wall with no signal as to where to find it.
   if (isStandalone && isIOS && !hintDismissed) {
     return (
-      <motion.div
-        {...entrance}
-        className="mb-6"
-      >
+      <div className="mb-6">
         <Card className="p-4 border-info/30 bg-info/5">
           <div className="flex items-start gap-3">
             <div className="p-2 rounded-xl bg-info/20 shrink-0">
@@ -144,7 +138,7 @@ function PhoneInstallPrompt() {
             </button>
           </div>
         </Card>
-      </motion.div>
+      </div>
     );
   }
 
@@ -154,65 +148,59 @@ function PhoneInstallPrompt() {
     return null;
   }
 
+  if (!showPrompt) return null;
   return (
-    <AnimatePresence>
-      {showPrompt && (
-        <motion.div
-          {...entrance}
-          className="mb-6"
-        >
-          <Card className="p-4 border-success/30 bg-success/5">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-success/20 shrink-0">
-                <Smartphone className="size-5 text-success" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="font-medium text-success-strong">{t("title")}</h3>
-                <p className="text-sm text-muted-foreground mt-1">
-                  {isIOS ? t("iosBody") : t("androidBody")}
-                </p>
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {/*
-                    A real document load, not a client-side <Link>.
+    <div className="mb-6">
+      <Card className="p-4 border-success/30 bg-success/5">
+        <div className="flex items-start gap-3">
+          <div className="p-2 rounded-xl bg-success/20 shrink-0">
+            <Smartphone className="size-5 text-success" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="font-medium text-success-strong">{t("title")}</h3>
+            <p className="text-sm text-muted-foreground mt-1">
+              {isIOS ? t("iosBody") : t("androidBody")}
+            </p>
+            <div className="flex flex-wrap gap-2 mt-3">
+              {/*
+                A real document load, not a client-side <Link>.
 
-                    This prompt also renders on the dashboard, whose document
-                    declares /manifest.json. Next does swap the <link rel=
-                    "manifest"> on a client navigation, but the browser has
-                    already decided what is installable for this document and
-                    fired beforeinstallprompt for the main app — so installing
-                    after a soft nav can hand back Tiedenwerk rather than the
-                    shopping app, scoped to "/" instead of /einkaufen. Loading
-                    the page properly means the install candidate is evaluated
-                    against manifest-shopping.json from the start.
-                  */}
-                  <Button asChild variant="outline" size="sm" className="h-auto min-h-11 max-w-full whitespace-normal border-success/30 text-center hover:bg-success/10">
-                    <a href="/einkaufen" onClick={markEinkaufenEntry}>
-                      {isIOS ? (
-                        <>
-                          <ExternalLink className="size-4 mr-2" />
-                          {t("iosOpen")}
-                        </>
-                      ) : (
-                        <>
-                          <ShoppingCart className="size-4 mr-2" />
-                          {t("androidOpen")}
-                        </>
-                      )}
-                    </a>
-                  </Button>
-                </div>
-              </div>
-              <button
-                onClick={handleDismiss}
-                className="inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/10 transition-all shrink-0"
-                aria-label={t("dismissAria")}
-              >
-                <X className="size-5" />
-              </button>
+                This prompt also renders on the dashboard, whose document
+                declares /manifest.json. Next does swap the <link rel=
+                "manifest"> on a client navigation, but the browser has
+                already decided what is installable for this document and
+                fired beforeinstallprompt for the main app — so installing
+                after a soft nav can hand back Tiedenwerk rather than the
+                shopping app, scoped to "/" instead of /einkaufen. Loading
+                the page properly means the install candidate is evaluated
+                against manifest-shopping.json from the start.
+              */}
+              <Button asChild variant="outline" size="sm" className="h-auto min-h-11 max-w-full whitespace-normal border-success/30 text-center hover:bg-success/10">
+                <a href="/einkaufen" onClick={markEinkaufenEntry}>
+                  {isIOS ? (
+                    <>
+                      <ExternalLink className="size-4 mr-2" />
+                      {t("iosOpen")}
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingCart className="size-4 mr-2" />
+                      {t("androidOpen")}
+                    </>
+                  )}
+                </a>
+              </Button>
             </div>
-          </Card>
-        </motion.div>
-      )}
-    </AnimatePresence>
+          </div>
+          <button
+            onClick={handleDismiss}
+            className="inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/10 transition-all shrink-0"
+            aria-label={t("dismissAria")}
+          >
+            <X className="size-5" />
+          </button>
+        </div>
+      </Card>
+    </div>
   );
 }

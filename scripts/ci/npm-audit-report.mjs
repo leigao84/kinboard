@@ -11,7 +11,7 @@ import { appendFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const LEVELS = ["critical", "high", "moderate", "low", "info"];
-const cell = (text) => String(text).replace(/\|/g, "\\|").replace(/\s+/g, " ");
+const cell = (text) => String(text).replace(/[\\|]/g, "\\$&").replace(/\s+/g, " ");
 
 /** `npm audit --json` in words: { notice, markdown }. `shipped` is the same without the development packages. */
 export function report(all, shipped) {

@@ -55,8 +55,7 @@ test("the button is a sibling of the tile's details button, live only with a rea
   expect(src).toContain('} else if (control === "run") {');
   expect(src).toContain('disabled={!canDrive || runPhase === "sending"}');
   expect(src).toContain('aria-busy={runPhase === "sending"}');
-  expect(src).toMatch(/runPhase === "sending" \?\s*\(\s*<Loader2/);
-  expect(src).toMatch(/runPhase === "done" \?\s*\(\s*<Check/);
+  expect(src).toContain('<BusyIcon busy={runPhase === "sending"} icon={runPhase === "done" ? Check : Play}');
   // A refused call goes back to ready, not to the tick.
   expect(src).toMatch(/if \(!fired\) \{\s*setRunPhase\("idle"\);\s*return;\s*\}/);
   expect(src).toContain('{runPhase === "armed" ? t("tapAgain") : t("entityDetail.activateButton")}');

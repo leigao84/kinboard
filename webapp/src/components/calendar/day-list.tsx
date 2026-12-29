@@ -4,8 +4,11 @@ import { TYPE } from "@/components/type-scale";
 import { type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { addDays, differenceInMinutes, isBefore, isWithinInterval } from "date-fns";
-import { Cake, CalendarDays, ChevronLeft, ChevronRight, Loader2, MapPin, Trash2 } from "lucide-react";
+import { Cake, CalendarDays, ChevronLeft, ChevronRight, MapPin, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/empty-state";
+import { LoadingStatus } from "@/components/loading-status";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
@@ -40,6 +43,18 @@ const LOOK = {
 } as const;
 
 export type DayListSize = keyof typeof LOOK;
+
+/** The day's rows while its events are on their way, as on the other pages. */
+export function DayListSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className="flex flex-col gap-2" data-day-list-loading>
+      <LoadingStatus />
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} className="h-14 w-full rounded-xl" aria-hidden="true" />
+      ))}
+    </div>
+  );
+}
 
 interface Person {
   id: string;
@@ -106,6 +121,7 @@ export function DayEventList({ day, events, people, now, onOpenEvent, size = "de
               onClick={() => onOpenEvent(event)}
               aria-label={label}
               data-event-row={event.id}
+              data-entry={event.id}
               className={`flex w-full min-w-0 items-start border border-border bg-card text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${look.row} ${
                 ongoing ? "ring-1 ring-primary/50" : ""
               } ${over ? "opacity-60" : ""}`}
@@ -176,6 +192,8 @@ interface DayPanelProps extends Omit<DayEventListProps, "size"> {
   /** Without its own date heading: the sheet that holds it has one. */
   hideHeading?: boolean;
   onAddSlot?: (start: Date, end: Date) => void;
+  /** Offered on a day without events; left out where the button is already there. */
+  onAdd?: () => void;
 }
 
 /** The selected day beside or under the grid, and in the phone's day sheet. */
@@ -193,6 +211,7 @@ export function DayPanel({
   onSelectDate,
   hideHeading = false,
   onAddSlot,
+  onAdd,
 }: DayPanelProps) {
   const t = useTranslations("calendar");
   const intlLocale = useIntlLocale();
@@ -237,10 +256,7 @@ export function DayPanel({
       {markers && <div className="mb-3 flex min-w-0 flex-wrap gap-1.5">{markers}</div>}
 
       {state === "loading" ? (
-        <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground" role="status">
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          {t("dayList.loading")}
-        </p>
+        <DayListSkeleton rows={3} />
       ) : state === "error" ? (
         <div className="flex flex-col items-start gap-2 py-4" role="alert">
           <p className="text-sm text-muted-foreground">{t("dayList.loadFailed")}</p>
@@ -252,10 +268,13 @@ export function DayPanel({
         <DayTimeline onAddSlot={onAddSlot} day={day} events={events} people={people} now={now} onOpenEvent={onOpenEvent} />
       ) : (
         <>
-          <div className="flex flex-col items-center justify-center py-6 text-muted-foreground">
-            <CalendarDays className="mb-2 size-8 text-primary/30" aria-hidden="true" />
-            <p className="text-sm">{t("noEventsToday")}</p>
-          </div>
+          <EmptyState
+            icon={CalendarDays}
+            title={t("noEventsToday")}
+            description={t("noEventsHint")}
+            action={onAdd && { label: t("newEventButton"), onClick: onAdd }}
+            className="border-0 bg-transparent px-0 py-4 sm:px-0 sm:py-4"
+          />
           {upcoming.length > 0 && (
             <div className="mt-2 border-t border-border/50 pt-4">
               <p className={`mb-3 ${TYPE.label}`}>
@@ -312,6 +331,7 @@ function DayTimeline({
               key={event.id}
               type="button"
               data-event-row={event.id}
+              data-entry={event.id}
               className="flex min-h-9 min-w-0 items-center gap-1.5 rounded-lg bg-secondary px-2 text-left text-sm"
               onClick={() => onOpenEvent(event)}
             >
@@ -362,6 +382,7 @@ function DayTimeline({
                     key={event.id}
                     type="button"
                     data-event-row={event.id}
+                    data-entry={event.id}
                     aria-current={ongoing ? "time" : undefined}
                     className="relative col-start-1 my-0.5 flex min-h-11 min-w-0 flex-col items-start justify-center rounded-xl border-l-4 px-2 py-1.5 text-left [overflow-wrap:anywhere] hover:brightness-110 focus-visible:outline-ring"
                     style={{

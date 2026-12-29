@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, Loader2, Server } from "lucide-react";
+import { Server } from "lucide-react";
 import { toast } from "sonner";
+import { SaveButton, useSavedFlash } from "@/components/save-button";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import {
   DataLocationNote,
   PushContactField,
@@ -25,6 +25,7 @@ export function InstanceCard() {
   const t = useTranslations("settings.instance");
   const { data: instance } = useInstanceSetup();
   const save = useSaveInstanceSetup();
+  const [justSaved, flashSaved] = useSavedFlash();
   const [address, setAddress] = useState<string | null>(null);
   const [contact, setContact] = useState<string | null>(null);
   const [addressInvalid, setAddressInvalid] = useState(false);
@@ -76,7 +77,7 @@ export function InstanceCard() {
         setAddress(null);
         setContact(null);
         setOthers(null);
-        toast.success(t("saved"));
+        flashSaved();
       },
       onError: (err) => {
         if (err instanceof Error && err.message === "pin_required") return;
@@ -131,10 +132,9 @@ export function InstanceCard() {
           disabled={save.isPending}
         />
         <DataLocationNote aio={instance.aio} />
-        <Button size="sm" onClick={onSave} disabled={!dirty || save.isPending} data-testid="instance-save">
-          {save.isPending ? <Loader2 className="size-4 mr-1 animate-spin" /> : <Check className="size-4 mr-1" />}
+        <SaveButton size="sm" onClick={onSave} saving={save.isPending} saved={justSaved} disabled={!dirty} data-testid="instance-save">
           {t("save")}
-        </Button>
+        </SaveButton>
       </Card>
     </div>
   );

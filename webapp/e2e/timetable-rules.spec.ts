@@ -137,4 +137,14 @@ test("Home colours a lesson by the family's subjects, not a table of its own", (
   expect(widget).not.toContain("SUBJECT_CONFIG");
   expect(widget).toContain("useSubjectStyle()");
   expect(box).not.toMatch(/import[^;]*getSubjectColor[^;]*schedule-widget/);
+  // A subject's own yellow as text on a white card is 1.6:1; only borders and icons take the plain colour.
+  // White on a subject's own colour is as low as 1.6:1: what stands on it takes black or white by the colour.
+  const views = codeOnly(readFileSync(join(__dirname, "../src/components/schedule/timetable-views.tsx"), "utf8"));
+  const editor = codeOnly(readFileSync(join(__dirname, "../src/app/settings/schedule/page.tsx"), "utf8"));
+  for (const source of [widget, box, views, editor]) {
+    const badges = source.match(/<Badge\b[^<]*?backgroundColor:[^<]*?\}\}|className="[^"]*font-semibold[^"]*" style=\{\{ backgroundColor:[^<]*?\}\}/g) ?? [];
+    expect(badges.length).toBeGreaterThan(0);
+    for (const badge of badges) expect(badge).toContain("color: personOn(");
+  }
+  for (const source of [widget, box]) expect(source).not.toMatch(/borderColor: getSubjectColor\(slot\.subject\),\s*color: getSubjectColor/);
 });

@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Loader2, ShoppingCart } from "lucide-react";
+import { ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
+import { BusyIcon } from "@/components/busy-icon";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -142,7 +143,7 @@ export function RecipeShoppingSheet({
             {tCommon("cancel")}
           </Button>
           <Button onClick={submit} disabled={add.isPending || chosen.length === 0}>
-            {add.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ShoppingCart className="size-4" aria-hidden="true" />}
+            <BusyIcon busy={add.isPending} icon={ShoppingCart} className="size-4" />
             {add.isPending ? t("detail.addingLabel") : t("detail.addSelected", { count: chosen.length })}
           </Button>
         </DialogFooter>

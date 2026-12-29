@@ -45,8 +45,10 @@ export function useTodoCompletion({
   // The rows whose tick is being saved. Only their own buttons wait: one
   // shared "saving" used to disable every tick on the page, and quick taps
   // on three chores dropped two of them.
-  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
+  const [pendingIds, setPendingIds] = useState<ReadonlyMap<string, boolean>>(new Map());
   const isPending = (id: string) => pendingIds.has(id);
+  /** What the tap makes of a row, shown at once; the row as it was is back when the save fails. */
+  const tickedTo = (id: string) => pendingIds.get(id);
   const [deletingCompleted, setDeletingCompleted] = useState(false);
 
   /** Whether a tap on this row takes a tick back rather than making one. */
@@ -69,7 +71,7 @@ export function useTodoCompletion({
   const toggleTask = async (task: Todo, doneBy: string | null) => {
     const { id, completed, recurrence } = task;
     const by = doneBy ? { done_by: doneBy } : {};
-    setPendingIds((prev) => new Set(prev).add(id));
+    setPendingIds((prev) => new Map(prev).set(id, !isUnticking(task)));
     try {
       if (isScheduled(task)) {
         // Taking turns or tracked: a tick marks the open day done, and a
@@ -115,7 +117,7 @@ export function useTodoCompletion({
       toast.error((err as { hint?: string })?.hint === "no_open_turn" ? t("noTurnOpen") : t("toggleFailed"));
     } finally {
       setPendingIds((prev) => {
-        const next = new Set(prev);
+        const next = new Map(prev);
         next.delete(id);
         return next;
       });
@@ -190,6 +192,7 @@ export function useTodoCompletion({
     handleToggleTask,
     toggleTask,
     isPending,
+    tickedTo,
     handleDeleteTask,
     handleDeleteCompleted,
     deletingCompleted,

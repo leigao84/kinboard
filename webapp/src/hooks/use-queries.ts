@@ -1837,6 +1837,8 @@ export function useUpdateTodo() {
       // task's tick landed on is its decision). Its realtime echo is then
       // recognised as the same tick and not played again.
       reactToTaskChange(queryClient, requireFamilyId(family), context?.before, row);
+      // The list has the answer now, not after the reload below: a tick would go and come again.
+      queryClient.setQueryData<Todo[]>(queryKeys.todos(requireFamilyId(family)), (list) => list?.map((t) => (t.id === row.id ? { ...t, ...row } : t)));
       queryClient.invalidateQueries({ queryKey: queryKeys.todos(requireFamilyId(family)) });
       queryClient.invalidateQueries({ queryKey: ["todo-point-awards", requireFamilyId(family)] });
       queryClient.invalidateQueries({ queryKey: ["todo-history", requireFamilyId(family)] });

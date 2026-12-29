@@ -72,6 +72,13 @@ export function a11yFamily(prefix: string): OwnFamily {
   return family;
 }
 
+/** A time on the family's today, in minutes after its midnight. */
+export function familyTime(family: OwnFamily, minutes: number): Date {
+  const out = execFileSync("docker", ["exec", dbContainer(), "psql", "-U", "postgres", "-d", "postgres", "-tA", "-c",
+    `SELECT extract(epoch FROM (public.family_today('${family.id}') + interval '${minutes} minutes') AT TIME ZONE public.family_time_zone('${family.id}'))`], { encoding: "utf8" });
+  return new Date(Number(out.trim()) * 1000);
+}
+
 /** Drawn, loaded and still: nothing busy, no skeleton (the settings' online dot pulses for good), no transition running. */
 export async function settled(page: Page) {
   await page.evaluate(() => document.fonts.ready);
@@ -125,9 +132,11 @@ async function stubDevicesAndMarkets(page: Page) {
 
 /**
  * The page in one theme, at rest. It is there when `shows`, something of the
- * family's own, is; without it, when it has a heading.
+ * family's own, is; without it, when it has a heading. `at` is the time of
+ * day the screen believes it is.
  */
-export async function openForAxe(page: Page, family: OwnFamily, route: string, theme: "light" | "dark", shows?: string) {
+export async function openForAxe(page: Page, family: OwnFamily, route: string, theme: "light" | "dark", shows?: string, at?: Date) {
+  if (at) await page.clock.setFixedTime(at);
   test.setTimeout(120_000);
   await page.addInitScript((t) => {
     localStorage.setItem("theme", t);

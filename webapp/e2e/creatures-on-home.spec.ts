@@ -371,7 +371,7 @@ test("Home: off unless switched on, gone with animations off, still with reduced
   expect(home).toContain("root.style.setProperty(name, `${floorHeight}px`);");
   expect(read("src/components/home-column.tsx")).toContain("className={`has-fab home-column ");
   expect(read("src/app/globals.css")).toMatch(/html\[data-home-creatures\] \.home-column \{\s*padding-bottom: var\(--home-creature-floor\);/);
-  expect(home).toContain('className="pointer-events-auto flex size-full items-end justify-center rounded-full');
+  expect(home).toContain('className="no-press pointer-events-auto flex size-full items-end justify-center rounded-full');
   // A little smaller than the widget's: 50 to 72 px; a classic picture at 0.8 of that, as it fills its frame.
   expect(home).toContain("const size = Math.round(Math.min(72, Math.max(50, width / 18)));");
   expect(home).toContain("const PICTURE_SCALE = 0.8;");

@@ -81,9 +81,9 @@ async function show(todos: Todo[], todayKey = today()) {
     return createElement(
       TooltipProvider,
       null,
-      todos.map((task, itemIndex) =>
+      todos.map((task) =>
         createElement(TodoRow, {
-          key: task.id, task, itemIndex, now: new Date(`${todayKey}T12:00:00Z`), people: [], todayKey, timeZone: "UTC", todoHistory: undefined,
+          key: task.id, task, now: new Date(`${todayKey}T12:00:00Z`), people: [], todayKey, timeZone: "UTC", todoHistory: undefined,
           getPersonById: () => undefined, personOf: () => null, dueKeyOf: () => null, openEditDialog: () => {},
           handleToggleTask: page.handleToggleTask, isPending: page.isPending, RECURRENCE_LABELS: {} as never, weekdaysLabel: () => "",
         }),

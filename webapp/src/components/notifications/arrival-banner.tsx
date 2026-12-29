@@ -13,6 +13,7 @@ import {
   BANNER_SHOW_MS, bannerAllowed, bannerCandidates, isNight, rememberShown, type AreaNotification,
 } from "@/lib/notifications/area";
 import { safeDesktopPath } from "@/lib/notifications/desktop";
+import { openAfresh } from "@/lib/page-memory";
 import { useIsWallScreen } from "./notification-bell";
 import { NotificationTime } from "./notification-list";
 
@@ -123,7 +124,9 @@ export function NotificationArrivalBanner() {
         onClick={() => {
           mark.mutate(first.id);
           setCurrent(null);
-          router.push(safeDesktopPath(first.url));
+          const path = safeDesktopPath(first.url);
+          openAfresh(new URL(path, window.location.href).pathname);
+          router.push(path);
         }}
       >
         <span className="icon-badge shrink-0">

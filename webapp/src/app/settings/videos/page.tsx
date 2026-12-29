@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ChevronDown, Clapperboard, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { SaveButton, useSavedFlash } from "@/components/save-button";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,7 @@ function hrefOf(raw: string): string | undefined {
  */
 export default function VideosSettingsPage() {
   const t = useTranslations("settings.videos");
+  const [justSaved, flashSaved] = useSavedFlash();
   const query = useSetting(SETTINGS_KEYS.videosServices, null);
   const { data: saved, isPending } = query;
   const update = useUpdateSetting<VideoSite[]>();
@@ -107,7 +109,7 @@ export default function VideosSettingsPage() {
         value: parseVideoSites(list),
       });
       sitesDraft.settle();
-      toast.success(t("saved"));
+      flashSaved();
     } catch {
       toast.error(t("saveFailed"));
     }
@@ -211,9 +213,9 @@ export default function VideosSettingsPage() {
             <RotateCcw className="size-4 mr-2" aria-hidden="true" />
             {t("resetButton")}
           </Button>
-          <Button onClick={save} disabled={isPending || sites === null || update.isPending} className="min-h-11 sm:flex-1">
+          <SaveButton onClick={save} saving={update.isPending} saved={justSaved} disabled={isPending || sites === null} className="min-h-11 sm:flex-1">
             {t("saveButton")}
-          </Button>
+          </SaveButton>
         </div>
       </div>
     </main>

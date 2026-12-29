@@ -2,8 +2,9 @@
 
 import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Pencil, Plus, Trash2, type LucideIcon } from "lucide-react";
+import { Pencil, Trash2, type LucideIcon } from "lucide-react";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { Calendar } from "@/types/database";
@@ -34,21 +35,12 @@ interface Props {
 export function CalendarSourceList({ t, icon: Icon, calendars, onAdd, onEdit, onDelete, badges, details, actions }: Props) {
   if (calendars.length === 0) {
     return (
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-        <Card className="p-10 text-center">
-          <div className="flex flex-col items-center gap-3">
-            <div className="p-3 rounded-xl bg-primary/10">
-              <Icon className="size-8 text-primary" strokeWidth={1.5} />
-            </div>
-            <p className="font-medium">{t("emptyTitle")}</p>
-            <p className="text-sm text-muted-foreground max-w-xs">{t("emptyDescription")}</p>
-            <Button onClick={onAdd} className="mt-2">
-              <Plus className="size-4 mr-2" />
-              {t("addButton")}
-            </Button>
-          </div>
-        </Card>
-      </motion.div>
+      <EmptyState
+        icon={Icon}
+        title={t("emptyTitle")}
+        description={t("emptyDescription")}
+        action={{ label: t("addButton"), onClick: onAdd }}
+      />
     );
   }
 
@@ -58,6 +50,7 @@ export function CalendarSourceList({ t, icon: Icon, calendars, onAdd, onEdit, on
         {calendars.map((cal) => (
           <motion.div
             key={cal.id}
+            data-entry={cal.id}
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}

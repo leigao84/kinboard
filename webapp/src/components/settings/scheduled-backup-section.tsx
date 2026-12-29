@@ -5,6 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { SaveButton, useSavedFlash } from "@/components/save-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -75,6 +76,7 @@ function formFromKey(key: string): BackupForm {
  */
 export function ScheduledBackupSection({ status }: { status: ScheduledBackupStatus | null | undefined }) {
   const t = useTranslations("settings.scheduledBackup");
+  const [justSaved, flashSaved] = useSavedFlash();
   const intlLocale = useIntlLocale();
   const when = useWhen();
   const queryClient = useQueryClient();
@@ -139,7 +141,7 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
         a.click();
         a.remove();
       }
-      if (pending === "save") toast.success(t("saved"));
+      if (pending === "save") flashSaved();
       if (pending === "run") toast.success(t("started"));
       setPending(null);
       setPin("");
@@ -228,15 +230,16 @@ export function ScheduledBackupSection({ status }: { status: ScheduledBackupStat
           </div>
         )}
         {!fromServer && (
-          <Button
+          <SaveButton
             variant="outline"
             className="w-full"
             data-testid="scheduled-backup-save"
+            saved={justSaved}
             disabled={!changed || !keepOk || !timeOk}
             onClick={() => open("save")}
           >
             {t("save")}
-          </Button>
+          </SaveButton>
         )}
       </fieldset>
 

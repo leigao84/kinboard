@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useEffectEvent, useState } from "react";
-import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -142,23 +141,13 @@ export default function Error({
       <div className="fixed inset-0 bg-gradient-to-b from-background via-background to-destructive/5 pointer-events-none" />
       <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] rounded-full pointer-events-none" style={{ background: "radial-gradient(circle, hsl(var(--destructive) / 0.08) 0%, transparent 70%)" }} />
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="relative z-10 w-full max-w-md"
-      >
+      <div className="relative z-10 w-full max-w-md">
         <Card className="p-8 text-center">
-          <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ delay: 0.1, type: "spring" }}
-            className="flex justify-center mb-6"
-          >
+          <div className="flex justify-center mb-6">
             <div className="p-4 rounded-2xl bg-destructive/10 shadow-[0_0_30px_hsl(var(--destructive)/0.15)]">
               <AlertCircle className="size-10 text-destructive" strokeWidth={1.5} />
             </div>
-          </motion.div>
+          </div>
 
           <h2 className="text-2xl font-display font-light mb-2">
             {t("title")}
@@ -199,7 +188,7 @@ export default function Error({
             </Button>
           </div>
         </Card>
-      </motion.div>
+      </div>
     </div>
   );
 }

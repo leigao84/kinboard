@@ -1,13 +1,12 @@
 "use client";
 
 import { TYPE } from "@/components/type-scale";
-import { motion } from "framer-motion";
 import { Backpack, Clock, PartyPopper } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ChecklistItem } from "@/components/checklist-item";
-import { personText } from "@/lib/person-color";
+import { personOn, personText, personTint } from "@/lib/person-color";
 import { cellKind, type PeriodRow } from "@/lib/timetable";
 import { takingPlace, type DayLesson } from "@/lib/timetable-day";
 import { LessonMark, LessonName } from "@/components/schedule/lesson-mark";
@@ -89,10 +88,7 @@ export function FocusDay({
   const timeCol = timeColumn(formatTime, "w-14");
 
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.06 }}
+    <section
       aria-labelledby="focus-day-title"
       data-focus-day={date}
       data-focus-kind={kind}
@@ -140,25 +136,26 @@ export function FocusDay({
                 key={lesson.period}
                 aria-current={isNow ? "time" : undefined}
                 className={cn(
-                  "relative flex items-center gap-3 rounded-xl border bg-card px-4 py-1.5 elev-sm",
+                  "relative flex items-center gap-3 rounded-xl border px-4 py-1.5",
+                  // Over: quieter, by its words' tone and a flat tile. Faded as a whole it could not be read (2.4:1).
+                  over ? "bg-transparent text-muted-foreground" : "bg-card elev-sm",
                   wall ? "min-h-20 gap-4" : "min-h-14",
                   isNow ? "border-transparent ring-2 ring-primary" : "border-border",
-                  over && "opacity-55",
                   cancelled && "border-dashed bg-muted/30",
                 )}
-                style={{ borderLeft: `4px solid ${color}` }}
+                style={{ borderLeft: `4px solid ${over ? personTint(color, 45) : color}` }}
               >
                 <span
                   className={cn("flex flex-col text-sm leading-tight", timeCol)}
-                  style={{ color: personText(color) }}
+                  style={over ? undefined : { color: personText(color) }}
                 >
                   <span className="font-semibold">{formatTime(lesson.start)}</span>
                   <span className="text-muted-foreground">{formatTime(lesson.end)}</span>
                 </span>
                 <Icon
-                  className={cn("shrink-0", wall ? "size-8" : "size-5")}
+                  className={cn("shrink-0", wall ? "size-8" : "size-5", over && "opacity-60")}
                   strokeWidth={1.75}
-                  style={{ color: personText(color) }}
+                  style={over ? undefined : { color: personText(color) }}
                   aria-hidden="true"
                 />
                 <span className="min-w-0 flex-1">
@@ -171,7 +168,7 @@ export function FocusDay({
                   )}
                 </span>
                 {isNow && (
-                  <Badge className="shrink-0" style={{ backgroundColor: color }}>
+                  <Badge className="shrink-0" style={{ backgroundColor: color, color: personOn(color) }}>
                     {t("nowBadge")}
                   </Badge>
                 )}
@@ -222,7 +219,7 @@ export function FocusDay({
           </div>
         )}
       </Card>
-    </motion.section>
+    </section>
   );
 }
 
@@ -303,6 +300,7 @@ export function WeekView({ days, rows, todayIndex, currentPeriod, style, formatT
                         disabled={!!off}
                         onClick={() => onLesson(day.date, lesson)}
                         data-lesson={`${day.date}|${lesson.period}`}
+                        data-entry={`${day.date}|${lesson.period}`}
                         className={cn("flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg p-2.5 text-left", LESSON_FOCUS)}
                         style={{ backgroundColor: `${color}15`, borderLeft: `3px solid ${color}` }}
                       >
@@ -313,7 +311,7 @@ export function WeekView({ days, rows, todayIndex, currentPeriod, style, formatT
                           {lesson.room && !cancelled && <span className={cn("block", TYPE.meta)}>{t("roomLabel", { room: lesson.room })}</span>}
                         </span>
                         {isNow && (
-                          <Badge className="py-0" style={{ backgroundColor: color }}>{t("nowBadge")}</Badge>
+                          <Badge className="py-0" style={{ backgroundColor: color, color: personOn(color) }}>{t("nowBadge")}</Badge>
                         )}
                       </button>
                     </li>
@@ -393,6 +391,7 @@ export function WeekView({ days, rows, todayIndex, currentPeriod, style, formatT
                           disabled={!!off}
                           onClick={() => onLesson(day.date, lesson)}
                           data-lesson={`${day.date}|${lesson.period}`}
+                          data-entry={`${day.date}|${lesson.period}`}
                           aria-current={isNow ? "time" : undefined}
                           className={cn(
                             "relative block min-h-[3.25rem] w-full rounded-lg p-2.5 text-left",
@@ -421,7 +420,7 @@ export function WeekView({ days, rows, todayIndex, currentPeriod, style, formatT
                           {isNow && (
                             <Badge
                               className="absolute -top-2 right-1.5 px-1.5 py-0 text-3xs"
-                              style={{ backgroundColor: style.color(lesson.subject) }}
+                              style={{ backgroundColor: style.color(lesson.subject), color: personOn(style.color(lesson.subject)) }}
                             >
                               {t("nowBadge")}
                             </Badge>

@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { CalendarClock, ChevronRight, PiggyBank, Plus, Sparkles, Trash2 } from "lucide-react";
+import { SaveButton, useSavedFlash } from "@/components/save-button";
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -277,6 +279,8 @@ function AccountCard({
   onDelete: () => void;
 }) {
   const t = useTranslations("settings.pocketMoney");
+  const [justSaved, flashSaved] = useSavedFlash();
+  const showSaved = useShowSaved();
   const intlLocale = useIntlLocale();
   const update = useUpdatePocketMoneyAccount();
   const txn = useCreatePocketMoneyTransaction();
@@ -319,7 +323,7 @@ function AccountCard({
             : { allowance_month_day: null, allowance_interval_days: draft.interval, allowance_day_of_week: draft.day }),
         },
       })
-      .then(() => toast.success(t("saved")))
+      .then(flashSaved)
       .catch(() => toast.error(t("errorGeneric")));
   };
 
@@ -334,9 +338,10 @@ function AccountCard({
     // null: the server wanted the PIN again, and PinGuard is asking for it.
     if (!result) return;
     const tx = result.transaction;
+    // The new balance lights up; the message stays for its Undo.
+    showSaved(`balance-${acct.id}`, null);
     const amount = `${direction === "in" ? "+" : "−"}${formatCents(cents, acct.currency, intlLocale)}`;
     if (!tx?.id) {
-      toast.success(t("booked", { name, amount }));
       return;
     }
     const id = tx.id;
@@ -387,7 +392,7 @@ function AccountCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-display text-lg font-medium [overflow-wrap:anywhere]">{name}</h2>
-          <p className="my-1 text-2xl font-medium tabular-nums text-primary [overflow-wrap:anywhere]">
+          <p data-entry={`balance-${acct.id}`} className="my-1 rounded-lg text-2xl font-medium tabular-nums text-primary [overflow-wrap:anywhere]">
             {formatCents(acct.balance_cents, acct.currency, intlLocale)}
           </p>
           <p className="text-sm text-muted-foreground">
@@ -512,14 +517,16 @@ function AccountCard({
         {draft.interval === "month" && draft.monthDay > 28 && (
           <p className="text-sm text-muted-foreground">{t("monthDayShortHint")}</p>
         )}
-        <Button
+        <SaveButton
           className="min-h-11"
-          disabled={!dirty || !parsedAllowance.ok || update.isPending}
+          disabled={!dirty || !parsedAllowance.ok}
+          saving={update.isPending}
+          saved={justSaved}
           onClick={saveAllowance}
           data-testid="allowance-save"
         >
           {t("save")}
-        </Button>
+        </SaveButton>
       </div>
 
       {/* Interest is set once and forgotten, so it sits below the allowance. */}

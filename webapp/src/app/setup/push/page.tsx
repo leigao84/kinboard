@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle, BellRing, Cake, CalendarDays, CheckCircle2, Loader2, Monitor, Send, ShoppingCart, Smartphone, SquareCheck,
+  AlertTriangle, BellRing, Cake, CalendarDays, CheckCircle2, Monitor, Send, ShoppingCart, Smartphone, SquareCheck,
   type LucideIcon,
 } from "lucide-react";
+import { BusyIcon } from "@/components/busy-icon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -170,7 +171,7 @@ export default function SetupPushPage() {
                     disabled={sending}
                     data-testid="setup-push-test"
                   >
-                    {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                    <BusyIcon busy={sending} icon={Send} className="size-4" />
                     {tSettings("testButton")}
                   </Button>
                   <p role="status" className="min-w-0 text-sm">

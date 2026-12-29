@@ -4,7 +4,6 @@ import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
 import { toast } from "sonner";
-import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { useDateFnsLocale } from "@/hooks/use-intl-locale";
@@ -73,7 +72,7 @@ import { SchoolWeeks, useSchoolMonday } from "@/components/settings/school-weeks
 import { schoolWeekOf, storedSlots, type SchoolWeek } from "@/lib/timetable-day";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { pressable } from "@/lib/pressable";
-import { personText } from "@/lib/person-color";
+import { personOn, personText } from "@/lib/person-color";
 
 // Pack items configuration type
 
@@ -697,7 +696,7 @@ export default function ScheduleSettingsPage() {
                 </ToggleGroup>
               )}
               <Button variant="outline" className="h-11 gap-2" asChild>
-                <Link href={selectedPerson ? `/schedule?child=${selectedPerson}` : "/schedule"}>
+                <Link href={selectedPerson ? `/schedule?child=${selectedPerson}` : "/schedule"} data-way-back="">
                   <CalendarDays className="size-4" aria-hidden="true" />
                   <span className="hidden sm:inline">{t("backToSchedule")}</span>
                   <span className="sr-only sm:hidden">{t("backToSchedule")}</span>
@@ -708,12 +707,7 @@ export default function ScheduleSettingsPage() {
         />
 
         {/* Timetable Grid */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.05 }}
-          className="mb-6"
-        >
+        <div className="mb-6">
           <Card id="timetable" data-setting="timetable" className="min-w-0 p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
@@ -812,7 +806,7 @@ export default function ScheduleSettingsPage() {
                                           className="size-5"
                                           style={{ color }}
                                         />
-                                        <Badge style={{ backgroundColor: color }}>
+                                        <Badge style={{ backgroundColor: color, color: personOn(color) }}>
                                           {slot.subject}
                                         </Badge>
                                       </div>
@@ -875,14 +869,9 @@ export default function ScheduleSettingsPage() {
               </div>
             )}
           </Card>
-        </motion.div>
+        </div>
         {/* Subjects Management */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.05 }}
-          className="mb-6"
-        >
+        <div className="mb-6">
           <Card id="subjects" data-setting="subjects" className="p-4">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold">{t("subjectsHeading")}</h2>
@@ -948,15 +937,10 @@ export default function ScheduleSettingsPage() {
               ),
             })}
           </p>
-        </motion.div>
+        </div>
 
         {/* Pack list */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.075 }}
-          className="mb-6"
-        >
+        <div className="mb-6">
           <Card id="packing-list" data-setting="packing-list" className="p-4">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -1010,7 +994,7 @@ export default function ScheduleSettingsPage() {
               </div>
             )}
           </Card>
-        </motion.div>
+        </div>
       </div>
 
       {/* Subject Dialog */}

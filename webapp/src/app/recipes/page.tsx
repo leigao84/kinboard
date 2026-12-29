@@ -41,6 +41,7 @@ import {
   useSwipeNavigation,
   recipeQueryKeys,
 } from "@/hooks";
+import { useKept } from "@/hooks/use-page-memory";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatRecipeTime } from "@/lib/recipe-time";
 import { filterRecipes, usedTags, MIN_QUERY, type RecipeSort } from "@/lib/recipe-library";
@@ -65,11 +66,11 @@ export default function RecipesPage() {
   const tCommon = useTranslations("common");
   const locale = useIntlLocale();
 
-  const [query, setQuery] = useState("");
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [tagId, setTagId] = useState<string | null>(null);
-  const [sort, setSort] = useState<RecipeSort>("recent");
+  const [query, setQuery] = useKept("query", "");
+  const [viewMode, setViewMode] = useKept<"grid" | "list">("view", "grid");
+  const [favoritesOnly, setFavoritesOnly] = useKept("favourites", false);
+  const [tagId, setTagId] = useKept<string | null>("tag", null);
+  const [sort, setSort] = useKept<RecipeSort>("sort", "recent");
   const [showImport, setShowImport] = useState(false);
   const [deleteRecipeId, setDeleteRecipeId] = useState<string | null>(null);
 
@@ -213,13 +214,13 @@ export default function RecipesPage() {
         : t("emptySearchDescription", { query: query.trim() })
       : favoritesOnly && !activeTag
         ? t("emptyFavoritesDescription")
-        : undefined;
+        : t("emptyTagDescription");
     return (
       <EmptyState
         icon={searching ? Search : favoritesOnly ? Heart : ChefHat}
         title={title}
         description={description}
-        action={{ label: t("emptyFavoritesAction"), onClick: resetFilters, variant: "outline" }}
+        onReset={resetFilters}
       />
     );
   })();
@@ -395,7 +396,7 @@ function RecipeCard({
 }) {
   const t = useTranslations("recipes");
   return (
-    <Link href={`/recipes/${recipe.id}`} className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <Link href={`/recipes/${recipe.id}`} data-entry={recipe.id} className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Card className="h-full overflow-hidden transition-shadow group-hover:ring-2 group-hover:ring-primary/40">
         <div className="relative">
           {recipe.image_url ? (
@@ -460,7 +461,7 @@ function RecipeListItem({
 }) {
   const t = useTranslations("recipes");
   return (
-    <Link href={`/recipes/${recipe.id}`} className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <Link href={`/recipes/${recipe.id}`} data-entry={recipe.id} className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Card className="flex gap-2 p-3 transition-shadow sm:gap-4 group-hover:ring-2 group-hover:ring-primary/40">
         <div className="size-12 shrink-0 overflow-hidden rounded-xl bg-muted sm:size-20">
           {recipe.image_url ? (

@@ -86,9 +86,10 @@ function Row({ item, done, gone, editing, isOnline, amountLine, tick, remove, ed
   // free, a control of its own that does not tick.
   return (
     <li
-      className={cn("relative flex border-t border-border/70 first:border-t-0", done && "bg-primary/[0.07]")}
+      className={cn("press-row relative flex border-t border-border/70 first:border-t-0", done && "bg-primary/[0.07]")}
       data-settles
       data-testid="einkaufen-item"
+      data-entry={item.id}
     >
       <button
         type="button"

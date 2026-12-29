@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { presetColorName } from "@/lib/preset-colors";
 import {
   Server,
@@ -117,6 +118,7 @@ export default function CaldavSettingsPage() {
   const { data: allCalendars = [] } = calendarsQuery;
   const { data: people = [] } = usePeople();
   const discover = useCaldavDiscover();
+  const showSaved = useShowSaved();
   const createCalendar = useCreateCaldavCalendar();
   const updateCalendar = useUpdateCaldavCalendar();
   const deleteCalendar = useDeleteCaldavCalendar();
@@ -245,7 +247,7 @@ export default function CaldavSettingsPage() {
       },
       {
         onSuccess: () => {
-          toast.success(t("toastUpdated"));
+          showSaved(editing.id, t("toastUpdated"));
           setEditing(null);
         },
         onError: (err) => {

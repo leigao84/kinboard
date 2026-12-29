@@ -73,7 +73,7 @@ export function MealPlanEmpty({
         icon={ChefHat}
         title={t("emptyTitle")}
         description={t("emptyDescription")}
-        action={{ label: t("emptyAction"), onClick: onAdd, variant: "default" }}
+        action={{ label: t("emptyAction"), onClick: onAdd }}
       >
         <Button variant="outline" className="min-h-11" onClick={onCopyWeek} disabled={isCopying}>
           <CopyPlus className="size-4" aria-hidden="true" />

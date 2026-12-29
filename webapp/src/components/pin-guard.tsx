@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { motion } from "framer-motion";
 import { Lock, ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,6 +12,7 @@ import { PinDigits, type PinDigitsHandle } from "@/components/settings/pin-digit
 import { useFamilyStore } from "@/stores/family-store";
 import { useRouter } from "next/navigation";
 import { isPinRequired, isUnlocked, grantUnlock, relockSettings, renewUnlock, RELOCK_EVENT, UNLOCK_EVENT } from "@/lib/pin-session";
+import { goBackTo } from "@/lib/page-memory";
 import { useReturnFocus } from "@/lib/return-focus";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { pinWaitMinutes, readPinCheck } from "@/lib/sign-in-failures";
@@ -48,7 +48,7 @@ function PinStatusUnavailable({ cancelHref }: { cancelHref: string }) {
         </span>
         <p className="font-display text-lg font-semibold">{t("statusUnavailableTitle")}</p>
         <p className="text-sm text-muted-foreground">{t("statusUnavailableBody")}</p>
-        <Button variant="outline" className="mt-1 gap-2" onClick={() => router.push(cancelHref)}>
+        <Button variant="outline" className="mt-1 gap-2" onClick={() => { goBackTo(cancelHref); router.push(cancelHref); }}>
           <ArrowLeft className="size-4" />
           {t("cancel")}
         </Button>
@@ -240,7 +240,10 @@ export function PinGuard({ children, cancelHref = "/" }: PinGuardProps) {
       if (familyId) grantUnlock(familyId);
       if (!isUnlocked(familyId)) letIn();
     },
-    onCancel: () => router.push(cancelHref),
+    onCancel: () => {
+      goBackTo(cancelHref);
+      router.push(cancelHref);
+    },
   };
 
   if (!open && !covered) return <PinEntryScreen {...entry} />;
@@ -365,11 +368,7 @@ function PinEntryScreen({
   return (
     <Screen className="min-h-screen flex items-center justify-center p-4 relative safe-area-inset">
       <div className="fixed inset-0 bg-gradient-to-b from-background via-background to-month-primary/5 pointer-events-none" />
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="relative z-10 w-full max-w-sm"
-      >
+      <div className="relative z-10 w-full max-w-sm">
         <Card className="p-5 sm:p-8">
           <div className="flex flex-col items-center gap-5 sm:gap-6 [@media(max-height:640px)]:gap-4">
             <div className="p-3 rounded-xl bg-month-primary/10 [@media(max-height:640px)]:hidden">
@@ -391,10 +390,8 @@ function PinEntryScreen({
             />
 
             {error && (
-              <motion.p
+              <p
                 role="alert"
-                initial={{ opacity: 0, y: -5 }}
-                animate={{ opacity: 1, y: 0 }}
                 className="text-sm text-destructive"
               >
                 {error === "rateLimited"
@@ -402,7 +399,7 @@ function PinEntryScreen({
                   : error === "unavailable"
                     ? t("pinUnavailable")
                     : t("incorrect")}
-              </motion.p>
+              </p>
             )}
 
             <Button
@@ -415,7 +412,7 @@ function PinEntryScreen({
             </Button>
           </div>
         </Card>
-      </motion.div>
+      </div>
     </Screen>
   );
 }

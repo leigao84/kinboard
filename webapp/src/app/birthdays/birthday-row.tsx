@@ -41,6 +41,7 @@ export function BirthdayRow({
         type="button"
         onClick={() => onOpen(entry)}
         data-birthday-row={entry.key}
+        data-entry={entry.birthday?.id ?? entry.key}
         data-month={entry.next.getMonth()}
         className={`flex w-full scroll-mt-24 items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-4 sm:px-4 ${
           large ? "min-h-[4.5rem]" : "min-h-16"

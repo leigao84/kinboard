@@ -65,16 +65,19 @@ export function usePhotoSourceSetting(): {
   isLoading: boolean;
   /** The choice could not be read: `data` is then only the default. */
   isError: boolean;
+  /** 0 until the choice has been read, for SettingsLoadGate's helpers: `data` never is undefined. */
+  dataUpdatedAt: number;
+  fetchStatus: string;
   refetch: () => unknown;
 } {
-  const { data, isLoading, isError, refetch } = useSetting<{ source?: PhotoSourceId } | null>(
+  const { data, isLoading, isError, dataUpdatedAt, fetchStatus, refetch } = useSetting<{ source?: PhotoSourceId } | null>(
     SETTINGS_KEYS.photoSource,
     null,
   );
 
   // Immich is the default for a family that has never chosen, which is what
   // the screensaver assumed before any of these sources existed.
-  return { data: data?.source ?? "immich", isLoading, isError: isError && data === undefined, refetch };
+  return { data: data?.source ?? "immich", isLoading, isError: isError && data === undefined, dataUpdatedAt, fetchStatus, refetch };
 }
 
 export function usePhotoSource(): {

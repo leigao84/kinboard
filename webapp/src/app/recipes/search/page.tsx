@@ -19,6 +19,7 @@ import {
 } from "@/hooks";
 import { formatRecipeTime } from "@/lib/recipe-time";
 import { formatNumber } from "@/i18n/format-number";
+import { useKept } from "@/hooks/use-page-memory";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { findBySource } from "@/lib/recipe-library";
 import { RecipeImportSheet } from "@/components/recipes/recipe-import-sheet";
@@ -41,7 +42,7 @@ export default function RecipeSearchPage() {
   useSwipeNavigation();
 
   const t = useTranslations("recipes");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useKept("query", "");
   const [selected, setSelected] = useState<ExternalRecipeResult | null>(null);
   const debouncedQuery = useDebounce(searchQuery, 500);
   const { data: results = [], isFetching, isError, refetch } = useExternalRecipeSearch(debouncedQuery);
@@ -60,7 +61,7 @@ export default function RecipeSearchPage() {
         icon={CloudOff}
         title={t("search.errorTitle")}
         description={t("search.errorDescription")}
-        action={{ label: t("search.errorAction"), onClick: () => void refetch(), variant: "outline", loading: isFetching }}
+        action={{ label: t("search.errorAction"), onClick: () => void refetch(), calm: true, loading: isFetching }}
       />
     );
   } else if (isFetching && results.length === 0) {
@@ -77,6 +78,7 @@ export default function RecipeSearchPage() {
         icon={Search}
         title={t("search.emptyResultsTitle")}
         description={t("search.emptyResultsDescription", { query: debouncedQuery.trim() })}
+        onReset={() => setSearchQuery("")}
       />
     );
   } else {

@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { Calendar, CalendarPlus, Rss, Server, ChevronRight, Check, AlertCircle, AlertTriangle, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -73,11 +72,7 @@ export default function CalendarSettingsPage() {
       )}
 
       {/* Google Calendar */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2 }}
-      >
+      <div>
         <Link
           href="/settings/google"
           className="block group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-4 focus-visible:ring-offset-background rounded-lg"
@@ -113,14 +108,10 @@ export default function CalendarSettingsPage() {
             <ChevronRight className="size-5 text-muted-foreground shrink-0" />
           </Card>
         </Link>
-      </motion.div>
+      </div>
 
       {/* ICS feeds */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2, delay: 0.05 }}
-      >
+      <div>
         <Link
           href="/settings/ics"
           className="block group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-4 focus-visible:ring-offset-background rounded-lg"
@@ -151,14 +142,10 @@ export default function CalendarSettingsPage() {
             <ChevronRight className="size-5 text-muted-foreground shrink-0" />
           </Card>
         </Link>
-      </motion.div>
+      </div>
 
       {/* CalDAV */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2, delay: 0.1 }}
-      >
+      <div>
         <Link
           href="/settings/caldav"
           className="block group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-4 focus-visible:ring-offset-background rounded-lg"
@@ -189,14 +176,10 @@ export default function CalendarSettingsPage() {
             <ChevronRight className="size-5 text-muted-foreground shrink-0" />
           </Card>
         </Link>
-      </motion.div>
+      </div>
 
       {/* Local calendars -- no source, nothing to connect */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2, delay: 0.15 }}
-      >
+      <div>
         <Link
           href="/settings/local-calendars"
           className="block group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-4 focus-visible:ring-offset-background rounded-lg"
@@ -225,17 +208,13 @@ export default function CalendarSettingsPage() {
             <ChevronRight className="size-5 text-muted-foreground shrink-0" />
           </Card>
         </Link>
-      </motion.div>
+      </div>
 
       {/* Person assignment -- shared by every source above: a name in an
           event's title is matched automatically, and the mapping rules
           refine it. The rules editor lives on the Google page, outside
           its connected gate, so households on any source can use it. */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2, delay: 0.2 }}
-      >
+      <div>
         <Link
           href="/settings/google#person-mapping"
           className="block group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-4 focus-visible:ring-offset-background rounded-lg"
@@ -253,7 +232,7 @@ export default function CalendarSettingsPage() {
             <ChevronRight className="size-5 text-muted-foreground shrink-0" />
           </Card>
         </Link>
-      </motion.div>
+      </div>
 
       {/* Why three sources? */}
       <Card className="p-4 bg-muted/20 border-muted-foreground/20">

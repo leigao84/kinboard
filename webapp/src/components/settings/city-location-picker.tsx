@@ -189,10 +189,7 @@ export function CityLocationPicker({ value, onChange, incomplete = false }: City
   return (
     <>
       {/* Location Type */}
-      <motion.div id="location-type" data-setting="location-type"
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
+      <div id="location-type" data-setting="location-type"
         className="mb-6"
       >
         <h2 className="text-sm font-medium text-muted-foreground mb-3 px-1">
@@ -220,13 +217,10 @@ export function CityLocationPicker({ value, onChange, incomplete = false }: City
             </div>
           </RadioGroup>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Location Input */}
-      <motion.div id="location" data-setting="location"
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.2 }}
+      <div id="location" data-setting="location"
         className="mb-6"
       >
         <h2 className="text-sm font-medium text-muted-foreground mb-3 px-1">
@@ -332,7 +326,7 @@ export function CityLocationPicker({ value, onChange, incomplete = false }: City
             </p>
           )}
         </Card>
-      </motion.div>
+      </div>
     </>
   );
 }

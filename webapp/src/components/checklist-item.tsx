@@ -31,7 +31,7 @@ export function ChecklistItem({
   return (
     <div
       className={cn(
-        "flex items-center rounded-xl border border-border bg-card elev-sm transition-opacity [transition-duration:120ms]",
+        "press-row flex items-center rounded-xl border border-border bg-card elev-sm transition-opacity [transition-duration:120ms]",
         compact ? "min-h-[40px] gap-2.5 px-3" : "min-h-[52px] gap-3 px-4",
         checked && "opacity-55",
         className

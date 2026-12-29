@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Check, Loader2, Plus, ScanBarcode } from "lucide-react";
+import { Check, Plus, ScanBarcode } from "lucide-react";
+import { BusyIcon } from "@/components/busy-icon";
 import type { useShoppingEntry } from "@/components/shopping/use-shopping-entry";
 import { CATEGORIES } from "@/lib/shopping-categories";
 import { cn } from "@/lib/utils";
@@ -104,7 +105,7 @@ function AddField({ entry, isAdding, onClose }: Pick<StoreFooterProps, "entry" |
           aria-label={t("addItemAria")}
           className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50", RING)}
         >
-          {isAdding ? <Loader2 className="size-5 animate-spin" aria-hidden="true" /> : <Plus className="size-5" aria-hidden="true" />}
+          <BusyIcon busy={isAdding} icon={Plus} className="size-5" />
         </button>
       </div>
       {visible && (

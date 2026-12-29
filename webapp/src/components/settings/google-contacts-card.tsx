@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Cake, Loader2, RefreshCw, AlertCircle } from "lucide-react";
+import { Cake, RefreshCw, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
+import { BusyIcon } from "@/components/busy-icon";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -141,7 +142,7 @@ export function GoogleContactsCard({ familyId, formatTime }: { familyId: string;
                 {state.counts && !error ? ` · ${t("counts", { birthdays: state.counts.contacts - state.counts.noBirthday })}` : ""}
               </span>
               <Button variant="outline" size="sm" onClick={() => send("POST")} disabled={busy} data-testid="google-contacts-sync">
-                {busy ? <Loader2 className="size-4 mr-2 animate-spin" /> : <RefreshCw className="size-4 mr-2" />}
+                <BusyIcon busy={busy} icon={RefreshCw} className="size-4 mr-2" />
                 {t("syncNow")}
               </Button>
             </div>

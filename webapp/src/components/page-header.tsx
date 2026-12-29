@@ -3,14 +3,14 @@
 import { TYPE } from "@/components/type-scale";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { ChevronLeft } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { usePageTitle } from "@/hooks/use-page-title";
-import { settingsBackHref } from "@/lib/constants";
+import { usePageBack } from "@/hooks/use-page-memory";
+import { pageNameKey, settingsBackHref } from "@/lib/constants";
 
 interface PageHeaderProps {
   /** Lucide icon rendered in the standard tinted container. Ignored if `iconSlot` is provided. */
@@ -23,6 +23,9 @@ interface PageHeaderProps {
   backHref?: string;
   /**
    * Names where `backHref` goes, for assistive tech and the tooltip.
+   *
+   * Only for a page opened through the bar or by its address: from another
+   * page, the arrow leads back there and is named after it (usePageBack).
    *
    * Settings sub-pages receive their parent destination automatically. Supply
    * this label with an explicit `backHref` on other page hierarchies.
@@ -49,19 +52,23 @@ export function PageHeader({
   const settingsBack = pathname.startsWith("/settings/")
     ? settingsBackHref(pathname)
     : undefined;
-  const resolvedBackHref = backHref ?? settingsBack;
-  const resolvedBackLabel = backLabel ?? (settingsBack ? settingsT("layoutBackLabel") : undefined);
+  const tNav = useTranslations("nav");
+  const parent = backHref ?? settingsBack;
+  const back = usePageBack(parent);
+  const cameFrom = back.from && pageNameKey(back.from);
+  // The parent's name only while the arrow leads there; a page without a name of its own is just "Back".
+  const toParent = !back.from || back.from === parent?.split(/[?#]/)[0];
+  const parentLabel = backLabel ?? (settingsBack ? settingsT("layoutBackLabel") : undefined);
+  const resolvedBackLabel = cameFrom ? tNav(cameFrom) : toParent ? parentLabel : undefined;
   // Settings sub-pages keep their header (back button and name) in view while
   // a long page scrolls (#282). It gets its backdrop only once it is stuck, so
   // at rest it looks exactly as before.
   const sticky = settingsBack !== undefined;
   const [stuckRef, stuck] = useStuck(sticky);
   return (
-    <motion.div
+    <div
       ref={stuckRef}
       data-stuck={stuck ? "" : undefined}
-      initial={{ opacity: 0, y: -20 }}
-      animate={{ opacity: 1, y: 0 }}
       className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
         sticky
           ? "sticky top-[var(--safe-top)] z-30 -mx-3 rounded-b-xl px-3 py-2 transition-[background-color,box-shadow] duration-200 data-[stuck]:bg-background data-[stuck]:shadow-sm"
@@ -69,12 +76,12 @@ export function PageHeader({
       } ${className}`}
     >
       <div className="flex items-center gap-3 min-w-0">
-        {resolvedBackHref && (
+        {back.href && (
           // One focusable control: the link itself, styled as the icon
           // button. A button inside the link was two Tab stops for one way
           // back, the first of them without a name.
           <Button asChild variant="ghost" size="icon" className="shrink-0">
-            <Link href={resolvedBackHref} title={resolvedBackLabel} aria-label={resolvedBackLabel ?? t("back")}>
+            <Link href={back.href} onClick={back.onClick} data-way-back="" title={resolvedBackLabel} aria-label={resolvedBackLabel ?? t("back")}>
               <ChevronLeft className="size-5" aria-hidden="true" />
             </Link>
           </Button>
@@ -98,7 +105,7 @@ export function PageHeader({
       {actions && (
         <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto">{actions}</div>
       )}
-    </motion.div>
+    </div>
   );
 }
 

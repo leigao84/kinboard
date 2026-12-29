@@ -75,6 +75,11 @@ export function navEntryLabel(entry: NavEntry, tNav: (key: NavLabelKey) => strin
   return entry.label ?? tNav(entry.labelKey as NavLabelKey);
 }
 
+/** What the navigation calls a page, or undefined for one below it (a recipe). */
+export function pageNameKey(path: string): NavLabelKey | undefined {
+  return NAV_ITEMS.find((item) => item.href === path)?.labelKey;
+}
+
 /**
  * Settings pages that live under another settings page.
  *

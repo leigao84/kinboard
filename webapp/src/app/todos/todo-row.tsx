@@ -1,8 +1,9 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { CheckCircle2, Circle, Calendar as CalendarIcon, Repeat, Repeat2, Loader2 } from "lucide-react";
+import { CheckCircle2, Circle, Calendar as CalendarIcon, Repeat, Repeat2 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { BusyIcon } from "@/components/busy-icon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import type { useTodoHistory } from "@/hooks/use-todo-history";
@@ -20,7 +21,6 @@ import { TYPE } from "@/components/type-scale";
 export type TodoRowProps = {
   task: Todo;
   /** The row's place in the whole list, for its entrance delay. */
-  itemIndex: number;
   /** The moment the list was drawn: what "due" is measured against. */
   now: Date;
   people: Person[] | undefined;
@@ -35,6 +35,8 @@ export type TodoRowProps = {
   openEditDialog: (todo: Todo) => void;
   /** This row's tick is being saved: only its own button waits. */
   isPending: (id: string) => boolean;
+  /** While its tick is being saved: what the tap made of it. */
+  tickedTo?: (id: string) => boolean | undefined;
   RECURRENCE_LABELS: Record<RecurrenceType, string>;
   weekdaysLabel: (days: readonly number[]) => string;
 };
@@ -52,7 +54,6 @@ const EDGE: Record<Priority, string> = {
  */
 export function TodoRow({
   task,
-  itemIndex,
   now,
   people,
   todayKey,
@@ -64,6 +65,7 @@ export function TodoRow({
   handleToggleTask,
   openEditDialog,
   isPending,
+  tickedTo,
   RECURRENCE_LABELS,
   weekdaysLabel,
 }: TodoRowProps) {
@@ -73,7 +75,8 @@ export function TodoRow({
   const strip = recentDays(task, todayKey, todoHistory?.get(task.id));
   const turnDone = isScheduled(task) && currentDay(task, todayKey) !== null && !isTurnOpen(task, todayKey);
   const doneToday = isDoneToday(task, now, todayKey, timeZone);
-  const checked = task.completed || turnDone || doneToday;
+  const tapped = tickedTo?.(task.id);
+  const checked = tapped ?? (task.completed || turnDone || doneToday);
   const dueKey = dueKeyOf(task);
   const due = checked ? null : dueLabel(task, dueKey, todayKey);
   const isRecurring = task.recurrence && task.recurrence !== "once";
@@ -103,13 +106,10 @@ export function TodoRow({
   return (
     <motion.li
       layout
-      initial={{ opacity: 0, x: -20 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 20, scale: 0.95 }}
-      transition={{ delay: Math.min(itemIndex, 20) * 0.02 }}
       data-testid="todo-row"
+      data-entry={task.id}
       data-done={checked ? "" : undefined}
-      className={`flex items-start gap-2 border-l-[3px] py-2 pl-1 pr-3 transition-colors hover:bg-white/5 ${
+      className={`press-row flex items-start gap-2 border-l-[3px] py-2 pl-1 pr-3 transition-colors hover:bg-white/5 ${
         checked ? "border-l-transparent" : EDGE[priority]
       }`}
     >
@@ -123,14 +123,12 @@ export function TodoRow({
             aria-busy={pending || undefined}
             aria-label={checked ? t("toggleAriaIncomplete", { title: task.title }) : t("toggleAriaComplete", { title: task.title })}
           >
-            {pending ? (
-              <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
-            ) : checked ? (
-              <CheckCircle2 className="size-6 text-success" aria-hidden="true" />
+            {checked ? (
+              <BusyIcon busy={pending} icon={CheckCircle2} className="size-6 text-success" />
             ) : isRecurring ? (
-              <Repeat className={`size-6 ${isDue ? "text-month-primary" : "text-muted-foreground"} hover:text-foreground transition-colors`} aria-hidden="true" />
+              <BusyIcon busy={pending} icon={Repeat} className={`size-6 ${isDue ? "text-month-primary" : "text-muted-foreground"} hover:text-foreground transition-colors`} />
             ) : (
-              <Circle className="size-6 text-muted-foreground hover:text-foreground transition-colors" aria-hidden="true" />
+              <BusyIcon busy={pending} icon={Circle} className="size-6 text-muted-foreground hover:text-foreground transition-colors" />
             )}
           </button>
         </TooltipTrigger>
@@ -142,7 +140,7 @@ export function TodoRow({
       <div className="min-w-0 flex-1 cursor-pointer py-1.5" {...pressable(() => openEditDialog(task))}>
         <p
           className={`flex min-w-0 items-start gap-2 ${TYPE.rowTitle} ${
-            task.completed ? "text-muted-foreground line-through" : ""
+            (tapped === undefined || isRecurring ? task.completed : tapped) ? "text-muted-foreground line-through" : ""
           }`}
         >
           {task.icon && <span className="shrink-0 text-xl leading-snug" aria-hidden="true">{task.icon}</span>}

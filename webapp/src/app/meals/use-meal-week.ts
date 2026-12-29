@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useMemo } from "react";
+import { useKept } from "@/hooks/use-page-memory";
 import { useFamilyDisplayZone } from "@/hooks/use-family-time";
 import { familyToday, familyTodayKey } from "@/lib/family-wall-time";
 import { getWeekStart, useWeekStart, getWeekDates } from "@/hooks";
@@ -8,7 +9,7 @@ import { dayAsDate } from "@/lib/meal-plan";
 export function useMealWeek(intlLocale: string) {
   // The family's today (#700) until a week is picked: null = this week.
   const familyZone = useFamilyDisplayZone();
-  const [pickedDate, setCurrentDate] = useState<Date | null>(null);
+  const [pickedDate, setCurrentDate] = useKept<Date | null>("week", null);
   const currentDate = pickedDate ?? familyToday(familyZone);
 
   // Calculate week start

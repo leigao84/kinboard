@@ -1,11 +1,12 @@
 "use client";
 
+import { BusyIcon } from "@/components/busy-icon";
 import { TYPE } from "@/components/type-scale";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTimeZone, useTranslations } from "next-intl";
-import { Car, CircleDot, Loader2, MapPin, RefreshCw, Settings, Zap, type LucideIcon } from "lucide-react";
+import { Car, CircleDot, MapPin, RefreshCw, Settings, Zap, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -202,7 +203,7 @@ export function VehicleCard({ vehicle }: { vehicle: Vehicle }) {
               disabled={refreshing}
               aria-label={t("refresh")}
             >
-              {refreshing ? <Loader2 className="size-5 animate-spin" /> : <RefreshCw className="size-5" />}
+              <BusyIcon busy={refreshing} icon={RefreshCw} className="size-5" />
             </Button>
           </div>
 

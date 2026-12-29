@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { a11yFamily, openForAxe, settled, violations } from "./helpers/a11y";
+import { a11yFamily, familyTime, openForAxe, settled, violations } from "./helpers/a11y";
 import { inAllPages } from "./helpers/all-pages";
 import { deleteOwnFamilies, type OwnFamily } from "./helpers/own-family";
 
@@ -43,6 +43,18 @@ for (const theme of ["light", "dark"] as const) {
       await openForAxe(page, family, route, theme, WITH_CONTENT[route]);
       expect(await violations(page)).toEqual([]);
     });
+  }
+
+  // The timetable looks different before, in, between and after the lessons
+  // (08:00 to 08:45, 08:50 to 09:35): at the runner's own hour each of the
+  // three faults it had was seen by some runs and not by others.
+  for (const [when, minutes] of [["before", 7 * 60], ["in the first lesson of", 8 * 60 + 20], ["in the last lesson of", 9 * 60 + 10], ["after", 11 * 60]] as const) {
+    for (const [route, shows] of [["/", undefined], ["/schedule", "Maths"]] as const) {
+      test(`${route} in ${theme}, ${when} a school day: contrast`, async ({ page }) => {
+        await openForAxe(page, family, route, theme, shows, familyTime(family, minutes));
+        expect(await violations(page)).toEqual([]);
+      });
+    }
   }
 
   for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["wall", { width: 1080, height: 1920 }]] as const) {

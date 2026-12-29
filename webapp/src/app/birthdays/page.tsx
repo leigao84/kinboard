@@ -1,11 +1,12 @@
 "use client";
 
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { cn } from "@/lib/utils";
 import { TYPE } from "@/components/type-scale";
 import { useCallback, useMemo, useState } from "react";
+import { useKept } from "@/hooks/use-page-memory";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { Cake, Plus, Upload } from "lucide-react";
 import { format } from "date-fns";
@@ -113,7 +114,7 @@ export default function BirthdaysPage() {
 
   const entries = useMemo(() => birthdayEntries(birthdays, people, familyDay), [birthdays, people, familyDay]);
   const sections = useMemo(() => birthdaySections(entries), [entries]);
-  const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
+  const [selectedMonth, setSelectedMonth] = useKept<number | null>("month", null);
   const byMonth = useMemo(() => {
     const months = Array.from({ length: 12 }, (): BirthdayEntry[] => []);
     for (const entry of entries) months[entry.next.getMonth()].push(entry);
@@ -123,6 +124,7 @@ export default function BirthdaysPage() {
   const within30 = entries.filter((e) => e.daysUntil <= 30).length;
 
   // The open birthday's sheet. The calendar links here with ?open=<key>.
+  const showSaved = useShowSaved();
   const searchParams = useSearchParams();
   const router = useRouter();
   const [openKey, setOpenKey] = useState<string | null>(() => searchParams.get("open"));
@@ -339,7 +341,7 @@ export default function BirthdaysPage() {
             icon={Cake}
             title={t("emptyTitle")}
             description={t("emptyDescription")}
-            action={{ label: t("emptyAction"), onClick: openNew, variant: "default" }}
+            action={{ label: t("emptyAction"), onClick: openNew }}
           >
             <Button
               variant="outline"
@@ -352,12 +354,7 @@ export default function BirthdaysPage() {
             </Button>
           </EmptyState>
         ) : (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2 }}
-            className="space-y-5"
-          >
+          <div className="space-y-5">
             <Card className="p-4">
               <h2 className={`mb-3 ${TYPE.section}`}>{t("monthOverview")}</h2>
               <div className="grid grid-cols-4 gap-1.5 min-[400px]:grid-cols-6 md:grid-cols-12" data-testid="birthday-months">
@@ -451,7 +448,7 @@ export default function BirthdaysPage() {
                 </div>
               )}
             </div>
-          </motion.div>
+          </div>
         )}
       </div>
 
@@ -473,7 +470,10 @@ export default function BirthdaysPage() {
           people={people}
           familyDay={familyDay}
           member={form.member}
-          onSaved={() => closeForm()}
+          onSaved={(birthday) => {
+            closeForm();
+            showSaved(birthday.id);
+          }}
         />
       )}
 

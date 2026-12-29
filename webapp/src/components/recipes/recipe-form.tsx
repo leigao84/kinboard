@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ImageIcon, Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { ImageIcon, Plus, Save, Trash2 } from "lucide-react";
+import { BusyIcon } from "@/components/busy-icon";
 import { TYPE } from "@/components/type-scale";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -314,7 +315,7 @@ export function RecipeForm({
       <div className="flex flex-col-reverse gap-2 sm:flex-row">
         {cancel}
         <Button type="submit" disabled={!values.title.trim() || submitting} className="h-auto min-h-11 whitespace-normal sm:flex-1">
-          {submitting ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+          <BusyIcon busy={submitting} icon={Save} className="size-4" />
           {submitLabel}
         </Button>
       </div>

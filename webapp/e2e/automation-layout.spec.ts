@@ -1834,7 +1834,8 @@ test.describe("Home Assistant's own dashboards as tabs", () => {
       await page.getByRole("option", { name: "Probe garden", exact: true }).click();
       await expect(page.locator("#ha-dashboard-title")).toHaveAttribute("placeholder", "Probe garden");
       await page.getByRole("button", { name: "Add", exact: true }).click();
-      await expect(page.getByText("Probe garden added")).toBeVisible();
+      // The new tab lights up in the list (use-show-saved.ts).
+      await expect(page.getByTestId("ha-dashboard-tab").filter({ hasText: "/dashboard-probe" })).toHaveAttribute("data-mark", "saved", { timeout: 15_000 });
       await expect.poll(tabsSaved, { timeout: 10_000 }).toEqual(["Probe garden|dashboard-probe|true|true"]);
 
       // A typed path, cleaned of its slashes, with a name of its own.
@@ -1878,7 +1879,7 @@ test.describe("Home Assistant's own dashboards as tabs", () => {
       await expect
         .poll(tabsSaved, { timeout: 10_000 })
         .toEqual(["Probe renamed|dashboard-probe-typed|true|false", "Probe garden|dashboard-probe|false|true"]);
-      await expect(page.getByText("Name saved")).toBeVisible();
+      await expect(typedRow.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
 
       await page.getByRole("button", { name: "Remove Probe garden" }).click();
       await expect.poll(tabsSaved, { timeout: 10_000 }).toEqual(["Probe renamed|dashboard-probe-typed|true|false"]);

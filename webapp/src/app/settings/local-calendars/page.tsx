@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CalendarPlus, Plus, Loader2 } from "lucide-react";
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,6 +77,7 @@ export default function LocalCalendarsSettingsPage() {
   const calendarsQuery = useCalendars();
   const { data: allCalendars = [] } = calendarsQuery;
   const { data: people = [] } = usePeople();
+  const showSaved = useShowSaved();
   const createCalendar = useCreateCalendar();
   const updateCalendar = useUpdateCalendar();
   const deleteCalendar = useDeleteCalendar();
@@ -105,8 +107,8 @@ export default function LocalCalendarsSettingsPage() {
     // A second Enter while the first save runs would create the calendar twice.
     if (!name || createCalendar.isPending || updateCalendar.isPending) return;
     const callbacks = (message: string) => ({
-      onSuccess: () => {
-        toast.success(message);
+      onSuccess: (calendar: Calendar) => {
+        showSaved(calendar.id, message);
         setDialogOpen(false);
       },
       onError: () => {

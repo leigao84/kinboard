@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import { motion } from "framer-motion";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -228,7 +227,7 @@ export function WeekOverviewWidget({ className }: WeekOverviewWidgetProps) {
       </CardHeader>
       <CardContent className="pb-4">
         <div className="grid grid-cols-7 gap-1">
-          {weekDays.map((day, i) => (
+          {weekDays.map((day) => (
             <Link
               key={day.date.toISOString()}
               href={`/calendar?date=${format(day.date, "yyyy-MM-dd")}`}
@@ -240,10 +239,7 @@ export function WeekOverviewWidget({ className }: WeekOverviewWidgetProps) {
               ].join(" – ")}
               title={day.holidayNames.length > 0 ? day.holidayNames.join(" · ") : undefined}
             >
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.03 }}
+            <div
               className={`flex flex-col items-center gap-1 py-1.5 px-0.5 rounded-lg transition-colors cursor-pointer ${
                 day.isToday
                   ? "bg-primary/15 ring-1 ring-primary/30"
@@ -328,7 +324,7 @@ export function WeekOverviewWidget({ className }: WeekOverviewWidgetProps) {
                   className={`h-1 w-full rounded-full ${day.schoolBreak ? "bg-amber-400/60" : ""}`}
                 />
               )}
-            </motion.div>
+            </div>
             </Link>
           ))}
         </div>

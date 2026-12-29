@@ -3,11 +3,12 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { useState, useEffect, type ReactNode } from "react";
-import { toast, Toaster } from "sonner";
+import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useRealtimeSync } from "@/hooks/use-realtime";
 import { ShellExtras } from "@/components/on-demand";
 import { AppQueryClient } from "@/lib/app-query-client";
+import { AppToaster } from "@/components/app-toaster";
 import { AuthGuard } from "@/components/auth-guard";
 import { RestoreReportDialog } from "@/components/restore-report-dialog";
 import { clearUnlock, isSettingsPath } from "@/lib/pin-session";
@@ -138,15 +139,7 @@ export function Providers({ children }: { children: ReactNode }) {
         disableTransitionOnChange
       >
         <MotionProvider>
-          {/* Above the bottom navigation and a floating button, not on them (--toast-bottom, globals.css).
-              Sonner's own 16/24px put the stack over the nav, so a toast took the tap meant for a tab or the bell. */}
-          <Toaster
-            position="bottom-right"
-            toastOptions={{ closeButtonAriaLabel: common("close") }}
-            richColors
-            offset={{ bottom: "var(--toast-bottom)" }}
-            mobileOffset={{ bottom: "var(--toast-bottom)" }}
-          />
+          <AppToaster />
           <RestoreReportDialog />
           <SettingsUnlockReaper />
           <StorageMigration>

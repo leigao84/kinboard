@@ -35,7 +35,7 @@ export function PersonColorPicker({ value, onChange, className }: PersonColorPic
             aria-label={t(key)}
             onClick={() => onChange(hex)}
             className={cn(
-              "size-7 rounded-full transition-[box-shadow,transform] active:scale-95",
+              "size-7 rounded-full transition-[box-shadow,transform]",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               // Important: the app takes the ring off anything focused by a tap
               // (globals.css), which hid the choice just made.

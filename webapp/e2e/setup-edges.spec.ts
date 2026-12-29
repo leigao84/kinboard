@@ -72,7 +72,7 @@ test.describe("on screen", () => {
       return json({});
     }) as typeof fetch;
     environmentManager.setIsServer(() => false);
-    client = new AppQueryClient(() => undefined);
+    client = new AppQueryClient(() => undefined, () => undefined);
     client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false } });
   });
 

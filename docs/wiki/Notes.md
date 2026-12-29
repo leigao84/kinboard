@@ -32,7 +32,7 @@ Closing the sheet with something unsaved asks before throwing it away. Save writ
 
 Many notes can be pinned, but Home and the screensaver have room for one: the note pinned (or edited) most recently. That note is marked **On the wall** on the board and in the Home widgets; the other pinned notes are marked **Pinned** and stay at the top.
 
-- Pinning a note, or saving a pinned one, puts it on the wall, and the toast says so.
+- Pinning a note, or saving a pinned one, puts it on the wall, and a message says so. Any other saved note lights up in its place.
 - The **✕** on the note on Home (*Take off the wall*) unpins it. The toast names the pinned note that takes its place and has **Undo**.
 - How the note looks on Home and in the screensaver (sticky note or plain paper, and the paper's colour) is set in **Settings → Notes**.
 

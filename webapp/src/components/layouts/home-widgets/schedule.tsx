@@ -11,7 +11,7 @@ import {
   type TimeSlot,
 } from "@/components/widgets/schedule-widget";
 import { useTimeFormat } from "@/hooks/use-time-format";
-import { personText, personTint } from "@/lib/person-color";
+import { personOn, personText, personTint } from "@/lib/person-color";
 import { CancelledLine, LessonMark, LessonMarkIcon, LessonName } from "@/components/schedule/lesson-mark";
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard, HomeCardHeader, HomeEmptyLine, HomeSetUp } from "./frame";
@@ -177,7 +177,7 @@ export function ScheduleHomeWidget({ item, box }: HomeWidgetProps) {
       >
         {now && step.detail === "full" && (
           <div className="mb-[0.2em] flex items-center gap-[0.4em]">
-            <span className="rounded-full px-[0.5em] home-meta font-semibold text-white" style={{ backgroundColor: color }}>
+            <span className="rounded-full px-[0.5em] home-meta font-semibold" style={{ backgroundColor: color, color: personOn(color) }}>
               {t("nowBadge")}
             </span>
             <span className="home-meta text-muted-foreground">{t("periodNumber", { period: slot.period })}</span>
@@ -259,7 +259,7 @@ export function ScheduleHomeWidget({ item, box }: HomeWidgetProps) {
               <span
                 key={slot.period}
                 className="rounded-full border px-[0.5em] home-meta"
-                style={{ borderColor: getSubjectColor(slot.subject), color: getSubjectColor(slot.subject) }}
+                style={{ borderColor: getSubjectColor(slot.subject), color: personText(getSubjectColor(slot.subject)) }}
               >
                 <LessonName lesson={slot} />
               </span>

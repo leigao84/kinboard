@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { motion } from "framer-motion";
 import { Check, Palette, Moon, Sun, Clock, Loader2, Type, Wind } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { format } from "date-fns";
@@ -255,10 +254,7 @@ export default function ThemeSettingsPage() {
         ) : (
           <>
             {/* Theme Section */}
-            <motion.div id="monthly-theme" data-setting="monthly-theme"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
+            <div id="monthly-theme" data-setting="monthly-theme"
               className="mb-6"
             >
               <h2 className="text-sm font-medium text-muted-foreground mb-3 px-1">
@@ -307,13 +303,10 @@ export default function ThemeSettingsPage() {
                   </Button>
                 )}
               </Card>
-            </motion.div>
+            </div>
 
             {/* Neutral Palette Section */}
-            <motion.div id="palette" data-setting="palette"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.15 }}
+            <div id="palette" data-setting="palette"
               className="mb-6"
             >
               <h2 className="text-sm font-medium text-muted-foreground mb-3 px-1">
@@ -346,13 +339,10 @@ export default function ThemeSettingsPage() {
                   ))}
                 </div>
               </Card>
-            </motion.div>
+            </div>
 
             {/* Font Style Section */}
-            <motion.div id="font-style" data-setting="font-style"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.18 }}
+            <div id="font-style" data-setting="font-style"
               className="mb-6"
             >
               <h2 className="text-sm font-medium text-muted-foreground mb-3 px-1">
@@ -422,13 +412,10 @@ export default function ThemeSettingsPage() {
                 </div>
                 )}
               </Card>
-            </motion.div>
+            </div>
 
             {/* Appearance Section */}
-            <motion.div id="appearance" data-setting="appearance"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
+            <div id="appearance" data-setting="appearance"
               className="mb-6"
             >
               <h2 className="text-sm font-medium text-muted-foreground mb-3 px-1">
@@ -541,28 +528,20 @@ export default function ThemeSettingsPage() {
                   <p className="text-xs text-muted-foreground mt-2">{t("motionHint")}</p>
                 </div>
               </Card>
-            </motion.div>
+            </div>
 
             {/* Festivals (RFC-020) */}
-            <motion.div id="festivals" data-setting="festivals"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.25 }}
+            <div id="festivals" data-setting="festivals"
               className="mb-6"
             >
               <h2 className="text-sm font-medium text-muted-foreground mb-3 px-1">
                 {t("festivalsHeading")}
               </h2>
               <FestivalSettingsCard />
-            </motion.div>
+            </div>
 
             {/* Preview */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.3 }}
-              className="mt-8"
-            >
+            <div className="mt-8">
               <h2 className="text-sm font-medium text-muted-foreground mb-3 px-1">
                 {t("previewHeading")}
               </h2>
@@ -577,7 +556,7 @@ export default function ThemeSettingsPage() {
                   {monthLabel(activeTheme, true)} - {MONTHLY_THEMES[activeTheme].name}
                 </p>
               </Card>
-            </motion.div>
+            </div>
           </>
         )}
       </div>

@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { AlertCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
@@ -32,11 +31,7 @@ export function IntegrationConfigHint({
   docsLabel,
 }: IntegrationConfigHintProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: -10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="mb-6"
-    >
+    <div className="mb-6">
       <Card className="p-4 border-warning/30 bg-warning/5">
         <div className="flex gap-3">
           <AlertCircle
@@ -72,6 +67,6 @@ export function IntegrationConfigHint({
           </div>
         </div>
       </Card>
-    </motion.div>
+    </div>
   );
 }

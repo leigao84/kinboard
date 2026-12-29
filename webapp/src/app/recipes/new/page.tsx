@@ -57,7 +57,7 @@ export default function NewRecipePage() {
     };
     try {
       const recipe = await createRecipe.mutateAsync(input);
-      router.push(`/recipes/${recipe.id}`);
+      router.replace(`/recipes/${recipe.id}`);
     } catch {
       toast.error(t("new.saveFailed"));
     }

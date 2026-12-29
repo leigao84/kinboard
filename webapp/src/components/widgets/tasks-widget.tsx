@@ -2,7 +2,6 @@
 
 import { toLocalDateKey } from "@/lib/local-date";
 import { Fragment, useMemo, useState } from "react";
-import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import {
   CheckSquare,
@@ -28,7 +27,6 @@ import { todayPerson } from "@/lib/todo-turns";
 import { PersonAvatar } from "@/components/person-avatar";
 import { DoneByPicker } from "@/components/done-by-picker";
 import { asksWhoDidIt } from "@/lib/done-by";
-import { useEntrance } from "@/hooks/use-entrance";
 
 interface TasksWidgetProps {
   maxItems?: number;
@@ -57,7 +55,11 @@ export function useTaskTick(people: Person[] | null | undefined, todayStr: strin
   const updateTodo = useUpdateTodo();
   const [pickingFor, setPickingFor] = useState<Todo | null>(null);
 
+  // Ticked on the screen at once, before the server has answered.
+  const [ticking, setTicking] = useState<ReadonlySet<string>>(new Set());
+
   const completeTask = async (todo: Todo, doneBy: string | null) => {
+    setTicking((prev) => new Set(prev).add(todo.id));
     try {
       if (todo.recurrence && todo.recurrence !== "once") {
         await updateTodo.mutateAsync({
@@ -78,10 +80,13 @@ export function useTaskTick(people: Person[] | null | undefined, todayStr: strin
     } catch (err) {
       // A task taking turns cannot be ticked before its first day.
       toast.error((err as { hint?: string })?.hint === "no_open_turn" ? t("toastNoTurnOpen") : t("toastUpdateFailed"));
+    } finally {
+      setTicking((prev) => new Set([...prev].filter((id) => id !== todo.id)));
     }
   };
 
   const toggle = (todo: Todo) => {
+    if (ticking.has(todo.id)) return;
     if (asksWhoDidIt(todo, people ?? [])) {
       setPickingFor(todo);
       return;
@@ -103,7 +108,7 @@ export function useTaskTick(people: Person[] | null | undefined, todayStr: strin
     />
   );
 
-  return { toggle, picker };
+  return { toggle, picker, isTicking: (id: string) => ticking.has(id) };
 }
 
 function TasksWidgetSkeleton() {
@@ -127,7 +132,6 @@ export function TasksWidget({
   maxItems = 5,
   className = "",
 }: TasksWidgetProps) {
-  const entrance = useEntrance({ y: 20, delay: 0.55, duration: 0.5 });
   const t = useTranslations("tasksWidget");
   const { data: todos, isLoading, isError } = useTodos();
   const { data: people } = usePeople();
@@ -150,7 +154,7 @@ export function TasksWidget({
   const displayTodos = openTodos.slice(0, maxItems);
   const totalOpen = openTodos.length;
 
-  const { toggle: handleToggle, picker } = useTaskTick(people, todayStr);
+  const { toggle: handleToggle, picker, isTicking } = useTaskTick(people, todayStr);
 
   const getPersonName = (personId: string | null) => {
     if (!personId || !people) return null;
@@ -175,18 +179,8 @@ export function TasksWidget({
     );
   }
 
-  const container = {
-    hidden: { opacity: 0 },
-    show: {
-      opacity: 1,
-      transition: { staggerChildren: 0.05 },
-    },
-  };
-
   return (
-    <motion.div
-      {...entrance}
-    >
+    <div>
       <WidgetCard
         icon={CheckSquare}
         title={t("title")}
@@ -208,7 +202,7 @@ export function TasksWidget({
             ))}
           </div>
         )}
-        <motion.div variants={container} initial="hidden" animate="show" className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5">
           {(() => {
             return displayTodos.map(({ section, todo }, i) => {
               // A rotating task is today's person's.
@@ -226,7 +220,7 @@ export function TasksWidget({
                     </div>
                   )}
                   <ChecklistItem
-                    checked={false}
+                    checked={isTicking(todo.id)}
                     onCheckedChange={() => handleToggle(todo)}
                     // "Show larger tasks on Home" keeps its big rows; every
                     // other family gets the compact row.
@@ -263,7 +257,7 @@ export function TasksWidget({
           {displayTodos.length === 0 && (
             <WidgetStatus message={t("emptyState")} icon={CheckCircle2} />
           )}
-        </motion.div>
+        </div>
         {totalOpen > maxItems && (
           <Link
             href="/todos"
@@ -275,7 +269,7 @@ export function TasksWidget({
         )}
       </WidgetCard>
       {picker}
-    </motion.div>
+    </div>
   );
 }
 

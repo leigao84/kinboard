@@ -40,7 +40,7 @@ export function GameShell({ gameId, children }: { gameId: GameId; children: Reac
   const isHidden = hidden.includes(gameId);
 
   return (
-    <main id="main-content" className="min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
+    <main id="main-content" className="no-press min-h-page p-4 md:p-8 md:pt-20 relative safe-area-inset">
       <div className="relative z-10 mx-auto max-w-5xl space-y-4">
         <PageHeader
           icon={Icon}
@@ -55,7 +55,7 @@ export function GameShell({ gameId, children }: { gameId: GameId; children: Reac
             <p className={TYPE.notice}>{t("hiddenTitle")}</p>
             <p className={`mt-1 ${TYPE.meta}`}>{t("hiddenHint")}</p>
             <Button asChild variant="outline" className="mt-4">
-              <Link href="/games">{t("backToGames")}</Link>
+              <Link href="/games" data-way-back="">{t("backToGames")}</Link>
             </Button>
           </div>
         ) : (
@@ -74,7 +74,7 @@ export function GamesOffNotice() {
       <p className={TYPE.notice}>{t("offTitle")}</p>
       <p className={`mt-1 ${TYPE.meta}`}>{t("offHint")}</p>
       <Button asChild variant="outline" className="mt-4">
-        <Link href="/">{t("backHome")}</Link>
+        <Link href="/" data-way-back="">{t("backHome")}</Link>
       </Button>
     </div>
   );

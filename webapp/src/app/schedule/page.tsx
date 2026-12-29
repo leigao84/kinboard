@@ -5,7 +5,6 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useFamilyDisplayZone } from "@/hooks/use-family-time";
 import { toFamilyWall } from "@/lib/family-wall-time";
-import { motion } from "framer-motion";
 import { GraduationCap, PartyPopper, Pencil } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -324,7 +323,7 @@ export default function SchedulePage() {
     <div className="flex flex-col gap-6">
       {/* A day off today: named, instead of a progress strip through lessons nobody has */}
       {todayOff && (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }}>
+        <div>
           <Card className="overflow-hidden" data-day-off={todayOff.date}>
             <div className="flex items-center gap-3 p-4">
               <PartyPopper className={`shrink-0 text-primary/60 ${wall ? "size-8" : "size-6"}`} strokeWidth={1.75} />
@@ -334,14 +333,15 @@ export default function SchedulePage() {
               </div>
             </div>
           </Card>
-        </motion.div>
+        </div>
       )}
 
       {!hasTimetable ? (
         <EmptyState
           icon={GraduationCap}
           title={t("noScheduleMessage")}
-          action={{ label: t("noScheduleAction"), onClick: () => router.push(editHref), variant: "outline" }}
+          description={t("noScheduleHint")}
+          action={{ label: t("noScheduleAction"), onClick: () => router.push(editHref) }}
         />
       ) : (
         <>
@@ -427,7 +427,7 @@ function ProgressStrip({
   const nextLesson = !isAfterSchool ? lessons.find((l) => now < l.start) : null;
 
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 }}>
+    <div>
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
@@ -493,16 +493,11 @@ function ProgressStrip({
               aria-valuemax={lessons.length}
               aria-label={t("progressAria", { completed, total: lessons.length })}
             >
-              <motion.div
-                className="h-full rounded-full bg-primary"
-                initial={{ width: 0 }}
-                animate={{ width: `${progress}%` }}
-                transition={{ duration: 0.8, ease: "easeOut" }}
-              />
+              <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
             </div>
           </div>
         </div>
       </Card>
-    </motion.div>
+    </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Camera, ExternalLink, Loader2, Plus, ScanBarcode } from "lucide-react";
+import { BusyIcon } from "@/components/busy-icon";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -387,7 +388,7 @@ export function BarcodeScannerDialog({ open, onOpenChange, onAdd }: BarcodeScann
             </div>
             <div className="flex gap-2">
               <Button className="flex-1" onClick={() => addFound(phase.product)} disabled={adding} data-testid="barcode-add">
-                {adding ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+                <BusyIcon busy={adding} icon={Plus} className="size-4" />
                 <span className="ml-1">{t("add")}</span>
               </Button>
               <Button variant="outline" onClick={() => setPhase({ kind: "scanning" })} disabled={adding}>
@@ -418,7 +419,7 @@ export function BarcodeScannerDialog({ open, onOpenChange, onAdd }: BarcodeScann
             <p className="text-xs text-muted-foreground">{t("unknownRemembered")}</p>
             <div className="flex gap-2">
               <Button type="submit" className="flex-1" disabled={adding || !unknownName.trim()}>
-                {adding ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+                <BusyIcon busy={adding} icon={Plus} className="size-4" />
                 <span className="ml-1">{t("add")}</span>
               </Button>
               <Button type="button" variant="outline" onClick={() => setPhase({ kind: "scanning" })} disabled={adding}>

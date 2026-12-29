@@ -4,8 +4,10 @@ import { use, useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { Car, Save, Loader2 } from "lucide-react";
+import { Car, Save } from "lucide-react";
 import { toast } from "sonner";
+import { SaveButton, useSavedFlash } from "@/components/save-button";
+import { goBackTo } from "@/lib/page-memory";
 import { useVehicle, useSaveVehicle, useDeleteVehicle } from "@/hooks/use-vehicles";
 import { useVehicleImageUpload } from "@/hooks/use-vehicle-image-upload";
 import { getDriver } from "@/plugins/vehicles/drivers/registry";
@@ -27,6 +29,7 @@ export default function EditVehiclePage({
 }) {
   const { id } = use(params);
   const t = useTranslations("settings.vehicles");
+  const [justSaved, flashSaved] = useSavedFlash();
   const tSettings = useTranslations("settings");
   const tComponents = useTranslations("components");
   const router = useRouter();
@@ -107,7 +110,7 @@ export default function EditVehiclePage({
     const input = { id: vehicle.id, nickname, color: color || undefined, config: config as Json, image_url: imageUrl };
     try {
       fill(await withSettingsPin(() => save(input)));
-      toast.success(t("saved"));
+      flashSaved();
     } catch (err) {
       // Cancelled at the PIN: the form keeps what was typed.
       toast.error(err instanceof PinNotEnteredError ? t("notSavedNoPin") : t("saveError"));
@@ -119,6 +122,7 @@ export default function EditVehiclePage({
     const carId = vehicle.id;
     try {
       await withSettingsPin(() => del(carId));
+      goBackTo("/settings/vehicles");
       router.replace("/settings/vehicles");
     } catch (err) {
       toast.error(err instanceof PinNotEnteredError ? t("notDeletedNoPin") : t("deleteFailed"));
@@ -144,10 +148,9 @@ export default function EditVehiclePage({
                   {t("delete")}
                 </Button>
               </ConfirmDestructive>
-              <Button size="sm" className="min-h-[44px]" onClick={handleSave} disabled={isSaving}>
-                {isSaving ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Save className="size-4 mr-2" />}
-                {isSaving ? t("saving") : t("save")}
-              </Button>
+              <SaveButton size="sm" className="min-h-[44px]" icon={Save} onClick={handleSave} saving={isSaving} saved={justSaved}>
+                {t("save")}
+              </SaveButton>
             </>
           }
         />
@@ -212,7 +215,7 @@ export default function EditVehiclePage({
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button asChild variant="ghost" size="sm">
-            <Link href="/settings/vehicles">{t("back")}</Link>
+            <Link href="/settings/vehicles" data-way-back="">{t("back")}</Link>
           </Button>
           <div className="ml-auto flex flex-wrap justify-end gap-2 [&>button]:min-h-11">
             <ConfirmDestructive
@@ -224,10 +227,9 @@ export default function EditVehiclePage({
                 {t("delete")}
               </Button>
             </ConfirmDestructive>
-            <Button onClick={handleSave} disabled={isSaving}>
-              {isSaving ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Save className="size-4 mr-2" />}
-              {isSaving ? t("saving") : t("save")}
-            </Button>
+            <SaveButton icon={Save} onClick={handleSave} saving={isSaving} saved={justSaved}>
+              {t("save")}
+            </SaveButton>
           </div>
         </div>
       </div>

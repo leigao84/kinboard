@@ -65,7 +65,7 @@ export function AvatarStylePicker({ species, tier, value, onChange, disabled, ch
               disabled={disabled || !available}
               onClick={() => !selected && onChange(style)}
               data-style={style}
-              className={`relative flex flex-col items-center gap-1.5 rounded-xl border-2 p-2 text-center transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-not-allowed ${
+              className={`relative flex flex-col items-center gap-1.5 rounded-xl border-2 p-2 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-not-allowed ${
                 selected
                   ? "border-primary bg-primary/5"
                   : available

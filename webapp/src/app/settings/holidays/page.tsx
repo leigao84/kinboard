@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import { motion } from "framer-motion";
 import { CalendarHeart } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -65,12 +64,7 @@ export default function HolidaySettingsPage() {
       <div className="relative z-10 max-w-2xl mx-auto">
         <PageHeader title={t("title")} subtitle={t("subtitle")} icon={CalendarHeart} />
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="flex flex-col gap-4"
-        >
+        <div className="flex flex-col gap-4">
           <Card id="region" data-setting="region" className="p-4">
             <h2 id="holiday-region-heading" className="font-medium text-sm">
               {t("regionLabel")}
@@ -118,7 +112,7 @@ export default function HolidaySettingsPage() {
           <SchoolHolidaySyncSection />
 
           <SchoolHolidaysCard />
-        </motion.div>
+        </div>
       </div>
     </main>
   );

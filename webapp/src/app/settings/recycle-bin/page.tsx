@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { Trash2, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { RetentionOptions } from "@/components/settings/retention-options";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
@@ -33,6 +33,7 @@ interface RecycleBinSetting {
 
 export default function RecycleBinPage() {
   const t = useTranslations("settings.recycleBin");
+  const showSaved = useShowSaved();
   const intlLocale = useIntlLocale();
   const { formatDateTime } = useTimeFormat();
   const { family } = useFamilyStore();
@@ -91,7 +92,7 @@ export default function RecycleBinPage() {
         key: RECYCLE_BIN_SETTING_KEY,
         value: { retentionDays: days },
       });
-      toast.success(t("retentionSaved"));
+      showSaved("retention", t("retentionSaved"));
     } catch {
       toast.error(t("retentionFailed"));
     }
@@ -113,7 +114,7 @@ export default function RecycleBinPage() {
       <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-col gap-6">
         <PageHeader icon={Trash2} title={t("title")} subtitle={t("subtitle")} />
 
-        <Card id="retention" data-setting="retention" className="flex flex-col gap-3 p-4 sm:p-6">
+        <Card id="retention" data-setting="retention" data-entry="retention" className="flex flex-col gap-3 p-4 sm:p-6">
           <h2 id="retention-heading" className="font-medium">{t("retentionHeading")}</h2>
           <p className="text-sm text-muted-foreground">{t("retentionBody")}</p>
           <RetentionOptions
@@ -148,12 +149,9 @@ export default function RecycleBinPage() {
 
         {!isPending && data && data.length > 0 && (
           <div className="flex flex-col gap-2">
-            {data.map((item, i) => (
-              <motion.div
+            {data.map((item) => (
+              <div
                 key={`${item.table}:${item.id}`}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: Math.min(i, 8) * 0.03 }}
               >
                 <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
                   <div className="flex min-w-0 flex-1 flex-col gap-1 [overflow-wrap:anywhere]">
@@ -201,7 +199,7 @@ export default function RecycleBinPage() {
                     </ConfirmDestructive>
                   </div>
                 </Card>
-              </motion.div>
+              </div>
             ))}
           </div>
         )}

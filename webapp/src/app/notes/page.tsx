@@ -1,7 +1,8 @@
 "use client";
 
 import { TYPE } from "@/components/type-scale";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useKept } from "@/hooks/use-page-memory";
 import { Plus, Search, StickyNote, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
@@ -63,7 +64,7 @@ export default function NotesPage() {
   const { data: savedDress } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
   const paperColor = notePaperColor(parseNoteDress(savedDress));
 
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useKept("query", "");
 
   const all = useMemo(() => (notes ?? []) as BoardNote[], [notes]);
   const ordered = useMemo(
@@ -149,14 +150,14 @@ export default function NotesPage() {
               icon={Search}
               title={t("emptySearchTitle")}
               description={t("emptySearchDescription", { query: searchQuery })}
-              action={{ label: tCommon("searchClear"), onClick: () => setSearchQuery("") }}
+              onReset={() => setSearchQuery("")}
             />
           ) : (
             <EmptyState
               icon={StickyNote}
               title={t("emptyTitle")}
               description={t("emptyDescription")}
-              action={{ label: t("newButton"), onClick: () => sheet.openNew(), variant: "default" }}
+              action={{ label: t("newButton"), onClick: () => sheet.openNew() }}
             />
           )
         ) : (

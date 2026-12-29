@@ -349,7 +349,7 @@ test.describe("copy", () => {
       "pocketMoney.accountsLoadFailed", "pocketMoney.goalProgressAria", "pocketMoney.noReason",
       "settings.pocketMoney.requestsFor", "settings.pocketMoney.giveMoney", "settings.pocketMoney.payOut", "settings.pocketMoney.bookingNoteLabel",
       "settings.pocketMoney.bookingNotePlaceholder", "settings.pocketMoney.booked", "settings.pocketMoney.undo", "settings.pocketMoney.undone",
-      "settings.pocketMoney.undoTooLate", "settings.pocketMoney.save", "settings.pocketMoney.saved", "settings.pocketMoney.allowanceEmpty",
+      "settings.pocketMoney.undoTooLate", "settings.pocketMoney.save", "settings.pocketMoney.allowanceEmpty",
       "settings.pocketMoney.confirmDeleteWithBalance",
       "pocketMoney.moneyDecideGoalClosed", "pocketMoney.requestsLoadFailed",
       "settings.pocketMoney.errorGoalClosed", "settings.pocketMoney.undoSpent",

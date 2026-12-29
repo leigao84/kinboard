@@ -362,12 +362,12 @@ test.describe("the vehicle settings", () => {
     await click(switchNamed(f.allowControlLabel));
     await click(buttonWithText(sv.save));
     await enterPin("1234");
-    await until(() => toasts.success.length > 0);
+    await until(() => methodCount("PATCH") === 2 && !!buttonWithText(en.common.saved));
     expect(methodCount("PATCH"), "the same save, once more").toBe(2);
     const [first, second] = requests.filter((r) => r.method === "PATCH");
     expect(second.body).toEqual(first.body);
     expect((stored.config as VehicleConfig).allow_control).toBe(true);
-    expect(toasts.success).toEqual([sv.saved]);
+    expect(toasts.success).toEqual([]);
     expect(toasts.error).toEqual([]);
     expect(pinDialog()).toBeNull();
   });
@@ -476,7 +476,7 @@ test.describe("the vehicle settings", () => {
     await mountPage();
     await dom.type(dom.document.querySelector<HTMLInputElement>("#vehicle-nickname")!, "Blitzi");
     await click(buttonWithText(sv.save));
-    await until(() => toasts.success.length > 0);
+    await until(() => !!buttonWithText(en.common.saved));
     expect(pinDialog()).toBeNull();
     expect(methodCount("PATCH")).toBe(1);
     expect(stored.nickname).toBe("Blitzi");

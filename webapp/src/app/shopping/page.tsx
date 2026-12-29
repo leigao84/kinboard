@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { useBrowserValue } from "@/hooks/use-browser-value";
 import Link from "next/link";
 import { toast } from "sonner";
+import { BusyIcon } from "@/components/busy-icon";
 import { BarcodeScannerDialog } from "@/components/shopping/barcode-scanner-dialog";
-import { motion } from "framer-motion";
 import { useTranslations, useLocale } from "next-intl";
 import { LOCALES } from "@/i18n/locales";
 import { useFamilyStore } from "@/stores/family-store";
@@ -185,8 +186,10 @@ export default function ShoppingPage() {
     recognition.start();
   };
 
+  const showSaved = useShowSaved();
   const handleSave = async (item: OfflineShoppingItem, patch: ItemPatch) => {
     const ok = await actions.save(item, patch);
+    if (ok) showSaved(item.id);
     // A category picked by hand teaches the catalogue, as the old menu did.
     if (ok && patch.category && item.catalog_item_id) {
       saveToCatalog.mutate({ name: item.name, category: patch.category, source: "custom" });
@@ -381,7 +384,7 @@ export default function ShoppingPage() {
                 onClick={() => void entry.submit()}
                 disabled={!entry.value.trim() || isAdding}
               >
-                {isAdding ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-5" />}
+                <BusyIcon busy={isAdding} icon={Plus} className="size-5" />
               </Button>
             </CardContent>
           </Card>
@@ -389,11 +392,9 @@ export default function ShoppingPage() {
           {/* The whole width of the add line, not the field's: on a phone the
               field alone left the suggestions 164 px and cut every name. */}
           {entry.visible && (
-            <motion.div
+            <div
               {...entry.list}
               aria-label={t("inputLabel")}
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
               className="absolute left-0 right-0 top-full z-[100] mt-1 max-h-80 overflow-y-auto rounded-xl border bg-popover elev-md"
             >
               {entry.results.map((result, index) => {
@@ -444,7 +445,7 @@ export default function ShoppingPage() {
                   </button>
                 );
               })}
-            </motion.div>
+            </div>
           )}
         </div>
 
@@ -455,14 +456,14 @@ export default function ShoppingPage() {
               icon={Check}
               title={t("emptyAllDoneTitle")}
               description={t("emptyAllDoneCheckedHidden", { count: checkedItems })}
-              action={{ label: t("emptyAllDoneShowAction"), onClick: () => setShowChecked(true), variant: "link" }}
+              action={{ label: t("emptyAllDoneShowAction"), onClick: () => setShowChecked(true), calm: true }}
             />
           ) : (
             <EmptyState
               icon={ShoppingCart}
               title={t("emptyTitle")}
               description={t("emptyDescription")}
-              action={{ label: t("emptyAction"), onClick: () => inputRef.current?.focus(), variant: "link" }}
+              action={{ label: t("emptyAction"), onClick: () => inputRef.current?.focus() }}
             />
           )
         ) : (
@@ -472,7 +473,7 @@ export default function ShoppingPage() {
                 icon={Check}
                 title={t("emptyAllDoneTitle")}
                 description={t("emptyAllDoneVisibleDescription")}
-                action={{ label: t("emptyAllDoneDeleteAction"), onClick: () => void actions.clearChecked(), variant: "link" }}
+                action={{ label: t("emptyAllDoneDeleteAction"), onClick: () => void actions.clearChecked(), calm: true }}
                 className="mb-6"
               />
             )}
@@ -515,11 +516,12 @@ export default function ShoppingPage() {
                               <li
                                 key={item.id}
                                 className={cn(
-                                  "flex items-center gap-1 rounded-lg border-b border-border/40 last:border-b-0",
+                                  "press-row flex items-center gap-1 rounded-lg border-b border-border/40 last:border-b-0",
                                   "min-h-[52px] [@media(min-width:1000px)_and_(orientation:portrait)]:min-h-[72px]",
                                   pending && "ring-2 ring-inset ring-primary/40"
                                 )}
                                 data-testid="shopping-item"
+                                data-entry={item.id}
                                 data-checked={item.checked ? "" : undefined}
                               >
                                 <button

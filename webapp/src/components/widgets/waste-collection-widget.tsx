@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import { motion } from "framer-motion";
 import { Trash2, Recycle, Newspaper, Leaf, Package, ChevronRight } from "lucide-react";
 import { format, differenceInCalendarDays } from "date-fns";
 import { eventLocalRange } from "@/lib/all-day";
@@ -24,7 +23,6 @@ import { useTimeFormat } from "@/hooks/use-time-format";
 import { readWasteTitle, type WasteTypeId } from "@/lib/waste-types";
 import { useDateFnsLocale, useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
-import { useEntrance } from "@/hooks/use-entrance";
 
 /**
  * How each bin looks. The keywords that decide *which* bin an entry is now
@@ -163,7 +161,6 @@ export function WasteCollectionWidget({
   className = "",
 }: WasteCollectionWidgetProps) {
   const { formatTime } = useTimeFormat();
-  const entrance = useEntrance({ y: 20, delay: 0.5, duration: 0.5 });
   const t = useTranslations("wasteCollectionWidget");
   const wasteLabels = useWasteLabels();
   const formatDayLabel = useWasteDayLabel();
@@ -196,9 +193,7 @@ export function WasteCollectionWidget({
   }
 
   return (
-    <motion.div
-      {...entrance}
-    >
+    <div>
       <WidgetCard
         icon={Trash2}
         title={t("title")}
@@ -210,17 +205,14 @@ export function WasteCollectionWidget({
         className={`h-full ${className}`}
       >
         <div className="flex flex-col gap-2">
-          {wasteEvents.map((event, index) => {
+          {wasteEvents.map((event) => {
             const presentation = wastePresentation(event.type);
             const label = event.type ? wasteLabels[event.type] : event.title;
             const Icon = presentation.icon;
             const isUrgent = event.daysUntil <= 1;
             return (
-              <motion.div
+              <div
                 key={event.id}
-                initial={{ opacity: 0, x: -8 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.06, duration: 0.22 }}
                 className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 elev-sm"
                 style={isUrgent ? { borderLeft: `4px solid ${presentation.color}` } : undefined}
                 aria-label={t("itemAria", { label, when: formatDayLabel(event.date, event.daysUntil) })}
@@ -240,11 +232,11 @@ export function WasteCollectionWidget({
                 ) : (
                   <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{t("daysSuffix", { count: event.daysUntil })}</span>
                 )}
-              </motion.div>
+              </div>
             );
           })}
         </div>
       </WidgetCard>
-    </motion.div>
+    </div>
   );
 }

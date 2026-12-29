@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { ListPlus, Plus, Filter } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -93,7 +92,7 @@ export default function TodosPage() {
     : "all";
 
   const form = useTodoForm({ createTodo, updateTodo });
-  const { pickingFor, setPickingFor, handleToggleTask, toggleTask, isPending, handleDeleteTask, handleDeleteCompleted, deletingCompleted } =
+  const { pickingFor, setPickingFor, handleToggleTask, toggleTask, isPending, tickedTo, handleDeleteTask, handleDeleteCompleted, deletingCompleted } =
     useTodoCompletion({ todos, people, todayKey, timeZone, updateTodo, deleteTodo });
   const { getPersonById, personOf, dueKeyOf, sortedTasks, sections, completedCount } =
     useTodoList({ todos, people, todayKey, timeZone, filterPerson, filterStatus, filterRecurrence });
@@ -185,35 +184,32 @@ export default function TodosPage() {
 
           {/* Tasks List */}
           {failed ? (
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+            <div>
               <Card className="p-2">
                 <ErrorState
                   onRetry={handleRetry}
                   message={t("errorMessage")}
                 />
               </Card>
-            </motion.div>
+            </div>
           ) : isLoading ? (
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+            <div>
               <Card className="p-2">
                 <LoadingStatus />
                 <TodosSkeleton />
               </Card>
-            </motion.div>
+            </div>
           ) : sortedTasks.length === 0 ? (
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+            <div>
               {filtered ? (
                 <EmptyState
                   icon={Filter}
                   title={t("emptyFilteredTitle")}
                   description={t("emptyFilteredDescription")}
-                  action={{
-                    label: t("filterClear"),
-                    onClick: () => {
-                      filters.setFilterPerson("all");
-                      setFilterStatus("all");
-                      setFilterRecurrence("all");
-                    },
+                  onReset={() => {
+                    filters.setFilterPerson("all");
+                    setFilterStatus("all");
+                    setFilterRecurrence("all");
                   }}
                 />
               ) : (
@@ -224,10 +220,10 @@ export default function TodosPage() {
                   icon={ListPlus}
                   title={t("emptyNewTitle")}
                   description={t("emptyNewDescription")}
-                  action={{ label: t("newButton"), onClick: form.openNew, variant: "default" }}
+                  action={{ label: t("newButton"), onClick: form.openNew }}
                 />
               )}
-            </motion.div>
+            </div>
           ) : (
             <TodoList
               sections={sections}
@@ -246,6 +242,7 @@ export default function TodosPage() {
               handleToggleTask={handleToggleTask}
               openEditDialog={form.openEdit}
               isPending={isPending}
+              tickedTo={tickedTo}
             />
           )}
 

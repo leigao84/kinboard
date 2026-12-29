@@ -33,6 +33,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **A new page comes once, as a whole, in 0.2 seconds.** Pages used to flash up, vanish and fade in again, with their rows arriving one by one up to a second later. Dialogs, notifications and news articles open and close just as fast, in the middle on wide screens and from below on a phone. On wall screens everything only fades, and with *Animations* on *Reduced* or *Off* it is there at once.
+- **What you saved lights up in its place.** For two seconds the task, event, note, meal, birthday, recipe or shopping item is marked with *Saved*, and the page scrolls to it when it is out of sight. In Settings the Save button says so itself. Messages at the edge of the screen are left for undo, errors, children's requests and entries that are not on the page.
+- **Back leads to where you were.** The arrow at the top now does what the browser's Back does: the same page, the same place in a long list, the same search and filters, with the entry you had open outlined. From the meal plan into a recipe and back you land in the meal plan. A page opened through the navigation bar or a notification still starts at the top, and a link opens what it names: a day tapped on Home shows that day, whatever the calendar was on before.
+- **What you tap answers at once.** Rows, cards and buttons take a tint under your finger, and a task is ticked before the server has answered; if saving fails, it goes back with a message. A spinner only appears after half a second.
+- **Empty pages look the same everywhere:** a symbol, a sentence on what will be there, and one button that adds it. When a search or filter finds nothing, the button is always *Reset filters*.
 - **The shopping app loads less before the list appears.** `/einkaufen`, the join page and the setup wizard no longer load the navigation bars, the screensaver, the desktop app's part and other things for wall screens first; what of it they use arrives after the page. That matters on the first opening after an update with poor reception. Smoke alarms and a ringing timer are still there from the start, and every other page loads a little less too.
 - **The setup's steps are in a new order.** The contact address for push services is on the first step now, with the other things that belong to the server; notifications come after the weather, and the PIN stays last. On a phone each step takes less room. An update in the middle of the setup takes you to a step that fits.
 - **The same package scanned twice makes two.** Scanning a barcode whose product is already on the shopping list raises its amount instead of adding a second row, with *Undo*. Typing the bare name again still changes nothing.
@@ -53,6 +58,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Messages at the edge of the screen follow the dark theme.** They were white boxes in a font of their own; now they have the theme's colours and the app's font, and success, warning and error stay easy to tell apart.
+- **A device that leaves the family keeps none of its data.** The offline copy of the shopping list, pictures and what was last looked at stayed in the browser after *Leave family* or after the device was removed. They are deleted now; the device's own choices such as theme and language stay.
 - **Yellow, lime and other light colours are readable as text.** A lesson in a light subject colour, or anything else written in a colour lighter than the ones offered for people, was too pale on a light screen; very dark colours were too dark on a dark one.
 - **Pictures from a DLNA server are pictures only.** An SVG file on the media server, which can carry a script, is no longer passed on under Tiedenwerk's own address, as was already so for Immich. And a malformed request to reorder stocks, pause a timer or match shopping items is refused instead of answered with a server error.
 - **A calendar change made while Google or the CalDAV server is out of reach arrives later.** It used to be saved on the board only, and the next Google sync put the old version back within 15 minutes; an event whose first send failed never got to anyone's phone. Now the event says *Not sent to its calendar yet*, the next sync sends it before it reads anything, and nothing overwrites it meanwhile. If the same field was changed in the other calendar too, that version is kept and the event says so. A change the other calendar never accepts stays on the board, marked with the reason. Events that got stuck before this update are sent when you next edit them. Applies to assistants and the Integration API as well.
@@ -153,6 +160,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A migration applies in one piece more reliably.** The words `BEGIN;` in a comment or a string no longer make the runner leave out its transaction.
 - **Daily automatic backups no longer keep deleted pictures on the disk.** The nightly clean-up leaves a file alone that was used in the last day, and took each backup for such a use. With a backup every day, no deleted or replaced picture ever went, and each new backup carried them all. This was so in the all-in-one image; leftovers now go over the next nights.
 - **Joining writes to the server's log when it could not note a known device's visit.** The device joins as before.
+- **Lessons are readable in every subject colour.** The later lessons on Home were written in the subject's own colour, and *Now* in white on it: a yellow subject could hardly be read. Both take a shade that can, and lessons that are over are quieter without being faint.
 
 ### Security
 

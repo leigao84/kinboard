@@ -59,7 +59,7 @@ export function VehiclesWidget() {
 
   return (
     <Link href="/vehicles" prefetch={false} className="block h-full">
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={v.id}
           initial={{ opacity: 0, y: 8 }}

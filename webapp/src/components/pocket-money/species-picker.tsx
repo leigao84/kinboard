@@ -71,7 +71,7 @@ export function SpeciesPicker({ picked, onPick, avatarStyle, look, current }: Pr
               type="button"
               data-species={preview}
               onClick={() => onPick(preview)}
-              className={`flex flex-col items-start gap-2 rounded-lg border-2 p-3 sm:p-4 transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+              className={`flex flex-col items-start gap-2 rounded-lg border-2 p-3 sm:p-4 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                 isPicked
                   ? "border-primary bg-primary/5 ring-2 ring-primary/30"
                   : "border-border hover:bg-accent/50"

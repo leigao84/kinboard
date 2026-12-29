@@ -8,7 +8,6 @@ import {
   Check,
   ChevronDown,
   ImageIcon,
-  Loader2,
   Lock,
   LockOpen,
   Minus,
@@ -20,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BusyIcon } from "@/components/busy-icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
@@ -513,13 +513,7 @@ export function EntityTile({
         aria-busy={runPhase === "sending"}
         onClick={tapRun}
       >
-        {runPhase === "sending" ? (
-          <Loader2 className={`${iconCls} animate-spin`} aria-hidden="true" />
-        ) : runPhase === "done" ? (
-          <Check className={iconCls} aria-hidden="true" />
-        ) : (
-          <Play className={iconCls} aria-hidden="true" />
-        )}
+        <BusyIcon busy={runPhase === "sending"} icon={runPhase === "done" ? Check : Play} className={iconCls} />
         {runPhase === "armed" ? t("tapAgain") : t("entityDetail.activateButton")}
       </Button>
     );
@@ -533,13 +527,7 @@ export function EntityTile({
         aria-busy={runPhase === "sending"}
         onClick={() => void runNow("press")}
       >
-        {runPhase === "sending" ? (
-          <Loader2 className={`${iconCls} animate-spin`} aria-hidden="true" />
-        ) : runPhase === "done" ? (
-          <Check className={iconCls} aria-hidden="true" />
-        ) : (
-          <MousePointerClick className={iconCls} aria-hidden="true" />
-        )}
+        <BusyIcon busy={runPhase === "sending"} icon={runPhase === "done" ? Check : MousePointerClick} className={iconCls} />
         {t("tile.press")}
       </Button>
     );
@@ -788,13 +776,7 @@ export function RunChip({
       aria-label={runPhase === "armed" ? t("tapAgainNamed", { name }) : undefined}
       onClick={tapRun}
     >
-      {runPhase === "sending" ? (
-        <Loader2 className={`${iconCls} animate-spin`} aria-hidden="true" />
-      ) : runPhase === "done" ? (
-        <Check className={iconCls} aria-hidden="true" />
-      ) : (
-        <Play className={iconCls} aria-hidden="true" />
-      )}
+      <BusyIcon busy={runPhase === "sending"} icon={runPhase === "done" ? Check : Play} className={iconCls} />
       <span className="truncate">{runPhase === "armed" ? t("tapAgain") : name}</span>
     </Button>
   );

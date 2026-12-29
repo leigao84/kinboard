@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Loader2, PenLine, Trash2, Type } from "lucide-react";
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { useCreateNote, usePeople, useUpdateNote } from "@/hooks";
 import { useSetting } from "@/hooks/use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
@@ -80,6 +81,7 @@ export type NoteSheetState = ReturnType<typeof useNoteSheet>;
 export function NoteSheet({ sheet, actions }: { sheet: NoteSheetState; actions: NoteActions }) {
   const t = useTranslations("notes");
   const tCommon = useTranslations("common");
+  const showSaved = useShowSaved();
   const id = useId();
   const { data: people } = usePeople();
   const { data: savedDress } = useSetting<unknown>(SETTINGS_KEYS.familyNote, null);
@@ -124,6 +126,12 @@ export function NoteSheet({ sheet, actions }: { sheet: NoteSheetState; actions: 
     else next();
   };
 
+  // The note lights up in its place; a change of the wall is said in words as well.
+  const said = (noteId: string, notice: ReturnType<typeof wallNotice>, plain: string, nowOnWall: string) => {
+    if (notice) toast.success(actions.wallMessage(notice, plain, nowOnWall));
+    showSaved(noteId, notice ? null : plain);
+  };
+
   const save = async () => {
     if (!payload || pending) return;
     try {
@@ -138,12 +146,12 @@ export function NoteSheet({ sheet, actions }: { sheet: NoteSheetState; actions: 
         }
         const notice = wallNotice(actions.notes, noteEditChange(editing.id, changes));
         await updateNote.mutateAsync({ id: editing.id, ...changes });
-        toast.success(actions.wallMessage(notice, t("toastUpdated"), t("toastSavedOnWall")));
+        said(editing.id, notice, t("toastUpdated"), t("toastSavedOnWall"));
       } else {
         const change: NoteChange = { id: "__new__", kind: "create", note: { id: "__new__", ...payload } };
         const notice = wallNotice(actions.notes, change);
-        await createNote.mutateAsync(payload);
-        toast.success(actions.wallMessage(notice, t("toastCreated"), t("toastCreatedOnWall")));
+        const { id: created } = await createNote.mutateAsync(payload);
+        said(created, notice, t("toastCreated"), t("toastCreatedOnWall"));
       }
       close();
     } catch {

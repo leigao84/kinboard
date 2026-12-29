@@ -109,7 +109,7 @@ export function MediaBrowseSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="max-h-[min(80vh,var(--bottom-sheet-ceiling))] overflow-y-auto rounded-t-xl">
+      <SheetContent side="center" className="max-h-[min(80vh,var(--bottom-sheet-ceiling))] sm:h-[80vh]">
         <SheetHeader>
           <SheetTitle>{here?.title ?? t("browseTitle", { name: player.nickname })}</SheetTitle>
           <SheetDescription>{player.nickname}</SheetDescription>

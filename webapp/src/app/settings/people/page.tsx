@@ -518,20 +518,16 @@ export default function PeopleSettingsPage() {
         </Dialog>
 
         {/* People List */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-        >
+        <div>
           <Card className="divide-y divide-border/50">
-            <AnimatePresence>
-              {people.map((person, index) => (
+            <AnimatePresence initial={false}>
+              {people.map((person) => (
                 <motion.div
                   key={person.id}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 20 }}
-                  transition={{ delay: index * 0.05 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
                   // The birthdays page links a member's birthday here (#person-<id>).
                   id={`person-${person.id}`}
                   className="grid scroll-mt-24 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 p-4 target:bg-primary/10 min-[460px]:grid-cols-[auto_minmax(0,1fr)_auto]"
@@ -710,7 +706,7 @@ export default function PeopleSettingsPage() {
               </div>
             )}
           </Card>
-        </motion.div>
+        </div>
       </div>
 
       {/* Image Cropper Dialog */}

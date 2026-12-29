@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Cloud, Loader2, Check, RefreshCw } from "lucide-react";
@@ -153,12 +152,7 @@ export default function WeatherSettingsPage() {
           <CityLocationPicker value={locationValue} onChange={handleLocationChange} incomplete={incomplete} />
 
           {/* Unit system */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="mb-6"
-          >
+          <div className="mb-6">
             <Card className="p-4">
               <Label className="mb-1 block">{t("unitsLabel")}</Label>
               <p className="text-xs text-muted-foreground mb-3">{t("unitsHint")}</p>
@@ -182,15 +176,10 @@ export default function WeatherSettingsPage() {
                 ))}
               </RadioGroup>
             </Card>
-          </motion.div>
+          </div>
 
           {/* Save Button */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="mb-6"
-          >
+          <div className="mb-6">
             <Button
               onClick={handleSave}
               disabled={!hasChanges || isSaving}
@@ -210,25 +199,16 @@ export default function WeatherSettingsPage() {
                 t("saveButton")
               )}
             </Button>
-          </motion.div>
+          </div>
         </SettingsLoadGate>
 
         {/* Weather effects on Home: saved on tap, like the units (the Save button above is the location's) */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.35 }}
-          className="mb-6"
-        >
+        <div className="mb-6">
           <WeatherEffectsSettings units={unitSystem} />
-        </motion.div>
+        </div>
 
         {/* Weather Preview */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-        >
+        <div>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
             <h2 className="text-sm font-medium text-muted-foreground">
               {t("previewHeading")}
@@ -244,7 +224,7 @@ export default function WeatherSettingsPage() {
             </Button>
           </div>
           <Weather />
-        </motion.div>
+        </div>
 
         {!weatherUnconfigured && (
           <div className="mt-6">

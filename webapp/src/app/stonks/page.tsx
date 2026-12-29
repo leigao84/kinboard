@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { LineChart } from "lucide-react";
 import { useTickers } from "@/hooks/use-tickers";
@@ -35,7 +34,7 @@ export default function StonksPage() {
   if (tickers.length === 0) {
     return (
       <main id="main-content" className="p-4 md:p-8 max-w-2xl mx-auto">
-        <PageHeader backHref="/" title={t("title")} icon={LineChart} />
+        <PageHeader backHref="/" className="mb-6" title={t("title")} icon={LineChart} />
         {/* A failed fetch also lands here with an empty list — offering
             "add your first ticker" would be the wrong thing to do. */}
         {error ? (
@@ -44,6 +43,7 @@ export default function StonksPage() {
           <EmptyState
             icon={LineChart}
             title={t("emptyState")}
+            description={t("emptyDescription")}
             action={{ label: t("addFirst"), onClick: () => router.push("/settings/stonks") }}
           />
         )}
@@ -67,14 +67,9 @@ export default function StonksPage() {
       />
 
       {driver ? (
-        <motion.div
-          key={active.id}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2 }}
-        >
+        <div key={active.id}>
           <driver.Card ticker={active} />
-        </motion.div>
+        </div>
       ) : (
         <Card className="p-6">{t("driverMissing")}</Card>
       )}

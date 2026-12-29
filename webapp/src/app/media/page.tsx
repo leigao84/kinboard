@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Music, Settings } from "lucide-react";
 import { useFamilyStore } from "@/stores/family-store";
 import { useMediaPlayers } from "@/hooks/use-media-players";
@@ -9,12 +10,14 @@ import { useMediaPlayerStates } from "@/hooks/use-media-player-state";
 import { PlayerCard } from "@/components/media/player-card";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card } from "@/components/ui/card";
 
 export default function MediaPage() {
   const t = useTranslations("media");
+  const router = useRouter();
   const tCommon = useTranslations("common");
   const { family } = useFamilyStore();
   const { data: players = [], isPending, isError, refetch } = useMediaPlayers();
@@ -42,14 +45,12 @@ export default function MediaPage() {
         ) : isError && !players.length ? (
           <ErrorState onRetry={() => void refetch()} />
         ) : players.length === 0 ? (
-          <Card className="p-6 text-center">
-            <Music className="mx-auto mb-4 size-14 rounded-2xl bg-primary/10 p-3 text-primary" aria-hidden="true" />
-            <p className="font-medium">{t("noPlayers")}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{t("noPlayersHint")}</p>
-            <Button asChild className="mt-4 h-auto min-h-11 whitespace-normal rounded-xl">
-              <Link href="/settings/media-players">{t("addPlayer")}</Link>
-            </Button>
-          </Card>
+          <EmptyState
+            icon={Music}
+            title={t("noPlayers")}
+            description={t("noPlayersHint")}
+            action={{ label: t("addPlayer"), onClick: () => router.push("/settings/media-players") }}
+          />
         ) : (
           <>
             {players.every(p => states[p.id]?.status === "unavailable") && (

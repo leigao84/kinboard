@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useFamilyDisplayZone } from "@/hooks/use-family-time";
 import { toFamilyWall } from "@/lib/family-wall-time";
-import { motion } from "framer-motion";
 import {
   GraduationCap,
   Clock,
@@ -22,7 +21,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import Link from "@/components/intent-link";
-import { personText, personTint } from "@/lib/person-color";
+import { personOn, personText, personTint } from "@/lib/person-color";
 import { useTranslations } from "next-intl";
 import { useSchedules, usePeople } from "@/hooks";
 import { useSchoolBreaks } from "@/hooks/use-school-days";
@@ -35,7 +34,6 @@ import { DEFAULT_SCHEDULE_WIDGET_SETTINGS, type ScheduleWidgetSettings } from "@
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
-import { useEntrance } from "@/hooks/use-entrance";
 import { useSubjectStyle } from "@/hooks/use-subject-style";
 import { useScheduleChanges } from "@/hooks/use-schedule-changes";
 import { dayLessons, takingPlace, type DayLesson } from "@/lib/timetable-day";
@@ -264,7 +262,6 @@ export function ScheduleWidget({
   // 24-hour whatever Settings → Design said (issue #244). Same renderer the
   // weather widget uses for sunrise and sunset.
   const { formatWallClock } = useTimeFormat();
-  const entrance = useEntrance({ scale: 0.98, delay: 0.06, duration: 0.24 });
   const t = useTranslations("scheduleWidget");
   const {
     now,
@@ -321,9 +318,7 @@ export function ScheduleWidget({
 
   return (
     <TooltipProvider>
-    <motion.div
-      {...entrance}
-    >
+    <div>
       <WidgetCard
         icon={GraduationCap}
         title={t("title")}
@@ -440,7 +435,7 @@ export function ScheduleWidget({
                 }}
               >
                 <div className="flex items-center gap-2 mb-1">
-                  <Badge style={{ backgroundColor: getSubjectColor(currentSlot.subject) }}>
+                  <Badge style={{ backgroundColor: getSubjectColor(currentSlot.subject), color: personOn(getSubjectColor(currentSlot.subject)) }}>
                     {t("nowBadge")}
                   </Badge>
                   <span className="text-xs text-muted-foreground">
@@ -467,13 +462,7 @@ export function ScheduleWidget({
                 </div>
                 {/* Period progress bar */}
                 <div className="mt-2.5 h-1 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-                  <motion.div
-                    className="h-full rounded-full"
-                    style={{ backgroundColor: getSubjectColor(currentSlot.subject) }}
-                    initial={{ width: 0 }}
-                    animate={{ width: `${getPeriodProgress(currentSlot, now)}%` }}
-                    transition={{ duration: 0.8, ease: "easeOut" }}
-                  />
+                  <div className="h-full rounded-full" style={{ backgroundColor: getSubjectColor(currentSlot.subject), width: `${getPeriodProgress(currentSlot, now)}%` }} />
                 </div>
               </div>
 
@@ -533,7 +522,7 @@ export function ScheduleWidget({
                       className="text-xs"
                       style={{
                         borderColor: getSubjectColor(slot.subject),
-                        color: getSubjectColor(slot.subject),
+                        color: personText(getSubjectColor(slot.subject)),
                       }}
                     >
                       <LessonName lesson={slot} />
@@ -551,7 +540,7 @@ export function ScheduleWidget({
           )}
         </div>
       </WidgetCard>
-    </motion.div>
+    </div>
     </TooltipProvider>
   );
 }

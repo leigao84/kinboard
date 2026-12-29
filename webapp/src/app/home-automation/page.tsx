@@ -2,7 +2,6 @@
 
 import { TYPE } from "@/components/type-scale";
 import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import {
   Home,
@@ -477,7 +476,6 @@ export default function HausautomationPage() {
             action={{
               label: t("noDevicesAction"),
               onClick: () => router.push("/settings/catalogue"),
-              variant: "default",
             }}
           />
         ) : (
@@ -658,10 +656,8 @@ function RoomGroup({
 }) {
   const Icon = room ? iconFor(room.icon) : Boxes;
   return (
-    <motion.section
+    <section
       data-room-card
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
       className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border/70 bg-card/80 p-4 elev-sm"
     >
       {/*
@@ -700,6 +696,6 @@ function RoomGroup({
           {children}
         </div>
       )}
-    </motion.section>
+    </section>
   );
 }

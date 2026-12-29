@@ -124,7 +124,7 @@ export function CreatureLookEditor({ species, tier, style, look, owned, childNam
                 title={t(`lookColors.${COLOR_NAMES[hex.toUpperCase()]}` as never)}
                 data-color={hex}
                 onClick={() => set(key, hex)}
-                className={`size-10 rounded-full border-[3px] border-background transition active:scale-95 focus-visible:outline-dashed focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground ${
+                className={`size-10 rounded-full border-[3px] border-background transition focus-visible:outline-dashed focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground ${
                   // Selected is a solid ring in the accent colour; focus is a
                   // dashed outline in the text colour, further out, so the
                   // two never look alike and both show when they coincide.
@@ -159,7 +159,7 @@ export function CreatureLookEditor({ species, tier, style, look, owned, childNam
               aria-pressed={value === v}
               data-value={v}
               onClick={() => set(key, v as CreatureLook[K])}
-              className={`min-h-10 rounded-full border-2 px-4 text-sm font-semibold transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+              className={`min-h-10 rounded-full border-2 px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
                 value === v ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-accent/50"
               }`}
             >
@@ -191,7 +191,7 @@ export function CreatureLookEditor({ species, tier, style, look, owned, childNam
         aria-pressed={value === id}
         data-value={id ?? "none"}
         onClick={() => pick(id)}
-        className={`min-h-10 rounded-full border-2 px-4 text-sm font-semibold transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+        className={`min-h-10 rounded-full border-2 px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
           value === id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-accent/50"
         }`}
       >

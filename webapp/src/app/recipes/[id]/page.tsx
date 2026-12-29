@@ -75,6 +75,9 @@ import type { MealType, RecipeIngredient, RecipeInstruction } from "@/types/data
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { useUnitWord } from "@/hooks/use-unit-word";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
+import { usePageBack } from "@/hooks/use-page-memory";
+import { goBackTo } from "@/lib/page-memory";
+import { pageNameKey } from "@/lib/constants";
 import { RecipePrintButton } from "@/components/recipes/recipe-print-button";
 import { RecipeShoppingSheet } from "@/components/recipes/recipe-shopping-sheet";
 import { StepTimers } from "@/components/recipes/step-timers";
@@ -132,6 +135,10 @@ export default function RecipeDetailPage() {
   const tMeals = useTranslations("meals");
   const params = useParams();
   const router = useRouter();
+  const back = usePageBack("/recipes");
+  const tNav = useTranslations("nav");
+  const tComponents = useTranslations("components");
+  const cameFrom = back.from ? pageNameKey(back.from) : undefined;
   const recipeId = params.id as string;
   const locale = useIntlLocale();
   const unitWord = useUnitWord();
@@ -195,7 +202,8 @@ export default function RecipeDetailPage() {
     try {
       await deleteRecipe.mutateAsync(recipeId);
       saveCooking(recipeId, null);
-      router.push("/recipes");
+      goBackTo(back.href ?? "/recipes");
+      router.push(back.href ?? "/recipes");
       showUndoToast({
         message: t("recipeDeleted"),
         undoLabel: tCommon("undo"),
@@ -268,7 +276,7 @@ export default function RecipeDetailPage() {
               <p className="text-destructive font-medium">{t("detail.notFoundTitle")}</p>
               <p className="text-sm text-muted-foreground mt-1 mb-4">{t("detail.notFoundDescription")}</p>
               <Button asChild variant="outline">
-                <Link href="/recipes">
+                <Link href="/recipes" data-way-back="">
                   <ArrowLeft className="size-4" />
                   {t("detail.backToRecipes")}
                 </Link>
@@ -467,9 +475,9 @@ export default function RecipeDetailPage() {
           {/* One way back, and the actions in one row however long the title is. */}
           <div className="mb-4 flex items-center gap-2" data-print-hide>
             <Button asChild variant="ghost" size="sm" className="-ml-2">
-              <Link href="/recipes">
+              <Link href={back.href ?? "/recipes"} onClick={back.onClick} data-way-back="">
                 <ChevronLeft className="size-5" aria-hidden="true" />
-                {t("title")}
+                {cameFrom ? tNav(cameFrom) : back.from ? tComponents("back") : t("title")}
               </Link>
             </Button>
             <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -512,7 +520,7 @@ export default function RecipeDetailPage() {
               )}
             </div>
 
-            <div className="flex min-w-0 flex-col gap-4">
+            <div data-entry={recipe.id} className="flex min-w-0 flex-col gap-4 rounded-2xl">
               <h1 className={cn("[overflow-wrap:anywhere]", TYPE.pageTitle)}>{recipe.title}</h1>
               {recipe.description && <p className="text-muted-foreground">{recipe.description}</p>}
 

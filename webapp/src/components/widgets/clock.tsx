@@ -4,7 +4,6 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useClock } from "@/hooks/use-clock";
 import { useWeekStart } from "@/hooks/use-week-start";
 import { householdWeekNumber } from "@/lib/week-number";
-import { motion } from "framer-motion";
 import { format, getDayOfYear, differenceInDays, startOfYear, endOfYear } from "date-fns";
 import { useTranslations } from "next-intl";
 import {
@@ -203,12 +202,7 @@ function ClockTimeFace({ showSeconds = false, size = "xl", now }: ClockTimeProps
               <span>{yearProgress}%</span>
             </div>
             <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
-              <motion.div
-                className="h-full bg-month-primary rounded-full"
-                initial={{ width: 0 }}
-                animate={{ width: `${yearProgress}%` }}
-                transition={{ duration: 0.5 }}
-              />
+              <div className="h-full bg-month-primary rounded-full" style={{ width: `${yearProgress}%` }} />
             </div>
           </div>
         </div>

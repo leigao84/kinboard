@@ -1,11 +1,9 @@
 "use client";
 
 import { useRef } from "react";
-import { motion } from "framer-motion";
 import { DayCardBody, DayCardTabs, dayCardIcon, useDayCardNarrow, useDayCardTitle } from "@/components/day-card";
 import { Card } from "@/components/ui/card";
 import { useDayCard } from "@/hooks/use-day-card";
-import { useEntrance } from "@/hooks/use-entrance";
 import { useHomeData } from "@/hooks/use-home-data";
 import { useSetting } from "@/hooks/use-queries";
 import { DEFAULT_DAY_CARD, LINES, type DayCardSetting } from "@/lib/day-card";
@@ -28,14 +26,13 @@ export function DayCardWidget({ className }: { className?: string }) {
   const home = useHomeData({ birthdays: false });
   const state = useDayCard(home);
   const title = useDayCardTitle(state);
-  const entrance = useEntrance({ y: 8, duration: 0.22 });
   const ref = useRef<HTMLDivElement>(null);
   const narrow = useDayCardNarrow(ref);
   const quiet = state.card?.quiet ?? false;
   const Icon = dayCardIcon(state.card?.tab ?? state.now, quiet);
 
   return (
-    <motion.section {...entrance} aria-label={title} data-testid="day-card" data-quiet={quiet || undefined} className={cn("day-card relative z-[1] mx-auto w-full max-w-[2200px]", className)}>
+    <section aria-label={title} data-testid="day-card" data-quiet={quiet || undefined} className={cn("day-card relative z-[1] mx-auto w-full max-w-[2200px]", className)}>
       <Card
         ref={ref}
         onPointerDown={state.touch}
@@ -53,6 +50,6 @@ export function DayCardWidget({ className }: { className?: string }) {
         {narrow && <DayCardTabs state={state} wide />}
         <DayCardBody state={state} narrow={narrow} detail={DETAIL} />
       </Card>
-    </motion.section>
+    </section>
   );
 }

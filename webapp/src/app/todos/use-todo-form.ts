@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
+import { useShowSaved } from "@/hooks/use-show-saved";
 import type { useCreateTodo, useUpdateTodo } from "@/hooks";
 import type { Todo } from "@/types/database";
 import { EMPTY_TODO_FORM, cannotSave, fieldsFromTodo, todoChanges, todoPayload, usesMore, type TodoFormFields } from "./todo-options";
@@ -18,6 +19,7 @@ export function useTodoForm({
   updateTodo: ReturnType<typeof useUpdateTodo>;
 }) {
   const t = useTranslations("todos");
+  const showSaved = useShowSaved();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Todo | null>(null);
   const [fields, setFields] = useState<TodoFormFields>(EMPTY_TODO_FORM);
@@ -47,15 +49,17 @@ export function useTodoForm({
     // Enter pressed twice made two tasks: the second keypress came before the first save returned.
     if (cannotSave(fields) || pending) return;
     try {
+      let saved: string | undefined;
       if (editing) {
         const changes = todoChanges(fieldsFromTodo(editing), fields);
-        if (Object.keys(changes).length > 0) await updateTodo.mutateAsync({ id: editing.id, ...changes });
+        if (Object.keys(changes).length > 0) saved = (await updateTodo.mutateAsync({ id: editing.id, ...changes })).id;
       } else {
-        await createTodo.mutateAsync(todoPayload(fields));
+        saved = (await createTodo.mutateAsync(todoPayload(fields))).id;
       }
       setOpen(false);
       setEditing(null);
       setFields(EMPTY_TODO_FORM);
+      if (saved) showSaved(saved);
     } catch {
       toast.error(editing ? t("updateFailed") : t("createFailed"));
     }

@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { WithNavigation } from "@/components/on-demand";
 import { Button } from "@/components/ui/button";
@@ -24,23 +23,13 @@ export default function NotFound() {
         style={{ background: "radial-gradient(circle, hsl(var(--month-primary) / 0.06) 0%, transparent 70%)" }}
       />
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="relative z-10 w-full max-w-md"
-      >
+      <div className="relative z-10 w-full max-w-md">
         <Card className="p-8 text-center">
-          <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ delay: 0.1, type: "spring" }}
-            className="mb-6"
-          >
+          <div className="mb-6">
             <span className="text-7xl font-display font-light text-month-primary/30">
               404
             </span>
-          </motion.div>
+          </div>
 
           <h2 className="text-2xl font-display font-light mb-2">
             {t("title")}
@@ -66,7 +55,7 @@ export default function NotFound() {
             </Button>
           </div>
         </Card>
-      </motion.div>
+      </div>
     </div>
   );
 }

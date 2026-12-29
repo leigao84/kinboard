@@ -2,6 +2,7 @@
 
 import { useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { openAfresh } from "@/lib/page-memory";
 import { useTranslations } from "next-intl";
 
 interface ShortcutConfig {
@@ -39,14 +40,20 @@ export function useKeyboardShortcuts(customShortcuts: ShortcutConfig[] = []) {
 
   // Default navigation shortcuts (Alt + key) - memoized to keep stable references
   // Note: descriptions below are internal matcher-only strings, never rendered to users
-  const navigationShortcuts = useMemo<ShortcutConfig[]>(() => [
-    { key: "h", altKey: true, action: () => router.push("/"), description: "Home" },
-    { key: "c", altKey: true, action: () => router.push("/calendar"), description: "Calendar" },
-    { key: "t", altKey: true, action: () => router.push("/todos"), description: "Tasks" },
-    { key: "e", altKey: true, action: () => router.push("/shopping"), description: "Shopping" },
-    { key: "b", altKey: true, action: () => router.push("/birthdays"), description: "Birthdays" },
-    { key: "s", altKey: true, action: () => router.push("/settings"), description: "Settings" },
-  ], [router]);
+  const navigationShortcuts = useMemo<ShortcutConfig[]>(() => {
+    const open = (path: string) => () => {
+      openAfresh(path);
+      router.push(path);
+    };
+    return [
+    { key: "h", altKey: true, action: open("/"), description: "Home" },
+    { key: "c", altKey: true, action: open("/calendar"), description: "Calendar" },
+    { key: "t", altKey: true, action: open("/todos"), description: "Tasks" },
+    { key: "e", altKey: true, action: open("/shopping"), description: "Shopping" },
+    { key: "b", altKey: true, action: open("/birthdays"), description: "Birthdays" },
+    { key: "s", altKey: true, action: open("/settings"), description: "Settings" },
+  ];
+  }, [router]);
 
   const allShortcuts = useMemo(() => [...navigationShortcuts, ...customShortcuts], [navigationShortcuts, customShortcuts]);
 

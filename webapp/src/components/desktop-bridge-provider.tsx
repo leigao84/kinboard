@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
+import { openAfresh } from "@/lib/page-memory";
 import { toast } from "sonner";
 import { useLayoutDefaults, useLayouts, useOwnDeviceLayout } from "@/hooks/use-layouts";
 import { useViewport } from "@/hooks/use-active-layout";
@@ -170,7 +171,9 @@ function useNotificationClicks() {
       const detail = (event as CustomEvent<unknown>).detail;
       if (typeof detail !== "string") return;
       event.preventDefault();
-      router.push(safeDesktopPath(detail));
+      const path = safeDesktopPath(detail);
+      openAfresh(new URL(path, window.location.href).pathname);
+      router.push(path);
     };
     window.addEventListener(DESKTOP_OPEN_EVENT, onOpen);
     return () => window.removeEventListener(DESKTOP_OPEN_EVENT, onOpen);

@@ -231,7 +231,7 @@ test("the backup archive packs only what that export listed, a kept picture's fi
 });
 
 test("a source from a backup is held to what a row's picture address may be", () => {
-  expect(restorableSource("https://example.org/a b.jpg".replace(" ", "%20"))).toBe("https://example.org/a%20b.jpg");
+  expect(restorableSource("https://example.org/a%20b.jpg")).toBe("https://example.org/a%20b.jpg");
   for (const bad of [undefined, 7, "", "/storage/v1/object/public/recipe-images/f/1.webp", "javascript:alert(1)", "https://", "https://e.org/\u0000", "https://e.org/a b", `https://e.org/${"a".repeat(5000)}`]) {
     expect(restorableSource(bad), String(bad).slice(0, 40)).toBeNull();
   }

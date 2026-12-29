@@ -1,8 +1,6 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { useEntrance } from "@/hooks/use-entrance";
 import { useTranslations } from "next-intl";
 import { AlertCircle, ChevronDown } from "lucide-react";
 import { usePeople } from "@/hooks";
@@ -17,12 +15,10 @@ export function TodayStrip() {
   const { data: events, isError, isLoading, today, zone } = useHomeEvents();
   const { data: people } = usePeople();
   const minute = useMinuteClock() * MINUTE_MS;
-  const entrance = useEntrance({ y: 6, duration: 0.18 });
   const pills = useTodayStripPills({ events, people, today, zone }, minute);
 
   return (
-    <motion.div
-      {...entrance}
+    <div
       role="group"
       data-testid="today-strip"
       // As tall on every day and while loading as with entries: the cards
@@ -52,7 +48,7 @@ export function TodayStrip() {
           {t("emptyState")}
         </span>
       )}
-    </motion.div>
+    </div>
   );
 }
 

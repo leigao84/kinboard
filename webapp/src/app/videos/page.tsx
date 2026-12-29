@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Clapperboard, LockKeyhole } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { useSetting } from "@/hooks/use-queries";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
@@ -28,6 +28,7 @@ const INTRO: Record<VideoLaunchMode, string> = {
 };
 export default function VideosPage() {
   const t = useTranslations("videos");
+  const router = useRouter();
   const { data: saved } = useSetting(SETTINGS_KEYS.videosServices, null);
   const services = parseVideoSites(saved);
   const mode = useVideoLaunchMode();
@@ -38,7 +39,7 @@ export default function VideosPage() {
       <div className="relative z-10 mx-auto max-w-5xl space-y-5">
         <PageHeader backHref="/" icon={Clapperboard} title={t("title")} />
 
-        {mode && (
+        {mode && services.length > 0 && (
           <p
             className={blocked ? "rounded-2xl border border-border/70 bg-card p-4 text-sm" : "text-sm text-muted-foreground"}
             role={blocked ? "status" : undefined}
@@ -49,12 +50,12 @@ export default function VideosPage() {
         )}
 
         {services.length === 0 ? (
-          <div className="flex flex-col items-start gap-3 rounded-2xl border border-border/70 bg-card p-6">
-            <p className="text-sm">{t("empty")}</p>
-            <Button asChild variant="outline" className="min-h-11">
-              <Link href="/settings/videos">{t("settingsLink")}</Link>
-            </Button>
-          </div>
+          <EmptyState
+            icon={Clapperboard}
+            title={t("empty")}
+            description={t("emptyHint")}
+            action={{ label: t("settingsLink"), onClick: () => router.push("/settings/videos") }}
+          />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {services.map((service) => (

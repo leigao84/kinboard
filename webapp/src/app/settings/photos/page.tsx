@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { DlnaSection } from "./dlna-section";
 import { IcloudSection } from "./icloud-section";
 import { UploadSection } from "./upload-section";
@@ -16,12 +15,13 @@ import {
   HardDrive,
   Cloud,
   Key,
-  Loader2,
   Image as ImageIcon,
   FolderOpen,
   Upload,
   RotateCcw,
 } from "lucide-react";
+import { SaveButton, useSavedFlash } from "@/components/save-button";
+import { BusyIcon } from "@/components/busy-icon";
 import { Card } from "@/components/ui/card";
 import { IntegrationStatusBanner } from "@/components/integration-status-banner";
 import { Button } from "@/components/ui/button";
@@ -73,6 +73,7 @@ import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-
 
 export default function PhotoSettingsPage() {
   const t = useTranslations("settings.photos");
+  const [justSaved, flashSaved] = useSavedFlash();
   const dateLocale = useDateFnsLocale();
 
   // Localized month names (1-indexed)
@@ -282,7 +283,7 @@ export default function PhotoSettingsPage() {
         monthly_terms: customizedTerms(monthlyTerms),
       });
       termsDraft.settle();
-      toast.success(t("termsSavedToast"));
+      flashSaved();
     } catch {
       toast.error(t("termsSaveFailed"));
     }
@@ -312,10 +313,7 @@ export default function PhotoSettingsPage() {
         )}
 
         {/* Source Selector */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
+        <div>
           <Card id="source" data-setting="source">
             <div className="p-4 sm:p-6">
               <h2 className="font-medium mb-4">{t("sourceHeading")}</h2>
@@ -368,7 +366,7 @@ export default function PhotoSettingsPage() {
               </RadioGroup>
             </div>
           </Card>
-        </motion.div>
+        </div>
 
         {/* ═══════════════ IMMICH SECTION ═══════════════ */}
         {photoSource === "immich" && (
@@ -445,17 +443,8 @@ export default function PhotoSettingsPage() {
                     disabled={!immichUrl || !immichApiKey || testImmichConnection.isPending || saveImmichSettings.isPending}
                     className="w-full"
                   >
-                    {testImmichConnection.isPending || saveImmichSettings.isPending ? (
-                      <>
-                        <Loader2 className="size-4 mr-2 animate-spin" />
-                        {t("immichConnecting")}
-                      </>
-                    ) : (
-                      <>
-                        <Check className="size-4 mr-2" />
-                        {t("immichConnectSubmit")}
-                      </>
-                    )}
+                    <BusyIcon busy={testImmichConnection.isPending || saveImmichSettings.isPending} icon={Check} className="size-4 mr-2" />
+                    {testImmichConnection.isPending || saveImmichSettings.isPending ? t("immichConnecting") : t("immichConnectSubmit")}
                   </Button>
                 </div>
               </DialogContent>
@@ -539,11 +528,7 @@ export default function PhotoSettingsPage() {
 
             {/* Album Preview */}
             {immichConnected && albums && albums.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-              >
+              <div>
                 <Card id="albums" data-setting="albums">
                   <div className="p-4 sm:p-6">
                     <div className="flex items-center gap-3 mb-4">
@@ -576,7 +561,7 @@ export default function PhotoSettingsPage() {
                     )}
                   </div>
                 </Card>
-              </motion.div>
+              </div>
             )}
           </>
         )}
@@ -648,17 +633,8 @@ export default function PhotoSettingsPage() {
                     disabled={!unsplashKey || testUnsplashConnection.isPending || saveUnsplashSettings.isPending}
                     className="w-full"
                   >
-                    {testUnsplashConnection.isPending || saveUnsplashSettings.isPending ? (
-                      <>
-                        <Loader2 className="size-4 mr-2 animate-spin" />
-                        {t("unsplashConnecting")}
-                      </>
-                    ) : (
-                      <>
-                        <Check className="size-4 mr-2" />
-                        {t("unsplashConnectSubmit")}
-                      </>
-                    )}
+                    <BusyIcon busy={testUnsplashConnection.isPending || saveUnsplashSettings.isPending} icon={Check} className="size-4 mr-2" />
+                    {testUnsplashConnection.isPending || saveUnsplashSettings.isPending ? t("unsplashConnecting") : t("unsplashConnectSubmit")}
                   </Button>
                 </div>
               </DialogContent>
@@ -666,11 +642,7 @@ export default function PhotoSettingsPage() {
 
             {/* Monthly Search Terms */}
             {unsplashConnected && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-              >
+              <div>
                 <Card id="search-terms" data-setting="search-terms">
                   <div className="p-4 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -745,41 +717,29 @@ export default function PhotoSettingsPage() {
                         );
                       })}
                     </div>
-                    {termsChanged && (
+                    {(termsChanged || justSaved) && (
                       <div className="flex justify-end mt-4">
-                        <Button
+                        <SaveButton
                           onClick={handleSaveTerms}
-                          disabled={saveUnsplashSettings.isPending}
+                          saving={saveUnsplashSettings.isPending}
+                          saved={justSaved}
+                          disabled={!termsChanged}
                           size="sm"
                         >
-                          {saveUnsplashSettings.isPending ? (
-                            <>
-                              <Loader2 className="size-4 mr-2 animate-spin" />
-                              {t("termsSavingButton")}
-                            </>
-                          ) : (
-                            <>
-                              <Check className="size-4 mr-2" />
-                              {t("termsSaveButton")}
-                            </>
-                          )}
-                        </Button>
+                          {t("termsSaveButton")}
+                        </SaveButton>
                       </div>
                     )}
                   </div>
                 </Card>
-              </motion.div>
+              </div>
             )}
           </>
         )}
 
         {/* Info. The other sources say what there is to say in their own card. */}
         {(photoSource === "immich" || photoSource === "unsplash") && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-        >
+        <div>
           <Card>
             <div className="p-4 sm:p-6">
               <h3 className="font-medium mb-2">{t("infoHeading")}</h3>
@@ -802,7 +762,7 @@ export default function PhotoSettingsPage() {
               </ul>
             </div>
           </Card>
-        </motion.div>
+        </div>
         )}
       </div>
     </main>

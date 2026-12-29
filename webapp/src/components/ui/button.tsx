@@ -10,16 +10,16 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground elev-sm hover:bg-primary/90 active:scale-[0.98]",
+          "bg-primary text-primary-foreground elev-sm hover:bg-primary/90",
         destructive:
-          "bg-destructive text-destructive-foreground elev-sm hover:bg-destructive/90 active:scale-[0.98]",
+          "bg-destructive text-destructive-foreground elev-sm hover:bg-destructive/90",
         // `secondary` used to be byte-identical to this, so any semantic
         // distinction a developer intended was silently lost — two names, one
         // appearance (audit KB-27). It had two call sites against outline's
         // 210, so it is gone rather than redefined; Badge keeps its own
         // `secondary`, which is a genuinely different treatment.
         outline:
-          "border border-primary text-primary-strong bg-primary/[0.08] hover:bg-primary/[0.14] active:scale-[0.98]",
+          "border border-primary text-primary-strong bg-primary/[0.08] hover:bg-primary/[0.14]",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary-strong underline-offset-4 hover:underline",
       },

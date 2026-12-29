@@ -190,7 +190,7 @@ test("Settings -> Design -> Festivals: the setting, the search, and every string
   );
   const page = codeOnly(read("src/app/settings/theme/page.tsx"));
   expect(page).toContain("<FestivalSettingsCard />");
-  expect(page).toContain('<motion.div id="festivals" data-setting="festivals"');
+  expect(page).toContain('<div id="festivals" data-setting="festivals"');
   const card = codeOnly(read("src/components/settings/festival-settings.tsx"));
   expect(card).toContain("{previewing && <FestivalVisitor key={previewing} />}");
   // Re-read every minute, like the weather effects (#429).

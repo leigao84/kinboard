@@ -163,7 +163,7 @@ test.describe("videos plugin", () => {
       "settings.videos.resetButton",
       "settings.videos.invalidService",
       "settings.videos.saveButton",
-      "settings.videos.saved",
+      "common.saved",
       "settings.videos.saveFailed",
       "settings.plugins.label.videos",
       "settings.plugins.description.videos",

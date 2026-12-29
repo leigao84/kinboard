@@ -55,8 +55,8 @@ export function MealEntryCard({
   const isNameOnly = !entry.recipe;
 
   return (
-    <div ref={setNodeRef} className={`group relative min-w-0 ${isDragging ? "opacity-50" : ""}`} data-meal-card={entry.id}>
-      <Card className="cursor-pointer border-border/60 bg-muted/25 shadow-none transition-colors hover:bg-accent/50 hover:ring-1 hover:ring-primary/50">
+    <div ref={setNodeRef} className={`group relative min-w-0 ${isDragging ? "opacity-50" : ""}`} data-meal-card={entry.id} data-entry={overlay ? undefined : entry.id}>
+      <Card className="press-row cursor-pointer border-border/60 bg-muted/25 shadow-none transition-colors hover:bg-accent/50 hover:ring-1 hover:ring-primary/50">
         <CardContent className="p-2 pl-7 [[data-meal-view=list]_&]:pl-11">
           <div className="relative">
             <div

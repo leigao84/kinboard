@@ -24,6 +24,7 @@ import { useFamilyStore } from "@/stores/family-store";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import { safetyAlertsOn } from "@/lib/ha/domains";
 import { Card } from "@/components/ui/card";
+import { BusyIcon } from "@/components/busy-icon";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -355,17 +356,8 @@ export default function HomeAssistantSettingsPage() {
                 disabled={!url.trim() || !accessToken.trim() || testConnection.isPending || saveSettings.isPending}
                 className="h-auto min-h-11 w-full whitespace-normal"
               >
-                {testConnection.isPending || saveSettings.isPending ? (
-                  <>
-                    <Loader2 className="size-4 mr-2 animate-spin" />
-                    {t("connecting")}
-                  </>
-                ) : (
-                  <>
-                    <Check className="size-4 mr-2" />
-                    {t("connectSubmit")}
-                  </>
-                )}
+                <BusyIcon busy={testConnection.isPending || saveSettings.isPending} icon={Check} className="size-4 mr-2" />
+                {testConnection.isPending || saveSettings.isPending ? t("connecting") : t("connectSubmit")}
               </Button>
             </fieldset>
           </DialogContent>

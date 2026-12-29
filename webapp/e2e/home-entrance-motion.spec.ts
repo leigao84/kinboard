@@ -4,12 +4,11 @@ import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
 
 /**
- * Home's cards come in by the Animations setting. On: they fade in while
- * rising (or growing) into place. Reduced: nothing travels, so a card is
- * where it ends up from its first frame and only fades. That was not so:
- * framer's reduced mode jumps a transform instead of animating it, but draws
- * the starting value until the transition's delay is over, so on Reduced a
- * card sat 20px low for half a second and then jumped (hooks/use-entrance.ts).
+ * Home's cards are where they belong from their first frame, whatever the
+ * Animations setting says: Home comes in with one fade, like every page
+ * (route-transition.tsx). Its cards used to rise into place one after the
+ * other, up to a second after the page, and on Reduced they were held 20px
+ * low for half a second and then jumped.
  *
  * Measured from the page's own frames: from the first script on the page,
  * every animation frame records, for each card on Home's grid, how far its
@@ -32,8 +31,7 @@ test.afterAll(({}, testInfo) => {
 
 /**
  * The most any card was drawn away from its place, in px: recorded from the
- * page's first frame until Home has loaded and the longest entrance (0.6 s
- * delay, 0.5 s long) has had `settle` ms more.
+ * page's first frame until `settle` ms after Home has loaded.
  */
 async function displacementOnHome(page: Page, motion: "reduced" | "auto", settle: number) {
   await page.addInitScript(
@@ -77,22 +75,14 @@ async function displacementOnHome(page: Page, motion: "reduced" | "auto", settle
   });
 }
 
-test("with Animations on Reduced, Home's cards appear in place: they fade, they do not move", async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
-  await establishSession(page, familyCode!, deviceFor(testInfo.project.name));
-  const seen = await displacementOnHome(page, "reduced", 2_500);
-  expect(await page.evaluate(() => document.documentElement.dataset.motion)).toBe("reduced");
-  expect(seen.cards, "cards on Home").toBeGreaterThan(2);
-  // offsetTop and offsetHeight are whole pixels and the drawn box is not, so
-  // a card standing still can read up to a pixel off. A card held low read 20.
-  expect(seen.max, `the card drawn furthest from its place: ${seen.worst}`).toBeLessThanOrEqual(2);
-});
-
-test("with Animations on, the cards still rise into place", async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
-  await establishSession(page, familyCode!, deviceFor(testInfo.project.name));
-  const seen = await displacementOnHome(page, "auto", 2_500);
-  test.skip((await page.evaluate(() => document.documentElement.dataset.motion)) !== "full", "this browser asks for reduced motion");
-  // The measurement sees a rise when there is one, so the test above is not vacuous.
-  expect(seen.max, seen.worst).toBeGreaterThan(5);
-});
+for (const motion of ["reduced", "auto"] as const) {
+  test(`with Animations on ${motion}, Home's cards stand in their place from the first frame`, async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await establishSession(page, familyCode!, deviceFor(testInfo.project.name));
+    const seen = await displacementOnHome(page, motion, 2_500);
+    expect(seen.cards, "cards on Home").toBeGreaterThan(2);
+    // offsetTop and offsetHeight are whole pixels and the drawn box is not, so
+    // a card standing still can read up to a pixel off. A card held low read 20.
+    expect(seen.max, `the card drawn furthest from its place: ${seen.worst}`).toBeLessThanOrEqual(2);
+  });
+}

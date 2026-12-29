@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/error-state";
 import { EmptyState } from "@/components/empty-state";
 import { ConfirmDestructive } from "@/components/confirm-destructive";
 import {
@@ -354,11 +355,7 @@ export default function IntegrationsPage() {
       {isPending && <Skeleton className="h-24 w-full" />}
 
       {isError && (
-        <EmptyState
-          icon={KeyRound}
-          title={t("loadFailed")}
-          action={{ label: t("retry"), onClick: () => void refetch() }}
-        />
+        <ErrorState message={t("loadFailed")} onRetry={() => void refetch()} />
       )}
 
       {data && data.tokens.length === 0 && (

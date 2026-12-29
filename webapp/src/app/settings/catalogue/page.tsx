@@ -20,6 +20,7 @@ import {
   Download,
   Star,
 } from "lucide-react";
+import { BusyIcon } from "@/components/busy-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -199,7 +200,7 @@ function DeviceImagePicker({
           placeholder={t("imageSearch")}
         />
         <Button aria-label={t("imageSearch")} type="button" onClick={() => void search()} disabled={searching || !query.trim()}>
-          {searching ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+          <BusyIcon busy={searching} icon={Search} className="size-4" />
         </Button>
       </div>
 
@@ -242,11 +243,7 @@ function DeviceImagePicker({
           disabled={uploading}
           onClick={() => fileInputRef.current?.click()}
         >
-          {uploading ? (
-            <Loader2 className="mr-2 size-4 animate-spin" />
-          ) : (
-            <Upload className="mr-2 size-4" />
-          )}
+          <BusyIcon busy={uploading} icon={Upload} className="mr-2 size-4" />
           {t("imageUpload")}
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={() => setPasteOpen((v) => !v)}>
@@ -627,7 +624,7 @@ export default function CataloguePage() {
             description={isConnected ? t("emptyHint") : t("notConnected")}
             action={
               isConnected
-                ? { label: t("addDevice"), onClick: () => setAddOpen(true), variant: "default" }
+                ? { label: t("addDevice"), onClick: () => setAddOpen(true) }
                 : undefined
             }
           />

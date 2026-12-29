@@ -4,6 +4,7 @@ import { useState } from "react";
 import { History, Check, Undo2, Plus, Pencil, Trash2, RotateCcw, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { RetentionOptions } from "@/components/settings/retention-options";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
@@ -44,6 +45,7 @@ const KIND_ICONS: Record<TodoEvent["kind"], LucideIcon> = {
  */
 export default function TaskLogPage() {
   const t = useTranslations("settings.taskLog");
+  const showSaved = useShowSaved();
   const intlLocale = useIntlLocale();
   const { formatDateTime } = useTimeFormat();
   const [limit, setLimit] = useState(PAGE);
@@ -59,7 +61,7 @@ export default function TaskLogPage() {
   async function setWindow(days: number) {
     try {
       await updateSetting.mutateAsync({ key: TASK_LOG_SETTING_KEY, value: { retentionDays: days } });
-      toast.success(t("retentionSaved"));
+      showSaved("retention", t("retentionSaved"));
     } catch {
       toast.error(t("retentionFailed"));
     }
@@ -87,7 +89,7 @@ export default function TaskLogPage() {
       <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-col gap-6">
         <PageHeader icon={History} title={t("title")} subtitle={t("subtitle")} />
 
-        <Card id="retention" data-setting="retention" className="flex flex-col gap-3 p-4 sm:p-6">
+        <Card id="retention" data-setting="retention" data-entry="retention" className="flex flex-col gap-3 p-4 sm:p-6">
           <h2 id="retention-heading" className="font-medium">{t("retentionHeading")}</h2>
           <p className="text-sm text-muted-foreground">{t("retentionBody")}</p>
           <RetentionOptions

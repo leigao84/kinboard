@@ -60,10 +60,12 @@ Settings → Design → **Text size**: three sizes (Normal / Large / XL). Stored
 Settings → Design → **Animations**: On / Reduced / Off, stored **per device** like the text size, so a Raspberry Pi on the wall can turn them off while phones and tablets keep them.
 
 - **On** animates, unless the device itself asks for reduced motion (the operating system's accessibility setting), in which case it behaves as Reduced.
-- **Reduced** stops anything that moves across the screen or loops: page transitions, shimmer, the creatures, the energy flow, the marquee.
+- **Reduced** stops anything that moves across the screen or loops: page changes, dialogs, shimmer, the creatures, the energy flow, the marquee.
 - **Off** also leaves out fades and still decorative effects. Use it on a display that stutters.
 
 The choice applies from the first frame after a reload. A Pi in Chromium kiosk mode doesn't need a launch flag for this any more.
+
+A new page fades in once, as a whole, in 0.2 seconds, and dialogs open and close in the same time. On a [wall screen](Wall-Screen) they only fade, nothing slides or grows. With Reduced and Off they are there at once. What you press takes a tint on every setting: that is a colour, not a motion.
 
 For contributors: the level is on `<html data-motion="full|reduced|off">`. Anything that animates should ask `useMotion()` / `motionLevel()` (`lib/motion.ts`), key CSS off `:root:not([data-motion="full"])`, or use the Tailwind variant `reduce-motion:`. A check in `e2e/motion.spec.ts` fails on direct `prefers-reduced-motion` queries, framer's `useReducedMotion` and Tailwind's `motion-reduce:`, because none of those see the switch.
 

@@ -68,7 +68,7 @@ export function StonksWidget() {
 
   return (
     <Link href="/stonks" className="block h-full">
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={tk.id}
           initial={{ opacity: 0, y: 8 }}

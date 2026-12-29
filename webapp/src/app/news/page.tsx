@@ -1,9 +1,9 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { Newspaper, Search, RefreshCw, Settings as SettingsIcon, ExternalLink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, useMemo } from "react";
+import { useKept } from "@/hooks/use-page-memory";
 import { formatDistanceToNow } from "date-fns";
 import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 import Link from "next/link";
@@ -30,8 +30,8 @@ export default function NewsPage() {
   const failedSources = useFailedNewsSources();
   const names = useNameList();
 
-  const [query, setQuery] = useState("");
-  const [activeSource, setActiveSource] = useState<string | null>(null);
+  const [query, setQuery] = useKept("query", "");
+  const [activeSource, setActiveSource] = useKept<string | null>("source", null);
   const [openArticle, setOpenArticle] = useState<NewsItem | null>(null);
 
   const sources = useMemo(() => {
@@ -147,10 +147,19 @@ export default function NewsPage() {
             <EmptyState
               icon={Newspaper}
               title={t("emptyNoSources")}
-              action={{ label: t("manageSources"), onClick: () => router.push("/settings/news"), variant: "outline" }}
+              description={t("emptyNoSourcesHint")}
+              action={{ label: t("chooseSources"), onClick: () => router.push("/settings/news") }}
             />
           ) : (
-            <EmptyState icon={Newspaper} title={t("emptyFiltered")} />
+            <EmptyState
+              icon={Search}
+              title={t("emptyFiltered")}
+              description={t("emptyFilteredHint")}
+              onReset={() => {
+                setQuery("");
+                setActiveSource(null);
+              }}
+            />
           )
         )}
 
@@ -194,9 +203,7 @@ function NewsCard({
     : "";
 
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+    <article
     >
       <Card className="flex items-center gap-1 p-2 transition-colors hover:bg-muted/30">
         <button
@@ -227,6 +234,6 @@ function NewsCard({
           <ExternalLink className="size-4" />
         </a>
       </Card>
-    </motion.article>
+    </article>
   );
 }

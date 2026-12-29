@@ -50,7 +50,7 @@ FocusReturningContent.displayName = "FocusReturningContent"
 // the app. If you are tempted to add alpha back here, add the blur back too or
 // leave it alone.
 const sheetVariants = cva(
-  "fixed z-50 gap-4 border-border bg-background p-6 elev-lg transition ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500 data-[state=open]:animate-in data-[state=closed]:animate-out",
+  "fixed z-50 gap-4 border-border bg-background p-6 elev-lg duration-200 ease-out data-[state=open]:animate-in data-[state=closed]:animate-out",
   {
     variants: {
       side: {
@@ -82,6 +82,15 @@ const sheetVariants = cva(
         left: "inset-y-0 top-[var(--safety-banner-offset,0px)] left-0 w-3/4 overflow-y-auto border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm",
         right:
           "inset-y-0 top-[var(--safety-banner-offset,0px)] right-0 w-3/4 overflow-y-auto border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm",
+        // Where the app's other windows are: from the bottom edge on a phone,
+        // in the middle from `sm` on. Centred by its margins, not a transform,
+        // so the opening animation has nothing to make up for.
+        center: [
+          "inset-x-0 bottom-0 max-h-[var(--bottom-sheet-ceiling)] overflow-y-auto rounded-t-2xl border-t",
+          "sm:inset-0 sm:top-[var(--safety-banner-offset,0px)] sm:m-auto sm:h-fit sm:max-h-[calc(100dvh-2rem-var(--safety-banner-offset,0px))] sm:w-[calc(100vw-2rem)] sm:max-w-2xl sm:rounded-2xl sm:border",
+          "max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=closed]:slide-out-to-bottom",
+          "sm:data-[state=open]:fade-in-0 sm:data-[state=open]:zoom-in-95 sm:data-[state=closed]:fade-out-0 sm:data-[state=closed]:zoom-out-95",
+        ],
       },
     },
     defaultVariants: {

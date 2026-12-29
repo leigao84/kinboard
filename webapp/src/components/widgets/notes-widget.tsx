@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { StickyNote, Plus, Trash2, ChevronRight, Pin } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,7 +21,6 @@ import { boardOrder } from "@/lib/note-board";
 import { NoteView } from "@/components/note-canvas";
 import { formatDistanceToNow } from "date-fns";
 import { useDateFnsLocale } from "@/hooks/use-intl-locale";
-import { useEntrance } from "@/hooks/use-entrance";
 import { NoteSheet, useNoteSheet } from "@/components/notes/note-sheet";
 import { useNoteActions } from "@/components/notes/use-note-actions";
 
@@ -60,7 +58,6 @@ export function NotesWidget({
   maxItems = 4,
   className = "",
 }: NotesWidgetProps) {
-  const entrance = useEntrance({ y: 20, delay: 0.6, duration: 0.5 });
   const t = useTranslations("notesWidget");
   const tNotes = useTranslations("notes");
   const dateLocale = useDateFnsLocale();
@@ -104,7 +101,7 @@ export function NotesWidget({
 
   return (
     <TooltipProvider>
-      <motion.div {...entrance}>
+      <div>
         <Card className={`accent-border-top h-full ${className}`} data-testid="notes-widget">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
@@ -234,7 +231,7 @@ export function NotesWidget({
             )}
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
 
       <NoteSheet sheet={sheet} actions={actions} />
       {actions.deleteDialog}

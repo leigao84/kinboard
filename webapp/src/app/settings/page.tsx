@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SettingsEntryContent } from "@/components/settings/settings-entry-content";
 import { useRealtimeStatusStore } from "@/stores/realtime-status-store";
 import { usePushServerConfigured } from "@/hooks/use-push-notifications";
+import { forgetFamily } from "@/lib/forget-family";
 import { useFamilyStore } from "@/stores/family-store";
 import { useKeyboardShortcuts, useSwipeNavigation, useIsOnline, useDeleteDevice, useHomeAssistantStatus, useHomeAssistantConnectionCheck, isHaUnreachable, useGoogleCalendarStatus, useBringSettings, useImmichStatus, isImmichConnected, useUnsplashStatus, useDlnaStatus, useIcloudStatus, useRegenerateJoinCode, useRenameFamily, useCalendars
 } from "@/hooks";
@@ -215,8 +216,7 @@ export default function SettingsPage() {
   // connection, only a photo.
   const photoSourceQuery = usePhotoSourceSetting();
   const { data: photoSource } = photoSourceQuery;
-  const uploadsQuery = useFamilyPhotos(photoSource === "upload", { pageSize: 1 });
-  const { data: uploads } = uploadsQuery;
+  const { data: uploads } = useFamilyPhotos(photoSource === "upload", { pageSize: 1 });
   const photosConnected = photoSourceReady(photoSource, {
     immich: isImmichConnected(immichStatus),
     unsplash: !!unsplashStatus,
@@ -224,8 +224,7 @@ export default function SettingsPage() {
     icloud: !!icloudSettings?.token,
     uploadedPhotos: uploads?.total ?? 0,
   });
-  // Only what this row's answer rests on: the uploads are read for that source alone.
-  const photoQueries = [photoSourceQuery, immichQuery, unsplashQuery, dlnaQuery, icloudQuery, ...(photoSource === "upload" ? [uploadsQuery] : [])];
+  const photoQueries = [photoSourceQuery, immichQuery, unsplashQuery, dlnaQuery, icloudQuery];
   const [copied, setCopied] = useState(false);
   const queryClient = useQueryClient();
   const { data: pinStatus } = useQuery({
@@ -476,6 +475,7 @@ export default function SettingsPage() {
         return;
       }
       if (!res.ok) throw new Error(`Delete failed: ${res.status}`);
+      await forgetFamily();
       clearSession();
       window.location.href = "/join";
     } catch (err) {
@@ -860,6 +860,7 @@ export default function SettingsPage() {
               console.error("leave-family: device delete failed:", err);
             }
           }
+          await forgetFamily();
           clearSession();
           window.location.href = "/join";
         }}
@@ -1196,7 +1197,7 @@ export default function SettingsPage() {
               {t("sourceCode")}
             </a>
             {" · "}
-            <Link href="/" className="hover:text-foreground hover:underline transition-colors">
+            <Link href="/" data-way-back="" className="hover:text-foreground hover:underline transition-colors">
               {t("backToDashboard")}
             </Link>
           </p>

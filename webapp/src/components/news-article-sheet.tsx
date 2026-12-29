@@ -73,8 +73,9 @@ export function NewsArticleSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        side="right"
-        className={`w-full sm:max-w-2xl p-0 overflow-y-auto ${elevated ? "!z-[110]" : ""}`}
+        side="center"
+        // One height while the article loads and after.
+        className={`h-[var(--bottom-sheet-ceiling)] p-0 sm:h-[85dvh] ${elevated ? "!z-[110]" : ""}`}
       >
         <div className="flex flex-col h-full">
           <SheetHeader className="px-6 py-4 border-b sticky top-0 bg-background z-10">

@@ -213,7 +213,7 @@ export function CreatureAvatar({
       type="button"
       onClick={onTap}
       aria-label={tapLabel ?? name}
-      className={`creature-avatar creature-tap ${className}`}
+      className={`no-press creature-avatar creature-tap ${className}`}
       style={{ width: size, height: size }}
     >
       <span

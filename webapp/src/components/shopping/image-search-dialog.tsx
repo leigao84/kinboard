@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { AlertCircle, Image as ImageIcon, Loader2, Search } from "lucide-react";
+import { AlertCircle, Image as ImageIcon, Search } from "lucide-react";
+import { BusyIcon } from "@/components/busy-icon";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -98,7 +99,7 @@ export function ImageSearchDialog({
             disabled={search.state === "loading" || query.trim().length < 2}
             className="size-11 sm:size-10"
           >
-            {search.state === "loading" ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+            <BusyIcon busy={search.state === "loading"} icon={Search} className="size-4" />
           </Button>
         </div>
 

@@ -76,6 +76,10 @@ Under each device, **Layout** picks the arrangement of its screensaver and Home:
 
 Tap delete → confirm. The device's row is removed from the family — it can no longer read/write until it re-joins with the family code. **The device's local cookie isn't invalidated**, so a physically-present device just gets logged out, not bricked. You can't remove "this device" from the list (would lock yourself out); use **Settings → Leave family** on the active device instead. Devices that haven't pinged in 30+ days are good candidates to prune — Tiedenwerk doesn't auto-delete stale devices.
 
+### What a device keeps after it leaves
+
+Leaving the family, or being removed from it, deletes what the browser had stored of the family: the offline copy of the shopping list, product photos and other pictures, and what was last looked at. How the device is set up stays: theme, language, text size, animations and the favourites in its navigation bar. Changes to the shopping list that were still waiting for a connection are lost when you leave. A device that was removed keeps its own until it joins again; they are never sent to another family.
+
 ### When site data is cleared
 
 If a browser's cookies/site data are wiped, the device has lost its saved id and joins again with the family code; it gets a new row, and the old row stays behind until you delete it here. Tiedenwerk doesn't guess which old row it was: see [how device recognition works](Security-and-Threat-Model#how-device-recognition-works).

@@ -1,8 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import { motion } from "framer-motion";
-import { useEntrance } from "@/hooks/use-entrance";
 import { Calendar, ChevronRight } from "lucide-react";
 import { addDays, endOfDay, isSameDay } from "date-fns";
 import { useTranslations } from "next-intl";
@@ -67,7 +65,6 @@ export function UpcomingEvents({
   maxEvents = 5,
   className = "",
 }: UpcomingEventsProps) {
-  const entrance = useEntrance({ y: 6, duration: 0.2 });
   const { formatTime } = useTimeFormat();
   const t = useTranslations("upcomingEvents");
   const tCalendar = useTranslations("calendar");
@@ -202,7 +199,7 @@ export function UpcomingEvents({
       className={`h-full ${className}`}
     >
       <ScrollArea fitWidth className="pr-2 sm:max-h-[220px]">
-        <motion.div {...entrance} className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5">
           {(() => {
             const sliced = displayEvents.slice(0, maxEvents);
             // The family's today and tomorrow (#700), as the starts are its wall time.
@@ -244,7 +241,7 @@ export function UpcomingEvents({
           {displayEvents.length === 0 && (
             <WidgetStatus message={t("emptyState")} />
           )}
-        </motion.div>
+        </div>
       </ScrollArea>
       {displayEvents.length > maxEvents && (
         <Link

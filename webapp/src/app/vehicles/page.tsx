@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { Car } from "lucide-react";
 import { useVehicles } from "@/hooks/use-vehicles";
@@ -35,7 +34,7 @@ export default function VehiclesPage() {
   if (vehicles.length === 0) {
     return (
       <main id="main-content" className="min-h-page p-4 md:p-8 max-w-7xl mx-auto safe-area-inset">
-        <PageHeader backHref="/" title={t("title")} icon={Car} />
+        <PageHeader backHref="/" className="mb-6" title={t("title")} icon={Car} />
         {/* A failed fetch also lands here with an empty list — offering
             "add your first vehicle" would be the wrong thing to do. */}
         {error ? (
@@ -44,6 +43,7 @@ export default function VehiclesPage() {
           <EmptyState
             icon={Car}
             title={t("emptyState")}
+            description={t("emptyDescription")}
             action={{ label: t("addFirstVehicle"), onClick: () => router.push("/settings/vehicles/new") }}
           />
         )}
@@ -92,14 +92,9 @@ export default function VehiclesPage() {
         </>
       )}
 
-      <motion.div
-        key={active.id}
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2 }}
-      >
+      <div key={active.id}>
         <VehicleCard vehicle={active} />
-      </motion.div>
+      </div>
     </main>
   );
 }

@@ -25,6 +25,8 @@ export function HomeColumn({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const ref = useRef<HTMLDivElement>(null);
   const [settled, setSettled] = useState(useContext(HomeIsLate));
+  // Fades in on its own only after a wait; otherwise the page's fade is enough.
+  const [waited, setWaited] = useState(false);
 
   useEffect(() => {
     // The cards' own effects have run by now, so what they ask for is under way.
@@ -48,10 +50,12 @@ export function HomeColumn({ children }: { children: ReactNode }) {
       resize?.disconnect();
     };
     if (reading()) {
+      queueMicrotask(() => setWaited(true));
       for (const part of ref.current?.children ?? []) resize?.observe(part);
       look();
     } else {
-      quiet = setTimeout(show, 0);
+      // Not on a timer: that came a quarter of a second into the page's fade.
+      queueMicrotask(show);
     }
     return stop;
   }, [client]);
@@ -62,7 +66,7 @@ export function HomeColumn({ children }: { children: ReactNode }) {
       // `has-fab` reserves a corner's worth of space at the end of the column
       // so the floating lights button stops sitting on top of the last
       // widget's content.
-      className={`has-fab home-column relative z-10 flex flex-col p-4 md:p-6 lg:p-8 safe-area-inset transition-opacity duration-300 ${settled ? "" : "invisible opacity-0"}`}
+      className={`has-fab home-column relative z-10 flex flex-col p-4 md:p-6 lg:p-8 safe-area-inset ${settled ? (waited ? "page-enter" : "") : "invisible opacity-0"}`}
       style={{ minHeight: "calc(100vh - var(--nav-spacing) - var(--safe-top))" }}
       aria-busy={!settled}
     >

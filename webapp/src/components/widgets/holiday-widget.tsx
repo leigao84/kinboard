@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { CalendarHeart, ChevronRight, TreePalm } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -12,7 +11,6 @@ import { daysUntilHoliday, nextHolidays } from "@/lib/holidays";
 import { holidayLabel } from "@/lib/holidays/label";
 import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
-import { useEntrance } from "@/hooks/use-entrance";
 
 interface HolidayWidgetProps {
   maxItems?: number;
@@ -53,13 +51,9 @@ export function useHolidayDay() {
  * that falls on a weekend and is taken on a weekday instead, which weekday.
  */
 export function HolidayWidget({ maxItems = 3, className = "" }: HolidayWidgetProps) {
-  const entrance = useEntrance({ y: 20, delay: 0.5, duration: 0.5 });
   const t = useTranslations("holidayWidget");
   const tHolidays = useTranslations("holidays");
   const { today, region, unread, holidays } = useNextHolidays(maxItems);
-
-  const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.1 } } };
-  const item = { hidden: { opacity: 0, x: -10 }, show: { opacity: 1, x: 0 } };
   const day = useHolidayDay();
 
   const headerRight = (
@@ -73,12 +67,9 @@ export function HolidayWidget({ maxItems = 3, className = "" }: HolidayWidgetPro
   );
 
   return (
-    <motion.div
-      {...entrance}
-      className={className}
-    >
+    <div className={className}>
       <WidgetCard icon={CalendarHeart} title={t("title")} headerRight={headerRight}>
-        <motion.div variants={container} initial="hidden" animate="show" className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
           {holidays.map((holiday) => {
             // To the holiday or its day off, whichever comes first: on the
             // Friday a Saturday holiday is taken, the day off is today.
@@ -86,9 +77,8 @@ export function HolidayWidget({ maxItems = 3, className = "" }: HolidayWidgetPro
             const isToday = daysUntil === 0;
             const isSoon = daysUntil > 0 && daysUntil <= 7;
             return (
-              <motion.div
+              <div
                 key={`${holiday.nameKey || holiday.name}-${holiday.date.getTime()}`}
-                variants={item}
                 // Wraps on a narrow card -- four columns on a 1024px landscape
                 // panel make it ~220px -- so the countdown drops below the name
                 // rather than cutting it short.
@@ -116,7 +106,7 @@ export function HolidayWidget({ maxItems = 3, className = "" }: HolidayWidgetPro
                 ) : (
                   <Badge variant={isSoon ? "warning" : "neutral"} className="ml-auto shrink-0 tabular-nums">{t("daysSuffix", { count: daysUntil })}</Badge>
                 )}
-              </motion.div>
+              </div>
             );
           })}
           {holidays.length === 0 && region !== null && (
@@ -133,8 +123,8 @@ export function HolidayWidget({ maxItems = 3, className = "" }: HolidayWidgetPro
               <p className="text-sm wall-portrait:text-base">{t("noRegion")}</p>
             </Link>
           )}
-        </motion.div>
+        </div>
       </WidgetCard>
-    </motion.div>
+    </div>
   );
 }

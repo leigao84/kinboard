@@ -88,7 +88,7 @@ export default function RewardsPage() {
   if (failed) {
     return (
       <main id="main-content" className="mx-auto w-full max-w-2xl space-y-6 p-4 md:p-8 safe-area-inset" data-testid="rewards-error">
-        <PageHeader backHref="/" title={t("title")} icon={Gift} />
+        <PageHeader backHref="/" className="mb-6" title={t("title")} icon={Gift} />
         <ErrorState
           message={t("loadFailed")}
           onRetry={() => {
@@ -123,7 +123,7 @@ export default function RewardsPage() {
   if (children.length === 0) {
     return (
       <main id="main-content" className="mx-auto w-full max-w-2xl space-y-6 p-4 md:p-8 safe-area-inset">
-        <PageHeader backHref="/" title={t("title")} icon={Gift} />
+        <PageHeader backHref="/" className="mb-6" title={t("title")} icon={Gift} />
         <EmptyState
           icon={PawPrint}
           title={t("emptyTitle")}
@@ -335,7 +335,7 @@ function ChildRewards({ person, creature }: { person: Person; creature: Creature
             <button
               type="button"
               onClick={() => setStagesOpen(true)}
-              className="flex w-full max-w-sm flex-col items-center gap-1.5 rounded-2xl border border-border/70 bg-card px-4 py-3 transition-colors hover:bg-accent/50 hover:border-border active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-month-primary/50"
+              className="flex w-full max-w-sm flex-col items-center gap-1.5 rounded-2xl border border-border/70 bg-card px-4 py-3 transition-colors hover:bg-accent/50 hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-month-primary/50"
               // The visible stage and next step are the button's name; what it
               // opens is said after them, not instead of them.
               aria-haspopup="dialog"

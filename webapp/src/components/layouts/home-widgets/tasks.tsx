@@ -33,7 +33,7 @@ export function TasksHomeWidget({ editing }: HomeWidgetProps) {
   const t = useTranslations("tasksWidget");
   const { todos, todosError, people, today } = useHomeDataContext();
   const todayStr = toLocalDateKey(new Date(today));
-  const { toggle, picker } = useTaskTick(people, todayStr);
+  const { toggle, picker, isTicking } = useTaskTick(people, todayStr);
 
   const entries = useMemo<Entry[]>(() => {
     return openWidgetTasks(todos, todayStr).map(({ section, todo }, i, all) => ({
@@ -57,7 +57,7 @@ export function TasksHomeWidget({ editing }: HomeWidgetProps) {
           </div>
         )}
         <ChecklistItem
-          checked={false}
+          checked={isTicking(todo.id)}
           onCheckedChange={() => toggle(todo)}
           compact
           color={person?.color}

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
 import {
   format,
   startOfWeek,
@@ -469,6 +468,7 @@ export function WeekView({
                         <div
                           role="button"
                           tabIndex={0}
+                          data-entry={event.id}
                           {...(drag && { "data-event-id": event.id, "data-can-move": drag.canMove(event) || undefined })}
                           aria-label={`${event.title}, ${formatDay(event.start, intlLocale, "dayMonth")}${isMultiDay ? ` - ${formatDay(event.end, intlLocale, "dayMonth")}` : ""}`}
                           onClick={() => onSelectEvent(event)}
@@ -582,15 +582,13 @@ export function WeekView({
 
                 {/* Current time indicator */}
                 {isDayToday && currentTimeTop !== null && (
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
+                  <div
                     className="absolute w-full z-20 flex items-center"
                     style={{ top: currentTimeTop }}
                   >
                     <div className="size-2 rounded-full bg-red-500 -ml-1" />
                     <div className="flex-1 h-0.5 bg-red-500" />
-                  </motion.div>
+                  </div>
                 )}
 
                 {drag && <drag.Column dayKey={toLocalDateKey(day)} index={dayIndex} startHour={startHour} hourHeight={HOUR_HEIGHT} />}
@@ -605,11 +603,10 @@ export function WeekView({
                   return (
                     <Tooltip key={event.id}>
                       <TooltipTrigger asChild>
-                        <motion.div
-                          initial={{ opacity: 0, scale: 0.95 }}
-                          animate={{ opacity: 1, scale: 1 }}
+                        <div
                           role="button"
                           tabIndex={0}
+                          data-entry={event.id}
                           {...(drag && { "data-event-id": event.id, "data-can-move": drag.canMove(event) || undefined })}
                           aria-label={`${event.title}, ${formatTime(event.start)} - ${formatTime(event.end)}${event.location ? `, ${event.location}` : ""}${clusterSize > 1 ? `, ${t("weekView.overlapAria", { count: clusterSize - 1 })}` : ""}`}
                           onClick={() => onSelectEvent(event)}
@@ -650,7 +647,7 @@ export function WeekView({
                               {event.location}
                             </p>
                           )}
-                        </motion.div>
+                        </div>
                       </TooltipTrigger>
                       <TooltipContent>
                         <p className="font-medium">{event.title}</p>

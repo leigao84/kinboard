@@ -1249,8 +1249,10 @@ test("a copy's note on what it left out is shown once: leaving and reopening the
   await expect(notice).toBeVisible();
 
   // Away and back without a reload: Settings, Settings → Layouts, the copy's Edit.
-  await page.locator("main a[title]").first().click();
+  // Not by the arrow: that leads back to the layout the copy was made from.
+  await page.locator('[data-nav-bar]:visible a[href="/settings"]').first().click();
   await page.waitForURL((url) => url.pathname === "/settings", { timeout: 30_000 });
+  await page.locator('[aria-controls="settings-category-screens-panel"]').click();
   await page.locator('a[href="/settings/layouts"]').first().click();
   await page.waitForURL((url) => url.pathname === "/settings/layouts", { timeout: 30_000 });
   await page.locator(`a[href="/settings/layouts/${copyId}"]`).first().click();

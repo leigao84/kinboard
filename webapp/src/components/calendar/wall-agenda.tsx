@@ -8,7 +8,7 @@ import { useIntlLocale } from "@/hooks/use-intl-locale";
 import { formatDay } from "@/lib/format-day";
 import { dayListEntries } from "@/lib/calendar-day-list";
 import type { CalendarEvent } from "@/lib/calendar-event";
-import { DayEventList } from "@/components/calendar/day-list";
+import { DayEventList, DayListSkeleton } from "@/components/calendar/day-list";
 
 interface WallAgendaProps {
   /** The first day shown: the family's today (useToday), the start of that day. */
@@ -51,7 +51,7 @@ export function WallAgenda({ from, events, people, now, onOpenEvent, state }: Wa
               <span className={`font-sans font-normal ${TYPE.meta}`}>{formatDay(day, intlLocale, "dayMonthLong")}</span>
             </h2>
             {state === "loading" ? (
-              <p className={TYPE.meta} role="status">{t("dayList.loading")}</p>
+              <DayListSkeleton rows={1} />
             ) : state === "error" ? (
               <p className={TYPE.meta}>{t("dayList.loadFailed")}</p>
             ) : empty ? (

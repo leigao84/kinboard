@@ -1,12 +1,12 @@
 "use client";
 
+import { SaveButton, useSavedFlash } from "@/components/save-button";
 import { TYPE } from "@/components/type-scale";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { toast } from "sonner";
-import { motion } from "framer-motion";
-import { ArrowLeft, Battery, Check, Home, LineChart, Loader2, Monitor, Sun, Zap } from "lucide-react";
+import { ArrowLeft, Battery, Home, LineChart, Monitor, Sun, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -82,6 +82,7 @@ function InvertSwitch({
 
 function EnergyConfigForm() {
   const t = useTranslations("settings.homeassistantEnergy");
+  const [justSaved, flashSaved] = useSavedFlash();
   const settingsQuery = useHomeAssistantStatus();
   const { data: settings } = settingsQuery;
   const existingConfig = useEnergyConfig();
@@ -155,7 +156,7 @@ function EnergyConfigForm() {
   const handleSave = async () => {
     try {
       await saveConfig.mutateAsync(config);
-      toast.success(t("saved"));
+      flashSaved();
     } catch {
       toast.error(t("saveFailed"));
     }
@@ -210,7 +211,7 @@ function EnergyConfigForm() {
   return (
     <div className="flex flex-col gap-6">
       {/* Solar Configuration */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+      <div>
         <Card>
           <div className="p-4 sm:p-5">
             <div className="flex items-center gap-3 mb-4">
@@ -239,10 +240,10 @@ function EnergyConfigForm() {
             </div>
           </div>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Battery Configuration */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+      <div>
         <Card>
           <div className="p-4 sm:p-5">
             <div className="flex items-center gap-3 mb-4">
@@ -337,10 +338,10 @@ function EnergyConfigForm() {
             </div>
           </div>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Grid Configuration */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+      <div>
         <Card>
           <div className="p-4 sm:p-5">
             <div className="flex items-center gap-3 mb-4">
@@ -404,10 +405,10 @@ function EnergyConfigForm() {
             </div>
           </div>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Home Consumption Configuration */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+      <div>
         <Card>
           <div className="p-4 sm:p-5">
             <div className="flex items-center gap-3 mb-4">
@@ -440,10 +441,10 @@ function EnergyConfigForm() {
             </div>
           </div>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Cost Configuration */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
+      <div>
         <Card>
           <div className="p-4 sm:p-5">
             <h2 className="font-medium mb-1">{t("costsHeading")}</h2>
@@ -508,10 +509,10 @@ function EnergyConfigForm() {
             </div>
           </div>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Screensaver Display */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
+      <div>
         <Card>
           <div className="p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3">
@@ -534,10 +535,10 @@ function EnergyConfigForm() {
             </div>
           </div>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Chart Configuration */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
+      <div>
         <Card>
           <div className="p-4 sm:p-5">
             <div className="flex items-center gap-3 mb-4">
@@ -569,23 +570,13 @@ function EnergyConfigForm() {
             </div>
           </div>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Save Button */}
       <div className="flex justify-end">
-        <Button className="h-auto min-h-11 w-full whitespace-normal sm:w-auto" onClick={handleSave} disabled={saveConfig.isPending || priceInvalid.import || priceInvalid.export}>
-          {saveConfig.isPending ? (
-            <>
-              <Loader2 className="size-4 mr-2 animate-spin" />
-              {t("savingLabel")}
-            </>
-          ) : (
-            <>
-              <Check className="size-4 mr-2" />
-              {t("saveButton")}
-            </>
-          )}
-        </Button>
+        <SaveButton className="h-auto min-h-11 w-full whitespace-normal sm:w-auto" onClick={handleSave} saving={saveConfig.isPending} saved={justSaved} disabled={priceInvalid.import || priceInvalid.export}>
+          {t("saveButton")}
+        </SaveButton>
       </div>
     </div>
   );

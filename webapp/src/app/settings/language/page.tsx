@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { Check, Languages } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
@@ -137,12 +136,7 @@ export default function LanguageSettingsPage() {
           icon={Languages}
         />
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="flex flex-col gap-4"
-        >
+        <div className="flex flex-col gap-4">
           <Card className="p-4 sm:p-6">
             <div className="mb-4">
               <p className="font-medium text-sm">{t("deviceLanguageLabel")}</p>
@@ -169,11 +163,7 @@ export default function LanguageSettingsPage() {
             </div>
           </Card>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.15 }}
-          >
+          <div>
             <Card id="family-language" data-setting="family-language" className="p-4 sm:p-6" data-testid="family-language-card">
               <div className="mb-4">
                 <p className="font-medium text-sm">{t("familyLanguageLabel")}</p>
@@ -196,13 +186,9 @@ export default function LanguageSettingsPage() {
                 </Select>
               </SettingsLoadGate>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-          >
+          <div>
             <Card className="p-4 sm:p-6">
               <p className="text-sm text-muted-foreground">
                 {t.rich("holidaysMoved", {
@@ -214,13 +200,9 @@ export default function LanguageSettingsPage() {
                 })}
               </p>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.25 }}
-          >
+          <div>
             <Card id="week-start" data-setting="week-start" className="p-4 sm:p-6">
               <div className="mb-4">
                 <p className="font-medium text-sm">{t("weekStartLabel")}</p>
@@ -245,13 +227,9 @@ export default function LanguageSettingsPage() {
                 </Select>
               </SettingsLoadGate>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-          >
+          <div>
             <Card id="time-zone" data-setting="time-zone" className="p-4 sm:p-6" data-testid="time-zone-card">
               <div className="mb-4">
                 <p className="font-medium text-sm">{t("timeZoneLabel")}</p>
@@ -268,8 +246,8 @@ export default function LanguageSettingsPage() {
                 />
               </SettingsLoadGate>
             </Card>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       </div>
     </main>
   );

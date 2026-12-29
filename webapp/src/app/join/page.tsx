@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { BusyIcon } from "@/components/busy-icon";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -405,10 +406,7 @@ export default function JoinPage() {
       <div className="page-gradient" />
       {header}
       <div className="flex flex-1 items-center justify-center pt-6">
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
+        <div
           // max-w-md is a phone measure. On a 1080x1920 portrait panel it left
           // roughly 70% of the first screen anyone ever sees empty (audit KB-45).
           className={`relative z-10 w-full min-w-0 ${showWelcome ? "max-w-6xl" : "max-w-lg"}`}
@@ -486,7 +484,7 @@ export default function JoinPage() {
                         disabled={loading}
                         aria-describedby="demo-notice"
                       >
-                        {loading ? <Loader2 className="size-5 animate-spin" /> : <Play className="size-5" />}
+                        <BusyIcon busy={loading} icon={Play} className="size-5" />
                         {t(loading ? "joinSubmitting" : "demoStart")}
                       </Button>
                       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -797,11 +795,7 @@ export default function JoinPage() {
                 disabled={loading || restoring}
                 onClick={() => restoreInputRef.current?.click()}
               >
-                {restoring ? (
-                  <Loader2 className="size-4 mr-2 animate-spin" />
-                ) : (
-                  <Upload className="size-4 mr-2" />
-                )}
+                <BusyIcon busy={restoring} icon={Upload} className="size-4 mr-2" />
                 {t("restoreButton")}
               </Button>
               {restoring && (
@@ -821,21 +815,16 @@ export default function JoinPage() {
             !isCheckingDevice &&
             recognizedDevices.length === 0 &&
             mode === "join" && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.4 }}
-                className="mt-6"
-              >
+              <div className="mt-6">
                 <Card className="p-4 bg-muted/20">
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     {t("recoveryHint")}
                   </p>
                 </Card>
-              </motion.div>
+              </div>
             )}
 
-        </motion.div>
+        </div>
       </div>
     </main>
   );

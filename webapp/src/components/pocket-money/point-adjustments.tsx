@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Minus, Plus } from "lucide-react";
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,6 +34,7 @@ export function PointAdjustments({ kid }: { kid: Person }) {
   const adjustments = all.filter((a) => a.person_id === kid.id);
   const adjust = useAdjustPoints();
   const remove = useRemoveAdjustment();
+  const showSaved = useShowSaved();
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
 
@@ -51,7 +53,7 @@ export function PointAdjustments({ kid }: { kid: Person }) {
     adjust
       .mutateAsync({ personId: kid.id, points: sign * points, note: note.trim() || undefined })
       .then(() => {
-        toast.success(sign > 0 ? t("adjustAdded", { name: kid.name, count: points }) : t("adjustRemoved", { name: kid.name, count: points }));
+        showSaved(`points-${kid.id}`, sign > 0 ? t("adjustAdded", { name: kid.name, count: points }) : t("adjustRemoved", { name: kid.name, count: points }));
         setAmount("");
         setNote("");
       })
@@ -60,7 +62,7 @@ export function PointAdjustments({ kid }: { kid: Person }) {
 
   return (
     <div className="pt-3 border-t border-border space-y-3" data-testid={`points-${kid.id}`}>
-      <div>
+      <div data-entry={`points-${kid.id}`} className="rounded-lg">
         <p className="text-sm font-medium">{t("pointsLabel")}</p>
         <p className="text-xs text-muted-foreground tabular-nums" data-testid="points-summary">
           {tPMS("pointsSummary", { balance: totals.balance, earned: totals.earned })}

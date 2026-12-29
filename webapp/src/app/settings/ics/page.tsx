@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { presetColorName } from "@/lib/preset-colors";
 import { Rss, Plus, Copy, Check, AlertTriangle, Loader2, Info, RefreshCw, Users, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -95,6 +96,7 @@ export default function IcsSettingsPage() {
   const calendarsQuery = useCalendars();
   const { data: allCalendars = [] } = calendarsQuery;
   const { data: people = [] } = usePeople();
+  const showSaved = useShowSaved();
   const createIcs = useCreateIcsCalendar();
   const updateCalendar = useUpdateIcsCalendar();
   const deleteCalendar = useDeleteCalendar({ meta: ANNOUNCE_FAILURE });
@@ -198,7 +200,7 @@ export default function IcsSettingsPage() {
         },
         {
           onSuccess: () => {
-            toast.success(t("toastUpdated"));
+            showSaved(editingCalendar.id, t("toastUpdated"));
             setDialogOpen(false);
           },
           onError: handleSaveError,
@@ -216,8 +218,8 @@ export default function IcsSettingsPage() {
           is_waste_collection: form.is_waste_collection,
         },
         {
-          onSuccess: () => {
-            toast.success(t("toastAdded"));
+          onSuccess: (calendar) => {
+            showSaved(calendar.id, t("toastAdded"));
             setDialogOpen(false);
           },
           onError: handleSaveError,

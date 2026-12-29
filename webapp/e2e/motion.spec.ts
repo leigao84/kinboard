@@ -104,6 +104,22 @@ test("nothing asks the OS about motion behind the switch's back", () => {
   expect(offenders).toEqual([]);
 });
 
+// Read from the source: that nothing on a page comes in on its own holds for every page, and no spec opens them all.
+test("nothing on a page brings its own entrance", () => {
+  // What may: a list entry added later (AnimatePresence initial={false}) or a picture that changes in place.
+  const allowed = [
+    "src/components/screensaver.tsx", "src/components/offline-banner.tsx", "src/components/recipe-image-picker.tsx",
+    "src/components/pocket-money/celebration-overlay.tsx", "src/components/settings/calendar-source-list.tsx",
+    "src/components/settings/city-location-picker.tsx", "src/components/layouts/home-widgets/photos.tsx",
+    "src/components/widgets/photos-widget.tsx", "src/components/widgets/stonks-widget.tsx", "src/components/widgets/vehicles-widget.tsx",
+    "src/app/photos/photo-viewer.tsx", "src/app/join/page.tsx", "src/app/settings/people/page.tsx", "src/app/settings/stonks/page.tsx",
+  ];
+  const offenders = sourceFiles(join(process.cwd(), "src"))
+    .map((file) => relative(process.cwd(), file))
+    .filter((file) => file.endsWith(".tsx") && /\sinitial=(\{\{|")/.test(codeOnly(read(file))) && !allowed.includes(file));
+  expect(offenders, "a page comes in as a whole (route-transition.tsx)").toEqual([]);
+});
+
 test("CSS that stands still for reduced motion keys off the device's level", () => {
   const css = read("src/app/globals.css");
   // The blanket rule every CSS animation and transition in the app falls under.

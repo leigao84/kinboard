@@ -124,7 +124,7 @@ export default function StonksSettingsPage() {
               {t("emptyWatchlist")}
             </Card>
           ) : (
-            <AnimatePresence>
+            <AnimatePresence initial={false}>
               {tickers.map((tk) => (
                 <motion.div
                   key={tk.id}

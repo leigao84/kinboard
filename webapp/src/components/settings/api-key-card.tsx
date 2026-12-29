@@ -4,6 +4,8 @@ import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Copy, Key, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { SaveButton, useSavedFlash } from "@/components/save-button";
+import { BusyIcon } from "@/components/busy-icon";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -68,6 +70,7 @@ export function ApiKeyCard({ name, title, description, fields, noneNote, footnot
   const save = useSaveApiKey();
   const clear = useClearApiKey();
   const regenerate = useGeneratePresenceToken();
+  const [justSaved, flashSaved] = useSavedFlash();
   const [values, setValues] = useState<Record<string, string>>({});
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
@@ -84,7 +87,7 @@ export function ApiKeyCard({ name, title, description, fields, noneNote, footnot
         onSuccess: () => {
           setValues({});
           setFresh(null);
-          toast.success(t("savedToast"));
+          flashSaved();
         },
         onError: (err) => {
           const text = errorText(t, err);
@@ -235,10 +238,9 @@ export function ApiKeyCard({ name, title, description, fields, noneNote, footnot
             )}
             {footnote && <p className="text-xs text-muted-foreground">{footnote}</p>}
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" size="sm" disabled={!complete || busy} data-testid={`api-key-${name}-save`}>
-                {save.isPending ? <Loader2 className="size-4 mr-1 animate-spin" /> : <Check className="size-4 mr-1" />}
+              <SaveButton type="submit" size="sm" saving={save.isPending} saved={justSaved} disabled={!complete || busy} data-testid={`api-key-${name}-save`}>
                 {source === "family" ? t("replace") : t("save")}
-              </Button>
+              </SaveButton>
               {generate && (
                 <Button
                   type="button"
@@ -249,7 +251,7 @@ export function ApiKeyCard({ name, title, description, fields, noneNote, footnot
                   onClick={() => (status?.source === "none" ? onGenerate() : setConfirmRegenerate(true))}
                   data-testid={`api-key-${name}-generate`}
                 >
-                  {regenerate.isPending ? <Loader2 className="size-4 mr-1 animate-spin" /> : <RefreshCw className="size-4 mr-1" />}
+                  <BusyIcon busy={regenerate.isPending} icon={RefreshCw} className="size-4 mr-1" />
                   {t("generate")}
                 </Button>
               )}
@@ -262,7 +264,7 @@ export function ApiKeyCard({ name, title, description, fields, noneNote, footnot
                   onClick={onClear}
                   data-testid={`api-key-${name}-clear`}
                 >
-                  {clear.isPending ? <Loader2 className="size-4 mr-1 animate-spin" /> : <Trash2 className="size-4 mr-1" />}
+                  <BusyIcon busy={clear.isPending} icon={Trash2} className="size-4 mr-1" />
                   {status?.environment ? t("removeToEnvironment") : t("remove")}
                 </Button>
               )}

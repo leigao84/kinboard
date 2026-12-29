@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { AlertTriangle, Copy, Eye, Grid3x3, Home, Info, Loader2, MonitorPlay, Redo2, RefreshCw, RotateCcw, Save, Undo2 } from "lucide-react";
+import { AlertTriangle, Copy, Eye, Grid3x3, Home, Info, MonitorPlay, Redo2, RefreshCw, RotateCcw, Save, Undo2 } from "lucide-react";
 import { previewScreensaver } from "@/lib/screensaver-gate";
+import { BusyIcon } from "@/components/busy-icon";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
@@ -727,7 +728,7 @@ export function LayoutEditor({ layout, homeCards, onReload }: { layout: Layout; 
             </Button>
           </ConfirmDialog>
           <Button size="sm" className="min-h-11 gap-2" onClick={() => void save()} disabled={!dirty || saveLayout.isPending || stale} data-testid="editor-save">
-            {saveLayout.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}
+            <BusyIcon busy={saveLayout.isPending} icon={Save} className="size-4" />
             {saveLayout.isPending ? t("saving") : t("save")}
           </Button>
         </div>
@@ -763,7 +764,7 @@ export function LayoutEditor({ layout, homeCards, onReload }: { layout: Layout; 
           {!gridChanged && (
             <>
               <Button size="sm" className="min-h-11 gap-2" onClick={() => void resolve("copy")} disabled={!dirty || resolving || reloading} data-testid="editor-save-copy">
-                {resolving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+                <BusyIcon busy={resolving} icon={Copy} className="size-4" />
                 {t("saveAsCopy")}
               </Button>
               <ConfirmDialog

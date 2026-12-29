@@ -1,8 +1,10 @@
 "use client";
 
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { TYPE } from "@/components/type-scale";
+import { BusyIcon } from "@/components/busy-icon";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { motion } from "framer-motion";
+import { useKept } from "@/hooks/use-page-memory";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFamilyStore } from "@/stores/family-store";
@@ -257,7 +259,7 @@ export default function CalendarPage() {
   const todayMs = useToday();
 
   const searchParams = useSearchParams();
-  const [currentDate, setCurrentDate] = useState(() => {
+  const [currentDate, setCurrentDate, broughtBack] = useKept("date", () => {
     const dateParam = searchParams.get("date");
     if (dateParam) {
       const parsed = parseISO(dateParam);
@@ -283,7 +285,7 @@ export default function CalendarPage() {
   // it must not clobber a color the user set afterwards via edit.
   const deepLinkColorFixedRef = useRef(false);
 
-  const [selectedDate, setSelectedDate] = useState<Date | null>(() => {
+  const [selectedDate, setSelectedDate] = useKept<Date | null>("selected", () => {
     const dateParam = searchParams.get("date");
     if (!dateParam) return null;
     const parsed = parseISO(dateParam);
@@ -292,20 +294,20 @@ export default function CalendarPage() {
   const selectDate = useCallback((date: Date) => {
     setCurrentDate(date);
     setSelectedDate(date);
-  }, []);
+  }, [setCurrentDate, setSelectedDate]);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchLimit, setSearchLimit] = useState(SEARCH_PAGE);
+  const [searchOpen, setSearchOpen] = useKept("searchOpen", false);
+  const [searchQuery, setSearchQuery] = useKept("query", "");
+  const [searchLimit, setSearchLimit] = useKept("searchLimit", SEARCH_PAGE);
   // The edit form, while it is open.
   const [editForm, setEditForm] = useState<EditForm | null>(null);
   const editMode = editForm !== null;
-  const [view, setView] = useState<"month" | "week">("month");
+  const [view, setView] = useKept<"month" | "week">("view", "month");
   // The phone's day sheet.
-  const [daySheetOpen, setDaySheetOpen] = useState(false);
+  const [daySheetOpen, setDaySheetOpen] = useKept("daySheet", false);
 
   // Person filter — default: all selected (null = "all", lazily initialized once people load)
-  const [selectedPersonIds, setSelectedPersonIds] = useState<Set<string> | null>(null);
+  const [selectedPersonIds, setSelectedPersonIds] = useKept<Set<string> | null>("people", null);
 
   // The add form, while it is open.
   const [newEvent, setNewEvent] = useState<AddForm | null>(null);
@@ -315,8 +317,7 @@ export default function CalendarPage() {
   // the page opens on the family's today, not this device's.
   useEffect(() => {
     const today = familyTime.now();
-    if (!searchParams.get("date") && !selectedDate) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- today in the family's zone is read from the clock once the zone is known; a clock has no place in a render
+    if (!searchParams.get("date") && !selectedDate && !broughtBack) {
       setCurrentDate((prev) => (isSameDay(prev, today) ? prev : today));
     }
     // Only when the zone changes.
@@ -742,8 +743,8 @@ export default function CalendarPage() {
     eventParamConsumedRef.current = true;
     if (deepLinkEventData) {
       isDeepLinkEventRef.current = true;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- once per deep link (ref-guarded), when its fetch has settled: the event opens, or a toast says it is gone
       selectDate(eventLocalRange(deepLinkEventData, familyZone).start);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- once per deep link (ref-guarded), when its fetch has settled: the event opens, or a toast says it is gone
       setSelectedEvent(toCalendarEvent(deepLinkEventData));
     } else {
       toast.error(t("eventNotFound"));
@@ -780,6 +781,8 @@ export default function CalendarPage() {
     return problem !== null;
   };
 
+  const showSaved = useShowSaved();
+
   // A repeat that is missing its days, or its number, says which.
   const repeatProblem = (repeat: RepeatValue) =>
     toast.error(repeat.choice === "interval" ? t("repeatBadInterval") : t("repeatPickDay"));
@@ -802,6 +805,7 @@ export default function CalendarPage() {
     }
 
     try {
+      let created: string | undefined;
       if (rule) {
         await createSeries.mutateAsync({
           calendar_id: newEvent.calendar_id,
@@ -817,7 +821,7 @@ export default function CalendarPage() {
           time_zone: familyZone ?? deviceTimeZone(),
         });
       } else {
-        await createEvent.mutateAsync({
+        ({ id: created } = await createEvent.mutateAsync({
           calendar_id: newEvent.calendar_id,
           title: newEvent.title,
           start_at: times.start_at,
@@ -829,9 +833,10 @@ export default function CalendarPage() {
           location: newEvent.location || undefined,
           description: newEvent.description.trim() || undefined,
           person_id: newEvent.person_id || null,
-        });
+        }));
       }
       setNewEvent(null);
+      showSaved(created);
     } catch {
       toast.error(t("toastCreateFailed"));
     }
@@ -863,9 +868,10 @@ export default function CalendarPage() {
       return;
     }
     const event = selectedEvent;
-    const finish = () => {
+    const finish = (saved = event.id) => {
       setEditForm(null);
       closeEventDetail();
+      showSaved(saved);
     };
 
     try {
@@ -904,6 +910,7 @@ export default function CalendarPage() {
           calendar_id: editForm.calendar_id,
           description: editForm.description.trim() || null,
         };
+        let moved: string | undefined;
         const undo = rule
           ? await createSeries
               .mutateAsync({ ...made, rule: formatRepeatRule(rule), time_zone: familyZone ?? deviceTimeZone() })
@@ -917,7 +924,10 @@ export default function CalendarPage() {
                 starts_on: made.starts_on ?? undefined,
                 ends_on: made.ends_on ?? undefined,
               })
-              .then(({ id }) => () => deleteEvent.mutateAsync(id));
+              .then(({ id }) => {
+                moved = id;
+                return () => deleteEvent.mutateAsync(id);
+              });
         try {
           await deleteEvent.mutateAsync(event.id);
         } catch (error) {
@@ -925,7 +935,7 @@ export default function CalendarPage() {
           await undo();
           throw error;
         }
-        finish();
+        finish(moved);
       } else {
         await updateEvent.mutateAsync({ id: event.id, ...change });
         finish();
@@ -1104,6 +1114,7 @@ export default function CalendarPage() {
       upcoming={listState === "ready" ? upcomingAfter(displayDate) : []}
       onSelectDate={selectDate}
       hideHeading={hideHeading}
+      onAdd={writableCalendars.length && !hideHeading ? () => openAddDialog() : undefined}
       onAddSlot={writableCalendars.length ? (start, end) => openAddDialog(eventFormFromEvent({ start, end, allDay: false })) : undefined}
     />
   );
@@ -1354,7 +1365,7 @@ export default function CalendarPage() {
 
           {isWall ? (
             /* The kitchen's portrait screen: the month, and the week ahead under it in large type. */
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+            <div>
               {gridBox}
               {view === "month" && !error && (
                 <WallAgenda
@@ -1366,30 +1377,20 @@ export default function CalendarPage() {
                   state={listState}
                 />
               )}
-            </motion.div>
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_27rem]">
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-                className="min-w-0"
-              >
+              <div className="min-w-0">
                 {gridBox}
-              </motion.div>
+              </div>
 
               {/* The selected day: beside the grid from lg, under it below. As
                   tall as the day is — the page scrolls, not a box in it. */}
-              <motion.div
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.2 }}
-                className="min-w-0"
-              >
+              <div className="min-w-0">
                 <Card className="p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-var(--nav-spacing)-2rem)] lg:overflow-y-auto">
                   {dayPanel(false)}
                 </Card>
-              </motion.div>
+              </div>
             </div>
           )}
 
@@ -1775,14 +1776,8 @@ export default function CalendarPage() {
                             onConfirm={() => void deleteOneEvent(selectedEvent)}
                           >
                             <Button variant="destructive" className="h-11 flex-1" disabled={deleteEvent.isPending}>
-                              {deleteEvent.isPending ? (
-                                <Loader2 className="size-4 animate-spin" />
-                              ) : (
-                                <>
-                                  <Trash2 className="size-4 mr-2" />
-                                  {tCommon("delete")}
-                                </>
-                              )}
+                              <BusyIcon busy={deleteEvent.isPending} icon={Trash2} className="size-4 mr-2" />
+                              {tCommon("delete")}
                             </Button>
                           </ConfirmDestructive>
                         )}

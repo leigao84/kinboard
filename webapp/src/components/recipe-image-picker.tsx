@@ -12,6 +12,7 @@ import {
   ImageIcon,
   Check,
 } from "lucide-react";
+import { BusyIcon } from "@/components/busy-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -334,11 +335,7 @@ export function RecipeImagePicker({
                   }}
                 />
                 <Button type="button" aria-label={t("tabSearch")} onClick={handleSearch} disabled={isSearching}>
-                  {isSearching ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Search className="size-4" />
-                  )}
+                  <BusyIcon busy={isSearching} icon={Search} className="size-4" />
                 </Button>
               </div>
 

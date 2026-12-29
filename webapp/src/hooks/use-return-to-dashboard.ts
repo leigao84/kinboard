@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { forgetPages } from "@/lib/page-memory";
 
 /**
  * Bring a wall display back to the dashboard after it has been left somewhere.
@@ -66,6 +67,7 @@ export function useReturnToDashboard({
 
     const go = () => {
       leaveUnasked();
+      forgetPages();
       router.push("/");
     };
 

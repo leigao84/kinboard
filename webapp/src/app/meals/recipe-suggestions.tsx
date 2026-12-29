@@ -2,7 +2,6 @@
 
 import { TYPE } from "@/components/type-scale";
 import { useMemo } from "react";
-import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { Clock, Users, ArrowRight, UtensilsCrossed } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -68,11 +67,7 @@ export function RecipeSuggestions({
   if (suggestions.length === 0) return null;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.2 }}
-    >
+    <div>
       <h3 className={`mb-3 px-1 ${TYPE.section}`}>
         {t("recipeSuggestions")}
       </h3>
@@ -119,6 +114,6 @@ export function RecipeSuggestions({
           </Card>
         ))}
       </div>
-    </motion.div>
+    </div>
   );
 }

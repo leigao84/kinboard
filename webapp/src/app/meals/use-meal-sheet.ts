@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
+import { useShowSaved } from "@/hooks/use-show-saved";
 import { useAddMealPlanEntry, useUpdateMealPlanEntry } from "@/hooks";
 import { mealEditPatch, normaliseAttendees, plannedServings, recipeInBin, shiftDay } from "@/lib/meal-plan";
 import type { MealPlanEntryWithRecipe, MealType, Person, Recipe } from "@/types/database";
@@ -114,6 +115,7 @@ export function useMealSheet({ people, weekOf, actions }: { people: Person[]; we
       ? plannedServings({ recipeServings: recipe.servings, attendees: draft.attendees, servings: draft.servings, servingsTouched: draft.servingsTouched, familySize: people.length })
       : null;
 
+  const showSaved = useShowSaved();
   const pending = addEntry.isPending || updateEntry.isPending;
 
   /** Plan a new meal: with this recipe, or with just the name typed. */
@@ -122,7 +124,7 @@ export function useMealSheet({ people, weekOf, actions }: { people: Person[]; we
     const name = draft.name.trim();
     if (!recipe && !name) return;
     try {
-      await addEntry.mutateAsync({
+      const added = await addEntry.mutateAsync({
         weekStart: weekOf(draft.date),
         entry: {
           date: draft.date,
@@ -134,6 +136,7 @@ export function useMealSheet({ people, weekOf, actions }: { people: Person[]; we
         },
       });
       close();
+      showSaved(added.id);
     } catch {
       toast.error(t("addFailed"));
     }
@@ -169,6 +172,7 @@ export function useMealSheet({ people, weekOf, actions }: { people: Person[]; we
       });
       close();
       if (moved) actions.announceMove(entry, date, draft.mealType);
+      showSaved(entry.id, moved ? null : undefined);
     } catch {
       toast.error(t("saveFailed"));
     }
