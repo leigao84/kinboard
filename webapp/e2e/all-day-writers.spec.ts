@@ -136,7 +136,8 @@ test("every sync writes the days, and the board sends the picked ones", () => {
   for (const file of ["lib/ics-sync.ts", "lib/caldav-sync.ts"]) {
     expect(read(file), file).toMatch(/starts_on: ev\.starts_on \?\? null,\s*ends_on: ev\.ends_on \?\? null/);
   }
-  expect(read("lib/google-calendar-sync.ts")).toMatch(/starts_on: startsOn,\s*ends_on: endsOn/);
+  expect(read("lib/google-event-create.ts")).toMatch(/starts_on: startsOn,\s*ends_on: endsOn/);
+  expect(read("lib/google-calendar-sync.ts")).toContain("googleEventValues(event, timeZone)");
   // The calendar's add and edit forms both save through eventTimesForSave.
   const form = read("lib/calendar-event-form.ts");
   expect(form).toContain("starts_on: form.allDay ? toLocalDateKey(form.startDate) : null,");

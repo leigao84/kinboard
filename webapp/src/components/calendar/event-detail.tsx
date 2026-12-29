@@ -2,7 +2,7 @@
 
 import { type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { CalendarDays, Clock, Lock, MapPin, Repeat, User } from "lucide-react";
+import { CalendarDays, Clock, CloudOff, CloudUpload, Info, Lock, MapPin, Repeat, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useTimeFormat } from "@/hooks/use-time-format";
@@ -95,6 +95,26 @@ export function EventDetail({ event, person, calendarName, readOnly, repeatSumma
         </div>
       )}
       {readOnly && <p className="text-sm text-muted-foreground">{t("readOnlyHint")}</p>}
+
+      {event.unsent && (
+        <div className="flex items-start gap-3 text-sm text-warning-strong" data-event-unsent={event.unsent}>
+          {event.unsent === "waiting"
+            ? <CloudUpload className="size-5 shrink-0" aria-hidden="true" />
+            : <CloudOff className="size-5 shrink-0" aria-hidden="true" />}
+          <p className="min-w-0 break-words">{t(`unsent.${event.unsent}`)}</p>
+        </div>
+      )}
+      {event.sync_notice && (
+        <div className="flex items-start gap-3 text-sm text-muted-foreground" data-event-sync-notice>
+          <Info className="size-5 shrink-0" aria-hidden="true" />
+          <p className="min-w-0 break-words">
+            {t("unsent.notice", {
+              date: formatDay(new Date(event.sync_notice.at), intlLocale, "dayMonth"),
+              fields: event.sync_notice.fields.map((f) => t(`unsentField.${f}`)).join(", "),
+            })}
+          </p>
+        </div>
+      )}
 
       {event.description && (
         <p className="whitespace-pre-line [overflow-wrap:anywhere] border-t pt-4 leading-relaxed text-foreground">{event.description}</p>

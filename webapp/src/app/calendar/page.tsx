@@ -1575,6 +1575,7 @@ export default function CalendarPage() {
                       onChange={(repeat) => setEditForm((prev) => (prev ? { ...prev, repeat } : prev))}
                       startDate={editForm.times.startDate}
                       disabled={!repeatableCalendar(editForm.calendar_id)}
+                      newSeries={!selectedEvent.series_id}
                     />
                   )}
 

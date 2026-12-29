@@ -70,7 +70,7 @@ export interface SchoolHolidayRowInput {
   hidden?: unknown;
 }
 
-/** An event on a calendar flagged `is_holidays`. */
+/** An event on a calendar whose days have no school. */
 export interface HolidayCalendarEventInput {
   title?: unknown;
   start_at?: string | null;
@@ -100,7 +100,7 @@ function keepsSchoolOpen(title: unknown, firstDay: string, lastDay: string): boo
 }
 
 /**
- * Events on a holiday calendar (`is_holidays`) as the local days they cover
+ * Events on a calendar whose days have no school (NO_SCHOOL_CALENDARS) as the local days they cover
  * in `timeZone`. The caller passes only such events, from calendars that are
  * not unticked Google calendars (lib/google-calendar-reconcile.ts). A day that
  * is only an observance (Halloween) is no break.

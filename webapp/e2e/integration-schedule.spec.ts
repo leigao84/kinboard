@@ -16,6 +16,7 @@ import {
   type SchoolDb,
 } from "../src/lib/school-days";
 import { familyDays } from "../src/lib/family-time";
+import { closesSchool } from "../src/lib/no-school-calendars";
 import { readSchedule } from "../src/lib/integration-schedule";
 import { codeOnly } from "./source-helpers";
 import { seedStoredDays } from "./helpers/stored-days";
@@ -165,6 +166,21 @@ function household(extra: Partial<Record<string, Row[]>> = {}) {
     settings: [...(extra.settings ?? [])],
   });
 }
+
+test("no school and looks-like-a-holiday are two switches; a calendar with only the old one keeps both", async () => {
+  const day = (calendar: Row) => household({
+    calendars: [{ id: CAL(5), family_id: OURS, ...calendar }],
+    events: [{ calendar_id: CAL(5), title: "Ferien", all_day: true, start_at: "2026-10-05T12:00:00.000Z", end_at: "2026-10-05T12:00:00.000Z" }],
+  }).db;
+  const closed = async (calendar: Row) => !(await schoolOn(OURS, "2026-10-05", TZ, {}, day(calendar))).school_day;
+  expect(await closed({ is_holidays: true, closes_school: null })).toBe(true);
+  expect(await closed({ is_holidays: true, closes_school: false })).toBe(false);
+  expect(await closed({ is_holidays: false, closes_school: true })).toBe(true);
+  expect(await closed({ is_holidays: false, closes_school: null })).toBe(false);
+  for (const c of [{ is_holidays: true, closes_school: null }, { is_holidays: true, closes_school: false }, { is_holidays: false, closes_school: true }, {}]) {
+    expect(closesSchool(c), JSON.stringify(c)).toBe(await closed(c));
+  }
+});
 
 test.describe("the weekly timetable", () => {
   test("lists our children with lessons, Monday first, lessons in time order", async () => {

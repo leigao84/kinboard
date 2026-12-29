@@ -15,6 +15,7 @@ import {
   TestTube2,
   Loader2,
   PartyPopper,
+  School,
   Recycle,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -76,6 +77,7 @@ import { useDraft } from "@/hooks/use-draft";
 
 import { addDays, startOfDay } from "date-fns";
 import { ANNOUNCE_FAILURE } from "@/lib/app-query-client";
+import { closesSchool } from "@/lib/no-school-calendars";
 import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
 export default function GoogleSettingsPage() {
@@ -589,6 +591,8 @@ export default function GoogleSettingsPage() {
                                         updateCalendar.mutate({
                                           id: localCal.id,
                                           is_holidays: !localCal.is_holidays,
+                                          // The other switch stays where it is.
+                                          closes_school: closesSchool(localCal),
                                         });
                                       }}
                                       className={`grid size-11 place-items-center rounded-xl transition-colors ${
@@ -602,6 +606,26 @@ export default function GoogleSettingsPage() {
                                   </TooltipTrigger>
                                   <TooltipContent>
                                     <p>{localCal.is_holidays ? t("holidaysTooltip") : t("markHolidaysTooltip")}</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                                {/* No school on its days */}
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <button aria-label={closesSchool(localCal) ? t("closesSchoolTooltip") : t("markClosesSchoolTooltip")} aria-pressed={closesSchool(localCal)}
+                                      onClick={() => {
+                                        updateCalendar.mutate({ id: localCal.id, closes_school: !closesSchool(localCal) });
+                                      }}
+                                      className={`grid size-11 place-items-center rounded-xl transition-colors ${
+                                        closesSchool(localCal)
+                                          ? "bg-primary/10 text-primary"
+                                          : "text-muted-foreground hover:bg-muted"
+                                      }`}
+                                    >
+                                      <School className="size-4" />
+                                    </button>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p>{closesSchool(localCal) ? t("closesSchoolTooltip") : t("markClosesSchoolTooltip")}</p>
                                   </TooltipContent>
                                 </Tooltip>
                                 {/* Waste collection calendar toggle */}

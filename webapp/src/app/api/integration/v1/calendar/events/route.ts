@@ -7,6 +7,7 @@ import {
   fingerprintRequest, onceDb, rememberSuccess, validateIdempotencyKey, withIdempotency,
 } from "@/lib/integration-idempotency";
 import { calendarWriteMode, syncCreatedCalendarEvent, type WritableCalendar } from "@/lib/calendar-write-through";
+import { markSent, sentValues } from "@/lib/event-unsent";
 import { parseEventInput } from "@/lib/integration-event-input";
 import { familyTimeZone } from "@/lib/family-time";
 import { familyPersonId } from "@/lib/integration-tasks";
@@ -191,10 +192,14 @@ export async function POST(request: NextRequest) {
               ...(event.description !== undefined ? { description: event.description } : {}),
               ...(event.location !== undefined ? { location: event.location } : {}),
               ...(event.personId !== undefined ? { person_id: event.personId } : {}),
+              // Noted as not sent until it is: the next sync sends it if this
+              // request cannot (lib/event-unsent.ts).
+              unsent_at: new Date().toISOString(),
             })
-            .select("id, calendar_id, title, description, start_at, end_at, all_day, starts_on, ends_on, location, person_id")
+            .select("id, calendar_id, title, description, start_at, end_at, all_day, starts_on, ends_on, location, person_id, unsent_at")
             .single();
           if (error) throw error;
+          const { unsent_at, ...shown } = data;
           const sync = await syncCreatedCalendarEvent(
             context.familyId,
             calendar as WritableCalendar,
@@ -203,7 +208,8 @@ export async function POST(request: NextRequest) {
             event.allDayDates,
             timeZone,
           );
-          return { status: 201, body: { event: data, sync } };
+          if (sync.synced) await markSent(db, { id: data.id, unsent_at }, sentValues(shown));
+          return { status: 201, body: { event: shown, sync } };
         },
       );
       return NextResponse.json(result.body, { status: result.status, headers: result.headers });

@@ -138,7 +138,7 @@ async function countReads(page: Page) {
     hits.schoolHolidays++;
     return route.continue();
   });
-  await page.route(/\/rest\/v1\/events\?.*calendar\.is_holidays=eq\.true/, (route) => {
+  await page.route(/\/rest\/v1\/events\?.*calendar\.or=.*closes_school/, (route) => {
     hits.holidayCalendars++;
     return route.continue();
   });

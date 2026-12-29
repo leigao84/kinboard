@@ -172,14 +172,15 @@ export default function SetupCalendarPage() {
     // Nothing entered → behave like Skip; the footer navigates forward.
     if (!url.trim()) return;
     try {
-      await createIcs.mutateAsync({
+      await withSettingsPin(() => createIcs.mutateAsync({
         name: name.trim() || t("defaultName"),
         color: DEFAULT_COLOR,
         ics_url: url.trim(),
         person_id: null,
         is_holidays: false,
+        closes_school: false,
         is_waste_collection: false,
-      });
+      }));
     } catch (err) {
       console.error("setup/calendar: save failed:", err);
       toast.error(t("saveError"));

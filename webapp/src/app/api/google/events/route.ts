@@ -11,6 +11,9 @@ import {
   linkGoogleEvent,
   type GoogleEventRow,
 } from "@/lib/google-event-create";
+import { readEventToSend, type UnsentEvent } from "@/lib/event-unsent";
+import { sendUnsentGoogleEvent, type GoogleTarget } from "@/lib/google-unsent";
+import { familyPersonIds } from "@/lib/google-sync-person";
 import { providerAlreadyDeleted } from "@/lib/calendar-write-through";
 import { titleForProvider, UNTITLED_EVENT } from "@/lib/untitled-event";
 import { familyTimeZone } from "@/lib/family-time";
@@ -30,6 +33,19 @@ import { forPatch, googleEventEnd, googleEventStart, type GoogleEventTime } from
 // what Google's own ACL does with the mismatch — always succeeded at
 // corrupting that family's local event row (see POST's google_event_id
 // write-back) and at probing whether a foreign id exists.
+
+/** Send the change the row is noted with. What fails for now, the next sync sends the same way. */
+async function sendNoted(target: GoogleTarget, row: UnsentEvent, operation: "create" | "update"): Promise<NextResponse> {
+  const result = await sendUnsentGoogleEvent(target, row);
+  if (result.status === "never") {
+    return NextResponse.json({ error: "Google Calendar does not take this change", never_sent: result.reason }, { status: 409 });
+  }
+  if (result.status === "later") {
+    console.error(`Error sending an event to Google (${operation}):`, result.error);
+    return NextResponse.json({ error: `Failed to ${operation} event on Google Calendar` }, { status: 500 });
+  }
+  return NextResponse.json({ success: true, overruled: result.status === "sent" ? result.overruled : [] });
+}
 
 // GET: Fetch events from enabled calendars
 export async function GET(request: NextRequest) {
@@ -183,6 +199,16 @@ export async function POST(request: NextRequest) {
     // timed event's zone are the family's (lib/google-event-times.ts).
     const timeZone = await familyTimeZone(family_id, db);
 
+    // The caller's own row, which notes what Google has not got yet; it says
+    // more than the request, and a sync may have sent it already.
+    const owned = event_id ? await loadOwnedEvent(db, family_id, event_id) : null;
+    const row = owned && owned.calendar_id === calendar_id ? await readEventToSend(db, owned.id) : null;
+    if (row?.unsent_at) {
+      const familyPeople = await familyPersonIds(db, family_id);
+      return await sendNoted({ db, events: calendar.events, googleCalendarId: calendarData.google_calendar_id, timeZone, familyPeople }, row, "create");
+    }
+    if (row?.google_event_id) return NextResponse.json({ success: true, google_event_id: row.google_event_id });
+
     // Build event object for Google
     const googleEvent: {
       summary: string;
@@ -218,7 +244,6 @@ export async function POST(request: NextRequest) {
     // is silently skipped rather than written to, the same as if it did not
     // exist.
     if (event_id && googleEventId) {
-      const owned = await loadOwnedEvent(db, family_id, event_id);
       if (owned) await linkGoogleEvent(db, owned, googleEventId);
     }
 
@@ -284,6 +309,12 @@ export async function PATCH(request: NextRequest) {
   try {
     const calendar = google.calendar({ version: "v3", auth: result.oauth2Client });
     const timeZone = await familyTimeZone(family_id, db);
+
+    const noted = await readEventToSend(db, eventData.id);
+    if (noted?.unsent_at) {
+      const familyPeople = await familyPersonIds(db, family_id);
+      return await sendNoted({ db, events: calendar.events, googleCalendarId, timeZone, familyPeople }, noted, "update");
+    }
 
     if (!eventData.google_event_id) {
       // Saved here but never on Google: usually a create whose push failed.

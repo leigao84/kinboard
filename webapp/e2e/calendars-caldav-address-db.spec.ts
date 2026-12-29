@@ -125,9 +125,8 @@ test("what the browser does with calendars still works", () => {
     // A row written back whole, its address unchanged.
     `UPDATE calendars SET name = 'claude-dav', caldav_url = '${URL_}', caldav_server_url = '${SERVER}' WHERE id = '${DAV}';`,
     `INSERT INTO calendars (family_id, name, color) VALUES ('${FAMILY}', 'claude-new-local', '#112233');`,
-    `INSERT INTO calendars (family_id, name, color, ics_url) VALUES ('${FAMILY}', 'claude-new-ics', '#112233', 'https://ics.invalid/a.ics');`,
     `INSERT INTO calendars (family_id, name, color, google_calendar_id) VALUES ('${FAMILY}', 'claude-new-google', '#112233', 'claude-131');`,
-    `UPDATE calendars SET name = 'claude-local-2', ics_url = 'https://ics.invalid/b.ics' WHERE id = '${LOCAL}';`,
+    `UPDATE calendars SET name = 'claude-local-2' WHERE id = '${LOCAL}';`,
     `DELETE FROM calendars WHERE id = '${LOCAL}';`,
     `DELETE FROM calendars WHERE id = '${DAV}';`,
   ]) {
@@ -135,7 +134,7 @@ test("what the browser does with calendars still works", () => {
     expect(res.ok, `${sql}\n${res.out}`).toBe(true);
   }
   expect(psql(`SELECT string_agg(name, ',' ORDER BY name) FROM calendars WHERE family_id = '${FAMILY}'`))
-    .toBe("claude-new-google,claude-new-ics,claude-new-local");
+    .toBe("claude-new-google,claude-new-local");
 });
 
 test("the server adds and changes CalDAV calendars, as connecting, sync and import do", () => {

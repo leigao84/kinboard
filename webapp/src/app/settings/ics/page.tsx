@@ -30,7 +30,7 @@ import { toast } from "sonner";
 import {
   useCalendars,
   useCreateIcsCalendar,
-  useUpdateCalendar,
+  useUpdateIcsCalendar,
   useDeleteCalendar,
   useIcsSync,
   usePeople,
@@ -38,6 +38,8 @@ import {
 import type { Calendar } from "@/types/database";
 import { copyText } from "@/lib/clipboard";
 import { icsTestReasonKey } from "@/lib/ics-failure";
+import { closesSchool } from "@/lib/no-school-calendars";
+import { RequestError } from "@/lib/user-error";
 import { isPinRequired, relockSettings } from "@/lib/pin-session";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { CalendarSourceList } from "@/components/settings/calendar-source-list";
@@ -62,6 +64,7 @@ interface FeedFormState {
   color: string;
   person_id: string | null;
   is_holidays: boolean;
+  closes_school: boolean;
   is_waste_collection: boolean;
 }
 
@@ -78,6 +81,7 @@ const emptyForm = (): FeedFormState => ({
   color: PRESET_COLORS[0],
   person_id: null,
   is_holidays: false,
+  closes_school: false,
   is_waste_collection: false,
 });
 
@@ -92,7 +96,7 @@ export default function IcsSettingsPage() {
   const { data: allCalendars = [] } = calendarsQuery;
   const { data: people = [] } = usePeople();
   const createIcs = useCreateIcsCalendar();
-  const updateCalendar = useUpdateCalendar();
+  const updateCalendar = useUpdateIcsCalendar();
   const deleteCalendar = useDeleteCalendar({ meta: ANNOUNCE_FAILURE });
   const icsSync = useIcsSync();
 
@@ -141,6 +145,7 @@ export default function IcsSettingsPage() {
       color: cal.color,
       person_id: cal.person_id,
       is_holidays: cal.is_holidays ?? false,
+      closes_school: closesSchool(cal),
       is_waste_collection: cal.is_waste_collection ?? false,
     });
     setTestResult(null);
@@ -168,30 +173,35 @@ export default function IcsSettingsPage() {
     }
   };
 
+  const handleSaveError = (err: Error) => {
+    // The PIN screen is back up.
+    if (err.message === "pin_required") return;
+    const reason = err instanceof RequestError ? err.reason : undefined;
+    if (reason) setTestResult({ ok: false, reason });
+    else toast.error(t("toastError"));
+  };
+
   const handleSave = async () => {
     if (!form.name.trim() || !form.url.trim()) return;
 
     if (editingCalendar) {
       updateCalendar.mutate(
         {
-          id: editingCalendar.id,
+          calendar_id: editingCalendar.id,
           name: form.name.trim(),
           color: form.color,
           person_id: form.person_id,
           is_holidays: form.is_holidays,
+          closes_school: form.closes_school,
           is_waste_collection: form.is_waste_collection,
-          ics_url: form.url.trim(),
-          // Another address: what the old one last answered says nothing about it.
-          ...(form.url.trim() !== editingCalendar.ics_url ? { ics_etag: null, ics_last_error: null } : {}),
+          ...(form.url.trim() !== editingCalendar.ics_url ? { ics_url: form.url.trim() } : {}),
         },
         {
           onSuccess: () => {
             toast.success(t("toastUpdated"));
             setDialogOpen(false);
           },
-          onError: () => {
-            toast.error(t("toastError"));
-          },
+          onError: handleSaveError,
         }
       );
     } else {
@@ -202,6 +212,7 @@ export default function IcsSettingsPage() {
           ics_url: form.url.trim(),
           person_id: form.person_id,
           is_holidays: form.is_holidays,
+          closes_school: form.closes_school,
           is_waste_collection: form.is_waste_collection,
         },
         {
@@ -209,9 +220,7 @@ export default function IcsSettingsPage() {
             toast.success(t("toastAdded"));
             setDialogOpen(false);
           },
-          onError: () => {
-            toast.error(t("toastError"));
-          },
+          onError: handleSaveError,
         }
       );
     }
@@ -290,6 +299,11 @@ export default function IcsSettingsPage() {
                 {cal.is_holidays && (
                   <Badge variant="secondary" className="text-xs shrink-0">
                     {t("holidaysBadge")}
+                  </Badge>
+                )}
+                {closesSchool(cal) && (
+                  <Badge variant="secondary" className="text-xs shrink-0">
+                    {t("noSchoolBadge")}
                   </Badge>
                 )}
                 {cal.is_waste_collection && (
@@ -500,6 +514,18 @@ export default function IcsSettingsPage() {
                 />
               </div>
               <p className="text-xs text-muted-foreground">{t("isHolidaysHint")}</p>
+              <div className="flex items-center justify-between gap-4">
+                <Label htmlFor="ics-no-school" className="font-normal">
+                  {t("closesSchoolLabel")}
+                </Label>
+                <Switch
+                  aria-label={t("closesSchoolLabel")}
+                  id="ics-no-school"
+                  checked={form.closes_school}
+                  onCheckedChange={(v) => setForm((f) => ({ ...f, closes_school: v }))}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">{t("closesSchoolHint")}</p>
               <div className="flex items-center justify-between gap-4">
                 <Label htmlFor="ics-waste" className="font-normal">
                   {t("isWasteLabel")}

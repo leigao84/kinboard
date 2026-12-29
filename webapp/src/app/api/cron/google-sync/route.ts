@@ -75,6 +75,7 @@ async function syncFamilyCalendar(familyId: string): Promise<SyncResult> {
     const result = await syncGoogleCalendarEvents({
       db,
       calendar,
+      sender: calendar.events,
       familyId,
       enabledCalendars,
       mappingRules,

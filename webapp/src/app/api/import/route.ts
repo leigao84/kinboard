@@ -159,7 +159,9 @@ const TABLE_SPECS: TableSpec[] = [
     // series_id is null when its series is not in the backup: one made
     // before event_series was exported (detachSeriesWithoutRow, below).
     nullableFks: ["person_id", "series_id"],
-    forceNullColumns: ["google_event_id"], // foreign account, never valid post-import
+    // Foreign account, never valid post-import; and with it what was still to
+    // be sent there: a restored family must not send old events anywhere.
+    forceNullColumns: ["google_event_id", "unsent_at", "unsent_base", "unsent_error", "unsent_tried_at", "sync_notice"],
     normalize: (row) => {
       if (row.series_id === null) {
         row.series_day = null;

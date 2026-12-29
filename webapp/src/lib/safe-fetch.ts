@@ -154,6 +154,14 @@ export interface SafeFetchOptions {
   signal?: AbortSignal;
 }
 
+/** What a CalDAV request needs beyond a plain read. */
+interface FetchOptions extends SafeFetchOptions {
+  method?: string;
+  body?: string;
+  /** Hand a redirect back instead of following it, as `redirect: "manual"` does. */
+  manualRedirect?: boolean;
+}
+
 /**
  * `fetch` for user-supplied URLs. Validates the address, then each
  * redirect hop, and returns the final response.
@@ -172,18 +180,40 @@ export function homeNetworkFetch(
     : checkedFetch(input, options, isOwnMachineOrLinkLocal, homeAgent);
 }
 
-async function checkedFetch(input: string, options: SafeFetchOptions, refused: Refused, agent: Agent): Promise<Response> {
+/**
+ * `fetch` for a CalDAV server, in the shape the CalDAV client calls it: the
+ * same address check as `homeNetworkFetch`, on every request and redirect,
+ * with the request's own method and body. A server on the home network, or
+ * beside Tiedenwerk on the same machine, works; a link-local address does not.
+ */
+export const caldavFetch: typeof fetch = (input, init = {}) =>
+  checkedFetch(
+    input instanceof Request ? input.url : String(input),
+    {
+      headers: Object.fromEntries(new Headers(init.headers)),
+      signal: init.signal ?? undefined,
+      method: init.method,
+      body: init.body as string | undefined,
+      manualRedirect: init.redirect === "manual",
+    },
+    isLinkLocal,
+    homeAndOwnAgent,
+  );
+
+async function checkedFetch(input: string, options: FetchOptions, refused: Refused, agent: Agent): Promise<Response> {
   const first = validateExternalUrl(input, refused);
   if (!first.ok) throw new BlockedAddressError(hostOnly(input));
 
   let current = first.url;
   let headers = options.headers;
+  let { method, body } = options;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (current.username || current.password) throw new LoginInAddressError(current.hostname);
     await assertAddress(current, refused);
 
     const response = await fetch(current.href, {
+      ...(method ? { method, body } : {}),
       headers,
       signal: options.signal,
       // Handled below rather than by fetch, so each hop is checked.
@@ -192,7 +222,7 @@ async function checkedFetch(input: string, options: SafeFetchOptions, refused: R
     } as RequestInit & { dispatcher: Agent });
 
     const location = response.headers.get("location");
-    if (response.status < 300 || response.status >= 400 || !location) {
+    if (options.manualRedirect || response.status < 300 || response.status >= 400 || !location) {
       return response;
     }
 
@@ -212,6 +242,11 @@ async function checkedFetch(input: string, options: SafeFetchOptions, refused: R
     // As fetch does by itself: a credential stays with the origin it was for.
     if (headers && checked.url.origin !== current.origin) {
       headers = Object.fromEntries(Object.entries(headers).filter(([name]) => name.toLowerCase() !== "authorization"));
+    }
+    // As fetch does: "see other" is a read.
+    if (response.status === 303 && method && method !== "HEAD") {
+      method = "GET";
+      body = undefined;
     }
     current = checked.url;
   }

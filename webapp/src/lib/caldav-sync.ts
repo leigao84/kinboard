@@ -5,7 +5,10 @@ import {
   fetchCaldavEvents,
   CaldavAuthError,
 } from "@/lib/caldav-client";
-import { caldavExternalId, CALDAV_ID_PREFIX } from "@/lib/caldav-serialize";
+import { caldavExternalId, CALDAV_ID_PREFIX, rowIdForCaldavEvent } from "@/lib/caldav-serialize";
+import { sendUnsentCaldavEvents } from "@/lib/caldav-unsent";
+import { keepSent, mergeChangesRow, mergeUnsent, mergedRow, type SentFields } from "@/lib/event-unsent";
+import { familyTimeZone } from "@/lib/family-time";
 import { getCaldavCredentials } from "@/lib/caldav-credentials";
 import { matchPersonForEvent, PersonMappingRule, type PersonNameCandidate } from "@/lib/calendar-person-matcher";
 import { familyMappingRules, familyMembers } from "@/lib/google-sync-person";
@@ -17,7 +20,7 @@ import {
 import { familyCalendarSyncFutureDays } from "@/lib/calendar-sync-range-server";
 import { eventRowChanged, readStoredEvents } from "@/lib/event-sync-write";
 import { afterFullRead, caldavCtagUnchanged, lastFullReadOf, type FullReadState } from "@/lib/calendar-full-read";
-import type { TableInsert } from "@/types/database";
+import type { TableInsert, TableUpdate } from "@/types/database";
 import { EVENTS_NOT_SAVED, FAMILY_SETTINGS_UNREADABLE } from "@/lib/ics-failure";
 
 /**
@@ -32,9 +35,9 @@ import { EVENTS_NOT_SAVED, FAMILY_SETTINGS_UNREADABLE } from "@/lib/ics-failure"
  * different notions of what a sync does to the events table.
  *
  * Direction of travel: server → Tiedenwerk. Writes go the other way through
- * /api/caldav/events at the moment the user edits, not on a schedule, so
- * a sync that runs between an edit and its PUT can't resurrect the old
- * version (the local row is already updated and its ETag already bumped).
+ * /api/caldav/events at the moment the user edits. One that did not arrive
+ * is noted on the event (lib/event-unsent.ts): it is sent here first, and not
+ * overwritten with the server's old version while it cannot be.
  */
 
 type EventRow = TableInsert<"events"> & { google_event_id: string };
@@ -58,6 +61,7 @@ export interface CaldavCalendarRow extends FullReadState {
   caldav_server_url: string | null;
   caldav_ctag: string | null;
   person_id: string | null;
+  caldav_read_only?: boolean | null;
 }
 
 export async function syncCaldavCalendar(
@@ -100,6 +104,19 @@ export async function syncCaldavCalendar(
         ? err.message
         : `Connection failed: ${err instanceof Error ? err.message : String(err)}`,
     );
+  }
+
+  // Before anything is read: what was changed here goes first. Sending it
+  // changes the CTag, so the calendar is then read in full.
+  let justSent: SentFields = new Map();
+  if (!calendar.caldav_read_only) {
+    try {
+      const address = { caldavUrl: calendar.caldav_url, serverUrl: calendar.caldav_server_url ?? calendar.caldav_url };
+      justSent = await sendUnsentCaldavEvents({ db, client, address, timeZone: await familyTimeZone(calendar.family_id, db) }, calendarId);
+    } catch (err) {
+      // They stay noted for the next run; reading goes on.
+      console.error(`[caldav-sync] Calendar ${calendarId}: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   // Cheap change check before the expensive REPORT — the CalDAV analogue
@@ -200,15 +217,30 @@ export async function syncCaldavCalendar(
     return null;
   });
 
-  for (const [sourceId, eventData] of stored ? rows : []) {
-    const existing = stored!.bySourceId.get(sourceId);
-    if (existing && !eventRowChanged(existing, eventData)) {
+  for (const [sourceId, listed] of stored ? rows : []) {
+    // Created from a row here whose link is still missing, because the
+    // server's answer was lost: that row is this event, not a second copy.
+    const madeFromRow = stored!.byId.get(rowIdForCaldavEvent(sourceId) ?? "");
+    const existing =
+      stored!.bySourceId.get(sourceId) ?? (madeFromRow && !madeFromRow.google_event_id ? madeFromRow : undefined);
+    const eventData = existing ? keepSent(existing, listed, justSent.get(existing.id)) : listed;
+    if (existing?.unsent_at) {
+      // Changed here and not sent: only what was not changed here is taken over.
+      const change = mergeUnsent(existing, { ...eventData, person_id: undefined });
+      const merged = mergedRow(existing, eventData, change, now);
+      if (mergeChangesRow(existing, merged, change)) {
+        const { error } = await db.from("events").update(merged as TableUpdate<"events">).eq("id", existing.id).eq("unsent_at", existing.unsent_at);
+        if (!failed(error)) updated++;
+      }
+    } else if (existing && !eventRowChanged(existing, eventData)) {
       // Identical: nothing written, nothing for open screens to refetch.
     } else if (existing) {
-      const { error } = await db.from("events").update(eventData).eq("id", existing.id);
+      const { error } = await db.from("events").update(eventData).eq("id", existing.id)
+        // Not one changed on a screen since it was read above.
+        .is("unsent_at", null);
       if (!failed(error)) updated++;
     } else {
-      const { error } = await db.from("events").insert(eventData);
+      const { error } = await db.from("events").insert(listed);
       // 23505: another run stored it between the lookup and here.
       if (error?.code !== "23505" && !failed(error)) created++;
     }
@@ -219,9 +251,10 @@ export async function syncCaldavCalendar(
   // local-only event someone added to this calendar (or one whose PUT
   // failed and never got an external id) is never collateral damage.
   for (const [sourceId, row] of stored?.bySourceId ?? []) {
-    // Only what came from the server, not an event without its id.
-    if (sourceId.startsWith(CALDAV_ID_PREFIX) && !rows.has(sourceId)) {
-      const { error } = await db.from("events").delete().eq("id", row.id);
+    // Only what came from the server, not an event without its id, and not
+    // one with a change that was never sent: that stays, and says so.
+    if (sourceId.startsWith(CALDAV_ID_PREFIX) && !rows.has(sourceId) && !row.unsent_at && !justSent.has(row.id)) {
+      const { error } = await db.from("events").delete().eq("id", row.id).is("unsent_at", null);
       if (!failed(error)) deleted++;
     }
   }
@@ -252,7 +285,7 @@ export async function syncCaldavCalendar(
 }
 
 const CALDAV_COLUMNS =
-  "id, family_id, caldav_url, caldav_server_url, caldav_ctag, person_id, last_full_sync_at, last_full_sync_range_days, sync_write_failures";
+  "id, family_id, caldav_url, caldav_server_url, caldav_ctag, caldav_read_only, person_id, last_full_sync_at, last_full_sync_range_days, sync_write_failures";
 
 /** Per-family mapping rules (see familyMappingRules). Throws on a database error. */
 export async function getMappingRules(familyId: string): Promise<PersonMappingRule[]> {

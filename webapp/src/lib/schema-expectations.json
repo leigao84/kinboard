@@ -83,6 +83,7 @@
     "caldav_read_only",
     "caldav_server_url",
     "caldav_url",
+    "closes_school",
     "color",
     "created_at",
     "family_id",
@@ -236,7 +237,12 @@
     "series_id",
     "start_at",
     "starts_on",
+    "sync_notice",
     "title",
+    "unsent_at",
+    "unsent_base",
+    "unsent_error",
+    "unsent_tried_at",
     "updated_at"
   ],
   "families": [

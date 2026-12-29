@@ -12,17 +12,18 @@ import {
 import {
   buildCaldavCalendarObject,
   caldavExternalId,
+  caldavUidForRow,
   caldavUidFromExternalId,
   isRecurrenceInstance,
-  newCaldavUid,
   patchCaldavCalendarObject,
 } from "@/lib/caldav-serialize";
 
 import { calendarWriteMode, type WritableCalendar } from "@/lib/calendar-write-mode";
 import { createGoogleEvent, linkGoogleEvent } from "@/lib/google-event-create";
+import { googlePersonProperty } from "@/lib/google-sync-person";
 import { titleForProvider } from "@/lib/untitled-event";
 
-export { calendarWriteMode, type WritableCalendar };
+export { calendarWriteMode, googlePersonProperty, type WritableCalendar };
 
 export interface CreatedCalendarEvent {
   id: string;
@@ -49,11 +50,8 @@ export interface CreatedCalendarEvent {
    * CalDAV has no such field; its sync assigns from the calendar.
    */
   person_id?: string | null;
-}
-
-/** Google's private extended property carrying the assignee. */
-export function googlePersonProperty(personId: string | null): calendar_v3.Schema$Event["extendedProperties"] {
-  return { private: { person_id: personId ?? "" } };
+  /** The note that this version has not been sent yet (lib/event-unsent.ts); cleared once it has. */
+  unsent_at?: string | null;
 }
 
 /** Write a newly-created local row through to its configured provider. */
@@ -95,7 +93,7 @@ export async function syncCreatedCalendarEvent(
 
     const api = await deps.caldavEvents(familyId, calendar);
     if (!api) return { provider: "caldav", synced: false, reason: "caldav_not_connected" };
-    const uid = newCaldavUid();
+    const uid = caldavUidForRow(event.id);
     const iCalString = buildCaldavCalendarObject(event, uid, timeZone);
     const { href, etag } = await api.create(calendar.caldav_url!, uid, iCalString);
     await deps.saveCaldavLink(

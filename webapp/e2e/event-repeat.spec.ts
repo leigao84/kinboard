@@ -6,6 +6,7 @@ import {
   dayKey,
   formatRepeatRule,
   horizonDay,
+  monthWeekdayOf,
   occurrences,
   parseRepeatRule,
   repeatDays,
@@ -14,6 +15,8 @@ import {
   weekdayOf,
 } from "../src/lib/event-repeat";
 import { repeatValueFromRule, ruleFromRepeatValue, sameRepeat } from "../src/components/calendar/repeat-fields";
+import { buildIcsCalendar } from "../src/lib/ics-export";
+import { parseIcsEvents } from "../src/lib/ics-fetcher";
 
 /**
  * Repeating events: when the occurrences of a series fall. No stack — the
@@ -62,6 +65,44 @@ test("every N days, weeks, months or years: made, shown again when editing, and 
   expect(ruleFromRepeatValue(repeatValueFromRule("FREQ=MONTHLY;INTERVAL=3"))).toEqual({ freq: "monthly", interval: 3 });
   expect(sameRepeat(repeatValueFromRule("FREQ=WEEKLY;INTERVAL=4"), repeatValueFromRule("FREQ=WEEKLY;INTERVAL=5"))).toBe(false);
   expect(keys(repeatDays({ freq: "weekly", interval: 4 }, day("2026-10-21"), day("2026-10-21"), day("2026-12-31")))).toEqual(["2026-10-21", "2026-11-18", "2026-12-16"]);
+});
+
+const onWeekday = (nth: number, weekday: number) => ({ freq: "monthly", interval: 1, monthWeekday: { nth, weekday } }) as never;
+
+test("the first Monday or the last Friday of the month", () => {
+  expect(formatRepeatRule(onWeekday(1, 1))).toBe("FREQ=MONTHLY;BYDAY=1MO");
+  expect(formatRepeatRule(onWeekday(-1, 5))).toBe("FREQ=MONTHLY;BYDAY=-1FR");
+  for (const text of ["FREQ=MONTHLY;BYDAY=1MO", "FREQ=MONTHLY;BYDAY=-1FR;UNTIL=20271231"]) {
+    expect(formatRepeatRule(ruleFromRepeatValue(repeatValueFromRule(text))!)).toBe(text);
+    expect(choiceForRule(parseRepeatRule(text))).toBe("monthlyWeekday");
+  }
+  for (const bad of ["BYDAY=5MO", "BYDAY=0MO", "BYDAY=-2MO", "BYDAY=1MO,2MO", "BYDAY=1XX", "INTERVAL=2;BYDAY=1MO"]) {
+    expect(parseRepeatRule(`FREQ=MONTHLY;${bad}`), bad).toBeNull();
+  }
+  expect(parseRepeatRule("FREQ=YEARLY;BYDAY=1MO")).toBeNull();
+  const from = day("2027-01-04");
+  expect(keys(repeatDays(onWeekday(1, 1), from, from, day("2027-06-30")))).toEqual(["2027-01-04", "2027-02-01", "2027-03-01", "2027-04-05", "2027-05-03", "2027-06-07"]);
+  expect(keys(repeatDays(onWeekday(-1, 5), from, from, day("2027-04-30")))).toEqual(["2027-01-29", "2027-02-26", "2027-03-26", "2027-04-30"]);
+  // The dialog starts from the picked day; a fifth one is the last.
+  expect(monthWeekdayOf(day("2027-01-11"))).toEqual({ nth: 2, weekday: 1 });
+  expect(monthWeekdayOf(day("2027-01-29"))).toEqual({ nth: -1, weekday: 5 });
+});
+
+test("a calendar feed or CalDAV server that repeats that way is read on the same days, and ours is sent on them", () => {
+  const window = { start: new Date("2027-01-01T00:00:00Z"), end: new Date("2028-01-01T00:00:00Z") };
+  const from = day("2027-01-01");
+  const read = (rule: string, start: string) =>
+    parseIcsEvents(["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:a", "SUMMARY:Probe", `DTSTART:${start}T090000Z`, `DTEND:${start}T100000Z`, `RRULE:${rule}`, "END:VEVENT", "END:VCALENDAR", ""].join("\r\n"), window)
+      .map((e) => e.start_at.slice(0, 10));
+  const first = keys(repeatDays(onWeekday(1, 1), from, from, day("2027-12-31")));
+  const last = keys(repeatDays(onWeekday(-1, 5), from, from, day("2027-12-31")));
+  expect(first).toHaveLength(12);
+  expect(read("FREQ=MONTHLY;BYDAY=1MO", "20270104")).toEqual(first);
+  expect(read("FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1", "20270104"), "as some calendar apps write it").toEqual(first);
+  expect(read("FREQ=MONTHLY;BYDAY=-1FR", "20270129")).toEqual(last);
+  // The published feed carries every occurrence as an event of its own.
+  const feed = buildIcsCalendar(first.map((d, i) => ({ id: `e${i}`, title: "Probe", description: null, location: null, start_at: `${d}T09:00:00Z`, end_at: `${d}T10:00:00Z`, all_day: false })), "x", "UTC");
+  expect(parseIcsEvents(feed, window).map((e) => e.start_at.slice(0, 10))).toEqual(first);
 });
 
 test("days: daily, weekly on its own weekday, every two weeks, and chosen weekdays", () => {

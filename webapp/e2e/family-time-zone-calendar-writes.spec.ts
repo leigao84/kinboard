@@ -169,6 +169,7 @@ test.describe("CalDAV and the outbound feed in the family's zone", () => {
     for (const f of ["src/app/api/caldav/events/route.ts", "src/app/api/calendar/feed/route.ts", "src/app/api/google/events/route.ts"]) {
       expect(readFileSync(f, "utf8"), f).toMatch(/await familyTimeZone\(/);
     }
-    expect(readFileSync("src/lib/google-calendar-sync.ts", "utf8")).toMatch(/googleAllDayRow\(/);
+    expect(readFileSync("src/lib/google-calendar-sync.ts", "utf8")).toMatch(/googleEventValues\(event, timeZone\)/);
+    expect(readFileSync("src/lib/google-event-create.ts", "utf8")).toMatch(/googleAllDayRow\(/);
   });
 });

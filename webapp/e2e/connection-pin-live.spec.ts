@@ -9,6 +9,7 @@ import { POST as joinFamily } from "../src/app/api/session/join/route";
 import { GET as sessionToken } from "../src/app/api/session/token/route";
 import { POST as pinRoute } from "../src/app/api/pin/route";
 import { GET as readFeed, POST as feedLink, DELETE as feedOff } from "../src/app/api/calendar/feed/route";
+import { POST as addFeed, PATCH as editFeed } from "../src/app/api/calendar/feeds/route";
 import { POST as addCaldav, PATCH as editCaldav, DELETE as removeCaldav } from "../src/app/api/caldav/calendars/route";
 import { POST as bringAuth } from "../src/app/api/bring/auth/route";
 import { GET as googleAuth } from "../src/app/api/google/auth/route";
@@ -114,6 +115,8 @@ const CONNECTIONS: Record<string, (who: Screen) => Promise<Response>> = {
   "CalDAV: add": (who) => addCaldav(post("/api/caldav/calendars", who, { family_id: familyId })),
   "CalDAV: edit": (who) => editCaldav(post("/api/caldav/calendars", who, { family_id: familyId }, "PATCH")),
   "CalDAV: remove": (who) => removeCaldav(post("/api/caldav/calendars", who, { family_id: familyId }, "DELETE")),
+  "Calendar feed: add": (who) => addFeed(post("/api/calendar/feeds", who, { family_id: familyId })),
+  "Calendar feed: edit": (who) => editFeed(post("/api/calendar/feeds", who, { family_id: familyId }, "PATCH")),
   "Bring!: connect": (who) => bringAuth(post("/api/bring/auth", who, { family_id: familyId })),
   "Google: calendars": (who) => googleCalendars(post("/api/google/calendars", who, { family_id: familyId })),
 };
@@ -130,6 +133,41 @@ test("no PIN yet: every connection can be made, as during setup", async () => {
   const made = await feed(phone);
   expect(made.status).toBe(200);
   expect(await follow((await made.json()).url)).toBe(200);
+});
+
+test("a calendar feed is added and changed by the server: checked, and never repeated in an answer", async () => {
+  const add = (over: Record<string, unknown>) =>
+    addFeed(post("/api/calendar/feeds", phone, { family_id: familyId, name: "claude-feed", color: "#112233", ics_url: "https://ics.invalid/a.ics", ...over }));
+  for (const [ics_url, reason] of [
+    ["ftp://ics.invalid/claude-secret", "bad_url"],
+    ["claude-secret", "bad_url"],
+    [`https://ics.invalid/${"claude-secret".repeat(200)}`, "bad_url"],
+    ["https://me:claude-secret@ics.invalid/a.ics", "login_in_address"],
+  ]) {
+    const res = await add({ ics_url });
+    expect(res.status, ics_url).toBe(400);
+    const text = await res.text();
+    expect(JSON.parse(text).reason).toBe(reason);
+    expect(text).not.toContain("claude-secret");
+  }
+  expect((await add({ person_id: "c1a0de00-0148-4000-8000-00000000a001" })).status, "a person who is not of this family").toBe(400);
+  expect((await addFeed(post("/api/calendar/feeds", phone, { family_id: "c1a0de00-0148-4000-8000-00000000f001", name: "x", ics_url: "https://ics.invalid/a.ics" }))).status).toBe(401);
+
+  const made = await add({ ics_url: "webcal://ics.invalid/a.ics", is_holidays: true, closes_school: false });
+  expect(made.status).toBe(201);
+  const id = (await made.json()).calendar.id as string;
+  const row = async () => (await db.from("calendars").select("name, ics_url, ics_etag, is_holidays, closes_school").eq("id", id).single()).data;
+  expect(await row()).toEqual({ name: "claude-feed", ics_url: "webcal://ics.invalid/a.ics", ics_etag: null, is_holidays: true, closes_school: false });
+  await db.from("calendars").update({ ics_etag: "e1" }).eq("id", id);
+  const edit = (over: Record<string, unknown>) => editFeed(post("/api/calendar/feeds", phone, { family_id: familyId, calendar_id: id, ...over }, "PATCH"));
+  expect((await edit({ name: "claude-renamed" })).status).toBe(200);
+  expect(await row()).toMatchObject({ name: "claude-renamed", ics_etag: "e1" });
+  expect((await edit({ ics_url: "https://ics.invalid/b.ics" })).status).toBe(200);
+  expect(await row(), "what the old address answered is forgotten").toMatchObject({ ics_url: "https://ics.invalid/b.ics", ics_etag: null });
+
+  // Only feeds: a calendar of the family's own does not become one here.
+  const own = (await db.from("calendars").insert({ family_id: familyId, name: "claude-own", color: "#112233" }).select("id").single()).data.id;
+  expect((await edit({ calendar_id: own, ics_url: "https://ics.invalid/c.ics" })).status).toBe(404);
 });
 
 test("with a PIN: refused until it is entered on that device", async () => {

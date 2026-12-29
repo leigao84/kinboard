@@ -77,7 +77,7 @@ export function BirthdayFormSheet({
   );
 
   const [initial] = useState(() => {
-    if (!editing) return { name: "", day: "", month: "", year: "", yearUnknown: false, person: NOBODY, remind: "7", onDay: false, image: null as string | null };
+    if (!editing) return { name: "", day: "", month: "", year: "", yearUnknown: false, person: NOBODY, remind: "7", onDay: true, image: null as string | null };
     const born = parseBirthdayDate(editing.date);
     // A birthday without a year shows an empty year field, not 2400. A birth
     // this year keeps its year: hasBirthYear won't vouch for an age from it,

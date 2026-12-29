@@ -4,23 +4,15 @@ import { createAdminClient } from "@/lib/db/server";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
 import {
   createCaldavClient,
-  createCaldavEvent,
   deleteCaldavEvent,
-  updateCaldavEvent,
   CaldavAuthError,
   CaldavConflictError,
 } from "@/lib/caldav-client";
-import {
-  buildCaldavCalendarObject,
-  caldavExternalId,
-  caldavUidFromExternalId,
-  isRecurrenceInstance,
-  newCaldavUid,
-  patchCaldavCalendarObject,
-} from "@/lib/caldav-serialize";
+import { isRecurrenceInstance } from "@/lib/caldav-serialize";
+import { sendUnsentCaldavEvent } from "@/lib/caldav-unsent";
+import { readEventToSend, type UnsentError } from "@/lib/event-unsent";
 import { getCaldavCredentials } from "@/lib/caldav-credentials";
 import { familyTimeZone } from "@/lib/family-time";
-import type { ExportEvent } from "@/lib/ics-export";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,15 +24,16 @@ export const dynamic = "force-dynamic";
  * Mirrors /api/google/events: the client mutates its local row first,
  * then calls here to push. That ordering keeps the UI instant and means a
  * server that's briefly unreachable degrades to "the edit is in Tiedenwerk
- * but not yet on the server" rather than to a lost edit. The difference
+ * but not yet on the server" rather than to a lost edit: the row notes it
+ * (lib/event-unsent.ts) and the next sync sends it. The difference
  * from the Google route is that failures here are *reported* rather than
  * swallowed — CalDAV servers are self-hosted and often down, so the hooks
  * surface a toast instead of a console.warn nobody reads.
  *
  * CalDAV has no partial update: a PUT replaces the whole resource. So the
- * update path re-reads the event row rather than trusting the caller to
- * send every field, and writes it into the object the server holds, which
- * carries more than the row does (alarms, guests, the time zone).
+ * update path reads the event row rather than trusting the caller to send
+ * every field, and writes what was changed into the object the server holds,
+ * which carries more than the row does (alarms, guests, the time zone).
  */
 
 // All-day dates are read in the family's zone (familyTimeZone), as the
@@ -53,36 +46,6 @@ interface CalendarContext {
   caldavUrl: string;
   serverUrl: string;
   readOnly: boolean;
-}
-
-interface EventRow {
-  id: string;
-  calendar_id: string;
-  google_event_id: string | null;
-  title: string;
-  description: string | null;
-  location: string | null;
-  start_at: string;
-  end_at: string;
-  all_day: boolean;
-  starts_on: string | null;
-  ends_on: string | null;
-  caldav_href: string | null;
-  caldav_etag: string | null;
-}
-
-function toExportEvent(row: EventRow): ExportEvent {
-  return {
-    id: row.id,
-    title: row.title,
-    description: row.description,
-    location: row.location,
-    start_at: row.start_at,
-    end_at: row.end_at,
-    all_day: row.all_day,
-    starts_on: row.starts_on,
-    ends_on: row.ends_on,
-  };
 }
 
 async function readBody(request: NextRequest): Promise<Record<string, unknown> | null> {
@@ -163,55 +126,35 @@ async function errorResponse(err: unknown, operation: string): Promise<NextRespo
   return apiError(`the CalDAV server did not accept the ${operation}`, "upstream_unavailable");
 }
 
-const EVENT_COLUMNS =
-  "id, calendar_id, google_event_id, title, description, location, start_at, end_at, all_day, starts_on, ends_on, caldav_href, caldav_etag";
-
 /**
- * PUT a brand-new resource for an event that has no server-side identity
- * yet. Shared by POST and by PATCH's repair path (an event whose original
- * create never reached the server).
+ * Send what the event's row holds and the server has not got yet, creating
+ * the event there when it has no identity on the server. The scheduled sync
+ * sends the same way what fails here (lib/caldav-unsent.ts).
  */
-async function createOnServer(
-  familyId: string,
-  eventId: string,
-  calendarId: string,
-): Promise<NextResponse> {
-  const ctx = await loadCalendar(familyId, calendarId);
-  if (ctx instanceof NextResponse) return ctx;
-
+async function sendToServer(ctx: CalendarContext, eventId: string, operation: "create" | "update"): Promise<NextResponse> {
   const db = createAdminClient();
-  const { data: row } = await db
-    .from("events")
-    .select(EVENT_COLUMNS)
-    .eq("id", eventId)
-    .eq("calendar_id", calendarId)
-    .maybeSingle();
-
-  if (!row) {
-    return NextResponse.json({ error: "Event not found" }, { status: 404 });
-  }
-
-  const uid = newCaldavUid();
-  const iCalString = buildCaldavCalendarObject(toExportEvent(row as EventRow), uid, await familyTimeZone(familyId, db));
-
   try {
+    const row = await readEventToSend(db, eventId);
+    if (!row) return NextResponse.json({ error: "Event not found" }, { status: 404 });
     const client = await connect(ctx);
-    const { href, etag } = await createCaldavEvent(client, ctx.caldavUrl, uid, iCalString);
-
-    await db
-      .from("events")
-      .update({
-        google_event_id: caldavExternalId(uid),
-        caldav_href: href,
-        caldav_etag: etag,
-      })
-      .eq("id", eventId);
-
-    return NextResponse.json({ ok: true, uid, href, etag });
+    const timeZone = await familyTimeZone(ctx.familyId, db);
+    const address = { caldavUrl: ctx.caldavUrl, serverUrl: ctx.serverUrl };
+    const result = await sendUnsentCaldavEvent({ db, client, address, timeZone }, row);
+    if (result.status === "later") return await errorResponse(result.error, operation);
+    if (result.status === "never") {
+      return NextResponse.json({ error: NEVER_SENT[result.reason], never_sent: result.reason }, { status: 409 });
+    }
+    return NextResponse.json({ ok: true, overruled: result.status === "sent" ? result.overruled : [] });
   } catch (err) {
-    return errorResponse(err, "create");
+    return errorResponse(err, operation);
   }
 }
+
+const NEVER_SENT: Record<UnsentError, string> = {
+  recurring: "This is one occurrence of a repeating event — edit the series in your calendar app",
+  gone: "The event is no longer on the CalDAV server",
+  refused: "The CalDAV server does not accept this change",
+};
 
 // POST: push a newly-created Tiedenwerk event to the server.
 export async function POST(request: NextRequest) {
@@ -236,7 +179,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "not authenticated" }, { status: 401 });
   }
 
-  return createOnServer(familyId, eventId, calendarId);
+  const ctx = await loadCalendar(familyId, calendarId);
+  if (ctx instanceof NextResponse) return ctx;
+  const { data: row } = await createAdminClient().from("events").select("id").eq("id", eventId).eq("calendar_id", calendarId).maybeSingle();
+  if (!row) return NextResponse.json({ error: "Event not found" }, { status: 404 });
+  return sendToServer(ctx, eventId, "create");
 }
 
 // PATCH: write the event's current state into its resource.
@@ -264,7 +211,7 @@ export async function PATCH(request: NextRequest) {
   const db = createAdminClient();
   const { data: row } = await db
     .from("events")
-    .select(EVENT_COLUMNS)
+    .select("id, calendar_id")
     .eq("id", eventId)
     .maybeSingle();
 
@@ -275,46 +222,7 @@ export async function PATCH(request: NextRequest) {
   const ctx = await loadCalendar(familyId, row.calendar_id);
   if (ctx instanceof NextResponse) return ctx;
 
-  if (isRecurrenceInstance(row.google_event_id)) {
-    return NextResponse.json(
-      {
-        error:
-          "This is one occurrence of a repeating event — edit the series in your calendar app",
-        recurring: true,
-      },
-      { status: 409 },
-    );
-  }
-
-  const uid = caldavUidFromExternalId(row.google_event_id);
-  if (!uid || !row.caldav_href) {
-    // The event exists locally but was never written to the server —
-    // usually a create whose PUT failed. Creating it now is the right
-    // repair, and leaves the caller with a synced event either way.
-    return createOnServer(familyId, eventId, row.calendar_id);
-  }
-
-  const timeZone = await familyTimeZone(familyId, db);
-
-  try {
-    const client = await connect(ctx);
-    const { etag } = await updateCaldavEvent(
-      client,
-      ctx,
-      row.caldav_href,
-      (current) => patchCaldavCalendarObject(current, toExportEvent(row as EventRow), uid, timeZone),
-      row.caldav_etag,
-    );
-
-    await db
-      .from("events")
-      .update({ caldav_etag: etag })
-      .eq("id", eventId);
-
-    return NextResponse.json({ ok: true, etag });
-  } catch (err) {
-    return errorResponse(err, "update");
-  }
+  return sendToServer(ctx, eventId, "update");
 }
 
 // DELETE: remove the resource from the server.

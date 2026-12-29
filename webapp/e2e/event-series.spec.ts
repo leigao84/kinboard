@@ -84,11 +84,16 @@ test("a change for every occurrence: no rule keeps the repeat, null stops it, te
 });
 
 test("moving a series moves a weekly one's weekdays with it; other repeats move with their first day", () => {
-  expect(shiftRule({ freq: "weekly", interval: 1, weekdays: [1, 3] }, 1)).toEqual({ freq: "weekly", interval: 1, weekdays: [2, 4] });
-  expect(shiftRule({ freq: "weekly", interval: 1, weekdays: [6] }, 2)).toEqual({ freq: "weekly", interval: 1, weekdays: [1] });
-  expect(shiftRule({ freq: "weekly", interval: 1, weekdays: [1] }, -1)).toEqual({ freq: "weekly", interval: 1, weekdays: [0] });
-  expect(shiftRule({ freq: "weekly", interval: 1, weekdays: [1] }, 7)).toEqual({ freq: "weekly", interval: 1, weekdays: [1] });
-  expect(shiftRule({ freq: "monthly", interval: 1 }, 3)).toEqual({ freq: "monthly", interval: 1 });
+  expect(shiftRule({ freq: "weekly", interval: 1, weekdays: [1, 3] }, 1, 0)).toEqual({ freq: "weekly", interval: 1, weekdays: [2, 4] });
+  expect(shiftRule({ freq: "weekly", interval: 1, weekdays: [6] }, 2, 0)).toEqual({ freq: "weekly", interval: 1, weekdays: [1] });
+  expect(shiftRule({ freq: "weekly", interval: 1, weekdays: [1] }, -1, 0)).toEqual({ freq: "weekly", interval: 1, weekdays: [0] });
+  expect(shiftRule({ freq: "weekly", interval: 1, weekdays: [1] }, 7, 0)).toEqual({ freq: "weekly", interval: 1, weekdays: [1] });
+  expect(shiftRule({ freq: "monthly", interval: 1 }, 3, 0)).toEqual({ freq: "monthly", interval: 1 });
+  // "The first Monday" moved to Tuesday, 9 March 2027: the second Tuesday. "The last Friday" a day on, still in the last week: the last Saturday.
+  const nth = (nth: number, weekday: number) => ({ freq: "monthly", interval: 1, monthWeekday: { nth, weekday } }) as never;
+  expect(shiftRule(nth(1, 1), 8, dayFromKey("2027-03-09")!)).toEqual(nth(2, 2));
+  expect(shiftRule(nth(-1, 5), 1, dayFromKey("2027-03-27")!)).toEqual(nth(-1, 6));
+  expect(shiftRule(nth(1, 1), 0, dayFromKey("2027-03-01")!)).toEqual(nth(1, 1));
 });
 
 const SERIES: SeriesRow = {

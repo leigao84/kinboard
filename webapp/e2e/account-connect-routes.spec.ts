@@ -16,7 +16,7 @@ import { SESSION_ROW, STUB_FAMILY, installRouteDbStub, routeDbAnswer, rows, stub
  * or token comes back in an answer.
  *
  * The handlers run in process on a stub session. Bring! and iCloud are
- * answered by a stub fetch; the CalDAV client has a fetch of its own, so its
+ * answered by a stub fetch; the CalDAV client's requests are let through, so its
  * server is a small one on 127.0.0.1.
  */
 installRouteDbStub();
@@ -46,6 +46,8 @@ test.beforeAll(() => {
       if (method !== "GET" && url.includes("/integration_secrets")) secrets.push(JSON.parse(String(init?.body)));
       return db;
     }
+    // The CalDAV server of these tests is a real listener on this machine.
+    if (new URL(url).hostname === "127.0.0.1" || url.includes(".invalid")) return realFetch(input, init);
     asked.push({ url, body: String(init?.body ?? "") });
     return answer(url);
   }) as typeof fetch;

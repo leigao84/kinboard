@@ -73,6 +73,18 @@
 # (anon-table-grants.spec.ts).
 < ^relacl\|[rS]\|public\.[a-z0-9_]+\|anon\|[A-Z]+\|f$
 < ^defacl\|postgres\|public\|[rS]\|anon\|[A-Z]+\|f$
+# 148_calendars_school_and_feed_address.sql: the trigger that keeps a calendar
+# feed's address to the server, SECURITY INVOKER with the default grants like
+# 131's; it cannot be called through /rpc (calendars-feed-address-db.spec.ts).
+> ^procacl\|public\.calendars_feed_address_server_only\(\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|f$
+
+# 149_events_unsent_changes.sql: the trigger that notes a change its Google or
+# CalDAV calendar has not got yet, SECURITY INVOKER with the default grants like
+# 131's (it cannot be called through /rpc), and the function that clears the
+# note, for the server only (events-unsent-db.spec.ts).
+> ^procacl\|public\.events_note_unsent\(\)\|(PUBLIC|anon|authenticated|service_role)\|EXECUTE\|f\|f$
+> ^procacl\|public\.event_change_sent\(p_event_id uuid, p_ticket timestamp with time zone, p_sent jsonb\)\|service_role\|EXECUTE\|f\|f$
+
 # 143_recipe_edits_keep_both.sql: an edit of a recipe saved whole. Called by
 # the browser through /rpc, SECURITY INVOKER: it writes what the caller could
 # write under row-level security. The two trigger functions are SECURITY

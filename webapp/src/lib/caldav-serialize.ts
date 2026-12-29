@@ -1,5 +1,5 @@
 import { buildVEventLines, foldLine, icsDtstamp, wrapVCalendar, type ExportEvent } from "@/lib/ics-export";
-import { parseIcsEvents } from "@/lib/ics-fetcher";
+import { parseIcsEvents, type IcsEvent } from "@/lib/ics-fetcher";
 
 /**
  * Serialize a Tiedenwerk event into the calendar object a CalDAV PUT
@@ -49,9 +49,27 @@ export function isRecurrenceInstance(externalId: string | null): boolean {
   return uid !== null && uid.includes(RECURRENCE_INSTANCE_SEPARATOR);
 }
 
-/** A fresh, globally-unique UID for an event Tiedenwerk is creating. */
-export function newCaldavUid(): string {
-  return `${crypto.randomUUID()}@tiedenwerk`;
+/**
+ * The UID of an event Tiedenwerk creates: the row's own id, which is unique.
+ * A create whose answer never arrived has then still left one object there,
+ * not one per try (lib/caldav-unsent.ts), as with Google's event ids.
+ */
+export function caldavUidForRow(rowId: string): string {
+  return `${rowId}@tiedenwerk`;
+}
+
+/** The row an external id was made from by `caldavUidForRow`; null for another UID. */
+export function rowIdForCaldavEvent(externalId: string): string | null {
+  return /^caldav:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})@tiedenwerk$/.exec(externalId)?.[1] ?? null;
+}
+
+/** The object on the server is one this event cannot be written into. */
+export class CaldavObjectError extends Error {
+  /** `repeats`: it is a repeating event now. */
+  constructor(message: string, readonly repeats = false) {
+    super(message);
+    this.name = "CaldavObjectError";
+  }
 }
 
 /**
@@ -196,7 +214,7 @@ export function patchCaldavCalendarObject(
 ): string {
   const lines = contentLines(current);
   const target = findVEvent(lines, uid);
-  if (!target) throw new Error("the calendar object on the server does not contain this event");
+  if (!target) throw new CaldavObjectError("the calendar object on the server does not contain this event");
 
   const wanted = vEventProperties(event, uid, timeZone);
   const onServer = serverProperties(current, uid, timeZone);
@@ -210,7 +228,7 @@ export function patchCaldavCalendarObject(
 
   // Made a repeating event since the last sync: an edit of one appointment
   // must not move them all.
-  if (serverLine("RRULE") || serverLine("RDATE")) throw new Error("the event repeats on the server now");
+  if (serverLine("RRULE") || serverLine("RDATE")) throw new CaldavObjectError("the event repeats on the server now", true);
 
   const drop = new Set<string>(["DTSTAMP", "LAST-MODIFIED"]);
   const add = [`DTSTAMP:${stamp}`];
@@ -237,9 +255,14 @@ function vEventProperties(event: ExportEvent, uid: string, timeZone: string): Ma
   return new Map(buildVEventLines(event, uid, "", timeZone).map((line) => [propertyName(line), line]));
 }
 
+/** The event in a calendar object as the sync reads it; null when it is not in it, or repeats. */
+export function parseCaldavCalendarObject(document: string, uid: string): IcsEvent | null {
+  const everything = { start: new Date(-8.64e15), end: new Date(8.64e15) };
+  return parseIcsEvents(document, everything).find((e) => e.uid === uid) ?? null;
+}
+
 /** The same, for the event as the sync reads it from a calendar object. */
 function serverProperties(document: string, uid: string, timeZone: string): Map<string, string> | null {
-  const everything = { start: new Date(-8.64e15), end: new Date(8.64e15) };
-  const parsed = parseIcsEvents(document, everything).find((e) => e.uid === uid);
+  const parsed = parseCaldavCalendarObject(document, uid);
   return parsed ? vEventProperties({ id: uid, ...parsed }, uid, timeZone) : null;
 }

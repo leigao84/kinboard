@@ -1,5 +1,6 @@
 import type { EventWithCalendar } from "@/hooks/use-queries";
 import { eventLocalRange } from "@/lib/all-day";
+import { readSyncNotice, unsentState, type UnsentError, type UnsentField } from "@/lib/event-unsent";
 
 /**
  * An event as the calendar draws it: the Calendar page and the Calendar
@@ -23,6 +24,10 @@ export interface CalendarEvent {
   /** Set on an occurrence of a repeating event, with the repeat as RRULE text. */
   series_id?: string;
   recurrence_rule?: string;
+  /** Changed here and not in its Google or CalDAV calendar yet, or why it never will be. */
+  unsent?: "waiting" | UnsentError;
+  /** Fields changed on both sides, where the other calendar's version was kept. */
+  sync_notice?: { fields: UnsentField[]; at: string };
 }
 
 /** A task for nobody in particular, or for a person since removed. */
@@ -62,6 +67,8 @@ export function toCalendarEvent(
     calendar_id: event.calendar_id,
     series_id: event.series_id ?? undefined,
     recurrence_rule: event.recurrence_rule ?? undefined,
+    unsent: unsentState(event) ?? undefined,
+    sync_notice: readSyncNotice(event.sync_notice) ?? undefined,
   };
 }
 

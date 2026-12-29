@@ -17,6 +17,7 @@ import {
   dayKey,
   formatRepeatRule,
   horizonDay,
+  monthWeekdayOf,
   occurrences,
   parseRepeatRule,
   wallParts,
@@ -322,7 +323,7 @@ export function planUpdate(
     newEnd.msIntoDay !== oldEnd.msIntoDay;
 
   const oldRule = parseRepeatRule(series.rule);
-  const rule: RepeatRule | null = change.rule ?? (oldRule && shiftRule(oldRule, shift));
+  const rule: RepeatRule | null = change.rule ?? (oldRule && shiftRule(oldRule, shift, newStart.day));
   if (!rule) throw new Error("the series' rule cannot be read");
   const ruleText = formatRepeatRule(rule);
   const fields = fieldChanges(series, change.fields);
@@ -404,8 +405,13 @@ export async function updateSeries(
   return { status: written.status, occurrences: written.inserted };
 }
 
-/** A weekly series' weekdays moved by `shift` days with the series; other rules move with their first day. */
-export function shiftRule(rule: RepeatRule, shift: number): RepeatRule {
+/**
+ * The rule of a series moved by `shift` days, by an occurrence that is now on
+ * `movedTo`: a weekly one's weekdays move along, "the first Monday" becomes
+ * the weekday of the month it was moved to. Other rules move with their first day.
+ */
+export function shiftRule(rule: RepeatRule, shift: number, movedTo: WallDay): RepeatRule {
+  if (rule.monthWeekday && shift !== 0) return { ...rule, monthWeekday: monthWeekdayOf(movedTo, rule.monthWeekday.nth === -1) };
   if (rule.freq !== "weekly" || !rule.weekdays || shift % 7 === 0) return rule;
   const weekdays = [...new Set(rule.weekdays.map((d) => (((d + shift) % 7) + 7) % 7))].sort((a, b) => a - b);
   return { ...rule, weekdays };

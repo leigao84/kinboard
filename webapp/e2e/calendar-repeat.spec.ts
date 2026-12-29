@@ -105,6 +105,40 @@ test.describe("calendar events repeat", () => {
     }
   });
 
+  test("monthly on the last Friday: picked, said with its first day, and shown again when editing", async ({ page, baseURL }) => {
+    const family = await familyWithLocalCalendar(page, baseURL, "nth");
+    try {
+      await page.getByRole("button", { name: "New event", exact: true }).first().click();
+      await page.locator("#title").fill("Probe friday");
+      await page.locator("#add-repeat").click();
+      await page.getByRole("option", { name: "Monthly on a weekday", exact: true }).click();
+      await page.locator("#add-repeat-nth").click();
+      await page.getByRole("option", { name: "On the last", exact: true }).click();
+      await page.locator("#add-repeat-weekday").click();
+      await page.getByRole("option", { name: "Friday", exact: true }).click();
+      const now = new Date();
+      const lastFriday = (y: number, m: number) => { const d = new Date(y, m + 1, 0); d.setDate(d.getDate() - ((d.getDay() + 2) % 7)); return d; };
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const first = lastFriday(now.getFullYear(), now.getMonth()) >= today ? lastFriday(now.getFullYear(), now.getMonth()) : lastFriday(now.getFullYear(), now.getMonth() + 1);
+      const hint = page.locator("[data-repeat-first]");
+      if (first.getTime() === today.getTime()) await expect(hint).toHaveCount(0);
+      else await expect(hint).toContainText(`Friday, ${first.toLocaleDateString("en-US", { month: "long" })} ${first.getDate()}`);
+      await page.screenshot({ path: test.info().outputPath("repeat-nth.png") });
+      await page.getByRole("button", { name: "Create event" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 15_000 });
+      const weeks = Math.round((Date.UTC(first.getFullYear(), first.getMonth(), first.getDate() - ((first.getDay() + 6) % 7)) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7))) / (7 * 86_400_000));
+      for (let i = 0; i < weeks; i++) await page.getByRole("button", { name: "Next", exact: true }).click();
+      await occurrence(page, "Probe friday").click({ timeout: 15_000 });
+      await expect(page.getByText("Repeats monthly on the last Friday")).toBeVisible();
+      await page.getByRole("button", { name: "Edit" }).click();
+      await expect(page.locator("#edit-repeat-nth")).toContainText("On the last");
+      await expect(page.locator("#edit-repeat-weekday")).toContainText("Friday");
+      await expect(page.locator("[data-repeat-first]")).toHaveCount(0);
+    } finally {
+      await deleteThrowawayFamily(page, family.familyId, family.familyName);
+    }
+  });
+
   test("deleting: this and the following occurrences, then the whole series", async ({ page, baseURL }) => {
     const family = await familyWithLocalCalendar(page, baseURL, "delete");
     try {

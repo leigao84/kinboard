@@ -51,7 +51,13 @@ export function eventRowChanged(
   return false;
 }
 
-type StoredEvent = { id: string; google_event_id: string | null } & Record<string, unknown>;
+type StoredEvent = {
+  id: string;
+  google_event_id: string | null;
+  unsent_at: string | null;
+  unsent_base: unknown;
+  unsent_error: string | null;
+} & Record<string, unknown>;
 
 /** What a calendar holds, by the id its source knows an event by and by our own. */
 export interface StoredEvents {
@@ -78,7 +84,8 @@ export async function readStoredEvents(
   rows: readonly Record<string, unknown>[],
 ): Promise<StoredEvents> {
   const db = dbClient as any;
-  const columns = syncedColumns({ google_event_id: null, ...rows[0] });
+  // With the note of a change made here and not sent yet (lib/event-unsent.ts).
+  const columns = `${syncedColumns({ google_event_id: null, ...rows[0] })}, unsent_at, unsent_base, unsent_error`;
   const stored: StoredEvents = { bySourceId: new Map(), byId: new Map() };
   let last: string | null = null;
   for (;;) {

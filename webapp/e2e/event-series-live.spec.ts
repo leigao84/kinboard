@@ -170,6 +170,30 @@ test("an event can point only at a series of its own calendar, whoever writes it
   expect((await db.from("events").select("series_id").eq("id", occ.id).single()).data.series_id).toBe(mine.id);
 });
 
+test("the first Monday and the last Friday of the month: stored, made ahead, and moved with the event", async () => {
+  // A Monday that is the first of its month, and the last Friday, from here on.
+  const from = today();
+  const nth = (iso: string) => Math.ceil(Number(iso.slice(8, 10)) / 7);
+  for (const [rule, weekday] of [["FREQ=MONTHLY;BYDAY=1MO", 1], ["FREQ=MONTHLY;BYDAY=-1FR", 5]] as const) {
+    const s = await series({ title: "Paper round", rule, first: from });
+    expect(s.rule).toBe(rule);
+    const made = await rows(s.id);
+    expect(made.length).toBeGreaterThan(34); // three years of months
+    for (const row of made) {
+      const date = new Date(`${row.series_day}T12:00:00Z`);
+      expect(date.getUTCDay(), row.series_day).toBe(weekday);
+      if (weekday === 1) expect(nth(row.series_day), row.series_day).toBe(1);
+      else expect(new Date(date.getTime() + 7 * DAY).getUTCMonth(), row.series_day).not.toBe(date.getUTCMonth());
+      expect(hourIn(row.start_at)).toBe("15");
+    }
+  }
+  const s = await series({ title: "Choir", rule: "FREQ=MONTHLY;BYDAY=1MO", first: from });
+  const occurrence = (await rows(s.id))[1];
+  const later = (iso: string) => new Date(new Date(iso).getTime() + 8 * DAY).toISOString();
+  expect((await changeAll(s, occurrence, { title: "Choir", start_at: later(occurrence.start_at), end_at: later(occurrence.end_at) })).status).toBe("ok");
+  expect((await load(s.id)).rule).toBe("FREQ=MONTHLY;BYDAY=2TU");
+});
+
 test("one row per day of a series: writing a day twice, even at once, leaves one", async () => {
   const s = await series({ rule: "FREQ=DAILY" });
   const before = (await rows(s.id)).length;

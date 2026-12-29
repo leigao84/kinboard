@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/db/server";
 import { VISIBLE_CALENDARS } from "@/lib/google-calendar-reconcile";
+import { NO_SCHOOL_CALENDARS } from "@/lib/no-school-calendars";
 import { overlapFilter } from "@/lib/all-day";
 import type { SignalSchoolBreak } from "@/lib/attention/types";
 import { timetabledChildren } from "@/lib/timetabled-children";
@@ -52,7 +53,7 @@ export type { SchoolDayStatus, Weekday };
  * 1. Manual `school_holidays` rows — typed in by hand. The primary path,
  *    because it works in any country and needs no feed to exist for the
  *    family's own school.
- * 2. Events on a calendar flagged `is_holidays` — the ICS path, for anyone
+ * 2. Events on a calendar whose days have no school (`closes_school`) — the ICS path, for anyone
  *    whose authority publishes a feed.
  * 3. `school_holidays` rows synced from OpenHolidays (RFC-014 §5) — fetched
  *    for the family, so named only where the family's own entries are not.
@@ -82,9 +83,9 @@ export async function fetchSchoolBreaks(
       .gte("ends_on", from),
     db
       .from("events")
-      .select("title, start_at, end_at, all_day, starts_on, ends_on, calendars!inner(family_id, is_holidays)")
+      .select("title, start_at, end_at, all_day, starts_on, ends_on, calendars!inner(family_id)")
       .eq("calendars.family_id", familyId)
-      .eq("calendars.is_holidays", true)
+      .or(NO_SCHOOL_CALENDARS, { referencedTable: "calendars" })
       // An unticked Google holiday calendar decides nothing, even in the
       // moment before its events are deleted (lib/google-calendar-reconcile.ts).
       .or(VISIBLE_CALENDARS, { referencedTable: "calendars" })

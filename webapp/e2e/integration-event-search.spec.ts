@@ -301,7 +301,7 @@ test.describe("person_id names a person of this family", () => {
     const patch = read("[id]", "route.ts");
     const patchCheck = patch.indexOf("familyPersonId(createAdminClient(), context.familyId, columns.person_id)");
     expect(patchCheck).toBeGreaterThan(-1);
-    expect(patchCheck).toBeLessThan(patch.indexOf(".update(columns)"));
+    expect(patchCheck).toBeLessThan(patch.indexOf(".update({ ...columns,"));
   });
 });
 

@@ -36,7 +36,7 @@ If you're not in the Google ecosystem, CalDAV is the recommended way to connect 
 4. Click **Connect**. Tiedenwerk lists every calendar the account can see, marking which are read-only.
 5. Tick the ones you want and click **Add**. Each becomes a calendar row in Tiedenwerk, syncs immediately, and then re-syncs every 30 minutes.
 
-Per-calendar colour, the assigned family member, and the holidays/waste-pickup flags are set afterwards with the pencil icon — same options as any other calendar.
+Per-calendar colour, the assigned family member, and the holidays, no-school and waste-pickup switches are set afterwards with the pencil icon — same options as any other calendar.
 
 ## What syncs, and when
 
@@ -44,13 +44,13 @@ Per-calendar colour, the assigned family member, and the holidays/waste-pickup f
 - **Schedule** — every 30 minutes (`sync-caldav` in `webapp/src/lib/schedule/jobs.ts`, at :15 and :45), plus **Sync now** in the settings page.
 - **Change detection** — Tiedenwerk reads the collection's CTag first and skips the full fetch when nothing has changed, so a quiet calendar costs one cheap request per cycle. It fetches in full anyway once a week, after you change the sync range, and up to three times in a row when some events could not be saved.
 - **Recurring events** — expanded locally, capped at 200 instances per series. Server-side expansion is optional in RFC 4791 and implemented inconsistently, so Tiedenwerk does it the same way for every provider.
-- **Writes** — sent the moment you save, not on the sync cycle. Creating, editing or deleting an event in Tiedenwerk issues a `PUT`/`DELETE` against that event's resource straight away.
-- **An edit keeps the rest of the event.** Tiedenwerk reads the event from the server and changes only what you changed: reminders, guests, categories, links and the time zone set in another app stay as they are. If the server's copy no longer contains the event, or it has become a repeating one, the edit is refused.
+- **Writes** — sent the moment you save, not on the sync cycle. Creating, editing or deleting an event in Tiedenwerk issues a `PUT`/`DELETE` against that event's resource straight away. When the server is out of reach the event says *Not sent to its calendar yet*, and the next sync sends the change before it reads the calendar.
+- **An edit keeps the rest of the event.** Tiedenwerk reads the event from the server and changes only what you changed: reminders, guests, categories, links and the time zone set in another app stay as they are. If the server no longer has the event, or it has become a repeating one, the edit is not sent: your version stays on the board, marked *Not sent*.
 - **Cancelled events** (`STATUS:CANCELLED`), a whole event or one date of a series, are not shown. The same goes for ICS feeds.
 
 ## Conflicts and read-only calendars
 
-Every write carries the ETag Tiedenwerk last saw for that event. If the event changed on another device in the meantime, the server rejects the write with `412` and Tiedenwerk tells you instead of silently discarding the other change. Re-run **Sync now** to pull the newer version, then make your edit again.
+Before it writes, Tiedenwerk reads the event as it is on the server, and it compares field by field: title, notes, location and time. A field changed only on the board is sent, one changed only on another device stays as it is there. If the same field was changed on both sides, the version on the server is kept, and the event says so with the date. A change that can never be sent (no right to write, the event deleted there, one date of a series) keeps the board's version, marked *Not sent* with the reason, until you edit or delete it.
 
 Calendars the server reports as read-only — someone else's calendar shared with you, a subscribed holiday collection — get a **Read-only** badge and are never written to. If a server doesn't publish privilege information at all, Tiedenwerk assumes the calendar is writable and lets a failed write be the authority; that's the safer direction to guess in.
 

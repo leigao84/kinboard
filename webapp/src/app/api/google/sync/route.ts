@@ -77,6 +77,7 @@ export async function POST(request: NextRequest) {
     const result = await syncGoogleCalendarEvents({
       db,
       calendar,
+      sender: calendar.events,
       familyId: family_id,
       enabledCalendars,
       mappingRules,

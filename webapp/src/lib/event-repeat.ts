@@ -16,18 +16,28 @@ import { zonedWallTimeToUtc } from "@/lib/integration-event-input";
 
 export type RepeatFreq = "daily" | "weekly" | "monthly" | "yearly";
 
+/** The nth weekday of a month: 1 to 4, or -1 for the last one. */
+export interface MonthWeekday {
+  nth: (typeof MONTH_NTHS)[number];
+  /** 0 = Sunday. */
+  weekday: number;
+}
+export const MONTH_NTHS = [1, 2, 3, 4, -1] as const;
+
 export interface RepeatRule {
   freq: RepeatFreq;
   /** Every how many days, weeks, months or years. */
   interval: number;
   /** Weekly only: the weekdays it falls on, 0 = Sunday. Missing: the first occurrence's own. */
   weekdays?: number[];
+  /** Monthly only: a weekday of the month ("first Monday") instead of the first occurrence's date. */
+  monthWeekday?: MonthWeekday;
   /** The last day it may fall on, "YYYY-MM-DD" in the series' zone. Missing: it doesn't end. */
   until?: string;
 }
 
 /** What the event dialog offers. */
-export const REPEAT_CHOICES = ["never", "daily", "weekly", "biweekly", "monthly", "yearly", "interval", "custom"] as const;
+export const REPEAT_CHOICES = ["never", "daily", "weekly", "biweekly", "monthly", "monthlyWeekday", "yearly", "interval", "custom"] as const;
 export type RepeatChoice = (typeof REPEAT_CHOICES)[number];
 
 /** The longest interval a rule holds (parseRepeatRule), so the longest the dialog takes. */
@@ -87,7 +97,7 @@ export function wallParts(instant: Date, timeZone: string): { day: WallDay; msIn
 /** The rule for a choice in the event dialog; null for "never", or for a choice that is missing its days or its number. */
 export function ruleForChoice(
   choice: RepeatChoice,
-  options: { weekdays?: number[]; until?: string | null; freq?: RepeatFreq; interval?: number } = {},
+  options: { weekdays?: number[]; until?: string | null; freq?: RepeatFreq; interval?: number; monthWeekday?: MonthWeekday } = {},
 ): RepeatRule | null {
   const until = options.until ? { until: options.until } : {};
   switch (choice) {
@@ -101,6 +111,8 @@ export function ruleForChoice(
       return { freq: "weekly", interval: 2, ...until };
     case "monthly":
       return { freq: "monthly", interval: 1, ...until };
+    case "monthlyWeekday":
+      return options.monthWeekday ? { freq: "monthly", interval: 1, monthWeekday: options.monthWeekday, ...until } : null;
     case "yearly":
       return { freq: "yearly", interval: 1, ...until };
     case "interval": {
@@ -118,6 +130,7 @@ export function ruleForChoice(
 export function choiceForRule(rule: RepeatRule | null): RepeatChoice {
   if (!rule) return "never";
   if (rule.freq === "weekly" && rule.weekdays && rule.weekdays.length > 0) return "custom";
+  if (rule.monthWeekday) return "monthlyWeekday";
   if (rule.freq === "weekly" && rule.interval === 2) return "biweekly";
   return rule.interval > 1 ? "interval" : rule.freq;
 }
@@ -129,13 +142,14 @@ export function formatRepeatRule(rule: RepeatRule): string {
   if (rule.freq === "weekly" && rule.weekdays && rule.weekdays.length > 0) {
     parts.push(`BYDAY=${rule.weekdays.map((d) => BYDAY[d]).join(",")}`);
   }
+  if (rule.monthWeekday) parts.push(`BYDAY=${rule.monthWeekday.nth}${BYDAY[rule.monthWeekday.weekday]}`);
   if (rule.until) parts.push(`UNTIL=${rule.until.replaceAll("-", "")}`);
   return parts.join(";");
 }
 
 /**
  * RRULE text back into a rule: only what Tiedenwerk writes (FREQ, INTERVAL,
- * weekly BYDAY, a date UNTIL). Anything else is null, never a guess.
+ * weekly BYDAY, one BYDAY with its number for every month, a date UNTIL). Anything else is null, never a guess.
  */
 export function parseRepeatRule(text: string | null | undefined): RepeatRule | null {
   if (typeof text !== "string" || text.trim() === "") return null;
@@ -152,10 +166,18 @@ export function parseRepeatRule(text: string | null | undefined): RepeatRule | n
   if (!Number.isInteger(interval) || interval < 1 || interval > MAX_INTERVAL) return null;
   const rule: RepeatRule = { freq, interval };
   if (fields.has("BYDAY")) {
-    if (freq !== "weekly") return null;
-    const days = fields.get("BYDAY")!.split(",").map((d) => BYDAY.indexOf(d as (typeof BYDAY)[number]));
-    if (days.some((d) => d < 0)) return null;
-    rule.weekdays = [...new Set(days)].sort((a, b) => a - b);
+    const byday = fields.get("BYDAY")!;
+    if (freq === "monthly") {
+      const [, nth, day] = /^(-1|[1-4])([A-Z]{2})$/.exec(byday) ?? [];
+      const weekday = BYDAY.indexOf(day as (typeof BYDAY)[number]);
+      if (weekday < 0 || interval !== 1) return null;
+      rule.monthWeekday = { nth: Number(nth) as MonthWeekday["nth"], weekday };
+    } else {
+      if (freq !== "weekly") return null;
+      const days = byday.split(",").map((d) => BYDAY.indexOf(d as (typeof BYDAY)[number]));
+      if (days.some((d) => d < 0)) return null;
+      rule.weekdays = [...new Set(days)].sort((a, b) => a - b);
+    }
   }
   if (fields.has("UNTIL")) {
     const raw = fields.get("UNTIL")!;
@@ -176,6 +198,23 @@ function dayOf(year: number, month: number, dom: number): WallDay {
 }
 function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+}
+
+/** Which weekday of its month a day is: "the first Monday"; the fifth, and any in the last week with `preferLast`, is the last. */
+export function monthWeekdayOf(day: WallDay, preferLast = false): MonthWeekday {
+  const { year, month, dom } = civil(day);
+  const nth = Math.ceil(dom / 7);
+  const isLast = dom + 7 > daysInMonth(year, month);
+  return { nth: (nth > 4 || (preferLast && isLast) ? -1 : nth) as MonthWeekday["nth"], weekday: weekdayOf(day) };
+}
+
+function monthWeekdayDay(year: number, month: number, { nth, weekday }: MonthWeekday): WallDay {
+  if (nth > 0) {
+    const first = dayOf(year, month, 1);
+    return first + ((weekday - weekdayOf(first) + 7) % 7) + (nth - 1) * 7;
+  }
+  const last = dayOf(year, month, daysInMonth(year, month));
+  return last - ((weekdayOf(last) - weekday + 7) % 7);
 }
 
 /**
@@ -209,7 +248,9 @@ export function repeatDays(rule: RepeatRule, firstDay: WallDay, fromDay: WallDay
       const monthIndex = rule.freq === "monthly" ? first.month + k : first.month;
       const year = rule.freq === "monthly" ? first.year + Math.floor(monthIndex / 12) : first.year + k;
       const month = ((monthIndex % 12) + 12) % 12;
-      const day = dayOf(year, month, Math.min(first.dom, daysInMonth(year, month)));
+      const day = rule.monthWeekday
+        ? monthWeekdayDay(year, month, rule.monthWeekday)
+        : dayOf(year, month, Math.min(first.dom, daysInMonth(year, month)));
       if (day > last) break;
       keep(day);
     }

@@ -48,6 +48,7 @@ import type { Calendar } from "@/types/database";
 import { EVENTS_NOT_SAVED, FAMILY_SETTINGS_UNREADABLE } from "@/lib/ics-failure";
 import { useTimeFormat } from "@/hooks/use-time-format";
 import { errorMessageKey, RequestError } from "@/lib/user-error";
+import { closesSchool } from "@/lib/no-school-calendars";
 import { CalendarSourceList } from "@/components/settings/calendar-source-list";
 import { isUnread, SettingsLoadGate } from "@/components/settings/settings-load-gate";
 
@@ -93,6 +94,7 @@ interface EditForm {
   color: string;
   person_id: string | null;
   is_holidays: boolean;
+  closes_school: boolean;
   is_waste_collection: boolean;
   password: string;
 }
@@ -222,6 +224,7 @@ export default function CaldavSettingsPage() {
       color: cal.color,
       person_id: cal.person_id,
       is_holidays: cal.is_holidays ?? false,
+      closes_school: closesSchool(cal),
       is_waste_collection: cal.is_waste_collection ?? false,
       password: "",
     });
@@ -236,6 +239,7 @@ export default function CaldavSettingsPage() {
         color: editForm.color,
         person_id: editForm.person_id,
         is_holidays: editForm.is_holidays,
+        closes_school: editForm.closes_school,
         is_waste_collection: editForm.is_waste_collection,
         ...(editForm.password ? { password: editForm.password } : {}),
       },
@@ -356,6 +360,11 @@ export default function CaldavSettingsPage() {
                 {cal.is_holidays && (
                   <Badge variant="secondary" className="text-xs shrink-0">
                     {t("holidaysBadge")}
+                  </Badge>
+                )}
+                {closesSchool(cal) && (
+                  <Badge variant="secondary" className="text-xs shrink-0">
+                    {t("noSchoolBadge")}
                   </Badge>
                 )}
                 {cal.is_waste_collection && (
@@ -622,6 +631,20 @@ export default function CaldavSettingsPage() {
                   />
                 </div>
                 <p className="text-xs text-muted-foreground">{t("isHolidaysHint")}</p>
+                <div className="flex items-center justify-between gap-4">
+                  <Label htmlFor="caldav-no-school" className="font-normal">
+                    {t("closesSchoolLabel")}
+                  </Label>
+                  <Switch
+                    aria-label={t("closesSchoolLabel")}
+                    id="caldav-no-school"
+                    checked={editForm.closes_school}
+                    onCheckedChange={(v) =>
+                      setEditForm((f) => f && { ...f, closes_school: v })
+                    }
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">{t("closesSchoolHint")}</p>
                 <div className="flex items-center justify-between gap-4">
                   <Label htmlFor="caldav-waste" className="font-normal">
                     {t("isWasteLabel")}

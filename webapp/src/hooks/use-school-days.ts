@@ -50,7 +50,7 @@ export function useSchoolBreaks(fromKey: string, toKey: string): SchoolBreaksSta
   const { data: calendarEvents, isLoading: loadingEvents } = useEvents(
     `${addDays(fromKey, -1)}T00:00:00Z`,
     `${addDays(toKey, 1)}T23:59:59Z`,
-    { holidayCalendarsOnly: true },
+    { noSchoolCalendarsOnly: true },
   );
 
   const breaks = useMemo(() => {

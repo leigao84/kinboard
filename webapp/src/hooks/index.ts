@@ -63,6 +63,7 @@ export {
   useCreateCalendar,
   useUpdateCalendar,
   useCreateIcsCalendar,
+  useUpdateIcsCalendar,
   useDeleteCalendar,
   useIcsSync,
   useCaldavDiscover,

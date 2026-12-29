@@ -141,6 +141,45 @@ test("an event whose first push to Google failed is sent on the next edit", asyn
 });
 
 for (const provider of ["google", "caldav"] as const) {
+  test(`a change ${provider} did not get says so in the event, and what became of it`, async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const id = provider === "google" ? googleEventId : caldavEventId;
+    let answer = { status: 503, body: '{"error":"stubbed"}' };
+    await page.route(`**/api/${provider}/events`, (route) => route.fulfill({ ...answer, contentType: "application/json" }));
+    const save = async (location: string) => {
+      const form = await openEdit(page, testInfo, id);
+      await form.locator("#edit-location").fill(location);
+      await form.getByRole("button", { name: "Save" }).click();
+      await expect(form).toBeHidden({ timeout: 15_000 });
+    };
+    const reopen = async () => {
+      await expect(() => page.goto(`/calendar?event=${id}`, { waitUntil: "domcontentloaded" })).toPass({ timeout: 60_000 });
+      await expect(page.locator("[data-event-sheet]")).toBeVisible({ timeout: 60_000 });
+      return page.locator("[data-event-sheet]");
+    };
+    await save("Praxis Nord");
+    await expect(page.getByText("The next sync sends it.", { exact: true })).toBeVisible();
+    expect(psql(`SELECT unsent_at IS NOT NULL, unsent_base ? 'location' FROM events WHERE id = '${id}'`)).toBe("t|t");
+    let sheet = await reopen();
+    await expect(sheet.locator('[data-event-unsent="waiting"]')).toContainText("Not sent to its calendar yet");
+
+    answer = { status: 409, body: '{"error":"stubbed","never_sent":"refused"}' };
+    await save("Praxis Süd");
+    await expect(page.getByText(/It is kept here and marked/)).toBeVisible();
+    psql(`UPDATE events SET unsent_error = 'refused' WHERE id = '${id}'`);
+    sheet = await reopen();
+    await expect(sheet.locator('[data-event-unsent="refused"]')).toContainText("does not accept the change");
+
+    answer = { status: 200, body: '{"overruled":["location"]}' };
+    await save("Praxis West");
+    await expect(page.getByText(/That version was kept/).first()).toBeVisible();
+    psql(`UPDATE events SET unsent_at = NULL, unsent_base = NULL, sync_notice = '{"fields":["location","times"],"at":"2026-12-08T10:00:00Z"}' WHERE id = '${id}'`);
+    sheet = await reopen();
+    await expect(sheet.locator("[data-event-unsent]")).toHaveCount(0);
+    await expect(sheet.locator("[data-event-sync-notice]")).toContainText(/location, time/);
+    psql(`UPDATE events SET sync_notice = NULL, location = NULL WHERE id = '${id}'`);
+  });
+
   test(`undoing a delete makes the event on ${provider} again, and says when that failed`, async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     const link = provider === "google"

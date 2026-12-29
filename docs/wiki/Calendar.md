@@ -14,7 +14,7 @@ The calendar surface unifies events from:
 2. **CalDAV (two-way sync)** — any calendar connected in [Settings → Calendar → CalDAV](CalDAV). Nextcloud, Radicale, Baïkal, Fastmail, iCloud and friends: username + password, events written back on save. The recommended option if you're not in the Google ecosystem.
 3. **iCalendar (`.ics`) feeds (read-only)** — any feed subscribed in [Settings → ICS](Calendar#icalendar-ics-feeds). iCloud Family Sharing, a school's published calendar, a club fixture list. Pulled on a schedule and never written back, because a published `.ics` URL is a snapshot, not an API.
 4. **Local events** — added directly in the Tiedenwerk UI without selecting a Google, CalDAV or ICS calendar. Lives in `public.events` with no external link and never round-trips anywhere.
-5. **Holidays** — calendars marked with the "holidays" badge get rendered with the 🎉 indicator and slightly different styling.
+5. **Holidays** — calendars marked with the "holidays" badge get rendered with the 🎉 indicator and slightly different styling. **No school on its days** is a switch of its own beside it: public holidays with school, or a school calendar whose closing days are ordinary events, are both possible. A calendar you marked before the two were apart keeps doing both.
 6. **Waste-pickup calendars** — calendars marked with the "waste pickup" badge are *hidden* from the calendar view and show up only on the waste widget. Avoids cluttering month view with weekly bin reminders.
 
 ## Month view
@@ -57,15 +57,17 @@ The blue "+ New event" button opens a dialog:
 - **Calendar** — pick any of your Google calendars (event will round-trip to Google) or "Local only" (stays inside Tiedenwerk)
 - **Location** (optional) — type three letters or more for place and address suggestions from OpenStreetMap, through [Photon](https://photon.komoot.io): shops, schools, doctors and landmarks as well as streets. Places near your [weather location](OpenWeatherMap) come first, and well-known places elsewhere still show, so "Eiffel Tower" finds Paris. With no weather location, suggestions come from the country of your [holiday region](#holidays), or the whole world when none is picked. Names come in the app's language (English, German or French; other languages get each place's local name), and each address is written the way its country writes it, led by the place's name when it has one. Tiedenwerk makes the searches from its own server and keeps answers for a day, so a repeated search stays on your network
 - **Notes** (optional) — shown in the event's details
-- **Repeat** (Tiedenwerk's own calendars) — daily, weekly, every 2 weeks, monthly, yearly, at an interval of your own (every 4 weeks, every 3 months) or on custom days, with an optional last day; see [Repeating events](#repeating-events)
+- **Repeat** (Tiedenwerk's own calendars) — daily, weekly, every 2 weeks, monthly, monthly on a weekday (the first Monday, the last Friday), yearly, at an interval of your own (every 4 weeks, every 3 months) or on custom days, with an optional last day; see [Repeating events](#repeating-events)
 
 Events show up immediately for everyone in the family. If you picked a Google calendar, the event lands on Google within a few seconds and the next sync round-trip cements it. Edits and deletes also propagate.
+
+If Google or the CalDAV server cannot be reached, the change is saved on the board and the event says *Not sent to its calendar yet*. The next sync sends it, and does not put the old version back meanwhile. When the same field was changed in the other calendar too, that calendar's version is kept and the event says so. A change the other calendar never accepts stays on the board, marked *Not sent* with the reason.
 
 Tap any existing event → edit dialog with the same fields. Another **Calendar** moves the event there: it is made in the new calendar and deleted from the old one. If Google or the CalDAV server does not take it, the event stays where it was. A repeating event stays in its calendar. Delete via the trash icon — a confirmation dialog guards it, and an "Undo" toast appears afterward to restore it. For an event from Google or a CalDAV server, Undo makes the event there again; what only that service knew, such as guests or reminders set on a phone, does not come back. If it cannot be sent, a message says so.
 
 ## Repeating events
 
-An event in one of Tiedenwerk's own (local) calendars can repeat: daily, weekly, every 2 weeks, monthly, yearly, every so many days, weeks, months or years, or weekly on the days you pick, until a last day or with no end. The event's details say how it repeats ("Repeats weekly on Mon, Wed, until 31 December 2027").
+An event in one of Tiedenwerk's own (local) calendars can repeat: daily, weekly, every 2 weeks, monthly on the date or on a weekday of the month (*On the first Monday*, *On the last Friday*), yearly, every so many days, weeks, months or years, or weekly on the days you pick, until a last day or with no end. When the day you picked is not one the repeat falls on, the form says when the first event is. The event's details say how it repeats ("Repeats weekly on Mon, Wed, until 31 December 2027").
 
 - **Changing an occurrence** asks whether the change is for **this event** or **all events**. For all events:
   - a new title, place or person goes to every occurrence, except one where you changed that on its own;
@@ -101,7 +103,6 @@ The **Birthdays** chip beside the person chips shows and hides them. It is on by
 
 - **"What's on this week"** → tap any day in the current week, then arrow through
 - **"Find an event"** → use the search field in the calendar's control row — see [Event search & links](#event-search--links) below
-- **"Add a recurring event"** → not directly supported in the local-event editor. Add as a recurring event in Google Calendar and it'll sync in.
 
 ## Event search & links
 

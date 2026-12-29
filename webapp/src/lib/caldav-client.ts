@@ -1,5 +1,6 @@
 import { DAVClient, DAVNamespaceShort, urlEquals } from "tsdav";
 import type { DAVCalendar, DAVCalendarObject } from "tsdav";
+import { caldavFetch } from "@/lib/safe-fetch";
 import {
   parseIcsEvents,
   icsSyncWindow,
@@ -27,7 +28,9 @@ import {
  * RFC 1918 hosts would block the primary use case. The trust boundary is
  * the same one Home Assistant and Immich sit behind: an admin-configured
  * URL in a PIN-gated settings page, not anonymous request input. Scheme is
- * still restricted to http(s) — see assertCaldavUrl.
+ * still restricted to http(s) — see assertCaldavUrl. What stays refused, as for
+ * an ICS feed, are link-local addresses (169.254.0.0/16, fe80::/10), which no
+ * calendar lives on: `caldavFetch` checks every request and redirect.
  */
 
 const CALDAV_TIMEOUT_MS = 30_000;
@@ -125,6 +128,7 @@ export async function createCaldavClient(
     authMethod: "Basic",
     defaultAccountType: "caldav",
     fetchOptions: { signal: AbortSignal.timeout(CALDAV_TIMEOUT_MS) },
+    fetch: caldavFetch,
   });
 
   await client.login();
@@ -360,12 +364,13 @@ export async function createCaldavEvent(
     iCalString,
   });
 
-  await assertOk(response, "create");
-
   // tsdav PUTs to `new URL(filename, calendar.url)`. Resolving the same
   // way here (rather than reading Location, which plenty of servers omit
   // on 201) guarantees the href we persist is the one that was written.
   const href = new URL(filename, collectionUrl).href;
+  if (response.status === 412) throw new CaldavConflictError("create", { href });
+  await assertOk(response, "create");
+
   return { href, etag: etagFromResponse(response) };
 }
 
@@ -389,13 +394,14 @@ function ensureCollectionUrl(calendarUrl: string): string {
  * sync, becomes an `If-Match` precondition: if the event changed on a phone
  * since, the server answers 412 and we surface a conflict rather than
  * silently discarding that change. Without one, the ETag of the object just
- * read guards the time between the two requests.
+ * read guards the time between the two requests. `revise` returning null
+ * leaves the object as it is.
  */
 export async function updateCaldavEvent(
   client: DAVClient,
   calendar: CaldavCalendarAddress,
   href: string,
-  revise: (current: string) => string,
+  revise: (current: string) => string | null,
   etag: string | null,
 ): Promise<CaldavWriteResult> {
   const url = assertOnCalendarServer(href, calendar);
@@ -404,14 +410,17 @@ export async function updateCaldavEvent(
     headers: { ...client.authHeaders, Accept: "text/calendar" },
   });
   // Deleted on another device since the last sync.
-  if (read.status === 404 || read.status === 410) throw new CaldavConflictError("update");
+  if (read.status === 404 || read.status === 410) throw new CaldavConflictError("update", { gone: true });
   await assertOk(read, "read before update");
   const readEtag = etagFromResponse(read);
+
+  const data = revise(await read.text());
+  if (data === null) return { href, etag: readEtag };
 
   const response = await client.updateCalendarObject({
     calendarObject: {
       url,
-      data: revise(await read.text()),
+      data,
       // If-Match never matches a weak ETag (RFC 9110 §13.1.1), so a weak one
       // from a compressing proxy is no guard, only a refusal.
       etag: etag ?? (readEtag?.startsWith("W/") ? undefined : readEtag ?? undefined),
@@ -441,11 +450,18 @@ export async function deleteCaldavEvent(
 
 /** Thrown when the server rejected a write because the resource moved under us. */
 export class CaldavConflictError extends Error {
-  constructor(operation: string) {
+  /** The object is not on the server any more. */
+  readonly gone: boolean;
+  /** For a create: the address that is taken. */
+  readonly href: string | null;
+
+  constructor(operation: string, { gone = false, href = null }: { gone?: boolean; href?: string | null } = {}) {
     super(
       `CalDAV ${operation} rejected: the event changed on the server since the last sync`,
     );
     this.name = "CaldavConflictError";
+    this.gone = gone;
+    this.href = href;
   }
 }
 
@@ -457,13 +473,21 @@ export class CaldavAuthError extends Error {
   }
 }
 
+/** Any other answer that is not a success, by its status. */
+export class CaldavHttpError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "CaldavHttpError";
+  }
+}
+
 async function assertOk(response: Response, operation: string): Promise<void> {
   if (response.ok) return;
 
   if (response.status === 412) throw new CaldavConflictError(operation);
   if (response.status === 401) throw new CaldavAuthError();
   if (response.status === 403) {
-    throw new Error(`CalDAV ${operation} forbidden — the calendar is read-only`);
+    throw new CaldavHttpError(`CalDAV ${operation} forbidden — the calendar is read-only`, 403);
   }
 
   // Servers put the useful part in the body (Nextcloud returns a DAV
@@ -476,8 +500,9 @@ async function assertOk(response: Response, operation: string): Promise<void> {
     // body already consumed or not readable — status alone will do
   }
 
-  throw new Error(
+  throw new CaldavHttpError(
     `CalDAV ${operation} failed: HTTP ${response.status}${detail ? ` — ${detail}` : ""}`,
+    response.status,
   );
 }
 

@@ -54,7 +54,8 @@ function database(req: IncomingMessage, res: ServerResponse, url: URL, body: str
   const payload: Row = body ? JSON.parse(body) : {};
   const answer = (status: number, value?: unknown) =>
     res.writeHead(status, { "content-type": "application/json" }).end(value === undefined ? undefined : JSON.stringify(value));
-  if (method === "GET" && table === "events") eventReads++;
+  // Not the look for changes still to be sent.
+  if (method === "GET" && table === "events" && !url.searchParams.has("unsent_at")) eventReads++;
   const refused = refuse(method, table, payload, url.searchParams);
   if (refused) return answer(refused.status, { code: refused.code, message: "refused by the test", details: null, hint: null });
   const rows = (tables[table] ??= []);

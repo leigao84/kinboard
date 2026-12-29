@@ -1,5 +1,6 @@
 import type { calendar_v3 } from "@/lib/google-apis";
-import { forPatch, googleEventEnd, googleEventStart, type GoogleEventTime } from "@/lib/google-event-times";
+import { UNTITLED_EVENT } from "@/lib/untitled-event";
+import { forPatch, googleAllDayRow, googleEventEnd, googleEventStart, type GoogleEventTime } from "@/lib/google-event-times";
 
 /**
  * Creating a Tiedenwerk event on Google, so that doing it twice is harmless.
@@ -110,5 +111,35 @@ export function googleEventFromRow(row: GoogleEventRow, timeZone: string): NewGo
     start: googleEventStart(row.start_at, !!row.all_day, timeZone, row.starts_on),
     end: googleEventEnd(row.end_at, !!row.all_day, timeZone, row.ends_on),
     ...(row.person_id ? { extendedProperties: { private: { person_id: row.person_id } } } : {}),
+  };
+}
+
+/** Google's event in the shape of a stored row; null for one without a start or an end. */
+export function googleEventValues(event: calendar_v3.Schema$Event, timeZone: string) {
+  const words = {
+    // No title is not no event: skipped, it would also be missing from what
+    // Google listed, so clearing a title on a phone would delete the event.
+    title: event.summary || UNTITLED_EVENT,
+    description: event.description || null,
+    location: event.location || null,
+  };
+  if (!event.start?.dateTime) {
+    // All-day events: Google returns date strings like "2024-01-01"
+    // The end date is EXCLUSIVE (a 1-day event on Jan 1 has end "2024-01-02")
+    if (!event.start?.date || !event.end?.date) return null;
+    // Noon UTC on each day, as ICS stores them, except where that is
+    // already the next day in the family's zone (lib/google-event-times.ts).
+    const { startAt, endAt, startsOn, endsOn } = googleAllDayRow(event.start.date, event.end.date, timeZone);
+    return { ...words, start_at: startAt, end_at: endAt, all_day: true, starts_on: startsOn, ends_on: endsOn };
+  }
+  // Timed events: use the dateTime directly (includes timezone info)
+  if (!event.end?.dateTime) return null;
+  return {
+    ...words,
+    start_at: new Date(event.start.dateTime).toISOString(),
+    end_at: new Date(event.end.dateTime).toISOString(),
+    all_day: false,
+    starts_on: null,
+    ends_on: null,
   };
 }

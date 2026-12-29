@@ -12,6 +12,7 @@ import {
 } from "@/lib/calendar-write-through";
 import { EVENT_COLUMNS, loadFamilyEvent } from "@/lib/family-event-scope";
 import { isRecurrenceInstance } from "@/lib/caldav-serialize";
+import { markSent, sentValues, type UnsentEvent } from "@/lib/event-unsent";
 import { parseEventPatch } from "@/lib/integration-event-input";
 import { familyTimeZone } from "@/lib/family-time";
 import { familyPersonId } from "@/lib/integration-tasks";
@@ -107,10 +108,10 @@ export async function PATCH(
 
       const { data: updated, error } = await createAdminClient()
         .from("events")
-        .update(columns)
+        .update({ ...columns, unsent_at: new Date().toISOString() }) // noted as not sent until it is
         .eq("id", event.id)
         .eq("calendar_id", calendar.id)
-        .select(`${EVENT_COLUMNS}, person_id`)
+        .select(`${EVENT_COLUMNS}, person_id, unsent_at, unsent_base`)
         .single();
       if (error) throw error;
 
@@ -125,6 +126,16 @@ export async function PATCH(
         patch.value.allDayDates,
         timeZone,
       );
+      // An earlier change that did not arrive may be in a field this request
+      // did not send to Google: then the note stays, and the next sync sends it.
+      const noted = updated as unknown as UnsentEvent;
+      const notSent = sync.provider !== "google" ? [] : [
+        ...("person_id" in columns ? [] : ["person_id"]),
+        ...(noted.all_day && !patch.value.allDayDates ? ["times"] : []),
+      ];
+      if (sync.synced && !Object.keys(noted.unsent_base ?? {}).some((field) => notSent.includes(field))) {
+        await markSent(createAdminClient(), noted, sentValues({ ...noted }));
+      }
       const shown = Object.fromEntries(RESPONSE_COLUMNS.map((k) => [k, (updated as StoredCalendarEvent)[k]]));
       return NextResponse.json({ event: shown, sync });
     } catch (err) {

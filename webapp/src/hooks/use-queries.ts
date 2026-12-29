@@ -37,7 +37,8 @@ import type {
 } from "@/types/database";
 import { asJson } from "@/lib/db/json";
 import { saveScheduleDay } from "@/lib/schedule-day";
-import { isPinRequired, relockSettings } from "@/lib/pin-session";
+import { isPinRequired, isSettingsPath, relockSettings } from "@/lib/pin-session";
+import { NO_SCHOOL_CALENDARS } from "@/lib/no-school-calendars";
 import { DEVICE_SELECT } from "@/lib/device-columns";
 import { RequestError } from "@/lib/user-error";
 import { overlapFilter } from "@/lib/all-day";
@@ -845,10 +846,8 @@ export function useUpdateCalendar({ meta }: { meta?: typeof ANNOUNCE_FAILURE } =
       color?: string;
       name?: string;
       is_holidays?: boolean;
+      closes_school?: boolean;
       is_waste_collection?: boolean;
-      ics_url?: string | null;
-      ics_etag?: null;
-      ics_last_error?: null;
     }) => {
 
       const { data, error } = await db
@@ -867,33 +866,58 @@ export function useUpdateCalendar({ meta }: { meta?: typeof ANNOUNCE_FAILURE } =
   });
 }
 
+/**
+ * Calendar feeds go through /api/calendar/feeds: their address is written by
+ * the server only, behind the settings PIN. Rejects with `pin_required` when
+ * the PIN has lapsed, so the setup wizard can ask and go on.
+ */
+interface FeedInput {
+  name: string;
+  color: string;
+  ics_url: string;
+  person_id?: string | null;
+  is_holidays?: boolean;
+  closes_school?: boolean;
+  is_waste_collection?: boolean;
+}
+
+async function saveFeed(method: "POST" | "PATCH", body: Record<string, unknown>): Promise<Calendar> {
+  const response = await fetch("/api/calendar/feeds", {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (await isPinRequired(response)) {
+    // Inside Settings the PIN screen comes back up.
+    if (isSettingsPath(window.location.pathname)) relockSettings();
+    throw new Error("pin_required");
+  }
+  if (!response.ok) {
+    const { reason } = (await response.json().catch(() => ({}))) as { reason?: string };
+    throw new RequestError(`saving the calendar feed failed (${response.status})`, { status: response.status, reason });
+  }
+  return ((await response.json()) as { calendar: Calendar }).calendar;
+}
+
 export function useCreateIcsCalendar() {
-  const db = createClient();
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
 
   return useMutation({
-    mutationFn: async (calendar: {
-      name: string;
-      color: string;
-      ics_url: string;
-      person_id?: string | null;
-      is_holidays?: boolean;
-      is_waste_collection?: boolean;
-    }) => {
-
-      const { data, error } = await db
-        .from("calendars")
-        .insert({
-          ...calendar,
-          family_id: requireFamilyId(family),
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
-      return data as Calendar;
+    mutationFn: (calendar: FeedInput) => saveFeed("POST", { family_id: requireFamilyId(family), ...calendar }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["calendars", requireFamilyId(family)] });
     },
+  });
+}
+
+export function useUpdateIcsCalendar() {
+  const queryClient = useQueryClient();
+  const { family } = useFamilyStore();
+
+  return useMutation({
+    mutationFn: (calendar: Partial<FeedInput> & { calendar_id: string }) =>
+      saveFeed("PATCH", { family_id: requireFamilyId(family), ...calendar }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["calendars", requireFamilyId(family)] });
     },
@@ -1043,6 +1067,7 @@ export function useCreateCaldavCalendar() {
       password: string;
       person_id?: string | null;
       is_holidays?: boolean;
+      closes_school?: boolean;
       is_waste_collection?: boolean;
       read_only?: boolean;
     }) =>
@@ -1072,6 +1097,7 @@ export function useUpdateCaldavCalendar() {
       color?: string;
       person_id?: string | null;
       is_holidays?: boolean;
+      closes_school?: boolean;
       is_waste_collection?: boolean;
       username?: string;
       /** Empty string means "keep the stored password". */
@@ -1177,12 +1203,29 @@ function findCachedCalendar(
     ?.find((c) => c.id === calendarId);
 }
 
+/** What became of a change sent to an event's other calendar (/api/google/events, /api/caldav/events). */
+interface PushOutcome {
+  /** Null when it arrived. */
+  error: string | null;
+  /** It can never be sent; else the next sync tries again (lib/event-unsent.ts). */
+  never?: boolean;
+  /** A field was changed on both sides, and the other calendar's version was kept. */
+  overruled?: boolean;
+}
+
+async function pushOutcome(response: Response, fallback: string): Promise<PushOutcome> {
+  const data = (await response.json().catch(() => ({}))) as { error?: string; never_sent?: string; overruled?: unknown[] };
+  return response.ok
+    ? { error: null, overruled: (data.overruled ?? []).length > 0 }
+    : { error: data.error ?? fallback, never: !!data.never_sent };
+}
+
 /**
  * Push one event mutation to a CalDAV server.
  *
- * Returns the failure message instead of throwing: the local write has
+ * Returns the failure instead of throwing: the local write has
  * already succeeded by the time this runs, so a server that's down must
- * not roll back the UI. Callers surface the message as a toast — unlike
+ * not roll back the UI. Callers say so in a toast — unlike
  * the Google path's silent console.warn, because a self-hosted CalDAV
  * server being unreachable is common enough that the user needs to know
  * their edit hasn't propagated yet.
@@ -1190,18 +1233,16 @@ function findCachedCalendar(
 async function pushToCaldav(
   method: "POST" | "PATCH" | "DELETE",
   body: Record<string, unknown>,
-): Promise<string | null> {
+): Promise<PushOutcome> {
   try {
     const response = await fetch("/api/caldav/events", {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (response.ok) return null;
-    const data = (await response.json().catch(() => ({}))) as { error?: string };
-    return data.error ?? `CalDAV sync failed (HTTP ${response.status})`;
+    return await pushOutcome(response, `CalDAV sync failed (HTTP ${response.status})`);
   } catch (err) {
-    return err instanceof Error ? err.message : "CalDAV sync failed";
+    return { error: err instanceof Error ? err.message : "CalDAV sync failed" };
   }
 }
 
@@ -1213,15 +1254,15 @@ export function useEvents(
   options?: {
     enabled?: boolean;
     /**
-     * Only events on calendars flagged `is_holidays`: what decides a school
+     * Only events on calendars whose days have no school: what decides a school
      * day (lib/school-day-rule.ts), without fetching months of everything else.
      */
-    holidayCalendarsOnly?: boolean;
+    noSchoolCalendarsOnly?: boolean;
   },
 ) {
   const db = createClient();
   const { family } = useFamilyStore();
-  const holidaysOnly = options?.holidayCalendarsOnly ?? false;
+  const noSchoolOnly = options?.noSchoolCalendarsOnly ?? false;
   // The range's days are the family's (#700): its zone, or this device's
   // while the family has none (hooks/use-family-time.ts).
   const { data: zoneSetting } = useSetting<unknown>(SETTINGS_KEYS.timezone, null);
@@ -1231,11 +1272,11 @@ export function useEvents(
     // Under ["events", familyId] either way, so realtime and every mutation
     // that invalidates events refetch this one too.
     queryKey: startDate && endDate
-      ? holidaysOnly
-        ? [...queryKeys.eventsByDate(family?.id ?? "", startDate, endDate), zone ?? "", "holiday-calendars"]
+      ? noSchoolOnly
+        ? [...queryKeys.eventsByDate(family?.id ?? "", startDate, endDate), zone ?? "", "no-school-calendars"]
         : [...queryKeys.eventsByDate(family?.id ?? "", startDate, endDate), zone ?? ""]
-      : holidaysOnly
-        ? [...queryKeys.events(family?.id ?? ""), "holiday-calendars"]
+      : noSchoolOnly
+        ? [...queryKeys.events(family?.id ?? ""), "no-school-calendars"]
         : queryKeys.events(family?.id ?? ""),
     queryFn: async () => {
       let query = db
@@ -1250,7 +1291,7 @@ export function useEvents(
         // (lib/google-calendar-reconcile.ts), even in the moment between
         // unticking and its events being deleted.
         .or(VISIBLE_CALENDARS, { referencedTable: "calendar" });
-      if (holidaysOnly) query = query.eq("calendar.is_holidays", true);
+      if (noSchoolOnly) query = query.or(NO_SCHOOL_CALENDARS, { referencedTable: "calendar" });
 
       if (startDate && endDate) {
         // Include events that overlap the range (not just start within it):
@@ -1306,6 +1347,7 @@ export function useCreateEvent() {
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
   const tCaldav = useTranslations("calendar.caldavToast");
+  const tUnsent = useTranslations("calendar.unsent");
   const tGoogle = useTranslations("calendar.googleToast");
 
   return useMutation({
@@ -1368,20 +1410,20 @@ export function useCreateEvent() {
         throw removeError ?? new Error(reason);
       };
       if (pushTarget === "caldav") {
-        const caldavError = await pushToCaldav("POST", {
+        const { error: caldavError, never } = await pushToCaldav("POST", {
           family_id: requireFamilyId(family),
           event_id: createdEvent.id,
           calendar_id: event.calendar_id,
         });
+        if (caldavError) console.warn("Failed to push event to the CalDAV server:", caldavError);
         if (caldavError && mustReachProvider) {
           toast.error(tCaldav("moveFailed"), { description: caldavError });
           return takeBack(caldavError);
         }
         // Deliberately not thrown: the event exists locally and must
         // still appear. The toast tells the user it hasn't reached the
-        // server; the next sync will retry nothing, so the repair path
-        // in PATCH /api/caldav/events picks it up on the next edit.
-        if (caldavError) toast.error(tCaldav("pushFailed"), { description: caldavError });
+        // server; the event notes it, and the next sync sends it.
+        if (caldavError) toast.error(tCaldav("pushFailed"), { description: tUnsent(never ? "never" : "retry") });
         return createdEvent;
       }
       if (pushTarget === "none") return createdEvent;
@@ -1419,11 +1461,12 @@ export function useCreateEvent() {
           // only logged, so an event that never reached the phone looked
           // exactly like one that did.
           console.warn("Failed to push event to Google Calendar");
-          if (!mustReachProvider) toast.warning(tGoogle("pushFailed"));
+          const { never } = await pushOutcome(response, "");
+          if (!mustReachProvider) toast.warning(tGoogle("pushFailed"), { description: tUnsent(never ? "never" : "retry") });
         }
       } catch (err) {
         console.warn("Error pushing event to Google:", err);
-        if (!mustReachProvider) toast.warning(tGoogle("pushFailed"));
+        if (!mustReachProvider) toast.warning(tGoogle("pushFailed"), { description: tUnsent("retry") });
       }
       if (mustReachProvider && !pushed) {
         toast.error(tGoogle("moveFailed"));
@@ -1536,6 +1579,7 @@ export function useUpdateEvent() {
   const queryClient = useQueryClient();
   const { family } = useFamilyStore();
   const tCaldav = useTranslations("calendar.caldavToast");
+  const tUnsent = useTranslations("calendar.unsent");
   const tGoogle = useTranslations("calendar.googleToast");
 
   return useMutation({
@@ -1559,11 +1603,14 @@ export function useUpdateEvent() {
         updatedEvent.calendar_id,
       );
       if (calendar?.caldav_url) {
-        const caldavError = await pushToCaldav("PATCH", {
+        const { error: caldavError, never, overruled } = await pushToCaldav("PATCH", {
           family_id: requireFamilyId(family),
           event_id: id,
         });
-        if (caldavError) toast.error(tCaldav("updateFailed"), { description: caldavError });
+        if (caldavError) {
+          console.warn("Failed to update event on the CalDAV server:", caldavError);
+          toast.error(tCaldav("updateFailed"), { description: tUnsent(never ? "never" : "retry") });
+        } else if (overruled) toast.warning(tUnsent("overruledToast"));
         return updatedEvent;
       }
 
@@ -1589,13 +1636,14 @@ export function useUpdateEvent() {
               person_id: updates.person_id,
             }),
           });
+          const { never, overruled } = await pushOutcome(response, "");
           if (!response.ok) {
             console.warn("Failed to update event on Google Calendar");
-            toast.warning(tGoogle("updateFailed"));
-          }
+            toast.warning(tGoogle("updateFailed"), { description: tUnsent(never ? "never" : "retry") });
+          } else if (overruled) toast.warning(tUnsent("overruledToast"));
         } catch (err) {
           console.warn("Error updating event on Google:", err);
-          toast.warning(tGoogle("updateFailed"));
+          toast.warning(tGoogle("updateFailed"), { description: tUnsent("retry") });
         }
       }
 
@@ -1630,7 +1678,7 @@ export function useDeleteEvent() {
       const pushTarget = eventPushTarget(calendar);
 
       if (pushTarget === "caldav") {
-        const caldavError = await pushToCaldav("DELETE", {
+        const { error: caldavError } = await pushToCaldav("DELETE", {
           family_id: requireFamilyId(family),
           event_id: id,
         });

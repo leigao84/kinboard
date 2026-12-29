@@ -48,6 +48,7 @@ test("applied twice, it leaves existing calendars alone and both writers can use
   as("service_role", `UPDATE calendars SET ics_last_error = 'not_saved', last_full_sync_range_days = 365, sync_write_failures = 2 WHERE id = '${FEED}';`);
   psql(MIGRATION);
   expect(state()).toBe("not_saved|365|2");
-  as("authenticated", `UPDATE calendars SET ics_url = 'https://ics.invalid/b.ics', ics_etag = NULL, ics_last_error = NULL WHERE id = '${FEED}';`);
+  // Another address, set by the server (migrations/148).
+  as("service_role", `UPDATE calendars SET ics_url = 'https://ics.invalid/b.ics', ics_etag = NULL, ics_last_error = NULL WHERE id = '${FEED}';`);
   expect(state()).toBe("|365|2");
 });
