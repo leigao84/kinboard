@@ -87,6 +87,9 @@ test.describe("weather effects on Home", () => {
       expect(page.url()).not.toContain("weather-preview");
       await expect(page.locator(".weather-frost")).toHaveCount(1);
       await expect(page.locator(".weather-fog")).toHaveCount(1);
+      // The banks of mist fill the screen from a canvas an eighth of its size (weather-effects.tsx, MIST_SHRINK).
+      const mist = await page.getByTestId("weather-effects-mist").evaluate((c: HTMLCanvasElement) => [c.width, c.height, c.clientWidth, c.clientHeight]);
+      expect(mist).toEqual([160, 113, 1280, 900]);
       expect(await tapsBlocked(page)).toEqual({ blocked: [], checked: 36 });
 
       // Reduced motion: the still layers stay, nothing moves.

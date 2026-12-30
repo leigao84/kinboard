@@ -482,6 +482,14 @@ interface Particle {
 const FADE_S = 1.5;
 
 /**
+ * The mist has a canvas of its own, an eighth of the screen's size, which the
+ * browser stretches when it puts the page together. A bank is as wide as half
+ * a wall screen: fourteen of them, filled at full size in the scene's canvas,
+ * took most of a frame. They have no edge that would show the difference.
+ */
+const MIST_SHRINK = 8;
+
+/**
  * The weather's layer of the scene: everything it draws behind the widgets,
  * exactly as it was before the festivals joined it (RFC-020 §5). The scene
  * (EffectsCanvas) owns the clock: it calls `draw` once a frame.
@@ -489,6 +497,7 @@ const FADE_S = 1.5;
 function weatherLayer(
   canvas: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D,
+  mctx: CanvasRenderingContext2D | null,
   effects: Moving[],
   intensity: EffectIntensity,
   gust: number,
@@ -507,6 +516,10 @@ function weatherLayer(
     canvas.width = Math.round(width * density);
     canvas.height = Math.round(height * density);
     ctx.setTransform(density, 0, 0, density, 0, 0);
+    if (!mctx) return;
+    mctx.canvas.width = Math.ceil(width / MIST_SHRINK);
+    mctx.canvas.height = Math.ceil(height / MIST_SHRINK);
+    mctx.setTransform(1 / MIST_SHRINK, 0, 0, 1 / MIST_SHRINK, 0, 0);
   };
   resize();
 
@@ -686,8 +699,9 @@ function weatherLayer(
       }
       case "mist": {
         const s = p.sprite!;
-        ctx.globalAlpha = p.alpha;
-        ctx.drawImage(s, p.x - (s.width * p.size) / 2, p.y - (s.height * p.size * 0.45) / 2, s.width * p.size, s.height * p.size * 0.45);
+        if (!mctx) break;
+        mctx.globalAlpha = p.alpha;
+        mctx.drawImage(s, p.x - (s.width * p.size) / 2, p.y - (s.height * p.size * 0.45) / 2, s.width * p.size, s.height * p.size * 0.45);
         break;
       }
       case "shimmer": {
@@ -706,6 +720,7 @@ function weatherLayer(
 
   const drawFrame = (t: number, dt: number, level: Effort) => {
     ctx.clearRect(0, 0, width, height);
+    mctx?.clearRect(0, 0, width, height);
     if (level >= FEWER !== thinned) {
       thinned = !thinned;
       if (thinned) thin();
@@ -888,6 +903,7 @@ function EffectsCanvas({
   dark?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const mistRef = useRef<HTMLCanvasElement>(null);
   const frontRef = useRef<HTMLCanvasElement>(null);
   const queryClient = useQueryClient();
   const familyId = useFamilyStore((s) => s.family?.id);
@@ -903,7 +919,7 @@ function EffectsCanvas({
     const fctx = front?.getContext("2d") ?? null;
     const button = tapRef?.current ?? null;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const weather = canvas && ctx && effects.length > 0 ? weatherLayer(canvas, ctx, effects, intensity, gust, dpr, effectPalette(dark)) : null;
+    const weather = canvas && ctx && effects.length > 0 ? weatherLayer(canvas, ctx, mistRef.current?.getContext("2d") ?? null, effects, intensity, gust, dpr, effectPalette(dark)) : null;
     const flies = Boolean(visitor && spec && front && fctx);
     if (!weather && !flies) return;
 
@@ -1156,6 +1172,9 @@ function EffectsCanvas({
           data-testid="weather-effects-motion"
           className={`pointer-events-none ${layer} inset-0 ${placement === "home" ? "z-[5]" : ""} h-full w-full`}
         />
+      )}
+      {effects.includes("fog") && (
+        <canvas ref={mistRef} data-testid="weather-effects-mist" className={`pointer-events-none ${layer} inset-0 ${placement === "home" ? "z-[5]" : ""} h-full w-full`} />
       )}
       {visitor && (
         <canvas

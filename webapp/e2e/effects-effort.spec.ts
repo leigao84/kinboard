@@ -110,6 +110,15 @@ test("one that stays late goes down one step at a time, and stops at a still pic
   expect(effort.effortLevel()).toBe(3);
 });
 
+test("after the first step, one that wavers between 50 and 67 ms goes on to the second: an even 15 instead of an uneven 17", () => {
+  const meter = begun();
+  const now = play(meter, 0, 26, () => 66.7);
+  expect(effort.effortLevel()).toBe(1);
+  // Which of the two is the typical one changes from one finding to the next.
+  play(meter, now, 40, (i) => (Math.floor(i / 87) % 2 ? 50 : 66.7));
+  expect(effort.effortLevel()).toBe(2);
+});
+
 test("one so slow that it stops for a second now and then goes down all the same", () => {
   play(begun(), 0, 70, (i) => (i % 8 ? 110 : 1500));
   expect(effort.effortLevel()).toBeGreaterThan(0);

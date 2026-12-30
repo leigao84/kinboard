@@ -108,7 +108,7 @@ test("the canvases follow the theme: they read it from <html> and redraw when it
   expect(overlay).toContain("const colours = effectPalette(dark);");
   expect(overlay).toMatch(/<FrostCanvas strength=\{strength\} dark=\{dark\}/);
   // The moving scene too.
-  expect(overlay).toMatch(/weatherLayer\(canvas, ctx, effects, intensity, gust, dpr, effectPalette\(dark\)\)/);
+  expect(overlay).toMatch(/weatherLayer\([^;]*, effectPalette\(dark\)\)/);
   // A photo on the screensaver is a dark backdrop whatever the theme.
   expect(codeOnly(read("src/components/screensaver.tsx"))).toContain(
     '<WeatherEffects placement="screensaver" enabled={weatherEffects} onPhoto={Boolean(currentBlobUrl)} />',

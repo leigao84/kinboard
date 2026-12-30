@@ -17,9 +17,10 @@ import { FRAME_MS } from "@/lib/frame-cap";
  * Kept per device, like the Animations switch (lib/motion.ts), which decides
  * first: with Reduced or Off nothing here moves in the first place.
  *
- * No Raspberry Pi was at hand to measure. The limits are set from what they
- * must not catch: a screen of 24 to 30 Hz, a phone saving power, a page that
- * is still loading.
+ * No Raspberry Pi was at hand: measured in a browser with a throttled
+ * processor and no graphics chip (docs/rfc/020-festival-decorations.md, 7.1).
+ * The limits are set from what they must not catch: a screen of 24 to 30 Hz,
+ * a phone saving power, a page that is still loading.
  */
 export type Effort = 0 | 1 | 2 | 3;
 export const FEWER: Effort = 1;
@@ -94,8 +95,15 @@ export const chooseMeasuredEffects = () => set(ALL);
 /** The time between two draws. */
 export const effortFrameMs = (level: Effort): number => (level >= SLOWER ? 1000 / 15 : FRAME_MS);
 
-/** Late, at each level, is a typical gap above this. 30 pictures a second are meant (15 from step 2): these are 19 and 10. */
-const LATE_MS: Record<Effort, number> = { 0: 52, 1: 52, 2: 100, 3: Infinity };
+/**
+ * Late, at each level, is a typical gap above this. 30 pictures a second are
+ * meant (15 from step 2): these are 19, 22 and 10. Step 1 is stricter: a
+ * screen of 60 Hz draws every 50 or 67 ms there and nothing in between, and a
+ * device that wavers between the two would stay at an uneven 17 a second,
+ * where step 2 gives it an even 15. A screen of 40 Hz, whose 50 ms are fine,
+ * never gets to step 1.
+ */
+const LATE_MS: Record<Effort, number> = { 0: 52, 1: 46, 2: 100, 3: Infinity };
 /** One finding: the typical gap of this much drawing. */
 export const WINDOW_MS = 5_000;
 /** This many late ones in a row are a step. */

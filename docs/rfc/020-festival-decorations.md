@@ -515,6 +515,35 @@ numbers from at least a Pi 4 and a Pi 5.
 
 Results are collected in discussion #433.
 
+**Measured in the app itself, 2026-12-30.** Still no Pi: headless Chromium on
+the same machine, drawing without a graphics chip, on Home at 1080×1920 with
+an empty family, all effects at full. These are the pictures drawn per second,
+30 are meant. The first four rows are the released 1.55.0-rc.2; the fog was
+measured on a development server before and after it got a small canvas of its
+own, so compare those rows with each other only.
+
+| Scene | 6× | 10× | 20× |
+|---|---|---|---|
+| Snow | 29.7 | 27.9 | 14.9 |
+| Rain, storm, wind, heat, each alone | 29.7 to 30 | | |
+| Snow on a 3840×2160 screen | 16.2 | 17.1 | |
+| Fog | 12.1 | | |
+| Fog, before | 14.8 | 6.6 | |
+| Fog, with its own canvas | 26.2 | 25.2 | |
+| Snow, wind, fog and storm together, before | 8.7 | | |
+| The same, after | 22.5 | | |
+
+- **Fog was the one heavy effect**: fourteen banks, each as wide as half the
+  screen, filled one over the other. It now draws them at an eighth of the
+  size, and the browser stretches the result.
+- **The automatic step-down** (`lib/effects-effort.ts`) works, but stopped too
+  early. At 20×, snow went to step 1 after about 25 s and stayed at an uneven
+  16 to 19. Step 1 now has a stricter limit: the same run goes on to step 2 and
+  an even 15.
+- What §7.1 says about throttling holds here too: it slows the page, not the
+  drawing outside it, and a Pi has a graphics chip. The figures show which
+  scene is heavy and that the steps work, not how a Pi will do.
+
 ## 8. Decisions (owner, 2026-11-01)
 
 1. **Visitors fly over the widgets**, not behind them. The tap target and the

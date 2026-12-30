@@ -24,13 +24,13 @@ test("the weather's own drawing is exactly the code it was before the festivals 
   // to the scene: the same particles, sprites, lightning and heat, line for
   // line (diffed against 6bb59951 when it was split). The hash makes any
   // change to it a deliberate one: update it with the change, not instead of
-  // looking at it. Last changed when they learned to fade back in
-  // (lib/effects-effort.ts: at full effort it draws exactly as before).
+  // looking at it. Last changed when the mist went onto a small canvas
+  // of its own (MIST_SHRINK), which the browser stretches over the screen.
   const source = read("src/components/weather-effects.tsx");
   const body = source.slice(source.indexOf("function weatherLayer("), source.indexOf("  return {\n    resize,"));
   const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
-  expect(lines.length).toBe(299);
-  expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe("f35142d68a10045e17bf9e5d578761b7e127858b1ec15f6bd284da8bdf3392e7");
+  expect(lines.length).toBe(306);
+  expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe("1c568a393a8e7134fdf2f496d4e4dc57cfaaf6a5fd0a680da1ae8dd1299acfff");
 });
 
 test("one scene: the weather's clock, frame cap and pause drive the visitor too", () => {

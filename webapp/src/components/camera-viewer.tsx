@@ -992,7 +992,8 @@ function AutoRefreshSnapshot({
         />
       )}
       {showScanlines && !isFullscreen && <ScanlineOverlay />}
-      <div className="absolute bottom-2 left-2 px-2 py-1 rounded bg-black/70 text-white text-xs flex items-center gap-1">
+      {/* On a tile the camera's name has the lower edge; the LIVE pill is not there while still pictures are shown. */}
+      <div className={`absolute ${isFullscreen ? "bottom-2" : "top-2"} left-2 px-2 py-1 rounded bg-black/70 text-white text-xs flex items-center gap-1`}>
         <RefreshCw className="size-3" />
         {t("autoRefresh")}
       </div>

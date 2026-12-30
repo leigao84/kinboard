@@ -195,7 +195,7 @@ test("the overlay never takes a tap, follows the device's animation switch, stop
   const overlay = codeOnly(read("src/components/weather-effects.tsx"));
   // Each full-screen layer: fixed on Home, absolute on the screensaver (`${layer}`, screensaver-weather.spec.ts).
   const layers = overlay.match(/className=(?:"|\{`)[^"`]*(?:fixed|\$\{layer\}|\$\{className\}) inset-0[^"`]*(?:"|`)/g) ?? [];
-  expect(layers.length).toBe(7);
+  expect(layers.length).toBe(8);
   for (const layer of layers) expect(layer, layer).toContain("pointer-events-none");
   // Reduced (or the OS asking) keeps the still layers; Off draws nothing.
   expect(overlay).toContain('const reducedMotion = motion !== "full";');
