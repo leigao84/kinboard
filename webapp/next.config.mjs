@@ -181,11 +181,11 @@ const nextConfig = {
       { source: '/kameras/:path*', destination: '/cameras/:path*', permanent: true },
       { source: '/mahlzeiten/:path*', destination: '/meals/:path*', permanent: true },
       { source: '/notizen/:path*', destination: '/notes/:path*', permanent: true },
-      // Legacy Tesla route superseded by /vehicles (multi-vendor, multi-car).
+      // The old address of the car's page, now /vehicles (any make, any number of cars).
       { source: '/tesla', destination: '/vehicles', permanent: true },
-      // Legacy Tesla settings route superseded by /settings/vehicles.
+      // The old address of its settings.
       { source: '/settings/tesla', destination: '/settings/vehicles', permanent: true },
-      // Legacy HA-nested energy settings superseded by top-level /settings/energy.
+      // The old address of the energy settings, from when they were under Home Assistant.
       { source: '/settings/homeassistant/energy', destination: '/settings/energy', permanent: true },
     ];
   },

@@ -16,6 +16,14 @@ export const camerasPlugin: SurfacePlugin = {
     href: "/cameras",
     icon: Video,
     labelKey: "cameras",
+    order: 150,
+    overview: { group: "house", order: 40 },
+  },
+  settings: {
+    category: "connections",
+    order: 20,
+    labelKey: "settings.itemCamerasLabel",
+    descriptionKey: "settings.itemCamerasDescription",
   },
   isNavVisible: (ctx) => {
     if (ctx.ownDataLoading) return "loading";

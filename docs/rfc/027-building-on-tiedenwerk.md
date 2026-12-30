@@ -218,7 +218,7 @@ Each of those is a place where a core change can break a plugin, or a plugin cha
 
 - `defaultEnabled?: boolean`, with correct loading behaviour: while the setting loads, a default-off plugin reports **off** (hide, don't flash). Today's "true while pending" is only right for default-on plugins.
 - **A route guard for disabled plugins**: a shared layout/server check that answers 404 for a switched-off plugin's pages, and the same check in its API routes. Whether the Integration API should also refuse a disabled plugin's data is Q8.
-- `screensaverCards`, `screensaverSkipPaths`, `settingsSearch` entries, nav and settings-landing entries, and `dashboardWidget` actually rendered from the manifest instead of hand-kept lists.
+- `screensaverCards`, `screensaverSkipPaths`, ~~`settingsSearch` entries, nav and settings-landing entries~~, and `dashboardWidget` actually rendered from the manifest instead of hand-kept lists. **Done 2026-12-30 for the navigation, "All pages", the settings menu and the settings search**; the screensaver and the widgets are still separate lists.
 - **Plugin-owned API routes**: a manifest map of handlers mounted under `/api/plugins/<id>/…` by one catch-all route, wrapped in `requireSession` and the enabled check, so a plugin can't forget either.
 - A test that a plugin which only touches `plugins/<id>/`, `registry.ts` and `messages/*.json` appears everywhere it should (extending `e2e/plugin-registry-i18n.spec.ts`).
 

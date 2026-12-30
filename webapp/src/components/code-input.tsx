@@ -12,7 +12,7 @@ interface CodeInputProps {
   length?: number;
   onComplete?: () => void;
   /** Marks every cell as invalid — the field itself should show the failure,
-      not just a message elsewhere on the form (audit KB-44). */
+      not just a message elsewhere on the form. */
   invalid?: boolean;
   className?: string;
 }

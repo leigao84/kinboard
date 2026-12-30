@@ -59,13 +59,12 @@ import { useIntlLocale } from "@/hooks/use-intl-locale";
  * a reward request needs no PIN, and the creature grows with points unless a
  * parent set it to grow with the money in an account that exists.
  *
- * Redesigned after the page audit of 2026-12-09: on a phone the creature,
- * then the points (what can be spent now), the child's requests (withdraw;
- * a parent's Yes / No behind the settings PIN), the rewards, and the shop as
- * one card whose whole shop opens in a sheet (RFC-017 §5). From `lg` (a
- * tablet in landscape, a desktop, the 1080×1920 wall panel) the creature and
- * the points stand on the left and the rest on the right, with no text under
- * 16 px there.
+ * On a phone the creature comes first, then the points (what can be spent
+ * now), the child's requests (withdraw; a parent's Yes / No behind the
+ * settings PIN), the rewards, and the shop as one card whose whole shop opens
+ * in a sheet (RFC-017 §5). From `lg` (a tablet in landscape, a desktop, the
+ * 1080×1920 wall panel) the creature and the points stand on the left and the
+ * rest on the right, with no text under 16 px there.
  */
 export default function RewardsPage() {
   useKeyboardShortcuts();

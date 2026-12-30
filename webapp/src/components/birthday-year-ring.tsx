@@ -69,15 +69,13 @@ export function BirthdayYearRing({
   const labelRadius = size / 2 - 12;
   const avatarRadius = 13;
 
-  // Text inside a viewBox is drawn in user units and then scaled with the rest
-  // of the drawing, so a font size set in CSS is a promise the SVG does not
-  // keep. The ring renders at its natural 360px on a wall or a desktop (scale
-  // 1.0) but shrinks to about 0.71 on a phone, which turned an 11px month
-  // label into 7.86px on screen — smaller than the 9px this finding was raised
-  // about (KB-57). Measuring the drawn width and dividing the label size by
-  // that scale makes the rendered size constant at every width. The size stays
-  // in rem so it still follows the "larger text" setting; only the correction
-  // factor is computed here.
+  // The month labels' size is divided by the scale the ring is drawn at, so
+  // that it is the same on screen at every width. Text inside a viewBox is
+  // drawn in user units and scaled with the rest of the drawing: the ring is
+  // 360px on a wall or a desktop (scale 1.0) but about 0.71 of that on a phone,
+  // where an 11px label would come out at 7.86px. The size stays in rem so it
+  // still follows the "larger text" setting; only the correction factor is
+  // computed here.
   const svgRef = useRef<SVGSVGElement>(null);
   const [scale, setScale] = useState(1);
   useLayoutEffect(() => {
@@ -137,11 +135,10 @@ export function BirthdayYearRing({
     return { label, angle, tickStart, tickEnd, labelPos };
   });
 
-  // One avatar per birthday overlapped into an unreadable smear at real
-  // household volume — around fifty entries, six or more discs stack in the
-  // dense months and only slivers remain (audit KB-60). The compact month strip
-  // on this same page already solves density with "+N" counts; the ring now
-  // uses the same convention.
+  // Birthdays too close to draw side by side share one mark with a "+N", the
+  // convention of the compact month strip on this page. A large family has
+  // around fifty; one avatar each would stack six or more discs in the crowded
+  // months, with only slivers left to see.
   //
   // Two marks can sit side by side only if their centres are at least one
   // diameter apart along the circumference, which is a fixed angle for a given
@@ -342,7 +339,7 @@ export function BirthdayYearRing({
               )}
 
               {/* "+N" for the birthdays this mark stands in for, so a dense
-                  month reads as a count rather than a smear (audit KB-60). */}
+                  month reads as a count rather than a smear. */}
               {dot.extra > 0 && (
                 <g className="pointer-events-none">
                   <circle

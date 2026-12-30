@@ -28,11 +28,8 @@ export function ErrorState({
   const resolvedRetryLabel = retryLabel ?? t("retry");
   return (
     // Deliberately the same container, spacing, icon treatment and title style
-    // as EmptyState. These are sibling states of the same surface and they used
-    // to look nothing alike: EmptyState had a dashed card, this had no
-    // container at all, a 48px icon behind a blurred glow and a smaller,
-    // differently-weighted title (audit KB-30). Only the accent colour and the
-    // presence of a retry distinguish them now.
+    // as EmptyState: they are two states of the same surface. Only the accent
+    // colour and the presence of a retry distinguish them.
     <div
       role="alert"
       className={cn(

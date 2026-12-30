@@ -4,12 +4,12 @@ import { establishSession } from "./session";
 import { psql, psqlRow, sqlText } from "./helpers/assistant-connect";
 
 /**
- * The Taschengeld page and Settings → Taschengeld in a browser (page audit
- * 2026-12-11), checked against what the database stored:
+ * The Taschengeld page and Settings → Taschengeld in a browser, checked
+ * against what the database stored:
  *
  *   - a German comma: "5,50" is a 5,50 € request and "12,99" a 12,99 € goal
- *     (Chromium stored 550 € and 1.299 € before: the fields were number
- *     inputs, and Chromium drops the comma from those);
+ *     (a number input would store 550 € and 1.299 €: Chromium drops the
+ *     comma from those);
  *   - a double tap on "Das kannst du dir kaufen!" asks once, and the card
  *     says "Angefragt";
  *   - a child takes a request back with no PIN; a parent's "Ja" asks for the

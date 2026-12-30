@@ -56,6 +56,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Your own photos are sent in the size a screen shows.** Screens get a copy of at most 2560 pixels, kept in the files folder (`.screen-copies`, safe to delete). As before, Tiedenwerk keeps a compressed copy of an upload and not your original; Settings → Photos and the Photos page now say so. Closing the tab during an upload asks first, and HEIC photos get a note on how to add them.
 - **Adding something twice raises its amount.** Scan a product that is already on the shopping list, or type "2 milk" when one is on it, and the amount goes up, with *Undo*. The bare name changes nothing. Two rows stay where the note differs, when somebody has changed or bought the item meanwhile, and for anything typed without a connection. The week's shopping rounds packs once over all meals, so it buys fewer.
 - **Christmas ends on 26 December.** Its decorations used to stay until 6 January. New Year's Eve and Three Kings' Day are festivals of their own. Hanukkah, Passover, Purim and Sukkot now begin at dusk on the evening before.
+- **Adding a plugin takes one entry (for people who build on Tiedenwerk).** A plugin says its link, icon, name and place once, in its own folder. The navigation, "All pages", the settings menu and the settings search are drawn from that. Nothing changes on your screens. See [Plugin development](docs/wiki/Plugin-Development.md).
 
 ### Fixed
 

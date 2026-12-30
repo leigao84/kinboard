@@ -61,7 +61,7 @@ test("it still renders nothing on the server", () => {
 
 test("the count still means what the banner assumes", () => {
   // The banner's threshold of 2 only makes sense against *settled* errors on
-  // queries something is actually observing (audit KB-05). Keep both filters.
+  // queries something is actually observing. Keep both filters.
   expect(code).toMatch(/status === "error"/);
   expect(code).toMatch(/getObserversCount\(\) > 0/);
 });

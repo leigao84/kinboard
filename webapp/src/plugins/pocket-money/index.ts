@@ -8,6 +8,17 @@ export const pocketMoneyPlugin: SurfacePlugin = {
     href: "/pocket-money",
     icon: PiggyBank,
     labelKey: "pocketMoney",
+    order: 140,
+    overview: { group: "family", order: 60 },
+  },
+  settings: {
+    category: "family",
+    order: 90,
+    labelKey: "settings.itemPocketMoneyLabel",
+    descriptionKey: "settings.itemPocketMoneyDescription",
+    sections: [
+      { anchor: "currency", labelKey: "settings.pocketMoney.currencyLabel" },
+    ],
   },
   hasDashboardWidget: true,
   isNavVisible: (ctx) => {

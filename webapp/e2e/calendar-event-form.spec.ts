@@ -14,17 +14,14 @@ import { fromFamilyWall } from "../src/lib/family-wall-time";
  * The calendar's add and edit form, as plain functions (calendar/page.tsx
  * calls them; nothing here needs a browser).
  *
- * Three things went wrong before these existed, each reproduced in the
- * calendar audit of 2026-12-08:
- *
- * 1. A timed event over several days lost its end on save. The form had one
- *    date for a timed event and built the end from it, so "Klassenfahrt Harz",
- *    Wed 08:00 to Fri 16:00, came back from a rename as Wed 08:00 to Wed
- *    16:00 — in the database, and pushed to Google or CalDAV the same way.
- * 2. In a 12-hour household no timed event could be saved. The form was
- *    filled with the display time, "8:30 AM", which `<input type="time">`
- *    rejects, so both times showed empty and Save threw "Invalid time value".
- * 3. A new event kept the clock's seconds: 09:00 was stored as 09:00:22.566.
+ * 1. A timed event over several days keeps its end when it is saved. With one
+ *    date for a timed event, "Klassenfahrt Harz", Wed 08:00 to Fri 16:00, came
+ *    back from a rename as Wed 08:00 to Wed 16:00, in the database and at
+ *    Google or CalDAV.
+ * 2. The form is filled with 24-hour times, also in a 12-hour household:
+ *    `<input type="time">` rejects the display time "8:30 AM", shows nothing,
+ *    and Save throws "Invalid time value".
+ * 3. A new event starts on the full minute, not at the clock's 09:00:22.566.
  *
  * Local dates throughout; the zone appears only where a save turns the
  * family's wall time into an instant.
@@ -35,7 +32,7 @@ const BERLIN = "Europe/Berlin";
 const berlinWall = (wall: Date) => fromFamilyWall(wall, BERLIN);
 
 test.describe("a timed event over several days", () => {
-  // Wed 9 Dec 08:00 to Fri 11 Dec 16:00, Berlin (UTC+1): the audit's trip.
+  // Wed 9 Dec 08:00 to Fri 11 Dec 16:00, Berlin (UTC+1).
   const trip = { start: at(2026, 12, 9, 8), end: at(2026, 12, 11, 16), allDay: false };
 
   test("opens in the form with both of its days", () => {

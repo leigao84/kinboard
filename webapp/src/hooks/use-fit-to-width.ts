@@ -12,13 +12,11 @@ import { useLayoutEffect, useState, type RefObject } from "react";
  * date's words have the display font's own widths, and a date's length changes
  * from day to day. Text scales linearly with its font size, so the size the
  * target renders at now and the width it has now give the size that fits:
- * size × box width ÷ width. Both are read from the same layout.
+ * size × box width ÷ width.
  *
- * It used to set a 100px probe on the target and read the width back. On the
- * screensaver that read sometimes returned the width at the old size (177px
- * at 72px), and the clock came out at 217px instead of 156px, 40% wider than
- * the cards it was fitted to (found by scripts/screen-matrix.mjs). Reading
- * what is rendered cannot mix two states.
+ * Both are read from the same layout. Do not set a probe size and read the
+ * width back: that read can return the width at the old size, and the clock
+ * comes out 40% too wide.
  *
  * Measured again when the box resizes, when the web font arrives, and
  * whenever `deps` change (the minute, the date).

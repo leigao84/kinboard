@@ -95,14 +95,14 @@ export function PointsSummary({ personId }: { personId: string }) {
 }
 
 /**
- * What a child's points buy, and what they asked for (discussion #349; the
- * page audit of 2026-12-09). The child's requests, each with its day and
- * status: a waiting one can be withdrawn by the child (no PIN, their own held
- * points come back) and answered Yes / No by a parent, who is asked for the
- * settings PIN first, every time -- the decide route checks it again on the
- * server. Then every active reward with how far the child is toward it, and
- * "Einlösen", which asks a parent; a reward already asked for says so
- * instead. Nothing is spent until a parent says yes.
+ * What a child's points buy, and what they asked for (discussion #349). The
+ * child's requests, each with its day and status: a waiting one can be
+ * withdrawn by the child (no PIN, their own held points come back) and
+ * answered Yes / No by a parent, who is asked for the settings PIN first,
+ * every time -- the decide route checks it again on the server. Then every
+ * active reward with how far the child is toward it, and "Einlösen", which
+ * asks a parent; a reward already asked for says so instead. Nothing is spent
+ * until a parent says yes.
  *
  * `showPoints` puts PointsSummary at the top; the Rewards page draws it
  * beside the creature instead.

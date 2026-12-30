@@ -19,32 +19,41 @@ against `webapp/src/plugins/`.
 
 ---
 
-## Read this first: the manifest is not the registration
+## Read this first: what the manifest does, and what it doesn't
 
-The `SurfacePlugin` manifest describes your plugin. It does **not**, by itself,
-put anything on screen. Tiedenwerk has several hand-kept lists, and a plugin that
-is missing from one of them fails in a way nothing catches at build time:
+Your plugin is described once, in its `SurfacePlugin` manifest, and listed once,
+in `webapp/src/plugins/registry.ts`. From that one entry the app draws:
+
+| Where | From the manifest |
+| --- | --- |
+| the navigation bar and Settings → Navigation | `navItem`: link, icon, name, `order` |
+| "All pages" | `navItem.overview`: group and place in it |
+| the settings menu and the settings search | `settings`: category, `order`, name, description, sections, under the same icon |
+| Settings → Plugins, with its switch | `id`, the icon, `defaultEnabled` |
+
+Two things are not in it:
 
 | To get… | Add to | If you skip it |
 | --- | --- | --- |
-| the plugin to exist at all | `webapp/src/plugins/registry.ts` | Nothing happens anywhere |
-| a **nav entry** | `NAV_ITEMS` in `webapp/src/lib/constants.ts` | The entry never appears. `useVisibleNavItems` *filters* `NAV_ITEMS` — it never appends plugin entries — so an href that isn't there can't be shown, whatever your predicate returns |
-| a **name on `/settings/plugins`** | `settings.plugins.label.<id>` + `.description.<id>` in `webapp/messages/{en,de,fr,zh}.json` | The switch is labelled **`label.<id>`** — next-intl renders a missing key as the key |
-| a **settings entry** | `webapp/src/lib/settings-search/registry.ts`: a `page({ …, menu: true, visibility: { plugin: "<id>" } })` and its name in `SETTINGS_ENTRIES` | Neither the settings menu nor the settings search knows your page. `webapp/e2e/settings-search.spec.ts` fails |
+| **texts** | `webapp/messages/{en,de,fr,zh}.json`, see [i18n](#6-i18n) | next-intl shows a missing key as the key. The checks below fail |
 | a **dashboard widget** | a key in `webapp/src/types/widgets.ts`, a row in `WIDGET_CONFIGS` (`webapp/src/app/settings/widgets/page.tsx`) with its copy, and a render line in `webapp/src/app/page.tsx` | A widget nobody can switch on |
 
-`webapp/e2e/plugin-registry-i18n.spec.ts` checks the nav, the plugins-page copy
-and the widget switch for every registered plugin, in every language. It
-reads the same registry the app does, so your plugin is covered without
-touching the test. Every one of those rows was a real defect in the Photos
-plugin before that test existed.
+Three specs check it. `webapp/e2e/plugin-registry-i18n.spec.ts` looks for every
+registered plugin's texts, in every language, and for its widget's switch.
+`webapp/e2e/settings-search.spec.ts` wants a page, a name and search words
+behind every settings entry. `webapp/e2e/plugin-manifests.spec.ts` holds the
+navigation, "All pages" and the plugins' settings pages as a family sees them:
+add your plugin's lines there, so that nothing moves by accident. A settings
+page also goes into both lists of the menu test in `settings-search.spec.ts`:
+`approved`, under its category, and `before`.
 
-### The one manifest field the app does not read
+### What a manifest must not import
 
-`hasDashboardWidget` is optional, `true` when the plugin has a widget. The
-dashboard renders widgets by hand in `webapp/src/app/page.tsx`; only the test
-above reads the marker. Don't import the widget into the manifest: the
-navigation loads every manifest, so its code would be on every page.
+Every page with the navigation loads every manifest. Import your page, a
+widget or a chart there, and its code is on every page. A hook that counts your
+rows is fine. `plugin-manifests.spec.ts` refuses the rest. This is also why
+`hasDashboardWidget` is only a marker (`true` when there is a widget): the
+dashboard renders widgets by hand in `webapp/src/app/page.tsx`.
 
 ---
 
@@ -55,10 +64,8 @@ navigation loads every manifest, so its code would be on every page.
 | `webapp/src/plugins/<id>/index.ts` | The `SurfacePlugin` manifest | Yes |
 | `webapp/src/plugins/registry.ts` | One import + one array entry | Yes |
 | `webapp/src/app/<id>/page.tsx` | The feature page (`/<id>`) | Yes |
-| `webapp/src/lib/constants.ts` | `NAV_ITEMS` entry + the icon import | Yes, for a nav entry |
 | `webapp/messages/{en,de,fr,zh}.json` | `nav.<id>`, `settings.plugins.label.<id>`, `settings.plugins.description.<id>`, plus your own namespace | Yes |
 | `webapp/src/app/settings/<id>/page.tsx` | The settings flow | If it needs configuring |
-| `webapp/src/lib/settings-search/registry.ts` | That page's entry in the settings menu and search | If it needs configuring |
 | `webapp/src/components/widgets/<id>-widget.tsx` + the widget trio above | Dashboard widget | Optional |
 | `webapp/src/plugins/<id>/drivers/` | Multi-vendor surfaces only | Optional |
 | `webapp/docker/migrations/NNN_<topic>.sql` | Only if you need your own tables; `NNN` is the next free number | Rare |
@@ -79,7 +86,13 @@ import { usePhotoLibraryCount } from "@/hooks/use-photo-library-count";
 
 export const photosPlugin: SurfacePlugin = {
   id: "photos",
-  navItem: { href: "/photos", icon: Images, labelKey: "photos" },
+  navItem: {
+    href: "/photos",
+    icon: Images,
+    labelKey: "photos",
+    order: 160,
+    overview: { group: "leisure", order: 10 },
+  },
 
   hasDashboardWidget: true,   // optional
 
@@ -92,7 +105,13 @@ export const photosPlugin: SurfacePlugin = {
 ```
 
 `labelKey` resolves under the `nav` namespace, so `labelKey: "photos"` needs
-`nav.photos` in every message bundle.
+`nav.photos` in every message bundle. A name that isn't in `en.json` doesn't
+compile.
+
+`order` is the plugin's place among all pages of the navigation; the core pages'
+numbers are in `CORE_PAGES` (`webapp/src/lib/constants.ts`), with gaps between
+them. `overview.order` is the place within the group, beside the core pages in
+`webapp/src/lib/nav-groups.ts`. Pick free numbers.
 
 `useOwnDataCount` must return `{ count: number | undefined; loading: boolean }`.
 If your nav entry doesn't gate on your own row count — always visible, or gated
@@ -107,29 +126,36 @@ export const PLUGINS: readonly SurfacePlugin[] = [
 ];
 ```
 
-Array order is the order plugins appear on `/settings/plugins`.
+Array order is the order plugins appear on `/settings/plugins`. This one entry
+puts the plugin into every list above.
 
-### 3. The nav entry — `webapp/src/lib/constants.ts`
-
-```ts
-{ href: "/photos", icon: Images, labelKey: "photos" },
-```
-
-The href must match your manifest exactly. This is the step that is easiest to
-miss and hardest to notice, because everything else works without it.
-
-### 4. The page — `webapp/src/app/<id>/page.tsx`
+### 3. The page — `webapp/src/app/<id>/page.tsx`
 
 `"use client"`, call `useKeyboardShortcuts()` and `useSwipeNavigation()` for
 consistency with the rest of the app, render a `<PageHeader>`, and — important
 — a graceful empty/unconfigured state. A page that renders blank when nothing
 is set up reads as broken.
 
-### 5. Settings, if it needs any
+### 4. Settings, if it needs any
 
-A page under `webapp/src/app/settings/<id>/`, and an entry for it in
-`webapp/src/lib/settings-search/registry.ts`: both the settings menu and the
-search are drawn from that list. Read and write config with the shared
+A page under `webapp/src/app/settings/<id>/`, and `settings` in the manifest:
+
+```ts
+settings: {
+  category: "connections",          // the group in the settings menu
+  order: 50,                        // among the plugins of that category
+  labelKey: "settings.itemStonksLabel",
+  descriptionKey: "settings.itemStonksDescription",
+  sections: [                       // headed sections, found by the search
+    { anchor: "watchlist", labelKey: "settings.stonks.watchlistHeading" },
+  ],
+},
+```
+
+The menu and the search show it under the plugin's icon, and hide it while the
+plugin is off. Each section's heading carries `data-setting="<anchor>"` on the
+page. If the folder isn't called like the plugin, name it with `page`, as Media
+does (`media-players`). Read and write config with the shared
 `useSetting` / `useUpdateSetting` hooks
 (`webapp/src/hooks/use-queries.ts`) — don't invent a second
 persistence path, and don't give a setting its own query cache. Both are the
@@ -137,7 +163,7 @@ same mistake: `useUpdateSetting` invalidates `["settings", familyId, key]`, so
 a private cache entry for the same row silently goes stale, and your feature
 honours a change once and then ignores it.
 
-### 6. Enable/disable
+### 5. Enable/disable
 
 Handled for you: `/settings/plugins` writes a per-family `enabled_plugins`
 blob. Gate your page, widget and any cron-driven work on
@@ -150,10 +176,13 @@ sight until a family switches it on. Pass the same default when you gate on it,
 `useIsPluginEnabled("<id>", false)`; the hook can't read the manifest. A family's
 saved choice always wins over the default.
 
-### 7. i18n
+### 6. i18n
 
 Your own namespace for the feature's copy, plus the three shared keys:
 `nav.<id>`, `settings.plugins.label.<id>`, `settings.plugins.description.<id>`.
+A settings page adds its name and description, and the words people may search
+for, separated by commas: `settingsSearch.keywords.<page>`, and
+`settingsSearch.keywords.<page>_<anchor>` for a section.
 
 What CI enforces, exactly: `en` is the source of truth, and `de`, `fr` and `zh`
 must each have every key it has — one you add to `en` and forget in any of them
@@ -162,7 +191,7 @@ message whose placeholders differ from the English one. `npm run i18n:check` in
 `webapp/` runs the same check. (Only a language marked `community` in
 `webapp/src/i18n/locales.ts` may be partial; none of the four is.)
 
-### 8. Dashboard widget (optional)
+### 7. Dashboard widget (optional)
 
 A component in `webapp/src/components/widgets/<id>-widget.tsx` that takes no
 props and fetches its own data. Keep it compact and have it gate itself:
@@ -237,13 +266,12 @@ plugins and were moved onto the contract later. See
 
 - `npx tsc --noEmit` passes (lint alone won't catch type errors).
 - `npm run lint` is clean — the CI gate.
-- `npx playwright test e2e/plugin-registry-i18n.spec.ts` passes: your plugin
-  has a nav entry, a name, a description and — if it ships a widget — a switch.
+- `npx playwright test --project=unit plugin-registry-i18n plugin-manifests settings-search.spec`
+  passes: your plugin has a name and a description everywhere, a place of its
+  own in every list, and — if it ships a widget — a switch.
 - `npm run i18n:check` passes: `en`, `de`, `fr` and `zh` have the same keys, none of them empty.
 - The page and widget have graceful empty, unconfigured and disabled states.
 - A `CHANGELOG.md` `[Unreleased]` entry describes the new surface.
-- If you added a settings page, `npx playwright test e2e/settings-search.spec.ts`
-  passes.
 - Your plugin has a row in [Plugin-Directory](Plugin-Directory).
 - If you added tables, the migration is `webapp/docker/migrations/NNN_<topic>.sql`
   with the next free number, additive and idempotent (`IF NOT EXISTS`). A file

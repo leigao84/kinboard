@@ -21,11 +21,10 @@ export function personStrongTint(hex: string, transparentPct = 84): string {
 /**
  * Person colour rendered as *text*, legible in both themes.
  *
- * This used to mix a fixed 18% toward black regardless of theme, which is
- * exactly backwards in dark mode: it moved the text toward the background.
- * Measured across the palette it landed at 2.1-3.4:1 on a dark card (audit
- * KB-09). The mix target and amount now come from CSS variables that flip with
- * the theme, so no component needs to know which theme is active.
+ * The mix target and amount come from CSS variables that flip with the theme,
+ * so no component needs to know which theme is active. A fixed mix toward
+ * black is wrong in dark mode, where it moves the text toward the background
+ * (2.1-3.4:1 on a dark card).
  *
  * The dark theme also needs headroom for overlapping tints. A blue or purple
  * event on a shaded weekend has a lighter background than a plain card.
@@ -67,9 +66,8 @@ function luminance(rgb: number[]): number {
  * Black or white, whichever is legible ON an opaque fill of `hex` — for text
  * sitting directly on a person's colour, as avatar initials do.
  *
- * PersonAvatar hard-coded `text-white`, which measured 2.15:1 on the seeded
- * amber and fails for every colour in the curated palette (audit KB-09).
- * Choosing by relative luminance gives at worst 4.91:1 across the palette.
+ * Choosing by relative luminance gives at worst 4.91:1 across the palette;
+ * white alone fails on every colour in it (2.76:1 on amber).
  */
 export function personOn(hex: string): string {
   const L = luminance(channels(hex));
@@ -102,8 +100,7 @@ export const PERSON_COLORS: readonly PersonColor[] = [
 
 /**
  * The palette key for a stored hex, or null for a colour outside the palette.
- * People are shown the colour's *name*; the hex is a storage detail and was
- * being rendered verbatim on a family-facing screen (audit KB-16).
+ * People are shown the colour's *name*; the hex is a storage detail.
  */
 export function personColorKey(hex: string): string | null {
   const target = hex.trim().toLowerCase();

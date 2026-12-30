@@ -110,7 +110,7 @@ export function DesktopNav() {
   );
 }
 
-// 44px minimum, 48px on kiosk-width displays (KB-22).
+// 44px minimum, 48px on kiosk-width displays.
 const ENTRY =
   "relative flex min-h-[44px] shrink-0 items-center gap-2 rounded-full py-2 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:min-h-[48px]";
 

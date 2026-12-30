@@ -17,11 +17,11 @@ import { requireSettingsUnlock, requireUnlockOrPin, verifySettingsPin } from "..
 import type { SessionContext } from "../src/lib/session";
 
 /**
- * The Rewards page redesign (page audit 2026-12-09): the points a child can
- * actually spend, what a reward still needs with owed points counted, the
- * request list's days and messages, and a child's withdrawal of a waiting
- * request. No stack: rewards-withdraw-live.spec.ts proves the database half,
- * the PIN on a decision and the race against an approval.
+ * The Rewards page: the points a child can actually spend, what a reward
+ * still needs with owed points counted, the request list's days and messages,
+ * and a child's withdrawal of a waiting request. No stack:
+ * rewards-withdraw-live.spec.ts proves the database half, the PIN on a
+ * decision and the race against an approval.
  */
 
 const ROOT = join(__dirname, "..");
@@ -30,7 +30,7 @@ const LOCALES = ["de", "en", "fr", "zh"] as const;
 const messages = Object.fromEntries(LOCALES.map((l) => [l, JSON.parse(read(`messages/${l}.json`))])) as Record<string, any>;
 
 test.describe("the points a child sees", () => {
-  // Lena (the audit's seed): 340 earned, 30 spent on a reward, 85 in the shop, 40 waiting.
+  // Lena: 340 earned, 30 spent on a reward, 85 in the shop, 40 waiting.
   const lena = pointTotals(
     340,
     [{ cost_points: 30, status: "approved" }, { cost_points: 40, status: "pending" }, { cost_points: 60, status: "denied" }],

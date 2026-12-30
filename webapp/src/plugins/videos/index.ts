@@ -23,6 +23,17 @@ export const videosPlugin: SurfacePlugin = {
     href: "/videos",
     icon: Clapperboard,
     labelKey: "videos",
+    order: 190,
+    overview: { group: "leisure", order: 40 },
+  },
+  settings: {
+    category: "connections",
+    order: 70,
+    labelKey: "settings.itemVideosLabel",
+    descriptionKey: "settings.itemVideosDescription",
+    sections: [
+      { anchor: "services", labelKey: "settings.videos.servicesHeading" },
+    ],
   },
   isNavVisible: () => true,
   useOwnDataCount: () => ({ count: undefined, loading: false }),

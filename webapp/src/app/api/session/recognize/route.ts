@@ -6,17 +6,11 @@ import { reserveAnonymousLimit, reserveLimit, clientBucket, sessionAttemptLimit 
  * "Is this device one we have seen before?" — asked by /join, before anyone is
  * authenticated.
  *
- * This used to be two PostgREST queries straight from the browser. Row-level
- * security landed in 1.6.0 and the anon key stopped being able to read
- * `devices`, so both have returned 401 ever since: quick rejoin has been dead
- * for that whole time, and the only visible trace was a pair of console errors
- * on the join screen.
- *
- * It cannot be fixed by loosening RLS. `devices` joins to `families`, and
- * families hold join codes; a policy that let an anonymous caller read devices
- * would let them enumerate households. So the lookup moves here, where the
- * service role can read it and this route decides what an unauthenticated
- * caller is allowed to be told.
+ * It is a route, not a query from the browser, because row-level security
+ * keeps `devices` from the anon key, and must: `devices` joins to `families`,
+ * and families hold join codes, so a policy that let an anonymous caller read
+ * devices would let them enumerate households. Here the service role reads,
+ * and this route decides what an unauthenticated caller is allowed to be told.
  *
  * WHAT IT ANSWERS WITH
  *

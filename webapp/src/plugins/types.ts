@@ -1,4 +1,7 @@
 import type { LucideIcon } from "lucide-react";
+import type { NavGroupKey } from "@/lib/nav-groups";
+import type { NavLabelKey } from "@/lib/nav-labels";
+import type { SettingsCategory, SettingsSection } from "@/lib/settings-search/registry";
 
 /**
  * v0.1 contract — surface plugins only (net-new pages like Vehicles,
@@ -33,16 +36,40 @@ export type NavGatingContext = {
 
 export type NavGatingResult = boolean | "loading";
 
+/**
+ * What a plugin tells the app about itself. The navigation, "All pages", the
+ * settings menu, the settings search and Settings → Plugins are built from
+ * these, so none of them keeps an icon, a link or a name of its own.
+ */
 export interface SurfacePlugin {
   /** Stable kebab-case id. */
   id: string;
 
-  /** Bottom-nav entry. */
+  /** The plugin's page in the navigation. Its icon stands for the plugin everywhere. */
   navItem: {
     href: `/${string}`;
     icon: LucideIcon;
     /** i18n key under `nav.*`. */
+    labelKey: NavLabelKey;
+    /** Its place in the navigation, among CORE_PAGES in lib/constants.ts. */
+    order: number;
+    /** Its place in "All pages": the group, and where in it (lib/nav-groups.ts). */
+    overview: { group: NavGroupKey; order: number };
+  };
+
+  /** The plugin's page in the settings menu and search, hidden while the
+   *  plugin is off. Leave it out when there is nothing to configure. */
+  settings?: {
+    /** Folder under `src/app/settings/`; the plugin's id if left out. */
+    page?: string;
+    category: SettingsCategory;
+    /** Its place among the plugins of that category. */
+    order: number;
+    /** Full i18n keys, as in lib/settings-search/registry.ts. */
     labelKey: string;
+    descriptionKey: string;
+    /** The page's headed sections, for the settings search. */
+    sections?: SettingsSection[];
   };
 
   /** Whether the plugin is on for a family that has never toggled it.

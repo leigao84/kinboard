@@ -581,10 +581,9 @@ export default function PeopleSettingsPage() {
                         style={{ backgroundColor: person.color }}
                       />
                       <span className="text-xs text-muted-foreground">
-                        {/* The stored value is a hex string; showing it verbatim
-                            put a developer detail on a family-facing screen
-                            (audit KB-16). Names come from the curated palette;
-                            anything outside it reads as a custom colour. */}
+                        {/* The colour's name, not the stored hex, which says nothing to a
+                            family. Names come from the curated palette; anything outside it
+                            reads as a custom colour. */}
                         {(() => {
                           const key = personColorKey(person.color);
                           return key ? tColor(key) : tColor("custom");
@@ -593,10 +592,9 @@ export default function PeopleSettingsPage() {
                     </div>
                   </div>
 
-                  {/* Actions. Edit and delete used to sit ~20px apart, which on a
-                      phone puts a destructive action inside the same thumb sweep
-                      as the common one (audit KB-15). A separator and a wider
-                      gap before delete make the two distinct targets. */}
+                  {/* Actions. A separator and a wide gap before delete: closer together,
+                      on a phone the destructive one is inside the same thumb sweep as
+                      edit. */}
                   <div className="col-span-full flex items-center justify-end gap-1 min-[460px]:col-span-1">
                     <Dialog
                       open={editingPerson?.id === person.id}

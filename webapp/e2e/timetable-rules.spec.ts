@@ -15,13 +15,14 @@ import { codeOnly } from "./source-helpers";
 
 /**
  * The timetable's rules without a screen (src/lib/timetable.ts), and the
- * page and settings reading them rather than a copy of their own.
- *
- * Each rule here was a bug on /schedule (audit 2026-12-08):
- *   - the pack list was always for the next school day, even at 07:30;
- *   - rows went by period number, so a "0. Stunde" added later sorted last;
- *   - every empty cell was a "Freistunde", also after the last lesson;
- *   - the family had one list of bell times for every child.
+ * page and settings reading them rather than a copy of their own:
+ *   - the pack list is for today until school is over, not always for the
+ *     next school day;
+ *   - rows go by clock time, not by period number, so a "0. Stunde" added
+ *     later comes first;
+ *   - an empty cell is a "Freistunde" only between lessons;
+ *   - a child's own bell times apply when they have some, else the family's
+ *     list, else the default.
  */
 
 const L = (period: number, start: string, end: string, subject: string, room?: string): Lesson => ({

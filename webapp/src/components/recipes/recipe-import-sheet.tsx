@@ -25,12 +25,9 @@ import { importErrorKey } from "@/lib/recipe-import-errors";
  * Import a recipe from a link: one flow for every way in (the library's
  * "Importieren", "Neues Rezept" and the Chefkoch search).
  *
- * The three used to behave differently: the library saved straight away
- * with no preview and stayed put, "Neues Rezept" showed a preview and then
- * fetched the page again to save it, and the Chefkoch search saved and
- * stayed. Here the page is read once, what was read is shown, what was shown
- * is saved, and the saved recipe opens. A recipe already in the collection
- * says so, and a failure says why.
+ * The page is read once, what was read is shown, what was shown is saved, and
+ * the saved recipe opens. A recipe already in the collection says so, and a
+ * failure says why.
  */
 
 const PREVIEW_INGREDIENTS = 8;

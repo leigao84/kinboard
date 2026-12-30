@@ -270,9 +270,8 @@ export function NewsCard({
             alt=""
             className="size-full object-cover"
             onError={(e) => {
-              // Hiding just the <img> left its 64px wrapper behind as
-              // a bare grey rectangle (audit KB-20). Collapse the
-              // container so the headline takes the full width.
+              // Collapse the container, not only the <img>, so the headline takes the
+              // full width: its 64px wrapper would stay as a bare grey rectangle.
               const wrapper = (e.currentTarget as HTMLImageElement).parentElement;
               if (wrapper) wrapper.style.display = "none";
             }}

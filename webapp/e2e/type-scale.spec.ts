@@ -55,7 +55,7 @@ const PAGES = [
  *  - `components/ui/`: the primitives (Button, Badge, DialogTitle, Label)
  *    whose own sizes are part of the scale;
  *  - `components/pocket-money/`: Taschengeld's components, which the rewards
- *    page shares and that page's own audit is redesigning;
+ *    page shares;
  *  - `components/settings/`, `components/widgets/`, `widget-card.tsx`:
  *    Settings and Home, out of scope (the HA sheet imports one helper from a
  *    widget file, which is how they are reached);

@@ -14,7 +14,7 @@ import { useSharedDemoHousehold } from "@/components/public-demo";
  * Threshold of 2 rather than 1: a single failing query is a widget's own
  * problem and it reports that itself. Two or more settled failures means the
  * dashboard as a whole cannot be trusted, and on a wall display nobody is going
- * to open devtools to find that out (audit KB-05).
+ * to open devtools to find that out.
  */
 export function ConnectivityBanner({ threshold = 2 }: { threshold?: number }) {
   const t = useTranslations("connectivity");

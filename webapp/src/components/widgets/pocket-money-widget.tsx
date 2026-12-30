@@ -58,7 +58,7 @@ function usePocketMoneyChildren(): Child[] {
 
 /** An account's child opens the pocket-money page, a points-only child their Rewards. */
 export function childHref(child: Child): string {
-  // The tapped child's tab, not the first one (page audit 2026-12-11).
+  // The tapped child's tab, not the first one.
   return child.account ? pocketMoneyHref(child.personId) : rewardsHref(child.personId);
 }
 

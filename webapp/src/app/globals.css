@@ -147,14 +147,13 @@ body[data-font-style-cjk="zcool-kuaile"] {
     --muted: 38 46% 91%;
     --muted-foreground: 35 9% 39%;
     /* Section labels. Deliberately darker than --muted-foreground: labels name
-       the value beside them and must stay readable at 1-2m (audit KB-48). */
+       the value beside them and must stay readable at 1-2m. */
     --label-foreground: 35 12% 30%;
 
     /* How a person's colour is adjusted when it is used as TEXT. personText()
-       in lib/person-color.ts mixes toward this target by this amount. Living in
-       CSS rather than JS means the direction flips with the theme without any
-       component needing to know the theme — the old fixed "18% toward black"
-       moved dark-mode text toward its own background (audit KB-09).
+       in lib/person-color.ts mixes toward this target by this amount. It lives
+       in CSS so that the direction flips with the theme: mixing toward black in
+       the dark theme would move the text toward its own background.
        34% is the computed minimum to clear 4.5:1 across the palette; 38% ships
        for headroom on custom colours. Colours lighter or darker than the
        palette's take one of the other three (textAmount there): yellow and
@@ -165,13 +164,10 @@ body[data-font-style-cjk="zcool-kuaile"] {
     --person-text-amount-lightest: 58%;
     --person-text-amount-dark: 38%;
 
-    /* Device / entity state (audit KB-12).
-       The Home Assistant card family reached for raw Tailwind palette classes —
-       text-green-500, bg-yellow-500 and friends, ~100 usages — which do not
-       follow light/dark, the monthly accent or the neutral palettes. The
-       measured consequences included a 30px stat at 1.27:1 in light mode.
-       These are the semantic replacements; they are the only colours a device
-       card should reach for. */
+    /* Device / entity state: the only colours a device card should reach for.
+       Raw Tailwind palette classes (text-green-500, bg-yellow-500) do not follow
+       light/dark, the monthly accent or the neutral palettes, and fall as low as
+       1.27:1 on a light card. */
     --state-on: 150 43% 32%;          /* device is active */
     --state-light: 42 82% 42%;        /* a light that is emitting */
     --state-cool: 210 63% 48%;        /* climate cooling, water */
@@ -180,7 +176,7 @@ body[data-font-style-cjk="zcool-kuaile"] {
 
     /* Status colours used as TEXT on a light surface. --warning and --info are
        tuned as fills paired with a dark foreground; as text on a near-white
-       card --warning measures 2.14:1 (audit KB-12). These are their text-safe
+       card --warning measures 2.14:1. These are their text-safe
        companions — same hue, enough darkness to clear 4.5:1 on cards, muted
        surfaces and the page, and on a tinted chip on either, in every
        palette (e2e/status-text-contrast.spec.ts). */
@@ -247,8 +243,8 @@ body[data-font-style-cjk="zcool-kuaile"] {
 
     /* Calendar month-grid event chips. One lever for the grid's density.
        Chips only render at >=640px (phones get dots instead), so these values
-       never squeeze a phone. 11px was unreadable at wall distance and the 21px
-       chip height sat below WCAG 2.2 AA 2.5.8's 24px minimum (audit KB-07/08). */
+       never squeeze a phone. Not smaller: 11px cannot be read at wall distance,
+       and a chip under 24px is below WCAG 2.2 AA 2.5.8's minimum target. */
     --event-pill-size: 0.8125rem;   /* 13px */
     --event-pill-min-h: 1.5rem;     /* 24px — the AA floor */
   }
@@ -576,20 +572,16 @@ body[data-font-style-cjk="zcool-kuaile"] {
   }
 }
 
-/* Section labels — deliberately in @layer components, not utilities.
+/* Section labels — in @layer components, not utilities.
    ------------------------------------------------------------------
-   This utility sets `color`. When it lived in @layer utilities it was emitted
-   AFTER Tailwind's generated utilities, so its colour beat any text-colour
-   class composed alongside it, regardless of class order. That silently
-   overrode `text-primary-foreground/80` on the /schedule pack-list header,
-   rendering the subtitle mid-grey on an orange fill (audit KB-58).
+   This class sets `color`. The components layer is emitted BEFORE Tailwind's
+   utilities, so a text colour given beside it wins (`text-primary-foreground`
+   on a filled header), and a call site that names none gets this one. In
+   @layer utilities it would come after them and always win, whatever the
+   class order.
 
-   The components layer is emitted BEFORE utilities, so `text-primary-foreground`
-   and friends now win naturally, while call sites that specify nothing still
-   get the sensible default. Size raised 11px -> 13px, and 15px on kiosk-width
-   displays, because at 11px this was the least legible text in the product
-   despite carrying "kiosk" in its name (KB-48). It is rem-based, so it also
-   responds to the text-scale accessibility setting. */
+   13px, and 15px on kiosk-width displays, so that it can be read on a wall;
+   in rem, so that it follows the text-scale accessibility setting. */
 @layer components {
   .text-kiosk-label {
     /* Deliberately the body face, not the mono one.
@@ -620,7 +612,7 @@ body[data-font-style-cjk="zcool-kuaile"] {
      LayoutGrid hands down as --kb-em in px (so a role inside another role
      does not compound). At text M on a 1080 short side that is 18px, and the
      roles are today's Home card: title 18px (text-lg), body 14px (text-sm),
-     meta and label 13px (no load-bearing text under 13px on a wall, KB-56), value 24px, display 36px. A
+     meta and label 13px (nothing to be read is smaller on a wall), value 24px, display 36px. A
      widget's file never sets a font size of its own (e2e/home-frame.spec.ts). */
   .home-title { font-size: var(--kb-em, 1em); }
   .home-body { font-size: calc(var(--kb-em, 1em) * 0.78); }
@@ -638,19 +630,15 @@ body[data-font-style-cjk="zcool-kuaile"] {
   .home-card-pad { padding: calc(var(--kb-head-em, 1em) * 0.89); }
   .home-card-corner { border-radius: calc(var(--kb-head-em, 1em) * 0.89); }
 
-  /* Kiosk density step (audit KB-56).
-     ---------------------------------
-     Deliberately in @layer utilities, not components: these OVERRIDE Tailwind's
-     own generated `text-xs`, and the components layer is emitted first, so a
-     copy living there lost the cascade and the step silently did nothing.
+  /* Kiosk density step: no text that has to be read below 13px on a wall.
+     ---------------------------------------------------------------------
+     It raises the floor of the three smallest steps only (badges, counts,
+     weekday headers, week numbers); rescaling every size would destabilise
+     every layout.
 
-     Type sizes were identical at 390px and 2560px, so the smallest labels were
-     sized for a phone held at arm's length and then hung on a wall. Rather than
-     rescale everything — which would destabilise every layout — this raises the
-     floor on the three smallest steps, which is where the illegibility actually
-     was: 9-12px badges, counts, weekday headers and week numbers.
-
-     The rule is: no load-bearing text below 13px on a wall display. */
+     In @layer utilities, not components: these OVERRIDE Tailwind's own
+     generated `text-xs`, and the components layer is emitted first, so a copy
+     there would lose the cascade and do nothing. */
   @media (min-width: 1280px), (min-height: 1400px) {
     .text-3xs { font-size: 0.8125rem; line-height: 1.15rem; }
     .text-2xs { font-size: 0.875rem;  line-height: 1.25rem; }
@@ -673,10 +661,8 @@ body[data-font-style-cjk="zcool-kuaile"] {
   /* .text-kiosk-label lives in @layer components (below), NOT here — see the
      note there for why its cascade position matters. */
 
-  /* .glass / .glass-subtle removed: zero component uses, and they
-     hard-coded white overlays and black shadows that are invisible in
-     light mode and ignore the warm --shadow-rgb system (audit KB-46).
-     Depth comes from .elev-* only. */
+  /* Depth comes from .elev-* only. A white overlay with a black shadow
+     ("glass") is invisible in light mode and ignores --shadow-rgb. */
 
   /* Noise texture overlay to prevent gradient banding */
   .noise-overlay::after {
@@ -714,11 +700,9 @@ body[data-font-style-cjk="zcool-kuaile"] {
     display: none;
   }
 
-  /* Hide the body scrollbar on KIOSK DEVICES ONLY.
-     This used to apply everywhere. "no one needs it" is true of a wall panel
-     with no pointer; it is not true of a desktop browser or a phone, where it
-     removed the only cue that a page scrolls at all — while nearly every page
-     was scrollable by at least one nav height (audit KB-35, KB-21). */
+  /* Hide the body scrollbar on KIOSK DEVICES ONLY. A wall panel without a
+     pointer has no use for it; on a desktop browser or a phone it is the only
+     cue that a page scrolls. */
   html[data-kiosk] , html[data-kiosk] body {
     scrollbar-width: none !important;
     -ms-overflow-style: none !important;
@@ -727,9 +711,9 @@ body[data-font-style-cjk="zcool-kuaile"] {
     display: none !important;
   }
 
-  /* Page roots: viewport height minus the fixed nav. `min-h-screen` (100vh)
-     plus PageShell's padding-bottom made every page exactly one nav-height
-     taller than its viewport, so pages that fit still scrolled (audit KB-21). */
+  /* Page roots: viewport height minus the fixed nav. Not `min-h-screen`
+     (100vh): with PageShell's padding-bottom a page would be exactly one
+     nav-height taller than its viewport, and scroll although it fits. */
   /* Less the live safety banner while it is up (components/home-assistant/safety-banner.tsx). */
   .min-h-page { min-height: calc(100vh - var(--nav-spacing) - var(--safe-top) - var(--safety-banner-h, 0px)); }
 
@@ -750,33 +734,19 @@ body[data-font-style-cjk="zcool-kuaile"] {
   }
 
   /* Dashboard hero: takes its natural height, and neither grows nor shrinks.
-     See the comment in src/app/page.tsx.
+     The grid starts below it. See the comment in src/app/page.tsx.
 
-     `flex-1` let the clock block absorb all the spare height, which on a
-     1920x1080 panel took 47% of the screen and pushed the second widget row
-     off the bottom (audit KB-01). That is what needs preventing, and
-     `flex: 0 0 auto` prevents it directly: the block cannot grow.
+     It must not grow: with `flex-1` the clock block absorbed all spare height,
+     47% of a 1920x1080 panel, and pushed the second widget row off the bottom.
 
-     It must not shrink either, and that is the part two attempts got wrong.
-     `max-height: 38vh` was sized against the wall panel, where the hero's
-     ~460px of clock, family row and Today strip fits by a pixel. Every desktop
-     browser is shorter than the panel it emulates, so the cap landed under the
-     content and — with `justify-content: center` and no overflow — the surplus
-     spilled out and the widget grid painted over it (#231).
-
-     The first fix added `min-height: min-content` as a floor. That works in
-     Chromium and does nothing whatsoever in WebKit, which does not honour an
-     intrinsic `min-height` against a `max-height` on this flex item. Measured
-     in both engines on the same page: WebKit was byte-identical to having no
-     fix at all — 52px of overlap at 1440x810, which is a MacBook Air with
-     Safari's chrome, 54px at 1280x800, 35px at 1440x900. It shipped because it
-     was only ever checked in Chromium.
-
-     So there is no cap now. Nothing is sized in viewport units, nothing relies
-     on intrinsic sizing, and there is no second rule to disagree with the
-     first. The hero is as tall as its contents; the grid starts below them.
-     Verified identical in Chromium and WebKit at 1280x800, 1440x810, 1440x900,
-     1512x860 and 1920x1080. */
+     It must not shrink either, so no `max-height`, least of all in viewport
+     units: one that fits the wall panel is too low for a desktop browser,
+     which is shorter than the panel it emulates, and with `justify-content:
+     center` and no overflow the surplus spills out and the widget grid paints
+     over it (#231). `min-height: min-content` does not repair that: WebKit does
+     not honour an intrinsic `min-height` against a `max-height` on this flex
+     item, so it only looks right in Chromium. Check a change here in both
+     (e2e/home-hero-cap.spec.ts). */
   @media (orientation: landscape) and (min-width: 1024px) {
     .hero-block {
       flex: 0 0 auto;
@@ -914,9 +884,9 @@ body[data-font-style-cjk="zcool-kuaile"] {
 @keyframes marchDashReverse {
   to { stroke-dashoffset: 14; }
 }
-/* Runs only while `data-flowing` is set on the diagram. An always-on kitchen
-   display should not carry perpetual motion in the corner once the numbers have
-   settled (audit KB-54); reduced motion still disables it outright. */
+/* Runs only while `data-flowing` is set on the diagram: an always-on kitchen
+   display should not carry perpetual motion in the corner once the numbers
+   have settled. Reduced motion still disables it outright. */
 .flow-dash {
   animation: marchDash 1s linear infinite;
   animation-play-state: paused;
@@ -1076,11 +1046,10 @@ body[data-font-style-cjk="zcool-kuaile"] {
   bottom: calc(var(--nav-spacing) + 1rem);
 }
 
-/* The FAB is fixed, so it floats over whatever ends up beneath it — on the
-   dashboard that was the Aufgaben card's corner and its "+N more" link, on a
-   phone the today-strip pill, and at 200% zoom the clock (audit KB-04). Pages
-   that render a FAB reserve a corner's worth of space at the end of their
-   scroll so nothing lands underneath it. */
+/* A FAB is fixed, so it floats over whatever ends up beneath it: a card's
+   corner, its "+N more" link, at 200% zoom the clock. Pages that render one
+   reserve a corner's worth of space at the end of their scroll so nothing
+   lands underneath it. */
 .has-fab > :last-child {
   scroll-margin-bottom: 5rem;
 }

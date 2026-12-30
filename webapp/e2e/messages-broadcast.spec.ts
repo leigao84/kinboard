@@ -265,12 +265,10 @@ test.describe("a message reaches the other screens", () => {
   test("a fresh message still takes the board on a screen already sitting on a deep link", async ({
     browser,
   }, testInfo) => {
-    // The regression guard for finding 1: `?message=<id>` used to win
-    // unconditionally and never let go, so a screen parked on a stale deep
-    // link never raised another takeover for the rest of its life — a brand
-    // new message, well inside its 60-second window, arrived as a small
-    // widget row and nothing else. A live takeover must outrank a requested
-    // id.
+    // A live takeover must outrank a requested id. If `?message=<id>` won
+    // unconditionally, a screen parked on a stale deep link would never raise
+    // another takeover: a new message, well inside its 60-second window, would
+    // arrive as a small widget row and nothing else.
     test.setTimeout(60_000);
 
     const seenBody = `probe-stale-${testInfo.project.name}-${Date.now()}`;
@@ -285,8 +283,8 @@ test.describe("a message reaches the other screens", () => {
       const seenId = await sendMessage(sender.page, seenBody);
       await acknowledgeMessage(sender.page, seenId);
 
-      // The watcher lands on that deep link and stays there, exactly the
-      // screen finding 1 described: parked on `/?message=<id>` indefinitely.
+      // The watcher lands on that deep link and stays there, parked on
+      // `/?message=<id>` indefinitely.
       await watcher.page.goto(`/?message=${seenId}`, { waitUntil: "domcontentloaded" });
       await watcher.page.waitForSelector(".hero-block", { timeout: 20_000 });
       await expect(

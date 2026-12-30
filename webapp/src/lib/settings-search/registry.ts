@@ -9,13 +9,10 @@ import {
   CalendarPlus,
   Camera,
   Cloud,
-  Car,
   DatabaseBackup,
   DoorOpen,
   LayoutDashboard,
   GraduationCap,
-  Gamepad2,
-  Clapperboard,
   History,
   Home,
   Info,
@@ -24,14 +21,11 @@ import {
   LayoutGrid,
   LayoutTemplate,
   Lightbulb,
-  LineChart,
   ListOrdered,
   Lock,
   Monitor,
-  Music,
   Newspaper,
   Palette,
-  PiggyBank,
   Plug,
   Puzzle,
   Rss,
@@ -39,13 +33,11 @@ import {
   ShieldCheck,
   Sparkles,
   ShoppingCart,
-  StickyNote,
   Ticket,
   Trash2,
   Users,
-  Video,
-  Zap,
 } from "lucide-react";
+import { PLUGINS } from "@/plugins/registry";
 
 /**
  * Every settings page, and every headed section on one, in one list.
@@ -124,14 +116,14 @@ export interface SettingsEntry {
 const kw = (id: string) => `settingsSearch.keywords.${id.replace(/\./g, "_")}`;
 
 type PageSpec = Omit<SettingsEntry, "keywordsKey" | "anchor" | "pageLabelKey">;
-type SectionSpec = { anchor: string; labelKey: string; descriptionKey?: string; icon?: LucideIcon };
+export type SettingsSection = { anchor: string; labelKey: string; descriptionKey?: string; icon?: LucideIcon };
 
 const page = (spec: PageSpec): SettingsEntry => ({ ...spec, keywordsKey: kw(spec.id) });
 
 /** A page's sections: they share its route, category, icon and visibility. */
 const sectionsOf = (
   parent: Pick<SettingsEntry, "id" | "href" | "category" | "icon" | "visibility"> & { labelKey: string },
-  specs: SectionSpec[],
+  specs: SettingsSection[],
 ): SettingsEntry[] =>
   specs.map((s) => ({
     id: `${parent.id}.${s.anchor}`,
@@ -176,15 +168,6 @@ const bring = page({ id: "bring", href: "/settings/bring", category: "connection
 const photos = page({ id: "photos", href: "/settings/photos", category: "board", labelKey: "settings.itemPhotosLabel", descriptionKey: "settings.itemPhotosDescription", icon: Camera, menu: true });
 const homeassistant = page({ id: "homeassistant", href: "/settings/homeassistant", category: "connections", labelKey: "settings.itemHomeAssistantLabel", descriptionKey: "settings.itemHomeAssistantDescription", icon: Home, menu: true });
 const integrations = page({ id: "integrations", href: "/settings/integrations", category: "connections", labelKey: "settings.itemIntegrationTokensLabel", descriptionKey: "settings.itemIntegrationTokensDescription", icon: KeyRound, menu: true });
-const vehicles = page({ id: "vehicles", href: "/settings/vehicles", category: "connections", labelKey: "settings.itemVehiclesLabel", descriptionKey: "settings.itemVehiclesDescription", icon: Car, menu: true, visibility: { plugin: "vehicles" } });
-const energy = page({ id: "energy", href: "/settings/energy", category: "connections", labelKey: "settings.itemEnergyLabel", descriptionKey: "settings.itemEnergyDescription", icon: Zap, menu: true, visibility: { plugin: "energy" } });
-const cameras = page({ id: "cameras", href: "/settings/cameras", category: "connections", labelKey: "settings.itemCamerasLabel", descriptionKey: "settings.itemCamerasDescription", icon: Video, menu: true, visibility: { plugin: "cameras" } });
-const stonks = page({ id: "stonks", href: "/settings/stonks", category: "connections", labelKey: "settings.itemStonksLabel", descriptionKey: "settings.itemStonksDescription", icon: LineChart, menu: true, visibility: { plugin: "stonks" } });
-const pocketMoney = page({ id: "pocket-money", href: "/settings/pocket-money", category: "family", labelKey: "settings.itemPocketMoneyLabel", descriptionKey: "settings.itemPocketMoneyDescription", icon: PiggyBank, menu: true, visibility: { plugin: "pocket-money" } });
-const mediaPlayers = page({ id: "media-players", href: "/settings/media-players", category: "connections", labelKey: "media.settingsTitle", descriptionKey: "media.settingsDescription", icon: Music, menu: true, visibility: { plugin: "media" } });
-const games = page({ id: "games", href: "/settings/games", category: "connections", labelKey: "settings.itemGamesLabel", descriptionKey: "settings.itemGamesDescription", icon: Gamepad2, menu: true, visibility: { plugin: "games" } });
-const videos = page({ id: "videos", href: "/settings/videos", category: "connections", labelKey: "settings.itemVideosLabel", descriptionKey: "settings.itemVideosDescription", icon: Clapperboard, menu: true, visibility: { plugin: "videos" } });
-const note = page({ id: "notes", href: "/settings/notes", category: "board", labelKey: "settings.itemNoteLabel", descriptionKey: "settings.itemNoteDescription", icon: StickyNote, menu: true, visibility: { plugin: "notes" } });
 
 // Reached from another settings page rather than the menu.
 const google = page({ id: "google", href: "/settings/google", category: "calendars", labelKey: "settings.itemGoogleLabel", descriptionKey: "settings.itemGoogleDescription", icon: Calendar });
@@ -193,6 +176,15 @@ const caldav = page({ id: "caldav", href: "/settings/caldav", category: "calenda
 const localCalendars = page({ id: "local-calendars", href: "/settings/local-calendars", category: "calendars", labelKey: "settings.localCalendars.title", descriptionKey: "settings.localCalendars.subtitle", icon: CalendarPlus });
 const haRooms = page({ id: "homeassistant-rooms", href: "/settings/homeassistant/rooms", category: "connections", labelKey: "settings.homeassistantRooms.headerTitle", descriptionKey: "settings.homeassistantRooms.headerSubtitle", icon: DoorOpen });
 const haDashboards = page({ id: "homeassistant-dashboards", href: "/settings/homeassistant/dashboards", category: "connections", labelKey: "settings.homeassistantDashboards.headerTitle", descriptionKey: "settings.homeassistantDashboards.headerSubtitle", icon: LayoutDashboard });
+
+/* A plugin's page comes from its manifest (`settings`), under the plugin's icon. */
+const pluginPages = PLUGINS.flatMap(({ id, navItem, settings }) => {
+  if (!settings) return [];
+  const { page: name = id, category, order, labelKey, descriptionKey, sections = [] } = settings;
+  const entry = page({ id: name, href: `/settings/${name}`, category, labelKey, descriptionKey, icon: navItem.icon, menu: true, visibility: { plugin: id } });
+  return [{ entry, order, sections }];
+}).sort((a, b) => a.order - b.order);
+const pluginsIn = (category: SettingsCategory) => pluginPages.map(({ entry }) => entry).filter((entry) => entry.category === category);
 
 /** The index itself: not a result of its own, but its cards are. */
 const index = { id: "index", href: "/settings", icon: Lock, labelKey: "settings.title" };
@@ -204,7 +196,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   people,
   schedule,
   creatures,
-  pocketMoney,
+  ...pluginsIn("family"),
 
   calendar,
   holidays,
@@ -219,7 +211,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   photos,
   hints,
   plugins,
-  note,
+  ...pluginsIn("board"),
 
   devices,
   layouts,
@@ -234,13 +226,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   catalogue,
   bring,
   integrations,
-  mediaPlayers,
-  cameras,
-  energy,
-  vehicles,
-  stonks,
-  games,
-  videos,
+  ...pluginsIn("connections"),
   haRooms,
   haDashboards,
 
@@ -372,23 +358,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     { anchor: "create-token", labelKey: "settings.integrations.createHeading" },
     { anchor: "tokens", labelKey: "settings.integrations.existingHeading" },
   ]),
-  ...sectionsOf(stonks, [
-    { anchor: "add-symbol", labelKey: "settings.stonks.addHeading" },
-    { anchor: "watchlist", labelKey: "settings.stonks.watchlistHeading" },
-  ]),
-  ...sectionsOf(games, [
-    { anchor: "library", labelKey: "settings.games.libraryHeading", descriptionKey: "settings.games.libraryHint" },
-  ]),
-  ...sectionsOf(videos, [
-    { anchor: "services", labelKey: "settings.videos.servicesHeading" },
-  ]),
-  ...sectionsOf(note, [
-    { anchor: "style", labelKey: "settings.notes.styleTitle" },
-    { anchor: "paper", labelKey: "settings.notes.paperTitle" },
-  ]),
-  ...sectionsOf(pocketMoney, [
-    { anchor: "currency", labelKey: "settings.pocketMoney.currencyLabel" },
-  ]),
+  ...pluginPages.flatMap(({ entry, sections }) => sectionsOf(entry, sections)),
   ...sectionsOf(creatures, [
     { anchor: "inbox", labelKey: "settings.pocketMoney.redemptionInboxTitle" },
     { anchor: "children", labelKey: "settings.creatures.speciesLabel", descriptionKey: "settings.creatures.intro" },

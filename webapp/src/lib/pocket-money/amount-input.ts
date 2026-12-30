@@ -1,13 +1,11 @@
 /**
- * What a person typed into a money field, as whole cents.
+ * What a person typed into a money field, as whole cents, read from the text
+ * and never by multiplying a float.
  *
- * The fields were `<input type="number">` until the page audit of
- * 2026-12-11. Chromium -- the kitchen kiosk's engine -- drops a German comma
- * from such a field, so "5,50" reached the page as "550" and was stored as
- * 550,00 €; "0,10" became 10 € and "12,99" a 1.299 € goal. WebKit kept "5.50"
- * and was right, which is why it went unnoticed. The fields are text fields
- * now (with the decimal keyboard), and this reads them, from the text, never
- * by multiplying a float.
+ * The fields are text fields with the decimal keyboard, not
+ * `<input type="number">`: Chromium, the engine of most wall screens, drops a
+ * German comma from such a field, so "5,50" arrives as "550" and would be
+ * stored as 550,00 €. WebKit keeps it, so a check in Safari shows nothing.
  *
  * Read the way people write money:
  *   - "5,50", "5.50", "5", "7,5", "7," and "0,10";

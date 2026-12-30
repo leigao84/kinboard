@@ -102,11 +102,11 @@ export function useDecideWithdrawalRequest() {
 }
 
 /**
- * A parent's Ja / Nein on the Taschengeld page (page audit 2026-12-11): the
- * PIN typed for this decision goes with it, is checked by the route (rate
- * limited as /api/pin) and stored nowhere. Errors are the server's codes
- * (pin_required, pin_wrong, already_decided, ...), for the screen to word --
- * unlike useDecideWithdrawalRequest, which hands a refusal to PinGuard.
+ * A parent's Ja / Nein on the Taschengeld page: the PIN typed for this
+ * decision goes with it, is checked by the route (rate limited as /api/pin)
+ * and stored nowhere. Errors are the server's codes (pin_required, pin_wrong,
+ * already_decided, ...), for the screen to word -- unlike
+ * useDecideWithdrawalRequest, which hands a refusal to PinGuard.
  */
 export function useDecideMoneyRequest() {
   const { family } = useFamilyStore();

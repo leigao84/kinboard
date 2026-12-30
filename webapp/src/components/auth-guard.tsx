@@ -348,11 +348,9 @@ function PendingSession({ onRecheck }: { onRecheck: () => void }) {
     );
   }
 
-  // A blank screen with one 24px spinner was the entire first paint of a
-  // wall display while data loaded — no clock, no layout, no branding, and on
-  // a slow self-hosted stack it could sit there for seconds (audit KB-39).
-  // The shell that follows is the dashboard's actual shape, so the page grows
-  // into it rather than replacing it.
+  // The dashboard's shape while the data loads, not a spinner on an empty
+  // screen: on a slow self-hosted stack that can take seconds, and the page
+  // grows into this shell rather than replacing it.
   return (
     <div className="min-h-screen bg-background" aria-busy="true" aria-live="polite">
       <div className="page-gradient pointer-events-none fixed inset-0 z-0" />

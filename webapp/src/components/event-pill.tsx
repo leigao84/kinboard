@@ -47,16 +47,14 @@ export function EventPill({
   }
 
   // Size and height come from --event-pill-size / --event-pill-min-h so the
-  // month grid has a single density lever (see globals.css). Previously a
-  // hard-coded 11px / 21px, which was unreadable at wall distance and below
-  // the WCAG 2.2 AA target minimum (audit KB-07/08).
+  // month grid has a single density lever, big enough for a wall and for a
+  // finger (see globals.css).
   return (
     <span
       className={cn(
-        // Tight horizontal padding: the larger type from KB-07 costs width, and
-        // at px-1.5 titles that previously fit began to clip ("Family movie
-        // night" needed 118px against 115px available). Trimming the padding
-        // and the icon gap buys back ~6px, which is the difference.
+        // Tight horizontal padding and icon gap: the type is large enough for a
+        // wall, and at px-1.5 ordinary titles clip ("Family movie night" needs
+        // 118px and has 115). This buys back about 6px.
         "flex items-center gap-0.5 truncate rounded-sm px-1 py-0.5 font-semibold",
         className
       )}

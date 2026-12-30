@@ -245,12 +245,9 @@ export default function DevicesSettingsPage() {
                   <div
                     key={device.id}
                     data-device-id={device.id}
-                    // A device row carries an icon, a name that can wrap, up to
-                    // two badges, two switches and two icon buttons. On a phone
-                    // that never fit one line: the name wrapped, the controls
-                    // were squeezed on top of it and the kiosk switch ended up
-                    // drawn over the device name (audit KB-71). Below `sm` the
-                    // controls now get their own row underneath.
+                    // Below `sm` the controls get a row of their own. A device row carries an
+                    // icon, a name that can wrap, up to two badges, two switches and two icon
+                    // buttons: on one line of a phone the kiosk switch lands on the device name.
                     className="flex flex-col gap-3 p-4"
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-4">

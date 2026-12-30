@@ -2,20 +2,15 @@
  * The energy page's live figures: what the sun, the battery, the grid and the
  * house are doing right now, read from the sensors the family configured.
  *
- * Three things went wrong here, together, in the card that used to do this
- * inline:
- *
- *   - the combined grid sensor (`grid_power`, positive for import and negative
- *     for export) is offered by the settings form, and the import/export
- *     figures fall back to it, but it was never fetched: a house set up that
- *     way read 0 W from the grid and a house figure short by whatever it drew
- *   - a configured house-consumption sensor was ignored for the live figure,
- *     which was always the balance of the others
- *   - a sensor Home Assistant reported as unavailable became 0, so an offline
- *     inverter read as a dark sky
- *
- * So: every configured sensor is fetched, a sensor without a reading is
- * `null` (the page shows a dash), and a power reported in kW is read as kW.
+ *   - Every configured sensor is fetched, the combined grid sensor
+ *     (`grid_power`, positive for import and negative for export) too: the
+ *     import and export figures fall back to it, and without it such a house
+ *     reads 0 W from the grid.
+ *   - A configured house-consumption sensor is the house figure; the balance
+ *     of the others stands in only when there is none.
+ *   - A sensor without a reading is `null` and the page shows a dash. As 0, an
+ *     offline inverter would read as a dark sky.
+ *   - A power reported in kW is read as kW.
  */
 
 import type { HaEntityLike } from "@/lib/ha/reading";
@@ -26,11 +21,9 @@ import type { EnergyConfig } from "@/types/home-assistant";
 export const readPowerW: (entity: HaEntityLike | undefined) => number | null = readPowerWModel;
 
 /**
- * Is there anything for the energy page to show? One answer, for the page and
- * for the navigation: they used to ask different questions (solar or the
- * combined grid sensor; solar, battery or grid import), so the energy entry
- * could appear in the menu and open on "not configured", or the other way
- * round.
+ * Is there anything for the energy page to show? The page and the navigation
+ * both ask here: with a check of its own in either, the energy entry could
+ * appear in the menu and open on "not configured", or the other way round.
  */
 export function isEnergyConfigured(config: EnergyConfig | null | undefined): boolean {
   return Boolean(

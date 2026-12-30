@@ -41,24 +41,22 @@ DELETE FROM public.families WHERE id = '00000000-0000-0000-0000-000000000001';
 -- =========================================================================
 -- Family + join code
 -- =========================================================================
--- setup_completed=true: the getting-started checklist is a first-run affordance,
--- and on the demo it is permanent furniture — it took 31% of a landscape wall
--- and the entire viewport at 200% zoom, above the populated product visitors
--- came to look at (audit KB-13). A demo should open on the finished state.
+-- setup_completed=true: a demo opens on the finished state. The getting-started
+-- checklist is for a first run; here it would never go away, and it would cover
+-- a third of a landscape wall above the board visitors came to look at.
 INSERT INTO public.families (id, name, join_code, setup_completed) VALUES
     ('00000000-0000-0000-0000-000000000001', 'Demo Family', 'DEMO01', true);
 
 -- =========================================================================
 -- People (2 parents, 2 kids — gender-neutral names for a public demo)
 -- =========================================================================
--- Colours come from PERSON_COLORS (src/lib/person-color.ts), not raw Tailwind
--- defaults: this seed backs the public demo, so it was showing every visitor a
--- palette the design system does not contain (audit KB-40).
+-- Colours come from PERSON_COLORS (src/lib/person-color.ts), not from Tailwind's
+-- defaults: this seed backs the public demo, which should show the app's own
+-- palette.
 --
 -- is_child matters more than it looks: /schedule and the Stundenplan widget both
--- gate on it, so with no child marked the demo rendered "Kein Kind eingerichtet"
--- and the timetable + pack list — already fully seeded below — were unreachable
--- to everyone evaluating Tiedenwerk.
+-- need a child. Without one the demo says "Kein Kind eingerichtet", and nobody
+-- finds the timetable and pack list seeded below.
 INSERT INTO public.people (id, family_id, name, color, is_child, birth_date) VALUES
     ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000001', 'Alex',   '#4A8FD6', false, NULL),
     ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-000000000001', 'Sam',    '#D667A0', false, NULL),
@@ -563,9 +561,8 @@ ON CONFLICT (family_id, key) DO UPDATE SET value = EXCLUDED.value;
 -- =========================================================================
 -- Notification preferences — subscribed=false, but preferences on
 -- =========================================================================
--- Reproduces the state the audit found on a live instance: push is off while
--- every dependent toggle still reads as "on" (audit KB-65). Seeded so the
--- regression suite can assert the fixed rendering.
+-- Push is off while every toggle that depends on it is still on: the settings
+-- page must not show those as active. Seeded so the regression suite can check.
 INSERT INTO public.notification_preferences
     (family_id, device_id, shopping_reminders, shopping_collaborative,
      calendar_reminders, todo_reminders, todo_collaborative,
@@ -576,10 +573,9 @@ VALUES
 -- =========================================================================
 -- Birthday density — ~50 entries spread across the year
 -- =========================================================================
--- The hand-written entries above are enough to show the "next birthday" hero,
--- but not enough to exercise the year ring, which collapses into an unreadable
--- cluster of overlapping avatars at real family volume (audit KB-60). generate_series
--- gives the regression suite a deterministic ~50-entry fixture.
+-- As many as a large family has, so that the year ring has crowded months to
+-- draw; the hand-written entries above only fill the "next birthday" hero.
+-- generate_series keeps the ~50 entries the same on every run.
 INSERT INTO public.birthdays (family_id, name, date, notify_days_before, person_id)
 SELECT
     '00000000-0000-0000-0000-000000000001',

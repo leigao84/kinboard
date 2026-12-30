@@ -151,9 +151,8 @@ export function FamilyMembers({ className = "", events: givenEvents, variant = "
     return <FamilyMembersSkeleton box={variant === "box"} />;
   }
 
-  // A failed fetch used to fall through to the "no family members yet" empty
-  // state below — the same failure-reads-as-truth problem as TodayStrip
-  // (audit KB-05). Say it failed instead.
+  // A failed fetch says it failed. It must not reach the "no family members
+  // yet" empty state below, which would read as the truth (as in TodayStrip).
   if (peopleError) {
     return (
       <div className="flex flex-col items-center gap-3 py-8" role="alert">

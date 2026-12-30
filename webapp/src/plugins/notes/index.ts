@@ -23,6 +23,18 @@ export const notesPlugin: SurfacePlugin = {
     href: "/notes",
     icon: StickyNote,
     labelKey: "notes",
+    order: 90,
+    overview: { group: "family", order: 50 },
+  },
+  settings: {
+    category: "board",
+    order: 80,
+    labelKey: "settings.itemNoteLabel",
+    descriptionKey: "settings.itemNoteDescription",
+    sections: [
+      { anchor: "style", labelKey: "settings.notes.styleTitle" },
+      { anchor: "paper", labelKey: "settings.notes.paperTitle" },
+    ],
   },
   isNavVisible: () => true,
   useOwnDataCount: () => ({ count: undefined, loading: false }),

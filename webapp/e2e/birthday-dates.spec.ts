@@ -29,8 +29,8 @@ import type { Birthday, Person } from "../src/types/database";
 
 /**
  * The birthdays page's date rules, and the one rule for 29 February that the
- * page, the reminder job and the Integration API share. Wednesday 9 December
- * 2026 is "today", as in the page audit.
+ * page, the reminder job and the Integration API share. "Today" is Wednesday
+ * 9 December 2026.
  */
 
 const TODAY = new Date(2026, 11, 9);

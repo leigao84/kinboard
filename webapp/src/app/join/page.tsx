@@ -407,8 +407,8 @@ export default function JoinPage() {
       {header}
       <div className="flex flex-1 items-center justify-center pt-6">
         <div
-          // max-w-md is a phone measure. On a 1080x1920 portrait panel it left
-          // roughly 70% of the first screen anyone ever sees empty (audit KB-45).
+          // Wider for the welcome: max-w-md is a phone measure and leaves about 70%
+          // of a 1080x1920 portrait panel empty, on the first screen anyone sees.
           className={`relative z-10 w-full min-w-0 ${showWelcome ? "max-w-6xl" : "max-w-lg"}`}
         >
           {/* Header / Welcome hero */}

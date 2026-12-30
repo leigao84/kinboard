@@ -5,11 +5,10 @@ import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
 
 /**
- * The timetable page (/schedule) on an ordinary school day, rendered: the
- * redesign's behaviour and the bugs it fixed (audit 2026-12-08).
+ * The timetable page (/schedule) on an ordinary school day, rendered.
  *
- *   - At 07:30 it leads with today's lessons and today's bag; it said
- *     "pack for Wednesday" at breakfast on Tuesday.
+ *   - At 07:30 it leads with today's lessons and today's bag, not the next
+ *     school day's.
  *   - After the last lesson it turns to the next school day, or at Home's
  *     tomorrowFrom once the family set one.
  *   - Rows go by clock time, so a "0. Stunde" added later is the first row.

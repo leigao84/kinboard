@@ -1,22 +1,20 @@
 /**
  * Reading Home Assistant entities without lying about what they say.
  *
- * The vehicle drivers used to do this inline, twice, with `parseFloat(state)`
- * and hardcoded unit labels. That was wrong in four ways at once, and an audit
- * against a real car found all four in the same card:
- *
- *   - `parseFloat` on a timestamp sensor returns the year (see charge-eta.ts)
- *   - `parseFloat("unknown")` is NaN, coerced to 0, rendered as "0 km" — a
- *     confident wrong number where there is no reading at all
- *   - the unit was hardcoded, so a car reporting `mi` or `°F` was relabelled
- *     `km` and `°C` rather than converted. The number stayed; only the label
- *     was a lie
- *   - state comparisons were case- and domain-sensitive: `=== "charging"`
- *     misses `tesla_custom`'s "Charging" and every binary_sensor's "on"
- *
- * So: a reading carries its own unit, absence is `null` rather than 0, and
+ * A reading carries its own unit, absence is `null` rather than 0, and
  * nothing here converts between unit systems except the power and energy
  * prefixes (kW to W). What the entity says is what the screen shows.
+ *
+ * Use this instead of `parseFloat(state)` with a unit label of your own, which
+ * is wrong in four ways:
+ *
+ *   - `parseFloat` on a timestamp sensor returns the year (see charge-eta.ts)
+ *   - `parseFloat("unknown")` is NaN; coerced to 0 it renders as "0 km", a
+ *     confident wrong number where there is no reading at all
+ *   - a fixed label turns a car's `mi` or `°F` into `km` or `°C` without
+ *     converting the number
+ *   - state comparisons have to ignore case and domain: `=== "charging"`
+ *     misses `tesla_custom`'s "Charging" and every binary_sensor's "on"
  *
  * `readEntity` is the shared reader every Home Assistant surface uses.
  * `readNumber` stays for the vehicle drivers, which want the lenient

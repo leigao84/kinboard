@@ -118,11 +118,10 @@ export async function POST(
     if (goalErr || !goal) {
       return NextResponse.json({ error: "related_goal_id is not an open goal of this account" }, { status: 400 });
     }
-    // One waiting request per goal. A double tap on "Das kannst du dir
-    // kaufen!" made two identical requests (page audit 2026-12-11), and two
-    // approvals would have booked the money twice. The screen drops the
-    // second tap; this refuses a second request from another screen, or one
-    // that got past it. It is a read before the insert, not a lock: two
+    // One waiting request per goal: a double tap on "Das kannst du dir
+    // kaufen!" must not leave two, which could both be approved. The screen
+    // drops the second tap; this refuses a second request from another screen,
+    // or one that got past it. It is a read before the insert, not a lock: two
     // screens in the same instant can still both get through. The approval
     // is what makes that harmless: decideWithdrawalOnce refuses to buy a goal
     // that is already bought (409 goal_closed).

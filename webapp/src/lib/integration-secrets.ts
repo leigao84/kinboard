@@ -57,22 +57,20 @@ export const SECRET_FIELDS: Record<string, string[]> = {
 /**
  * Lists whose secrets are stored by the id of each entry, not its position.
  *
- * Camera passwords used to be stored by list position: `cameras.0.auth.password`
- * in the settings row's shape. Remove the first of two cameras and the second
- * moved to position 0 — and was handed the first camera's password, which it
- * then sent to its own host; reordering swapped them. So the secrets row
- * keeps these lists as an object keyed by the entry's id
+ * The secrets row keeps these lists as an object keyed by the entry's id
  * (`{ cameras: { "<id>": { auth: { password } } } }`), every write replaces
  * that object whole (an entry for a camera that is gone is gone with it),
  * and a merge only fills a field into an `auth` or `webrtc_config` the
- * camera still has.
+ * camera still has. By position (`cameras.0.auth.password`), removing the
+ * first of two cameras would hand its password to the second, which would
+ * then send it to its own host.
  *
- * A secrets row written before this keeps the list shape. It is read by
- * position against the settings row it was written with, as it always was,
- * and stored by id on the next save. Except when it is longer than the list:
- * that only happens after a camera was removed, and then which password
- * belonged to which camera can no longer be told — those passwords are not
- * used, and the cameras ask for theirs again in Settings → Cameras.
+ * An older secrets row still has the list shape. It is read by position
+ * against the settings row it was written with, and stored by id on the next
+ * save. Except when it is longer than the list: that only happens after a
+ * camera was removed, and then which password belonged to which camera can no
+ * longer be told — those passwords are not used, and the cameras ask for
+ * theirs again in Settings → Cameras.
  */
 export const KEYED_SECRET_LISTS: Record<string, { list: string; id: string }> = {
   [SETTINGS_KEYS.cameras]: { list: "cameras", id: "id" },

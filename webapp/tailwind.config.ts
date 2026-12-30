@@ -30,13 +30,10 @@ const config: Config = {
   		}
   	},
   	extend: {
-  		// Two steps below text-xs. These exist because 76 hard-coded
-  		// `text-[Npx]` utilities were scattered across 36 files: px is absolute,
-  		// so the "larger text" accessibility setting (which scales the root
-  		// font size) provably did not move a single one of them, and the app's
-  		// smallest text stayed 9-11px however hard a user asked (audit KB-23).
-  		// rem fixes that, and gives the kiosk density step in globals.css one
-  		// place to raise the floor (KB-56).
+  		// Two steps below text-xs. Use these, not `text-[Npx]`: px is absolute, so
+  		// the "larger text" accessibility setting (which scales the root font size)
+  		// does not move it. In rem it does, and the kiosk density step in
+  		// globals.css has one place to raise the floor.
   		fontSize: {
   			'3xs': ['0.6875rem', { lineHeight: '1rem' }],
   			'2xs': ['0.75rem', { lineHeight: '1.05rem' }],
@@ -134,11 +131,8 @@ const config: Config = {
   				clay: '#B07B53'
   			}
   		},
-  		// Every step derives from --radius. xl/2xl/3xl previously kept Tailwind's
-  		// fixed 12/16/24px, which happens to match the tokenised scale at the
-  		// current --radius of 0.75rem — so 137 `rounded-xl` and 41 `rounded-2xl`
-  		// usages looked consistent while being unable to follow the token
-  		// (audit KB-31). Values are unchanged today; they now track.
+  		// Every step derives from --radius, xl/2xl/3xl too: Tailwind's fixed
+  		// 12/16/24px look the same at --radius 0.75rem but would not follow it.
   		borderRadius: {
   			sm: 'calc(var(--radius) - 4px)',
   			md: 'calc(var(--radius) - 2px)',
@@ -147,9 +141,8 @@ const config: Config = {
   			'2xl': 'calc(var(--radius) + 4px)',
   			'3xl': 'calc(var(--radius) + 12px)'
   		},
-  		// boxShadow removed: these `shadow-elev-*` tokens duplicated the
-  		// `.elev-*` utilities in globals.css, hard-coded the Salbei shadow tint
-  		// instead of following --shadow-rgb, and had zero usages (audit KB-28).
+  		// No boxShadow here: elevation is the `.elev-*` utilities in globals.css,
+  		// which follow --shadow-rgb.
   		// --font-cjk heads both stacks (globals.css): the family's picked
   		// Chinese face in a Chinese UI, an empty slot otherwise. Browsers
   		// take CJK glyphs from it per character, ahead of the Latin face.

@@ -87,8 +87,6 @@ test.describe("videos plugin", () => {
     expect(manifest).toContain('href: "/videos"');
     const registry = read(join(SRC, "plugins", "registry.ts"));
     expect(registry).toContain("videosPlugin");
-    const constants = read(join(SRC, "lib", "constants.ts"));
-    expect(constants).toContain('href: "/videos"');
   });
 
   test("the surface is two routes and no frame: a tap leaves for the service", () => {

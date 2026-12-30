@@ -15,10 +15,10 @@ type Db = any;
  * POST /api/pocket-money/transactions/[id]/undo
  *
  * "Rückgängig" in the toast after a parent's booking in Settings →
- * Taschengeld (page audit 2026-12-11): within 10 seconds (and a few more for
- * the tap to arrive, lib/pocket-money/money-page.ts) the booking goes as if
- * it had not been made. After that a mistake is fixed with a counter-booking,
- * which the history shows.
+ * Taschengeld: within 10 seconds (and a few more for the tap to arrive,
+ * lib/pocket-money/money-page.ts) the booking goes as if it had not been
+ * made. After that a mistake is fixed with a counter-booking, which the
+ * history shows.
  *
  * A parent's action, so it needs the settings unlock, like the booking. The
  * transaction must be on an account of the session's family, and the

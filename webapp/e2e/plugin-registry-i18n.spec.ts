@@ -1,16 +1,15 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { LOCALES as REGISTRY } from "../src/i18n/locales";
+import { PLUGINS } from "../src/plugins/registry";
 
 /**
  * Every registered plugin and widget must have copy in every language.
  *
- * The Photos plugin shipped in 1.9.0-rc.7 without `settings.plugins.label.photos`,
- * and next-intl renders a missing key as the key — so the plugins page listed
- * a switch labelled `label.photos` on a kitchen wall. Nothing failed: the page
- * rendered, the switch worked, and the only symptom was a name no one had
- * written.
+ * next-intl renders a missing key as the key: without
+ * `settings.plugins.label.photos` the plugins page lists a switch labelled
+ * `label.photos`. Nothing fails, the page renders and the switch works.
  *
  * The bundles are checked as data rather than through the app, because the
  * failure is a *missing* key and there is no screen that proves the absence of
@@ -34,27 +33,6 @@ function lookup(bundle: unknown, path: string): unknown {
   }, bundle);
 }
 
-/** Plugin ids, read from the plugins the registry actually imports. */
-function registeredPluginIds(): string[] {
-  const registry = readFileSync(join(SRC, "plugins", "registry.ts"), "utf8");
-  const ids: string[] = [];
-
-  for (const dir of readdirSync(join(SRC, "plugins"), { withFileTypes: true })) {
-    if (!dir.isDirectory()) continue;
-    let source: string;
-    try {
-      source = readFileSync(join(SRC, "plugins", dir.name, "index.ts"), "utf8");
-    } catch {
-      continue;
-    }
-    const id = source.match(/\bid:\s*"([^"]+)"/)?.[1];
-    const exported = source.match(/export const (\w+Plugin)\b/)?.[1];
-    // Only the ones the registry lists — a directory alone is not registration.
-    if (id && exported && new RegExp(`\\b${exported}\\b`).test(registry)) ids.push(id);
-  }
-  return ids;
-}
-
 /** Widget keys and the message keys the settings page asks for, from that page. */
 function widgetMessageKeys(): { key: string; keys: string[] }[] {
   const page = readFileSync(join(SRC, "app", "settings", "widgets", "page.tsx"), "utf8");
@@ -72,39 +50,16 @@ function widgetMessageKeys(): { key: string; keys: string[] }[] {
   return out;
 }
 
-
-/** Each plugin's declared nav item: href and the label key it asks for. */
-function pluginNavItems(): { id: string; href: string; labelKey: string }[] {
-  const out: { id: string; href: string; labelKey: string }[] = [];
-
-  for (const dir of readdirSync(join(SRC, "plugins"), { withFileTypes: true })) {
-    if (!dir.isDirectory()) continue;
-    let source: string;
-    try {
-      source = readFileSync(join(SRC, "plugins", dir.name, "index.ts"), "utf8");
-    } catch {
-      continue;
-    }
-    const id = source.match(/\bid:\s*"([^"]+)"/)?.[1];
-    const nav = source.match(/navItem:\s*\{([\s\S]*?)\}/)?.[1];
-    if (!id || !nav) continue;
-    const href = nav.match(/href:\s*"([^"]+)"/)?.[1];
-    const labelKey = nav.match(/labelKey:\s*"([^"]+)"/)?.[1];
-    if (href && labelKey) out.push({ id, href, labelKey });
-  }
-  return out;
-}
-
 test.describe("plugin and widget copy", () => {
   test("the registry is not empty, so an empty pass cannot look green", () => {
-    expect(registeredPluginIds().length).toBeGreaterThanOrEqual(5);
+    expect(PLUGINS.length).toBeGreaterThanOrEqual(5);
     expect(widgetMessageKeys().length).toBeGreaterThanOrEqual(10);
   });
 
   test("every registered plugin is named and described, in every language", () => {
     const missing: string[] = [];
 
-    for (const id of registeredPluginIds()) {
+    for (const { id } of PLUGINS) {
       for (const locale of LOCALES) {
         for (const path of [`settings.plugins.label.${id}`, `settings.plugins.description.${id}`]) {
           const value = lookup(bundles[locale], path);
@@ -142,21 +97,7 @@ test.describe("plugin and widget copy", () => {
     // ship a widget that nothing on /settings/widgets can enable, which is what
     // "make sure the user can enable it" means in practice.
     const widgetKeys = new Set(widgetMessageKeys().map((w) => w.key));
-    const withWidgets: string[] = [];
-
-    for (const dir of readdirSync(join(SRC, "plugins"), { withFileTypes: true })) {
-      if (!dir.isDirectory()) continue;
-      let source: string;
-      try {
-        source = readFileSync(join(SRC, "plugins", dir.name, "index.ts"), "utf8");
-      } catch {
-        continue;
-      }
-      if (!/hasDashboardWidget:\s*true/.test(source)) continue;
-      const id = source.match(/\bid:\s*"([^"]+)"/)?.[1];
-      if (id) withWidgets.push(id);
-    }
-
+    const withWidgets = PLUGINS.filter((plugin) => plugin.hasDashboardWidget).map((plugin) => plugin.id);
     expect(withWidgets.length).toBeGreaterThan(0);
 
     // `pocket-money` is `pocketMoney` in the visibility blob — compare loosely.
@@ -168,28 +109,13 @@ test.describe("plugin and widget copy", () => {
       .toEqual([]);
   });
 
-  test("a plugin's nav entry is one the navigation can actually render", () => {
-    // `useVisibleNavItems` *filters* NAV_ITEMS — it does not append plugin
-    // entries — so a plugin that declares a navItem whose href is missing from
-    // that list has an entry which can never appear, however its visibility
-    // predicate answers. Photos shipped exactly that way in 1.9.0-rc.7: the
-    // page existed, the plugin declared it, and the bottom bar never showed it.
-    const constants = readFileSync(join(SRC, "lib", "constants.ts"), "utf8");
-    const missing: string[] = [];
-
-    for (const { id, href, labelKey } of pluginNavItems()) {
-      if (!constants.includes(`href: "${href}"`)) {
-        missing.push(`${id}: ${href} is not in NAV_ITEMS`);
-        continue;
-      }
-      for (const locale of LOCALES) {
-        const value = lookup(bundles[locale], `nav.${labelKey}`);
-        if (typeof value !== "string" || value.trim() === "") {
-          missing.push(`${id}: ${locale} nav.${labelKey} is missing`);
-        }
-      }
-    }
-
-    expect(missing, `Nav entries that cannot appear:\n  ${missing.join("\n  ")}`).toEqual([]);
+  test("every plugin's name in the navigation is in every language", () => {
+    const missing = PLUGINS.flatMap(({ id, navItem }) =>
+      LOCALES.filter((locale) => {
+        const value = lookup(bundles[locale], `nav.${navItem.labelKey}`);
+        return typeof value !== "string" || value.trim() === "";
+      }).map((locale) => `${id}: ${locale} nav.${navItem.labelKey}`),
+    );
+    expect(missing, `The navigation would render the key itself:\n  ${missing.join("\n  ")}`).toEqual([]);
   });
 });

@@ -11,12 +11,15 @@ import { videosPlugin } from "./videos";
 import { notesPlugin } from "./notes";
 
 /**
- * The registered surface plugins. Order here is the order plugins appear on
- * /settings/plugins; the nav and the settings menu have orders of their own.
+ * The registered surface plugins. Listing one here puts it in the navigation,
+ * "All pages", the settings menu and search, and on /settings/plugins, which
+ * shows them in this order; the others follow the manifest's own `order`.
  *
- * Listing a plugin here makes it exist, but does not put it on screen: its
- * nav entry, copy, settings entry and widget are lists of their own.
- * docs/wiki/Plugin-Development.md names them all.
+ * Its texts and a dashboard widget are still separate:
+ * docs/wiki/Plugin-Development.md names what a plugin consists of.
+ *
+ * Every page with the navigation loads all of these, so a manifest must not
+ * import a page or a component (e2e/plugin-manifests.spec.ts).
  */
 export const PLUGINS: readonly SurfacePlugin[] = [
   vehiclesPlugin,

@@ -9,18 +9,16 @@ import { cn } from "@/lib/utils"
  * A single-select control that switches what is shown elsewhere on the page:
  * pick a vehicle, a ticker, a period, month-or-week.
  *
- * These were all built with Radix Tabs, which is the wrong pattern for them.
- * The ARIA tab role is a promise that the tab owns a tabpanel, and Radix keeps
- * that promise by emitting `aria-controls="…-content-<value>"` on every
- * trigger. None of these call sites render a TabsContent — the content lives
- * elsewhere in the page — so every trigger pointed at an element that does not
- * exist, and a screen reader following the reference landed nowhere (audit
- * KB-43, 6 nodes across /calendar, /energy, /stonks, /vehicles).
+ * It is a group of toggle buttons, not Radix Tabs. The ARIA tab role is a
+ * promise that the tab owns a tabpanel, and Radix emits
+ * `aria-controls="…-content-<value>"` on every trigger to keep it. The content
+ * of these controls lives elsewhere in the page, so every trigger would point
+ * at an element that does not exist, and a screen reader following the
+ * reference would land nowhere.
  *
- * A group of toggle buttons is what these actually are, so that is what this
- * renders. Radix's ToggleGroup gives the same roving focus and arrow-key
- * movement, exposes state as `aria-pressed`, and makes no claim about a panel.
- * The styling is copied verbatim from ui/tabs.tsx so the swap is invisible.
+ * Radix's ToggleGroup gives the same roving focus and arrow-key movement,
+ * exposes state as `aria-pressed`, and makes no claim about a panel. The
+ * styling is that of ui/tabs.tsx, so the two look alike.
  */
 
 const SegmentedControl = React.forwardRef<

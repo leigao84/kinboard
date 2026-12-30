@@ -76,8 +76,6 @@ test.describe("games plugin", () => {
     expect(manifest).toContain('href: "/games"');
     const registry = read(join(SRC, "plugins", "registry.ts"));
     expect(registry).toContain("gamesPlugin");
-    const constants = read(join(SRC, "lib", "constants.ts"));
-    expect(constants).toContain('href: "/games"');
   });
 
   test("every game is named and described in every language", () => {

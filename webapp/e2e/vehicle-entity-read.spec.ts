@@ -15,8 +15,8 @@ import {
 /**
  * These cases come from a real Home Assistant instance — a Model Y on
  * `tesla_fleet`, 61 entities — plus the state vocabularies the other
- * integrations use. The audit that produced them found the vehicle card
- * reading every one of these with `parseFloat` and hardcoded unit labels.
+ * integrations use. Every one is misread by `parseFloat` with a fixed unit
+ * label.
  */
 
 test.describe("readNumber", () => {

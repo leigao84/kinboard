@@ -52,7 +52,7 @@ export const HOME_TEXT = {
   body: "home-body",
   /** Times, counts, second lines: 13px at M (text-xs on a wall). */
   meta: "home-meta",
-  /** Small capitals: weekday heads, units, badges: 13px at M, the smallest text on a wall (KB-56). */
+  /** Small capitals: weekday heads, units, badges: 13px at M, the smallest text on a wall. */
   label: "home-label",
   /** A figure that stands out in a card: 24px at M. */
   value: "home-value",

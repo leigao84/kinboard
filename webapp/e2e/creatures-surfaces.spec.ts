@@ -32,7 +32,7 @@ test.describe("the Rewards nav item (RFC-017 §8.1)", () => {
   // That it appears with the first creature switched on, and not before: nav-summary.spec.ts.
   test("is a nav item with its own rule, and hideable per device like any other", () => {
     const constants = codeOnly(read("src/lib/constants.ts"));
-    expect(constants).toMatch(/\{ href: "\/rewards", icon: Gift, labelKey: "rewards" \}/);
+    expect(constants).toMatch(/\{ href: "\/rewards", icon: Gift, labelKey: "rewards", order: \d+ \}/);
     const hook = codeOnly(read("src/hooks/use-visible-nav-items.ts"));
     expect(hook).toContain('const REWARDS_HREF = "/rewards"');
     // The user's own hiding still applies first: the rule sits below it.

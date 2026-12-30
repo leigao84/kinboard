@@ -21,10 +21,9 @@ export const HISTORY_MAX = 200;
 /**
  * "Was ist passiert": the account's bookings, newest first, as a passbook
  * reads -- what it was for ("Kino mit Mia", "Geburtstag Oma", else the kind
- * of booking), the day, and the signed amount. The page audit of 2026-12-11
- * found the balance on the page but not why it was what it was; the Home
- * widget had the list and the page did not. On every screen, the kitchen's
- * too (owner, 2026-12-11).
+ * of booking), the day, and the signed amount. It is on the page of every
+ * screen, the kitchen's too, so that a child can see why the balance is what
+ * it is.
  *
  * `transactions` holds one more than `shown` when there are more: that one is
  * not drawn, it only says "Mehr" has something to show.

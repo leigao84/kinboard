@@ -427,9 +427,9 @@ export default function NotificationSettingsPage() {
                     }
                     disabled={!isSubscribed || updatePreferences.isPending}
                   >
-                    {/* SelectValue supplies the visible text but no accessible
-                        name, so this reached assistive tech as an unnamed
-                        combobox (audit KB-18). */}
+                    {/* The aria-label is needed: SelectValue supplies the visible text but
+                        no accessible name, and a screen reader would meet an unnamed
+                        combobox. */}
                     <SelectTrigger className="h-11 w-36 max-w-full" aria-label={t("calendarMinutesLabel")}>
                       <SelectValue />
                     </SelectTrigger>

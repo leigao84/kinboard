@@ -19,11 +19,10 @@ import { holdForSlideshow, slideshowHeld } from "../src/lib/slideshow-hold";
 import { screensaverAllowed } from "../src/lib/screensaver-gate";
 
 /**
- * The Photos page (/photos), redesigned 2026-12. The audit found a library
- * of 230 photos shown as "200 Fotos" with the 30 oldest unreachable, a NAS
- * that was asleep shown as "no photos, connect a source", and no way to
- * walk the viewer but a small glyph. These are the decisions behind the
- * fixes, without a server.
+ * The Photos page's decisions, without a server: a library larger than one
+ * request is paged to its end, a source that does not answer is not "no
+ * photos, connect a source", and the viewer can be walked with more than its
+ * arrows.
  */
 
 const BERLIN = "Europe/Berlin";

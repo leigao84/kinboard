@@ -18,9 +18,9 @@ function ClockBoxFace({ item, box, editing, showSeconds, now }: ClockBoxProps & 
   return (
     <HomeValueFrame item={item} fitted={size !== null} editing={editing} testId="home-widget-clock">
       {/* The timer role the built-in block puts on its wrapper. NOT a live
-          region: announcing every minute (or second) buried everything else
-          for a screen reader (audit KB-24); the time stays available on
-          demand through the role and the clock button's label. */}
+          region: announcing every minute (or second) buries everything else
+          for a screen reader; the time stays available on demand through the
+          role and the clock button's label. */}
       <div
         ref={ref}
         role="timer"

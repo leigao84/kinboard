@@ -10,13 +10,9 @@ import { useNavSummary } from "./use-nav-summary";
 import { PLUGINS } from "@/plugins/registry";
 import type { NavGatingContext } from "@/plugins/types";
 
-// Nav items that require Home Assistant to be connected before
-// they make sense to show. Clicking any of these without HA returns
-// an "Connect Home Assistant first" landing page — fine if the user
-// got there from a deep link, but useless clutter in the bottom nav.
-// /tesla removed — superseded by /vehicles (plugin-driven nav entry).
-// /energy removed — superseded by energyPlugin (plugin-driven nav entry).
-// /cameras removed — superseded by camerasPlugin (plugin-driven nav entry).
+// Pages that only make sense with Home Assistant connected. Without it they
+// open a "Connect Home Assistant first" page: fine from a deep link, but
+// useless clutter in the navigation. A plugin says this in its own manifest.
 const HA_DEPENDENT_HREFS = new Set(["/home-automation"]);
 
 // School-schedule nav entry: only worth showing once there's something to

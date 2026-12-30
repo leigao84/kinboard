@@ -58,6 +58,6 @@ test("the loading skeleton's grid is sized like the real one", () => {
 
 test("it fills its container and keeps the large-panel cap", () => {
   expect(gridClass, "the grid should take its container's width").toContain("w-full");
-  // The 2200px cap exists so a 2560px kiosk does not leave dead margin (KB-02).
+  // The 2200px cap exists so a 2560px kiosk does not leave dead margin.
   expect(gridClass, "the large-panel cap was dropped").toMatch(/max-w-\[2200px\]/);
 });

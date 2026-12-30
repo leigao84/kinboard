@@ -28,10 +28,9 @@ export function TodayStrip() {
       // message, and announcing the whole strip on every event edit is noise.
       aria-label={t("ariaLabel")}
     >
-      {/* "Nothing on today" is only true if we actually managed to ask. When the
-          backend was failing, this rendered its confident empty copy on the wall
-          and a family reading it would believe the day was clear (audit KB-05).
-          Error and loading now say what they are instead. */}
+      {/* "Nothing on today" is only true if we actually managed to ask, so
+          error and loading say what they are. A family reading the empty copy
+          while the backend fails would believe the day was clear. */}
       {isError ? (
         <span className="mx-auto flex items-center gap-2 text-sm font-medium text-destructive">
           <AlertCircle className="size-4 shrink-0" aria-hidden="true" />

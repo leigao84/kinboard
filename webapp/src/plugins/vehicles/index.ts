@@ -8,6 +8,14 @@ export const vehiclesPlugin: SurfacePlugin = {
     href: "/vehicles",
     icon: Car,
     labelKey: "vehicles",
+    order: 120,
+    overview: { group: "house", order: 30 },
+  },
+  settings: {
+    category: "connections",
+    order: 40,
+    labelKey: "settings.itemVehiclesLabel",
+    descriptionKey: "settings.itemVehiclesDescription",
   },
   hasDashboardWidget: true,
   isNavVisible: (ctx) => {

@@ -16,11 +16,10 @@ import {
   verifySettingsPin,
 } from "@/lib/settings-pin";
 
-// Server-side settings-PIN check (Milestone C Task 11). Previously the PIN
-// lived in the anon-readable `settings` table and was compared in the
-// browser (pin-guard.tsx) — any device on the network could read it via
-// PostgREST. Now it's stored in `integration_secrets` (key "settings_pin",
-// value { pin: "1234" }), and verification happens here.
+// Server-side settings-PIN check. The PIN lives in `integration_secrets` (key
+// "settings_pin", value { pin: "1234" }), which no browser can read, and is
+// compared here. Never in the `settings` table: every device of the family
+// can read that.
 //
 // GET  ?family_id                              → { set: boolean }
 // POST { family_id, action: "verify", pin }     → { valid: boolean }
@@ -32,21 +31,20 @@ import {
 // assistant consent page (RFC-010 §3.5) so both sit behind one rate limit.
 //
 // Every verb requires a device session for the family named in the request.
-// It used to require nothing at all: family_id is not a secret (it is in the
-// client bundle and in localStorage), so "set" and "remove" were open to
-// anyone who could reach the instance — a stranger could put a PIN on a
+// family_id is not a secret (it is in the client bundle and in localStorage),
+// so without a session anyone who can reach the instance could put a PIN on a
 // family's settings page, or take an existing one off and walk in. The PIN is
-// still the gate in front of the settings screen for people already inside the
+// the gate in front of the settings screen for people already inside the
 // household; the session is what decides you are inside it.
 //
 // set/remove also need proof of the *current* PIN when one exists: the
 // server-side settings unlock that a correct "verify" records on this device
-// session (lib/settings-pin.ts, RFC-010 §3.5). They used to rely on PinGuard
-// having asked first — but PinGuard is the browser's opinion, and a device
-// with a session could POST "remove" without ever seeing the PIN screen, set
-// its own PIN, and approve an assistant with it. A household that has
-// forgotten its PIN resets it from the database (wiki: AI-Assistants,
-// "Forgot the PIN?"), not through a route anyone with a session can call.
+// session (lib/settings-pin.ts, RFC-010 §3.5). That PinGuard asked first is
+// not enough: PinGuard is the browser's opinion, and a device with a session
+// can POST "remove" without ever seeing the PIN screen, set its own PIN, and
+// approve an assistant with it. A household that has forgotten its PIN resets
+// it from the database (wiki: AI-Assistants, "Forgot the PIN?"), not through a
+// route anyone with a session can call.
 
 export async function GET(request: NextRequest) {
   const auth = await requireSession(request);

@@ -729,14 +729,11 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* Rotating the link revokes the calendar feed for every family
-          member and every subscribed app. It used to look exactly like
-          the benign "download a backup" button 12px above it — same
-          variant, same width, no warning until after the click (audit
-          KB-64). The consequence now precedes the control, and the
-          control reads as destructive, and asks once more. Enabling for
-          the first time is not destructive, and neither is showing the
-          link again for a second phone. */}
+      {/* Making a new link revokes the calendar feed for every family member and
+          every subscribed app. So the consequence is written above the control,
+          and the control looks destructive (not like "download a backup" beside
+          it) and asks once more. Enabling for the first time is not destructive,
+          and neither is showing the link again for a second phone. */}
       {feedEnabled && <p className="mt-3 text-xs text-muted-foreground">{t("feedHint")}</p>}
 
       {feedEnabled ? (

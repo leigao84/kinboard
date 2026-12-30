@@ -300,10 +300,9 @@ export function Weather({ className = "" }: WeatherProps) {
                           <span className="text-muted-foreground" aria-hidden="true"> {day.tempMin}°</span>
                         </div>
                         {showRain && (
-                          <span // Was text-blue-400/50 — a raw palette colour at half opacity, which
-                          // measured 2.61:1 in dark and 1.53:1 in light, the lowest-contrast
-                          // element on the dashboard (audit KB-47). The semantic token
-                          // follows light/dark, and full opacity carries the contrast.
+                          <span // The semantic token, which follows light/dark. A raw palette
+                          // colour at half opacity measured 1.53:1 in light, too faint for
+                          // text this small.
                           className={`flex items-center gap-0.5 text-xs tabular-nums ${isHighRain ? "text-weather-rain font-semibold" : "text-weather-rain/80"}`}>
                             <Droplets className="size-2.5" aria-hidden="true" />
                             {day.precipProbability}%

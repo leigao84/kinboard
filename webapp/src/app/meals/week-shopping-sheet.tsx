@@ -17,14 +17,12 @@ import type { MealType } from "@/types/database";
 
 /**
  * "Für die Woche einkaufen": the week's recipe meals, those from today on
- * ticked, and one button that puts their ingredients on the list.
+ * ticked, and one button that puts their ingredients on the list. Then it
+ * says how many items are on the list, or that nothing was added.
  *
  * Its own sheet with its own ticks, fresh each time it opens and for the
- * week on screen. The ticks used to live on the page: ticked in one week,
- * they were still "2 Rezepte zur Liste" in another week where neither meal
- * was, the add wrote nothing, and the toast said "Einkaufsliste wurde
- * erstellt". It now says how many items are on the list, or that nothing
- * was added.
+ * week on screen. Ticks kept on the page would outlive the week they were
+ * made in, and count recipes that are not in the one shown.
  */
 export function WeekShoppingSheet({
   open,

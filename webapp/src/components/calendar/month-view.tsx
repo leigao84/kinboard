@@ -263,14 +263,13 @@ export function MonthView({
                   .join(" · ");
 
                 return (
-                  // The cell is a plain container, not a button. It used to be
-                  // a <button> with the event chips (role="button") rendered
-                  // inside it — nested interactive controls, which axe flags as
-                  // serious and which makes a tap's target ambiguous (audit
-                  // KB-08). Day selection now lives in a sibling button layered
-                  // behind the content, so chips and the day control are peers.
-                  // Taller at lg/xl so the bigger chips have somewhere to go —
-                  // the portrait wall had ~770px of unused height below the grid.
+                  // The cell is a plain container, not a button: event chips inside a
+                  // button would be nested interactive controls, which axe flags as
+                  // serious and which makes a tap's target ambiguous. The day is
+                  // selected with a sibling button layered behind the content, so
+                  // chips and the day control are peers.
+                  // Taller at lg/xl so the bigger chips have somewhere to go: the
+                  // portrait wall has the height to spare.
                   <div
                     key={day.toISOString()}
                     data-drop-day={dayKey}

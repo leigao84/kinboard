@@ -150,9 +150,9 @@ export function EnergyFlow({
     });
   }
 
-  // The dashes march only while the numbers move. On an always-on kitchen
-  // display, perpetual motion in the corner stops being information and
-  // becomes a tic (audit KB-54): a settled flow keeps its dashed lines, still.
+  // The dashes march only while the numbers move: a settled flow keeps its
+  // dashed lines, still. On an always-on kitchen display, perpetual motion in
+  // the corner stops being information.
   const signature = nodes.map((n) => (n.flow ? Math.round(n.flow.watts / 25) * (n.flow.towardHome ? 1 : -1) : "x")).join(",");
   const [flowing, setFlowing] = useState(true);
   const [lastSignature, setLastSignature] = useState(signature);

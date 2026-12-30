@@ -24,12 +24,12 @@ const COLLAPSED_KEY = "tiedenwerk:getting_started_collapsed";
 
 function readCollapsed(): boolean {
   const stored = localStorage.getItem(COLLAPSED_KEY);
-  // On a wall display the checklist is not actionable — every step leads to
-  // a setup page you would fill in from a phone — yet expanded it took the
-  // most valuable block on the dashboard, above the clock and the family
-  // (audit KB-13). Kiosk devices therefore start collapsed. An explicit
-  // choice on this device still wins, in either direction, because the
-  // collapse state is per-device and someone may genuinely want it open.
+  // Kiosk devices start collapsed. On a wall display the checklist is not
+  // actionable — every step leads to a setup page you would fill in from a
+  // phone — and expanded it takes the best place on the dashboard, above the
+  // clock and the family. An explicit choice on this device still wins, in
+  // either direction, because the collapse state is per-device and someone may
+  // genuinely want it open.
   const isKiosk = document.documentElement.hasAttribute("data-kiosk");
   return stored === null ? isKiosk : stored === "true";
 }

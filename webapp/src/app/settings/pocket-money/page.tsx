@@ -192,11 +192,9 @@ export default function PocketMoneySettingsPage() {
             </span>
           </Link>
 
-          {/* One card per child (page audit 2026-12-11): their requests
-              ("Wünsche von Lena"), money in and out with "Wofür?", the
-              allowance with a Speichern of its own, interest and the
-              forecast. There were two identical "Offene
-              Auszahlungsanträge" cards above the children, with no name. */}
+          {/* One card per child: their requests ("Wünsche von Lena"), money in
+              and out with "Wofür?", the allowance with a Speichern of its own,
+              interest and the forecast. */}
           {accounts.map((acct) => (
             <AccountCard
               key={acct.id}
@@ -287,9 +285,8 @@ function AccountCard({
   const undo = useUndoPocketMoneyTransaction();
   const [booking, setBooking] = useState<"in" | "out" | null>(null);
 
-  // The allowance as stored, and as being edited. Saved with Speichern, on
-  // purpose: it saved on every blur, and a cleared field saved 0 € (Max went
-  // from 7,50 € to nothing, page audit 2026-12-11).
+  // The allowance as stored, and as being edited. Saved with Speichern, not on
+  // blur: a field cleared to type a new amount would be saved as 0 €.
   const stored: AllowanceDraft = {
     amount: formatAmountForInput(acct.weekly_allowance_cents, intlLocale),
     interval: acct.allowance_month_day ? "month" : acct.allowance_interval_days ?? 7,

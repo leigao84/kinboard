@@ -32,11 +32,9 @@ const config = [
       // dynamic surfaces. Leaving on for static branding assets is also
       // not worth the partial-coverage tax.
       "@next/next/no-img-element": "off",
-      // Kiosk surfaces must not ask an ARM GPU to composite a blur. globals.css
-      // states this policy in four separate comments, and it had drifted anyway:
-      // every dialog and sheet carried backdrop-blur-xl, and MobileNav had a
-      // backdrop-blur-none override to undo it at one call site (audit KB-29).
-      // A comment is not enforcement; this is.
+      // No backdrop blur: it makes a wall screen's small ARM GPU composite the
+      // page behind every dialog and sheet. A lint rule and not only the comments
+      // in globals.css, because a blur looks fine on the machine it is written on.
       "no-restricted-syntax": [
         "error",
         {
@@ -70,8 +68,7 @@ const config = [
         },
         // One elevation API. Tailwind's shadow-* draws a hard black shadow;
         // .elev-* is tinted by the active neutral palette via --shadow-rgb.
-        // Both existed side by side for the same job (audit KB-28). Colour-
-        // bearing shadows (shadow-black/20, shadow-[0_0_...]) are unaffected.
+        // Colour-bearing shadows (shadow-black/20, shadow-[0_0_...]) are unaffected.
         {
           selector: "JSXAttribute[name.name='className'] Literal[value=/(^|\\s)shadow-(sm|md|lg|xl|2xl)(\\s|$)/]",
           message:

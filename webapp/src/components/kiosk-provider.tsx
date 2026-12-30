@@ -19,8 +19,8 @@ export function KioskProvider({ children }: { children: ReactNode }) {
   // Hook automatically reads device.is_kiosk from family store
   useKioskMode();
 
-  // Expose kiosk-ness to CSS. Scrollbar suppression used to be global, which
-  // is right for a wall panel and wrong for every other device (audit KB-35).
+  // Expose kiosk-ness to CSS, which hides the scrollbar on a wall panel and
+  // must leave it alone on every other device.
   const { device } = useFamilyStore();
   const isKiosk = device?.is_kiosk ?? false;
   useEffect(() => {

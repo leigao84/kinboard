@@ -20,14 +20,13 @@ import type { PocketMoneyWithdrawalRequest } from "@/types/database";
 const errorCode = (err: unknown) => (err instanceof Error ? err.message : "");
 
 /**
- * A child's money requests on the Taschengeld page (page audit 2026-12-11),
- * the way the Rewards page lists reward requests: each with its amount,
- * what it is for, its day and its status. A waiting one can be taken back by
- * the child ("Zurückziehen", no PIN: nothing was booked) and answered Ja /
- * Nein by a parent, who is asked for the settings PIN first, every time --
- * the decide route checks it again on the server and stores no unlock. The
- * five answered last stay below, so "Diesmal nicht" is seen and not just a
- * banner that disappeared.
+ * A child's money requests on the Taschengeld page, the way the Rewards page
+ * lists reward requests: each with its amount, what it is for, its day and
+ * its status. A waiting one can be taken back by the child ("Zurückziehen",
+ * no PIN: nothing was booked) and answered Ja / Nein by a parent, who is
+ * asked for the settings PIN first, every time -- the decide route checks it
+ * again on the server and stores no unlock. The five answered last stay
+ * below, so "Diesmal nicht" is seen and not just a banner that disappeared.
  *
  * Type sizes are the shared scale's (the HA surfaces): section 18/500
  * display, row title 16/500, meta 14.

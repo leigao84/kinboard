@@ -9,9 +9,8 @@ import { parseMoneyInput, type MoneyInputResult } from "@/lib/pocket-money/amoun
 /**
  * A money field: a text field with the decimal keyboard, read by
  * parseMoneyInput, so "5,50", "5.50" and "5" are all understood the same in
- * every engine. It was `type="number"`, where Chromium (the kitchen kiosk)
- * dropped a German comma and stored "5,50" as 550 € (page audit 2026-12-11);
- * a number field also changed money on a mouse wheel over it.
+ * every engine. Not `type="number"`: Chromium drops a German comma there and
+ * reads "5,50" as 550 €, and a mouse wheel over the field changes the money.
  *
  * Under the field it says what will be stored ("= 5,50 €"), or why it
  * can't be: the amount a person sees is the amount that is saved.

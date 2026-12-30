@@ -106,9 +106,9 @@ This is not an upload problem, it is a Kinboard problem, and it is fixed for
 An earlier draft of this section said a contained photo would sit over "a
 blurred, darkened copy of itself" — the treatment a phone gallery uses. That
 was written without checking `eslint.config.mjs`, which bans `backdrop-blur`
-and `blur-2xl`/`blur-3xl` outright: *"Kiosk surfaces must not ask an ARM GPU
-to composite a blur."* The rule exists because the policy had been stated in
-four comments in `globals.css` and drifted anyway (audit KB-29), and the
+and `blur-2xl`/`blur-3xl` outright, because a wall screen's small ARM GPU
+would have to composite the blur. It is a lint rule because comments in
+`globals.css` alone did not keep blurs out, and the
 screensaver — full-screen, animated, running for hours on a wall panel — is
 the worst possible place to break it.
 

@@ -19,7 +19,12 @@ export const photosPlugin: SurfacePlugin = {
     href: "/photos",
     icon: Images,
     labelKey: "photos",
+    order: 160,
+    overview: { group: "leisure", order: 10 },
   },
+  // No `settings`: Settings → Photos chooses the source the screensaver shows
+  // too, so it is a page of the app's own and stays when this plugin is off.
+
   // Hidden until there is a library behind it: a nav entry that opens an
   // empty screen is worse than no nav entry, and this one is only useful
   // once a source is connected.

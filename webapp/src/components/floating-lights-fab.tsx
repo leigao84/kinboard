@@ -203,16 +203,12 @@ export function FloatingLightsFab() {
 
   return (
     <>
-      {/* A fixed button floats over whatever happens to be beneath it, and on a
-          390px phone that is the weather widget's wind speed and humidity —
-          60% and 40% of those readings covered at the top of the dashboard
-          (audit KB-72). No layout change can fix that while the button is
-          fixed: the content underneath changes as you scroll. So on phones it
-          stops floating and takes a tile in the widget grid, where it occupies
-          real space and can cover nothing. From `sm` up there is room for it
-          to float without landing on anything — the occlusion sweep found no
-          overlap at any wall or desktop viewport — so it stays a FAB there.
-          One component, two triggers, one sheet. */}
+      {/* On phones a tile in the widget grid, from `sm` up a floating button. One
+          component, two triggers, one sheet.
+          A fixed button covers whatever is beneath it, and on a 390px phone that
+          is half of the weather widget's wind and humidity; no layout helps,
+          because the content underneath changes as you scroll. From `sm` up there
+          is room for it to float without landing on anything. */}
       <button
         onClick={() => setIsOpen(true)}
         className="hidden sm:block fixed right-4 z-50 p-4 rounded-full bg-primary text-primary-foreground elev-md shadow-[0_0_20px_hsl(var(--primary)/0.3)] hover:elev-lg transition-all hover:scale-105 fab-above-nav"

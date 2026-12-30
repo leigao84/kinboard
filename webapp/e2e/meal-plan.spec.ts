@@ -26,17 +26,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * The meal plan's rules (lib/meal-plan.ts), each from a finding of the page
- * audit (9 Dec 2026, family "audit-meals", KW 50 = 7–13 Dec, a Wednesday):
+ * The meal plan's rules (lib/meal-plan.ts). The examples are KW 50 of 2026,
+ * 7–13 December, and "today" is its Wednesday:
  *
- * - "Mahlzeit hinzufügen" in KW 51 opened "Mi., 9. Dez. – Abendessen": the
- *   add planned into this week while the screen showed the next.
- * - A meal dropped onto a slot that already had one stayed where it was.
- * - Pfannkuchen planned for 2 (the recipe serves 3) showed 250 g Mehl and put
- *   170 g on the list.
- * - "Für die Woche einkaufen" wrote "Mehl 666.67 g", "Rotkohl 2.33 Glas" and
- *   "Für 1 Rezept" in place of every ingredient note, and started with
- *   Monday's and Tuesday's meals as if they were still to be bought.
+ * - "Mahlzeit hinzufügen" plans into the week on screen, not into this one.
+ * - A meal dropped onto a slot that already has one joins it.
+ * - Pfannkuchen planned for 2 (the recipe serves 3) show the amounts that go
+ *   on the list: 170 g Mehl, not the recipe's 250 g.
+ * - "Für die Woche einkaufen" writes amounts one can buy (not "Mehl 666.67 g"
+ *   or "Rotkohl 2.33 Glas"), keeps the ingredients' notes, and starts with
+ *   today's meals, not with Monday's.
  */
 
 const KW50 = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"];

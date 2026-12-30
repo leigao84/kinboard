@@ -20,10 +20,10 @@ import {
 import type { AvatarTier } from "@/lib/pocket-money/types";
 
 /**
- * The shop, folded into one card on the Rewards page (page audit 2026-12-09):
- * what the creature wears from it, three things it might buy next, and "See
- * all", which opens the whole shop in a sheet. On a phone the shop's 21 cards
- * were two thirds of a 4,500 px page; the rewards now sit on the first screen.
+ * The shop, folded into one card on the Rewards page: what the creature wears
+ * from it, three things it might buy next, and "See all", which opens the
+ * whole shop in a sheet. Folded because on a phone its 21 cards would be two
+ * thirds of the page, with the rewards somewhere below them.
  * Tapping a suggestion opens the sheet too -- the buying happens there, with
  * the shop's own confirm.
  */

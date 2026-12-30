@@ -8,6 +8,7 @@ import {
   newVideoSiteId,
   parseVideoSites,
 } from "../src/lib/videos";
+import { SETTINGS_ENTRIES } from "../src/lib/settings-search/registry";
 
 /**
  * The configurable Videos list: every service in one editable list of
@@ -132,8 +133,7 @@ test.describe("the videos list, wired", () => {
   });
 
   test("settings search lists the services section and no other videos section", () => {
-    const registry = read(join(SRC, "lib", "settings-search", "registry.ts"));
-    expect(registry).toContain('{ anchor: "services", labelKey: "settings.videos.servicesHeading" }');
-    expect(registry).not.toContain("settings.videos.customHeading");
+    const sections = SETTINGS_ENTRIES.filter((e) => e.href === "/settings/videos" && e.anchor);
+    expect(sections.map((e) => [e.anchor, e.labelKey])).toEqual([["services", "settings.videos.servicesHeading"]]);
   });
 });

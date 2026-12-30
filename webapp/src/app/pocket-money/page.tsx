@@ -468,9 +468,8 @@ export default function PocketMoneyPage() {
           <button
             type="button"
             onClick={() => setStagesSheetOpen(true)}
-            // A visible affordance rather than a 10px instruction telling a
-            // child that something is tappable (audit KB-59). The border makes
-            // the target legible on its own; the hint text is gone.
+            // The border is what tells a child that this can be tapped. Not a
+            // line of small print saying so.
             className="flex flex-col items-center gap-0.5 rounded-xl border border-border/70 px-4 py-2 transition hover:bg-white/[0.04] hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-month-primary/50"
             aria-label={t("stagesSheetOpenAria")}
           >

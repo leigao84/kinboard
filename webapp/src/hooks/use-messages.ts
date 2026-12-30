@@ -167,30 +167,24 @@ export function useTakeoverMessage(): Message | null {
  * page, so once is enough.
  *
  * The parameter is removed with `history.replaceState` right after it's read,
- * not just held in component state. Reading it once already stops a second
- * *notification* from resurrecting it — but not a reload, or any later
- * navigation that lands back on `/?message=<id>` from history — and a screen
- * parked on a stale link was finding 1: it never raised another takeover for
- * the rest of its life, because nothing ever cleared what it was pinned to.
- * `useBoardMessage` below also stops trusting this over a live takeover, which
- * is the other half of that fix; this half is what makes "read" mean
- * "consumed" rather than "remembered for as long as the tab is open".
+ * not just held in component state. Reading it once stops a second
+ * *notification* from resurrecting it, but not a reload, or a later navigation
+ * that lands back on `/?message=<id>` from history. A screen parked on a stale
+ * link would show that message again each time. "Read" means "consumed", not
+ * "remembered for as long as the tab is open".
  */
 /*
   Consumed once per document, not once per component.
 
   Both `MessageTakeover` and `MessagesWidget` call `useBoardMessage`, so both
-  ran their own copy of this effect, in the same passive-effect flush. Whichever
-  went first stripped `?message=` from the URL — and the second then read
-  nothing. The takeover raised the deep-linked message; the widget, seeing no
-  requested id, did not know to hide it; and the same message rendered in both
-  places at once, which is precisely the bug `useBoardMessage` was consolidated
-  to eliminate, reintroduced by the stripping that fixed a different one.
+  run this in the same passive-effect flush. If each read the URL for itself,
+  the first would strip `?message=` and the second would find nothing: the
+  takeover would raise the deep-linked message, and the widget, not knowing to
+  hide it, would show it too.
 
-  Module scope makes the answer the same for every caller in the document,
-  which is what "consumed" should have meant. A second notification tap
-  navigates the existing window and sw.js turns that into a real document load,
-  so this resets exactly when it should.
+  Module scope makes the answer the same for every caller in the document. A
+  second notification tap navigates the existing window and sw.js turns that
+  into a real document load, so this resets exactly when it should.
 */
 let consumedRequestedId: string | null | undefined;
 
@@ -221,20 +215,14 @@ function useRequestedMessageId(): string | null {
 /**
  * The one decision of what is currently entitled to the board — everything
  * else (the takeover panel, the widget's row list) renders or filters off of
- * this rather than each working it out independently. Two components each
- * guessing was the bug: the takeover fell back to `?message=<id>` and the
- * widget did not, so a deep link to a message whose minute had passed showed
- * up in both places at once.
+ * this. If each worked it out for itself, a deep link to a message whose
+ * minute has passed would show up in both places at once.
  *
  * A live takeover outranks a requested id. `?message=<id>` answers "what did
  * that notification mean" — it is right that it can raise a message past its
  * minute, or one already acknowledged, that would otherwise show nothing at
  * all. But a message still inside its minute is somebody being told something
- * *now*, and a screen parked on an old deep link must not sit on it forever:
- * that was finding 1, reproduced live — a fresh message inside its window
- * never took the board on a screen still showing `?message=<stale>`, because
- * the deep link won unconditionally and never let go. Preferring the takeover
- * here, with the URL-stripping above, is what stops it winning twice.
+ * *now*, and a screen parked on an old deep link must not sit on it forever.
  *
  * It is not in `useMessages()`'s list either way (that endpoint only returns
  * unacknowledged rows), so a deep-linked id that isn't found there is fetched

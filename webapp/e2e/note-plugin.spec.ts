@@ -25,6 +25,8 @@ import {
   type FamilyNote,
   type NoteStroke,
 } from "../src/lib/note";
+import { NAV_ITEMS } from "../src/lib/constants";
+import { SETTINGS_ENTRIES } from "../src/lib/settings-search/registry";
 
 /**
  * Handwritten notes, as data and as wiring.
@@ -310,9 +312,7 @@ test.describe("the notes plugin's wiring", () => {
     expect(registry).toContain("notesPlugin");
     expect(registry).not.toContain("notePlugin");
     // One navigation entry: the unified Notes. The old /note entry is gone.
-    const constants = read(join(SRC, "lib", "constants.ts"));
-    expect(constants).toContain('{ href: "/notes", icon: StickyNote, labelKey: "notes" },');
-    expect(constants).not.toContain('href: "/note"');
+    expect(NAV_ITEMS.map((item) => item.href).filter((href) => href.startsWith("/note"))).toEqual(["/notes"]);
     // The dress still lives in the family's settings row.
     const keys = read(join(SRC, "lib", "settings-keys.ts"));
     expect(keys).toContain('familyNote: "family_note"');
@@ -425,9 +425,8 @@ test.describe("the notes plugin's wiring", () => {
     // the page and registered, so search can land on them.
     expect(settings).toContain('data-setting="style"');
     expect(settings).toContain('data-setting="paper"');
-    const searchRegistry = read(join(SRC, "lib", "settings-search", "registry.ts"));
-    expect(searchRegistry).toContain("sectionsOf(note");
-    expect(searchRegistry).toContain('visibility: { plugin: "notes" }');
+    const sections = SETTINGS_ENTRIES.filter((e) => e.href === "/settings/notes" && e.anchor);
+    expect(sections.map((e) => [e.anchor, e.visibility?.plugin])).toEqual([["style", "notes"], ["paper", "notes"]]);
     // The screensaver dresses the note too — and stays a passive
     // display: the dismiss lives on Home only.
     const saver = read(join(SRC, "components", "screensaver.tsx"));

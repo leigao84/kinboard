@@ -1,5 +1,7 @@
 import type { ComponentType } from "react";
+import type { NavLabelKey } from "@/lib/nav-labels";
 import { categoryForPath } from "@/lib/settings-search/registry";
+import { PLUGINS } from "@/plugins/registry";
 import {
   Home,
   CalendarDays,
@@ -9,54 +11,43 @@ import {
   ChefHat,
   UtensilsCrossed,
   Cake,
-  StickyNote,
   Plug,
-  Zap,
-  Car,
-  Video,
-  Images,
-  LineChart,
   Newspaper,
   Settings,
-  PiggyBank,
-  Music,
   Gift,
-  Gamepad2,
-  Clapperboard,
+  type LucideIcon,
 } from "lucide-react";
 
-/**
- * Unified navigation items shared by mobile and desktop navs.
- * `labelKey` resolves to messages/{locale}.json under the `nav.*` namespace.
- */
-export const NAV_ITEMS = [
-  { href: "/", icon: Home, labelKey: "home" },
-  { href: "/calendar", icon: CalendarDays, labelKey: "calendar" },
-  { href: "/schedule", icon: GraduationCap, labelKey: "schedule" },
-  { href: "/todos", icon: CheckSquare, labelKey: "todos" },
-  // Shown only once a child has a creature (RFC-017 §8.1, useVisibleNavItems).
-  { href: "/rewards", icon: Gift, labelKey: "rewards" },
-  { href: "/shopping", icon: ShoppingCart, labelKey: "shopping" },
-  { href: "/recipes", icon: ChefHat, labelKey: "recipes" },
-  { href: "/meals", icon: UtensilsCrossed, labelKey: "meals" },
-  { href: "/birthdays", icon: Cake, labelKey: "birthdays" },
-  { href: "/notes", icon: StickyNote, labelKey: "notes" },
-  { href: "/home-automation", icon: Plug, labelKey: "homeAutomation" },
-  { href: "/energy", icon: Zap, labelKey: "energy" },
-  { href: "/vehicles", icon: Car, labelKey: "vehicles" },
-  { href: "/stonks", icon: LineChart, labelKey: "stonks" },
-  { href: "/pocket-money", icon: PiggyBank, labelKey: "pocketMoney" },
-  { href: "/cameras", icon: Video, labelKey: "cameras" },
-  { href: "/photos", icon: Images, labelKey: "photos" },
-  { href: "/media", icon: Music, labelKey: "media" },
-  { href: "/games", icon: Gamepad2, labelKey: "games" },
-  { href: "/videos", icon: Clapperboard, labelKey: "videos" },
-  { href: "/news", icon: Newspaper, labelKey: "news" },
-  { href: "/settings", icon: Settings, labelKey: "settings" },
-] as const;
+interface NavPage {
+  href: string;
+  icon: LucideIcon;
+  /** Resolves to messages/{locale}.json under the `nav.*` namespace. */
+  labelKey: NavLabelKey;
+  /** The page's place in the navigation; the gaps are for plugins. */
+  order: number;
+}
 
-/** One of NAV_ITEMS' translated names. */
-export type NavLabelKey = (typeof NAV_ITEMS)[number]["labelKey"];
+/** The pages that are not a plugin's. A plugin's page is in its manifest (`navItem`). */
+const CORE_PAGES: readonly NavPage[] = [
+  { href: "/", icon: Home, labelKey: "home", order: 0 },
+  { href: "/calendar", icon: CalendarDays, labelKey: "calendar", order: 10 },
+  { href: "/schedule", icon: GraduationCap, labelKey: "schedule", order: 20 },
+  { href: "/todos", icon: CheckSquare, labelKey: "todos", order: 30 },
+  // Shown only once a child has a creature (RFC-017 §8.1, useVisibleNavItems).
+  { href: "/rewards", icon: Gift, labelKey: "rewards", order: 40 },
+  { href: "/shopping", icon: ShoppingCart, labelKey: "shopping", order: 50 },
+  { href: "/recipes", icon: ChefHat, labelKey: "recipes", order: 60 },
+  { href: "/meals", icon: UtensilsCrossed, labelKey: "meals", order: 70 },
+  { href: "/birthdays", icon: Cake, labelKey: "birthdays", order: 80 },
+  { href: "/home-automation", icon: Plug, labelKey: "homeAutomation", order: 100 },
+  { href: "/news", icon: Newspaper, labelKey: "news", order: 500 },
+  { href: "/settings", icon: Settings, labelKey: "settings", order: 1000 },
+];
+
+/** Every page of the navigation, in its built-in order, on a phone and on a wall. */
+export const NAV_ITEMS: readonly NavPage[] = [...CORE_PAGES, ...PLUGINS.map((plugin) => plugin.navItem)].sort(
+  (a, b) => a.order - b.order,
+);
 
 /** What a navigation entry's icon is drawn with: a Lucide icon, or an emoji drawn the same size. */
 export type NavIcon = ComponentType<{ className?: string; size?: number; strokeWidth?: number }>;
@@ -72,7 +63,7 @@ export type NavEntry =
 
 /** An entry's name on screen. */
 export function navEntryLabel(entry: NavEntry, tNav: (key: NavLabelKey) => string): string {
-  return entry.label ?? tNav(entry.labelKey as NavLabelKey);
+  return entry.label ?? tNav(entry.labelKey);
 }
 
 /** What the navigation calls a page, or undefined for one below it (a recipe). */

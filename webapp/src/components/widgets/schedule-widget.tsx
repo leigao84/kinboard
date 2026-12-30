@@ -298,10 +298,9 @@ export function ScheduleWidget({
   // No child configured
   if (!personId) {
     return (
-      // Deliberately NOT h-full. An unconfigured widget was taking a full grid
-      // cell in prime position on the wall, and because a taller neighbour set
-      // the row height it also left a ~500x230px hole beside it (audit KB-06).
-      // A compact card states the same thing and lets the grid pack around it.
+      // Deliberately NOT h-full: a compact card lets the grid pack around it.
+      // An unconfigured widget must not take a full grid cell in prime position,
+      // nor leave a hole beside a taller neighbour that set the row height.
       <Card className={`accent-border-top ${className}`}>
         <CardContent className="flex items-center gap-3 p-4">
           <span className="icon-badge shrink-0">

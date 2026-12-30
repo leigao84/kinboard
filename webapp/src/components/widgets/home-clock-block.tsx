@@ -48,10 +48,10 @@ export function HomeClockBlock({ layout, showSeconds, note, strip = true }: Home
             <div
               role="timer"
               // NOT a live region. This value changes every 60s — every second when
-              // seconds are shown — and `aria-live="polite"` made a screen reader
-              // announce the time continuously, burying everything else on the page
-              // (audit KB-24). The time stays available on demand via role="timer"
-              // and the clock button's aria-label.
+              // seconds are shown — and `aria-live="polite"` makes a screen reader
+              // announce the time continuously, burying everything else on the page.
+              // The time stays available on demand via role="timer" and the clock
+              // button's aria-label.
               aria-live="off"
               aria-atomic="true"
               className="home-clock-face flex w-full flex-col items-center justify-center"

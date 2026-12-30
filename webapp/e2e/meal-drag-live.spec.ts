@@ -154,9 +154,9 @@ test("the week grid: a meal dragged by its grip moves to that slot, and stays", 
 
 test("the week grid: a meal dropped onto a meal already in a slot joins that slot", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "the week grid is the desktop view");
-  // The audit's case: dropped on Thursday's Linsensuppe, Butterbrot stayed
-  // put. The cards were droppables too, so the drop target was a meal, not
-  // a slot; now only the slots are, and the occupied one takes it.
+  // Dropped on Thursday's Linsensuppe, Butterbrot joins it. Only the slots
+  // are droppable: were the cards too, the target would be a meal, not a slot,
+  // and the dropped one would stay put.
   const OCCUPANT = "Already there";
   psql(`INSERT INTO meal_plan_entries (meal_plan_id, date, meal_type, note)
     SELECT id, '2026-12-03', 'lunch', '${OCCUPANT}' FROM meal_plans WHERE family_id = '${family!.id}' AND week_start = '2026-11-29'`);

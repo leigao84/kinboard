@@ -19,6 +19,14 @@ export const energyPlugin: SurfacePlugin = {
     href: "/energy",
     icon: Zap,
     labelKey: "energy",
+    order: 110,
+    overview: { group: "house", order: 20 },
+  },
+  settings: {
+    category: "connections",
+    order: 30,
+    labelKey: "settings.itemEnergyLabel",
+    descriptionKey: "settings.itemEnergyDescription",
   },
   isNavVisible: (ctx) => {
     if (ctx.haLoading) return "loading";

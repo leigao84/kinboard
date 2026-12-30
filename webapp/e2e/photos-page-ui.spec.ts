@@ -4,14 +4,13 @@ import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
 
 /**
- * The Photos page (/photos) in a browser, after the 2026-12 redesign. The
- * audit behind it found:
+ * The Photos page (/photos) in a browser:
  *
- *  - a library of 230 photos headed "200 Fotos", with the 30 oldest
- *    nowhere, because one request without an offset was all there was;
- *  - a failed load drawn as "Noch keine Fotos. Verbinde eine Fotoquelle";
- *  - a viewer that left focus on the grid behind it, scrolled the page
- *    underneath, ignored a swipe, and left the page on Back.
+ *  - every photo can be reached, also past the first request's 200, and the
+ *    heading counts all 230;
+ *  - a failed load says so, not "Noch keine Fotos. Verbinde eine Fotoquelle";
+ *  - the viewer takes the focus, keeps the page underneath still, follows a
+ *    swipe, and Back closes it rather than leaving the page.
  *
  * The family's library is answered by page.route (service worker blocked,
  * every route counted), 230 photos over two years and 10 without a date, so

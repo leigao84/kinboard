@@ -2,30 +2,23 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 /**
- * The dashboard hero takes its natural height. Nothing may squash it.
+ * The dashboard hero takes its natural height: `flex: 0 0 auto`, no cap.
  *
- * `flex-1` let the clock block absorb all the spare height, which on a
- * 1920x1080 panel took 47% of the screen and pushed the second widget row off
- * the bottom (audit KB-01). `flex: 0 0 auto` prevents that directly.
+ * It must not grow: with `flex-1` the clock block took 47% of a 1920x1080
+ * panel and pushed the second widget row off the bottom.
  *
- * Two attempts to also cap it went wrong, and both are worth remembering.
- *
- * `max-height: 38vh` was sized against the wall panel, where the hero's ~460px
- * of clock, family row and Today strip fits by a single pixel. Every desktop
- * browser is shorter than the panel it emulates, so the cap landed under the
- * content and the surplus spilled out under the widget grid (#231).
- *
- * Adding `min-height: min-content` as a floor fixed that in Chromium and did
- * nothing at all in WebKit, which does not honour an intrinsic `min-height`
- * against a `max-height` on this flex item. Measured in both engines:
+ * It must not be capped or squashed either. A `max-height` in viewport units
+ * that fits the wall panel is too low for a desktop browser, which is shorter
+ * than the panel it emulates, and the surplus spills out under the widget grid
+ * (#231). `min-height: min-content` does not rescue that: WebKit ignores an
+ * intrinsic `min-height` against a `max-height` on this flex item. The overlap
+ * with both rules in place, by engine:
  *
  *   engine     1280x800   1440x810   1440x900   1920x1080
- *   chromium   -24px      -24px      -24px      -24px      (fixed)
- *   webkit      54px       52px       35px        1px      (identical to no fix)
+ *   chromium   -24px      -24px      -24px      -24px
+ *   webkit      54px       52px       35px        1px
  *
- * It shipped because it was only ever checked in Chromium. So: no cap, no
- * viewport units, no intrinsic sizing, and no second rule to disagree with the
- * first.
+ * So check a change here in WebKit too: Chromium alone looks right.
  */
 
 const css = readFileSync("src/app/globals.css", "utf8");
@@ -38,7 +31,7 @@ const heroRule = (() => {
 })();
 
 test("the hero cannot grow into the widget grid's space", () => {
-  // The whole reason the rule exists (KB-01).
+  // The rule's reason: a hero that grows pushes the widgets off the screen.
   expect(heroRule, "the hero must not be allowed to absorb spare height").toMatch(
     /flex:\s*0 0 auto/,
   );

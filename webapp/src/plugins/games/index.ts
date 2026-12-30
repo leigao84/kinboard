@@ -30,6 +30,17 @@ export const gamesPlugin: SurfacePlugin = {
     href: "/games",
     icon: Gamepad2,
     labelKey: "games",
+    order: 180,
+    overview: { group: "leisure", order: 30 },
+  },
+  settings: {
+    category: "connections",
+    order: 60,
+    labelKey: "settings.itemGamesLabel",
+    descriptionKey: "settings.itemGamesDescription",
+    sections: [
+      { anchor: "library", labelKey: "settings.games.libraryHeading", descriptionKey: "settings.games.libraryHint" },
+    ],
   },
   // Shown while the choice loads (no flicker); hidden only once it says none.
   isNavVisible: (ctx) => ctx.ownDataCount !== 0,

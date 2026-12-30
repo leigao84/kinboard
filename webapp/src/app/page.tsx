@@ -134,8 +134,8 @@ function BuiltInHome() {
   return (
     // No `min-h-page` here: the inner container already sets
     // `calc(100vh - var(--nav-spacing))`, and PageShell adds the nav height back
-    // as padding. Stacking all three made every page exactly one nav-height
-    // taller than its viewport, so pages that fit still scrolled (audit KB-21).
+    // as padding. With all three the page is one nav-height taller than its
+    // viewport and scrolls although it fits.
     <main id="main-content" className="relative overflow-hidden">
       <div className="page-gradient pointer-events-none fixed inset-0 z-0" />
       <WeatherEffects />
@@ -166,26 +166,18 @@ function BuiltInHome() {
         <DemoHomeActions />
 
         {/* Widget grid — 2 columns on a portrait kiosk, up to 6 on a wide one.
-            `max-w-7xl` capped this at 1280px regardless of panel size: on a
-            2560px kiosk that left 640px of dead margin per side while the cards
-            inside were narrow enough to wrap "16° / 12°" (audit KB-02). A
-            reading-measure cap belongs on prose, not a dashboard.
+            Up to 2200px wide, so that a 2560px kiosk has no dead margin and the
+            cards room for "16° / 12°" on one line. A reading measure such as
+            `max-w-7xl` belongs on prose, not a dashboard.
 
             Cards need their intrinsic height for useHomeGrid to measure how
             much room is free under each one, even across a two-column card.
 
-            Width is `w-full max-w-[2200px]`, not `w-[min(96vw,2200px)]`. The
-            viewport unit measured the window while this grid sits inside a
-            wrapper that already has `p-4`, so it asked for 96vw against a
-            content box of `100vw - 32px`. Anything narrower than 800px made
-            96vw the larger of the two, `mx-auto` cannot centre a child wider
-            than its container, and the grid pinned left and ran under the
-            right-hand padding — every card flush to the screen edge and clipped
-            by main's `overflow-hidden`. Measured at 390px: cards sat 16px from
-            the left and 0px from the right. It fits on a wide panel, which is
-            why only phones showed it. `w-full` inherits the padding the wrapper
-            already applies, and the 2200px cap it was given for a big kiosk is
-            unchanged. */}
+            `w-full max-w-[2200px]`, not a viewport unit such as `min(96vw,2200px)`:
+            the grid sits inside a wrapper with `p-4`, so below 800px 96vw is wider
+            than the wrapper's content box. `mx-auto` cannot centre a child wider
+            than its container, so the grid would run under the right-hand padding
+            and be clipped by main's `overflow-hidden`. Only phones show that. */}
         {/* Above the grid, not inside it, and gated on the same visibility flag
             as the widget: a screen with messages switched off is not one of
             the screens being talked to (RFC-005 §6). */}
