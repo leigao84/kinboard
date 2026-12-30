@@ -7681,6 +7681,7 @@
     "moveHere": "Hierher verschieben",
     "moveTo": "Hierher verschieben: {name}",
     "movedTo": "Die Musik läuft jetzt auf {name}",
+    "volumeDone": "Fertig",
     "volumeOf": "Lautstärke {name}",
     "speakerPlaying": "Spielt gerade",
     "speakerPaused": "Pausiert",

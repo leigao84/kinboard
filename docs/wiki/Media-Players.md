@@ -191,6 +191,11 @@ above the card to switch. When nothing plays, the card stays, a little lower, wi
 the speaker this screen used last: choose music, or press play if something is
 still lined up. Tap another name to start the music there instead.
 
+On a [Home you designed yourself](Layouts), the media box has the volume in a
+row of its own when it is large enough. In a smaller box, tap the loudspeaker: the
+slider takes the buttons' place and leaves again after six seconds or with the tick.
+The smallest boxes have only play and pause.
+
 ## On the screensaver
 
 While something plays, the idle screen shows it with pause, next, heart and

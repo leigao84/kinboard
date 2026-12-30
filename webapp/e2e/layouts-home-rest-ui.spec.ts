@@ -233,6 +233,95 @@ for (const size of ["min", "large"] as const)
     if (dir) await card.screenshot({ path: join(dir, `ruhe-${size}.png`) });
   });
 
+/** Opens the media box alone and answers its commands; returns what was sent. */
+async function mediaBox(page: Page, query: string, answer: { status?: number; json: unknown } = { json: { ok: true } }) {
+  const sent: Record<string, unknown>[] = [];
+  await page.setViewportSize({ width: 1080, height: 1920 });
+  await stub(page);
+  await page.route(/\/api\/homeassistant\/services/, (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill(answer);
+  });
+  await establishSession(page, JOIN_CODE, DEVICE);
+  await expect(async () => {
+    await page.goto(`/dev/home-rest-widgets?widgets=media&${query}`, { waitUntil: "domcontentloaded" });
+  }).toPass({ timeout: 60_000 });
+  const card = page.getByTestId("home-media");
+  await expect(card).toContainText("A track with quite a long title", { timeout: 90_000 });
+  await page.waitForTimeout(1500);
+  return { card, sent };
+}
+
+/** Drags the knob to `share` of the track. */
+async function drag(page: Page, share: number) {
+  const slider = page.getByTestId("home-media-volume").locator("[data-orientation=horizontal]").first();
+  const knob = await page.getByRole("slider", { name: "Volume" }).boundingBox();
+  const track = await slider.boundingBox();
+  if (!knob || !track) throw new Error("no slider");
+  const y = track.y + track.height / 2;
+  await page.mouse.move(knob.x + knob.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width * share, y, { steps: 6 });
+  await page.mouse.up();
+}
+
+const volumes = (sent: Record<string, unknown>[]) =>
+  sent.flatMap((body) => JSON.stringify(body).match(/"volume_level":([\d.]+)/)?.[1] ?? []).map(Number);
+
+test("the volume has a row of its own in a media box with room", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { card, sent } = await mediaBox(page, "size=large&text=S");
+  const slider = card.getByRole("slider", { name: "Volume" });
+  await expect(slider).toHaveAttribute("aria-valuetext", "40%");
+  await expect(card.getByRole("button", { name: "Play or pause" })).toBeVisible();
+  await drag(page, 0.75);
+  await expect.poll(() => volumes(sent).length).toBe(1);
+  expect(volumes(sent)[0]).toBeGreaterThan(0.65);
+  expect(volumes(sent)[0]).toBeLessThan(0.85);
+  await card.getByRole("button", { name: "Mute" }).click();
+  await expect.poll(() => JSON.stringify(sent)).toContain('"is_volume_muted":true');
+  expect((await problems(page)).filter((p) => p.startsWith("media"))).toEqual([]);
+  if (process.env.HOME_REST_SHOTS) await card.screenshot({ path: join(process.env.HOME_REST_SHOTS, "volume-row.png") });
+});
+
+test("in a smaller media box the loudspeaker opens the volume in the buttons' place", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { card, sent } = await mediaBox(page, "size=large&text=L");
+  const open = card.getByRole("button", { name: "Volume" });
+  const play = card.getByRole("button", { name: "Play or pause" });
+  await expect(card.getByRole("slider")).toHaveCount(0);
+  const before = await card.boundingBox();
+  await open.click();
+  await expect(card.getByRole("slider", { name: "Volume" })).toBeVisible();
+  await expect(play).toHaveCount(0);
+  await drag(page, 0.2);
+  await expect.poll(() => volumes(sent).length).toBe(1);
+  expect(volumes(sent)[0]).toBeLessThan(0.3);
+  expect((await problems(page)).filter((p) => p.startsWith("media"))).toEqual([]);
+  expect(await card.boundingBox()).toEqual(before);
+  if (process.env.HOME_REST_SHOTS) await card.screenshot({ path: join(process.env.HOME_REST_SHOTS, "volume-open.png") });
+  await card.getByRole("button", { name: "Done" }).click();
+  await expect(play).toBeVisible();
+  await expect(open).toBeFocused();
+  // Left alone, it goes back by itself.
+  await open.click();
+  await expect(play).toHaveCount(0);
+  await expect(play).toBeVisible({ timeout: 9_000 });
+  if (process.env.HOME_REST_SHOTS) await card.screenshot({ path: join(process.env.HOME_REST_SHOTS, "volume-closed.png") });
+});
+
+test("a volume the speaker refuses is said on the card, and the slider stays", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { card, sent } = await mediaBox(page, "size=large&text=S", { status: 502, json: { error: "unavailable" } });
+  const slider = card.getByRole("slider", { name: "Volume" });
+  const before = await slider.boundingBox();
+  await drag(page, 0.75);
+  await expect.poll(() => volumes(sent).length).toBeGreaterThan(0);
+  await expect(card).toContainText("That did not go through");
+  await expect(slider).toHaveAttribute("aria-valuetext", "40%");
+  expect(await slider.boundingBox()).toEqual(before);
+});
+
 const EXPECTED = ["weekOverview", "schedule", "vehicles", "energy", "stonks", "pocketMoney", "creatures", "photos", "timers", "media"];
 
 for (const size of ["min", "large"] as const) {

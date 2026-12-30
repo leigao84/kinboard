@@ -7681,6 +7681,7 @@
     "moveHere": "移到这里",
     "moveTo": "移到这里：{name}",
     "movedTo": "音乐现在在{name}上播放",
+    "volumeDone": "完成",
     "volumeOf": "{name}音量",
     "speakerPlaying": "正在播放",
     "speakerPaused": "已暂停",

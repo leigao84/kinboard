@@ -14,6 +14,7 @@ import type { Capability, MediaCommand, MediaPlayerState } from "@/plugins/media
 import type { MediaPlayer } from "@/types/database";
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard, HomeCardHeader, HomeEmptyLine } from "./frame";
+import { HomeMediaVolume } from "./media-volume";
 import { TOUCH, useShrinkStep } from "./rest-shared";
 
 interface Step {
@@ -23,14 +24,17 @@ interface Step {
   /** Lines of text: the device, the track, the artist. */
   lines: 1 | 2 | 3;
   progress: boolean;
-  /** "all": power, previous, play, next, browse, mute; "main": previous, play, next; "play": play alone. */
+  /** "all": power, previous, play, next, browse, volume; "main": previous, play, next; "play": play alone. */
   controls: "all" | "main" | "play";
+  /** The volume in a row of its own; without it the loudspeaker opens it in the buttons' place. */
+  volume?: boolean;
   /** The shared title row: it goes last, in a box too small for it and a row of play. */
   header: boolean;
 }
 
 /** Richest first; each step drops the next least needed thing. */
 const STEPS: Step[] = [
+  { switcher: true, artwork: true, lines: 3, progress: true, controls: "all", volume: true, header: true },
   { switcher: true, artwork: true, lines: 3, progress: true, controls: "all", header: true },
   { switcher: false, artwork: true, lines: 3, progress: true, controls: "all", header: true },
   { switcher: false, artwork: true, lines: 2, progress: false, controls: "all", header: true },
@@ -78,10 +82,24 @@ function Player({
   const low = resting && state.status !== "playing" && state.status !== "paused";
   const secondLine = low ? state.title : state.artist;
 
+  const hasVolume = can("volume") && !low && !isUnavailable;
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  if (volumeOpen && !hasVolume) setVolumeOpen(false);
+  const volumeButton = useRef<HTMLButtonElement>(null);
+  /** The button takes the focus back from the slider it opened. */
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (volumeOpen || !refocus.current) return;
+    refocus.current = false;
+    volumeButton.current?.focus({ preventScroll: true });
+  }, [volumeOpen]);
+
   const ref = useRef<HTMLDivElement>(null);
   const caps = state.capabilities.join();
-  const index = useShrinkStep(ref, STEPS.length, [box.width, box.height, player.id, caps, choices.length, Boolean(state.artworkUrl), Boolean(secondLine), low, failed]);
+  const index = useShrinkStep(ref, STEPS.length, [box.width, box.height, player.id, caps, choices.length, Boolean(state.artworkUrl), Boolean(secondLine), low]);
   const step = STEPS[index];
+  const volumeRow = hasVolume && Boolean(step.volume);
+  const volumeInPlace = hasVolume && !volumeRow && step.controls === "all" && volumeOpen;
 
   // The playhead moves by arithmetic, once a second, and only while a progress bar is on screen.
   const [now, setNow] = useState(() => new Date());
@@ -143,8 +161,9 @@ function Player({
           </Artwork>
         )}
         <div className="min-w-0 flex-1 leading-tight">
-          {step.lines >= 2 && <p className="truncate home-meta text-muted-foreground">{player.nickname}</p>}
-          <p className="truncate font-medium">{subtitle}</p>
+          {/* A command that failed is said in a line that is there anyway, so nothing moves away under a finger. */}
+          {step.lines >= 2 && <p className={`truncate home-meta ${failed ? "text-destructive" : "text-muted-foreground"}`}>{failed ? t("commandFailed") : player.nickname}</p>}
+          <p className={`truncate font-medium ${failed && step.lines === 1 ? "text-destructive" : ""}`}>{failed && step.lines === 1 ? t("commandFailed") : subtitle}</p>
           {step.lines >= 3 && !isUnavailable && secondLine && <p className="truncate home-meta text-muted-foreground">{secondLine}</p>}
         </div>
         {step.controls === "play" &&
@@ -161,7 +180,17 @@ function Player({
           <span>{fmt(state.duration)}</span>
         </div>
       )}
-      {main && (
+      {volumeInPlace && (
+        <HomeMediaVolume
+          state={state}
+          send={send}
+          onClose={(hadFocus) => {
+            refocus.current = hadFocus;
+            setVolumeOpen(false);
+          }}
+        />
+      )}
+      {main && !volumeInPlace && (
         <div className="flex shrink-0 items-center gap-[0.1em]">
           {control(all && can("power"), state.status === "off" ? t("turnOn") : t("turnOff"), <Power className={`size-5 ${state.status === "off" ? "" : "text-primary"}`} />, {
             kind: "power",
@@ -171,13 +200,18 @@ function Player({
           {control(can("transport"), t("playPause"), state.status === "playing" ? <Pause className="size-5" /> : <Play className="size-5" />, { kind: "playPause" })}
           {control(can("next") && !low, t("next"), <SkipForward className="size-5" />, { kind: "next" })}
           {control((all || low) && can("browse"), t("browse"), <ListMusic className="size-5" />, null, chooseMusic)}
-          {control(all && can("mute") && !low, state.muted ? t("unmute") : t("mute"), state.muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />, {
+          {all && hasVolume && !volumeRow && (
+            <Button ref={volumeButton} variant="ghost" size="icon" className={`${TOUCH} shrink-0`} aria-label={t("volume")} onClick={() => setVolumeOpen(true)}>
+              {state.muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
+            </Button>
+          )}
+          {control(all && can("mute") && !can("volume") && !low, state.muted ? t("unmute") : t("mute"), state.muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />, {
             kind: "setMuted",
             muted: !state.muted,
           })}
         </div>
       )}
-      {failed && <p className="shrink-0 home-meta text-destructive">{t("commandFailed")}</p>}
+      {volumeRow && <HomeMediaVolume state={state} send={send} />}
       {/* A sheet over the whole screen, not inside the box (RFC-022 §3.3). */}
       {(can("browse") || browseOpen) &&
         (player.driver === "music_assistant" ? (
@@ -202,9 +236,10 @@ function Player({
  * The media player in a box (RFC-022 §3.1, fixed): whatever is playing, one
  * device at a time, chosen as on the card (useHomePlayer), with its artwork,
  * track, progress and controls. Every control is 48px and gated on the
- * player's capabilities, as on the card; as the box shrinks the device
- * switcher goes, then the progress, the less used controls, the artwork and
- * the lines of text, down to the track with play/pause. Browsing opens its
+ * player's capabilities, as on the card; as the box shrinks the volume's own
+ * row goes first (the loudspeaker opens it instead), then the device switcher,
+ * the progress, the less used controls, the artwork and the lines of text,
+ * down to the track with play/pause. Browsing opens its
  * sheet over the screen. When nothing plays it stays, as the card does.
  */
 export function MediaHomeWidget({ box, editing }: HomeWidgetProps) {
