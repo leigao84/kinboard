@@ -2,13 +2,11 @@ import { test, type Browser } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { IMAGES_DIR, killAnimations, pinClockToSchoolDay, prepare, setTheme, waitForReady, expectAuthed, gotoRetry } from "./helpers";
+import { hideRealHosts, killAnimations, pinClockToSchoolDay, prepare, setTheme, waitForReady, expectAuthed, gotoRetry } from "./helpers";
 
 /**
  * Shots that are not one route in one of the standard forms:
  *
- *   images/shopping-pwa-mobile.PNG   the shopping app (/einkaufen) on a phone, German, light
- *   images/tesla-mobile.PNG          /tesla on a phone, German, dark
  *   landing/ (LANDING_DIR)           a hero set for the landing page: Home on a
  *                                    1080×1920 and a 1920×1080 wall screen, Home
  *                                    and the shopping app on a phone; en and de
@@ -45,16 +43,11 @@ async function shoot(browser: Browser, opts: { route: string; out: string; lang:
   await page.waitForFunction(() => document.querySelectorAll(".animate-spin").length === 0, null, { timeout: 30_000 }).catch(() => {});
   await expectAuthed(page);
   mkdirSync(path.dirname(opts.out), { recursive: true });
+  await hideRealHosts(page);
   await page.screenshot({ path: opts.out, type: "png" });
   console.log(`  ${path.relative(process.cwd(), opts.out)}`);
   await ctx.close();
 }
-
-test("phone shots in the wiki's images/", async ({ browser }) => {
-  test.skip(process.env.ONLY_LANDING === "1");
-  await shoot(browser, { route: "/einkaufen", out: path.join(IMAGES_DIR, "shopping-pwa-mobile.PNG"), lang: "de", theme: "light", form: PHONE });
-  await shoot(browser, { route: "/tesla", out: path.join(IMAGES_DIR, "tesla-mobile.PNG"), lang: "de", theme: "dark", form: PHONE });
-});
 
 for (const lang of ["en", "de"]) {
   test(`landing hero set (${lang})`, async ({ browser }) => {

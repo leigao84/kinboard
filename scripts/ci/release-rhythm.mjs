@@ -40,8 +40,11 @@ export const LABEL = "release-due";
 export const RUN_TIME_UTC = "06:00:00Z";
 const DAY_MS = 86_400_000;
 
+/** What the group of bullets above the first heading is called: what a reader has to do or decide. */
+const BEFORE_UPDATING = "Before you update";
+
 /** Keep a Changelog headings that describe something a household notices. */
-export const USER_VISIBLE_HEADINGS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"];
+export const USER_VISIBLE_HEADINGS = [BEFORE_UPDATING, "Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"];
 
 // ---------------------------------------------------------------- dates
 
@@ -150,13 +153,14 @@ export function headline(bullet) {
 
 /**
  * The top-level bullets of an [Unreleased] section, grouped by their `###`
- * heading. Only USER_VISIBLE_HEADINGS count; bullets under any other heading
+ * heading; those above the first heading are what to check before updating.
+ * Only these and USER_VISIBLE_HEADINGS count; bullets under any other heading
  * are returned as `ignored`.
  */
 export function userVisibleChanges(section) {
   const groups = {};
   const ignored = [];
-  let heading = null;
+  let heading = BEFORE_UPDATING;
   for (const line of String(section ?? "").split(/\r?\n/)) {
     const h = /^###\s+(.+?)\s*$/.exec(line);
     if (h) {
@@ -165,7 +169,7 @@ export function userVisibleChanges(section) {
     }
     if (!/^- \S/.test(line)) continue;
     const entry = headline(line);
-    if (heading && USER_VISIBLE_HEADINGS.includes(heading)) (groups[heading] ??= []).push(entry);
+    if (USER_VISIBLE_HEADINGS.includes(heading)) (groups[heading] ??= []).push(entry);
     else ignored.push(entry);
   }
   const count = Object.values(groups).reduce((n, g) => n + g.length, 0);

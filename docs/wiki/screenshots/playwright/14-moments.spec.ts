@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DB_CONTAINER, IMAGES_DIR, gotoRetry, killAnimations, prepare, setTheme, waitForReady } from "./helpers";
+import { DB_CONTAINER, IMAGES_DIR, gotoRetry, hideRealHosts, killAnimations, prepare, setTheme, waitForReady } from "./helpers";
 // @ts-expect-error plain ESM module shared with the node scripts
 import { captureMoment } from "../scripts/capture-date.mjs";
 // @ts-expect-error plain ESM module shared with the node scripts
@@ -131,6 +131,7 @@ async function settledHome(page: Page) {
 
 async function save(page: Page, file: string, clip?: { x: number; y: number; width: number; height: number }, scale: "css" | "device" = "device") {
   mkdirSync(path.dirname(file), { recursive: true });
+  await hideRealHosts(page);
   await page.screenshot({ path: file, type: "png", scale, ...(clip ? { clip } : {}) });
   console.log(`  ${path.relative(process.cwd(), file)}`);
 }
@@ -199,6 +200,7 @@ test("creature loop frames", async ({ browser }) => {
   const fps = 25, seconds = Number(process.env.LOOP_SECONDS || 7);
   const clip = { x: 0, y: Math.round(1080 * 0.6), width: 1920, height: Math.round(1080 * 0.4) };
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
+  await hideRealHosts(page);
   for (let i = 0; i < fps * seconds; i++) {
     await page.clock.runFor(1000 / fps);
     await page.screenshot({ path: path.join(frames, `f${String(i).padStart(4, "0")}.png`), clip });

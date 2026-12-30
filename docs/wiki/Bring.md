@@ -31,7 +31,7 @@ Two-way sync between Tiedenwerk's shopping list and the [Bring!](https://www.get
 
 The access and refresh tokens are stored server-side only, in the `integration_secrets` table (key `bring_settings`) — never sent to the browser; only the server reads them when posting to the Bring! API. Non-secret profile fields (account email, name, default list) remain in the regular `settings` table. See [Security-and-Threat-Model → Integration credentials](Security-and-Threat-Model#integration-credentials).
 
-<img src="images/settings-bring.png" alt="Settings — Bring!: connection form and shared list selector" width="420"/>
+<img src="images/settings-bring.png" alt="Settings — Bring!: the sign-in card before an account is connected" width="420"/>
 
 ### 2. Pick the active list
 

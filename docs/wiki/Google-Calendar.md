@@ -4,7 +4,7 @@
 
 > Not on Google? [CalDAV](CalDAV) gives you the same two-way sync against Nextcloud, Radicale, Fastmail, iCloud and friends — with a username and password instead of a Google Cloud project. The mapping rules below are shared by both providers.
 
-<img src="images/settings-google.png" alt="Settings — Google Calendar: connection status, enabled calendars and last-sync indicator" width="420"/>
+<img src="images/settings-google.png" alt="Settings — Google Calendar: the OAuth client, the redirect URI to copy and the person mapping" width="420"/>
 
 ## What it does
 

@@ -157,25 +157,38 @@ export async function waitForReady(page: Page, minText = 60) {
     same = sig === last ? same + 1 : 0;
     last = sig;
   }
-  // Lazy images (thumbnails) only load once scrolled to; force them.
+  // Lazy images (thumbnails) only load once scrolled to; force them. Then wait
+  // for the ones in sight: a blank tile looks like a bug in the picture.
   await page.evaluate(() => document.querySelectorAll('img[loading="lazy"]').forEach((i) => ((i as HTMLImageElement).loading = "eager"))).catch(() => {});
   await page
-    .evaluate(() => Promise.race([
-      new Promise((res) => setTimeout(res, 15_000)),
-      Promise.all(
-        Array.from(document.images)
-          .filter((img) => !img.complete)
-          .map(
-            (img) =>
-              new Promise((res) => {
-                img.addEventListener("load", res, { once: true });
-                img.addEventListener("error", res, { once: true });
-              }),
-          ),
-      ),
-    ]))
-    .catch(() => {});
+    .waitForFunction(() => Array.from(document.images).every((img) => {
+      const r = img.getBoundingClientRect();
+      const inSight = r.width > 0 && r.bottom > 0 && r.top < innerHeight;
+      return !inSight || (img.complete && img.naturalWidth > 0);
+    }), null, { timeout: 45_000 })
+    .catch(() => console.log("  (an image is still missing — look at this picture)"));
   await page.waitForTimeout(500);
+}
+
+/**
+ * The mocks may run on another machine of the network than the webapp. Its
+ * address must not end up in a public picture: write the names a household
+ * would use instead, and refuse the shot if a private address is still there.
+ */
+export async function hideRealHosts(page: Page) {
+  const left = await page.evaluate(() => {
+    const privateIp = /\b(?:10\.\d+|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+(?=:8123\b)/g;
+    const swap = (s: string) => s.replace(privateIp, "homeassistant.local");
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.nodeValue && swap(n.nodeValue) !== n.nodeValue) n.nodeValue = swap(n.nodeValue);
+    }
+    const fields = Array.from(document.querySelectorAll<HTMLInputElement>("input, textarea"));
+    for (const f of fields) if (swap(f.value) !== f.value) f.value = swap(f.value);
+    const shown = [document.body.innerText, ...fields.map((f) => f.value)].join("\n");
+    return /\b(?:10\.\d+|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+\b/.test(shown);
+  });
+  if (left) throw new Error("a private address is on the page: not taking this picture");
 }
 
 /**
@@ -192,6 +205,7 @@ export async function snap(
   const themed = themedName(name);
   const filename = themed.endsWith(".png") ? themed : `${themed}.png`;
   const out = path.join(dir, filename);
+  await hideRealHosts(page);
   await page.screenshot({
     path: out,
     fullPage: opts.fullPage ?? false,

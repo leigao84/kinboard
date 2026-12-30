@@ -34,7 +34,7 @@ In Home Assistant: your profile (bottom-left avatar) → **Long-Lived Access Tok
 
 **Works in a browser but fails in Docker?** In a typical bridge network, `localhost` and `127.0.0.1` refer to the Tiedenwerk container itself. This also applies when your browser runs on Windows and Docker runs in WSL. Try the LAN address of the machine running Home Assistant with the correct port. If both containers share a Docker network, the Home Assistant service name can work too. Keep your token private when asking for help.
 
-<img src="images/settings-homeassistant.png" alt="Settings — Home Assistant: connection status, dashboards and entity browser" width="420"/>
+<img src="images/settings-homeassistant.png" alt="Settings — Home Assistant: connection status, devices and favourites, energy dashboard, rooms and alarms" width="420"/>
 
 ### 3. Choose what the screens show
 

@@ -98,15 +98,15 @@ if (people.length === 0) {
 }
 
 // -----------------------------------------------------------------------
-// Seed notes — table is (content TEXT, pinned BOOLEAN). Content is free-form
-// markdown; for screenshots we put a heading on line 1 so it reads like a
-// titled note.
+// Seed notes — table is (content TEXT, pinned BOOLEAN). Content is plain
+// text; the first line reads like a title.
 // -----------------------------------------------------------------------
+const say = (de, en) => (LANG === "de" ? de : en);
 const notes = [
-  { content: "**Wifi-Gast**\n\nSSID: GuestHouse\nPasswort: kitchen-2026", pinned: true },
-  { content: "**Paket Dienstag**\n\nAmazon-Paket kommt Dienstag zwischen 10-12 Uhr. Bitte beim Nachbarn abgeben falls niemand zu Hause.", pinned: false },
-  { content: "**Schlüssel beim Nachbarn**\n\nReserveschlüssel ist bei den Müllers (Hausnummer 47).", pinned: false },
-  { content: "**Pflanzen gießen**\n\nDie Monstera braucht *jeden Mittwoch* Wasser. Nicht zu viel — Erde nur leicht feucht halten.", pinned: false },
+  { content: say("Gäste-WLAN\n\nName: GuestHouse\nPasswort: kitchen-2026", "Guest Wi-Fi\n\nName: GuestHouse\nPassword: kitchen-2026"), pinned: true },
+  { content: say("Paket am Dienstag\n\nKommt zwischen 10 und 12 Uhr. Bitte beim Nachbarn abgeben, falls niemand zu Hause ist.", "Parcel on Tuesday\n\nComes between 10 and 12. Ask the neighbour to take it if nobody is home."), pinned: false },
+  { content: say("Für das Picknick\n\nDecke, Ball und Wasserflaschen einpacken.", "For the picnic\n\nPack the blanket, a ball and water bottles."), pinned: false },
+  { content: say("Pflanzen gießen\n\nDie Monstera braucht jeden Mittwoch Wasser, aber nicht zu viel.", "Water the plants\n\nThe monstera wants water every Wednesday, but not too much."), pinned: false },
 ];
 
 // -----------------------------------------------------------------------
@@ -115,23 +115,23 @@ const notes = [
 // -----------------------------------------------------------------------
 const todos = [
   // Overdue
-  { title: "Zahnarzttermin verschieben", priority: "high", days_offset: -3, person_idx: 0, completed: false },
+  { title: say("Zahnarzttermin verschieben", "Move the dentist appointment"), priority: "high", days_offset: -3, person_idx: 0, completed: false },
   // Today
-  { title: "Müll rausbringen", priority: "normal", days_offset: 0, person_idx: 1, completed: false },
-  { title: "Spülmaschine ausräumen", priority: "low", days_offset: 0, person_idx: null, completed: false },
+  { title: say("Müll rausbringen", "Take out the recycling"), priority: "normal", days_offset: 0, person_idx: 1, completed: false },
+  { title: say("Spülmaschine ausräumen", "Empty the dishwasher"), priority: "low", days_offset: 0, person_idx: null, completed: false },
   // This week
-  { title: "Geschenk für Oma kaufen", priority: "high", days_offset: 4, person_idx: 0, completed: false },
-  { title: "Auto zum TÜV", priority: "urgent", days_offset: 5, person_idx: 0, completed: false },
-  { title: "Steuererklärung anfangen", priority: "normal", days_offset: 6, person_idx: 0, completed: false },
-  { title: "Druckerpapier nachkaufen", priority: "low", days_offset: 2, person_idx: null, completed: false },
+  { title: say("Geschenk für Oma kaufen", "Buy a present for Grandma"), priority: "high", days_offset: 4, person_idx: 0, completed: false },
+  { title: say("Auto zum TÜV", "Take the car to its inspection"), priority: "urgent", days_offset: 5, person_idx: 0, completed: false },
+  { title: say("Steuererklärung anfangen", "Start the tax return"), priority: "normal", days_offset: 6, person_idx: 0, completed: false },
+  { title: say("Druckerpapier nachkaufen", "Buy printer paper"), priority: "low", days_offset: 2, person_idx: null, completed: false },
   // Later
-  { title: "Garten mähen", priority: "normal", days_offset: 12, person_idx: 1, completed: false },
-  { title: "Familienurlaub buchen", priority: "high", days_offset: 21, person_idx: 0, completed: false },
+  { title: say("Garten mähen", "Mow the lawn"), priority: "normal", days_offset: 12, person_idx: 1, completed: false },
+  { title: say("Familienurlaub buchen", "Book the family holiday"), priority: "high", days_offset: 21, person_idx: 0, completed: false },
   // No date
-  { title: "Buch zurück in Bibliothek bringen", priority: "low", days_offset: null, person_idx: 2, completed: false },
+  { title: say("Buch zurück in Bibliothek bringen", "Return the library book"), priority: "low", days_offset: null, person_idx: 2, completed: false },
   // Completed (recent)
-  { title: "Geburtstagskarte schreiben", priority: "normal", days_offset: -1, person_idx: 0, completed: true },
-  { title: "Teppich saugen", priority: "low", days_offset: -2, person_idx: 1, completed: true },
+  { title: say("Geburtstagskarte schreiben", "Write a birthday card"), priority: "normal", days_offset: -1, person_idx: 0, completed: true },
+  { title: say("Teppich saugen", "Vacuum the rug"), priority: "low", days_offset: -2, person_idx: 1, completed: true },
 ];
 
 // -----------------------------------------------------------------------

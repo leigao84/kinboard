@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { killAnimations, setTheme, pinClockToSchoolDay, waitForReady, snap, expectAuthed, prepare, gotoRetry } from "./helpers";
+import { killAnimations, setTheme, pinClockToSchoolDay, waitForReady, snap, expectAuthed, prepare, gotoRetry, SCREENSHOT_THEME } from "./helpers";
 
 // A dev server compiles each route on its first visit.
 test.describe.configure({ timeout: 180_000 });
@@ -11,23 +11,24 @@ test.beforeEach(async ({ page }) => {
   await prepare(page);
 });
 
-/** Every portrait (1200×1920) page the wiki shows, by its image name. */
-const ROUTES: Array<{ path: string; name: string }> = [
-  { path: "/",                             name: "dashboard-portrait" },
-  { path: "/calendar",                     name: "calendar-month-view" },
-  { path: "/shopping",                     name: "shopping-list-mixed" },
+/**
+ * Every portrait (1200×1920) page the wiki shows, by its image name. `light`:
+ * the app stores (dist/tiedenwerk.yaml) and the Dashboard page show that one in
+ * the light theme too.
+ */
+const ROUTES: Array<{ path: string; name: string; light?: true }> = [
+  { path: "/",                             name: "dashboard-portrait", light: true },
+  { path: "/calendar",                     name: "calendar-month-view", light: true },
+  { path: "/shopping",                     name: "shopping-list-mixed", light: true },
   { path: "/recipes",                      name: "recipes-library" },
-  { path: "/meals",                        name: "meals-week-board" },
-  { path: "/todos",                        name: "todos-overview" },
+  { path: "/meals",                        name: "meals-week-board", light: true },
+  { path: "/todos",                        name: "todos-overview", light: true },
   { path: "/notes",                        name: "notes-page" },
   { path: "/birthdays",                    name: "birthdays-year-ring" },
   { path: "/schedule",                     name: "schedule-week-grid" },
   { path: "/home-automation",              name: "home-automation-rooms" },
   { path: "/energy",                       name: "energy-flow-diagram" },
   { path: "/cameras",                      name: "cameras-grid" },
-  { path: "/news",                         name: "news-feed" },
-  { path: "/tesla",                        name: "tesla-dashboard" },
-  { path: "/settings",                     name: "settings-overview" },
   { path: "/settings/people",              name: "settings-people" },
   { path: "/settings/devices",             name: "settings-devices" },
   { path: "/settings/google",              name: "settings-google" },
@@ -37,19 +38,13 @@ const ROUTES: Array<{ path: string; name: string }> = [
   { path: "/settings/bring",               name: "settings-bring" },
   { path: "/settings/cameras",             name: "settings-cameras" },
   { path: "/settings/notifications",       name: "settings-notifications" },
-  { path: "/settings/news",                name: "settings-news" },
   { path: "/settings/weather",             name: "settings-weather" },
   { path: "/settings/theme",               name: "settings-theme" },
-  { path: "/settings/screensaver",         name: "settings-screensaver" },
-  { path: "/settings/schedule",            name: "settings-schedule" },
-  { path: "/settings/widgets",             name: "settings-widgets" },
-  { path: "/settings/tesla",               name: "settings-tesla" },
-  { path: "/settings/language",            name: "settings-language" },
 ];
 
 const only = process.env.ROUTES ? new Set(process.env.ROUTES.split(",")) : null;
 
-for (const r of ROUTES.filter((r) => !only || only.has(r.name))) {
+for (const r of ROUTES.filter((r) => (!only || only.has(r.name)) && (SCREENSHOT_THEME === "dark" || r.light))) {
   test(`${r.path} → ${r.name}.png`, async ({ page }) => {
     await gotoRetry(page, r.path);
     // a camera grid is pictures with a few labels
@@ -58,11 +53,3 @@ for (const r of ROUTES.filter((r) => !only || only.has(r.name))) {
     await snap(page, r.name);
   });
 }
-
-test("dashboard, full page → dashboard-portrait-full.png", async ({ page }) => {
-  test.skip(!!only && !only.has("dashboard-portrait-full"));
-  await gotoRetry(page, "/");
-  await waitForReady(page);
-  await expectAuthed(page);
-  await snap(page, "dashboard-portrait-full", { fullPage: true });
-});

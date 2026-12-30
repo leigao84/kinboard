@@ -2,7 +2,7 @@
 
 The home screen at `/` — the page that's on the kitchen wall ~99% of the time.
 
-![Dashboard in portrait, kitchen-kiosk view: clock, family avatars, weather + schedule + birthdays + notes widgets](images/dashboard-portrait.png)
+![Dashboard in portrait, kitchen-kiosk view: clock, family avatars, a pinned note, weather, events, schedule and birthdays](images/dashboard-portrait.png)
 
 <!-- TODO screenshot: landscape variant on desktop · light-mode variant in `images/dashboard-portrait-light.png` -->
 

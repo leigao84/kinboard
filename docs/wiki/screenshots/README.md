@@ -1,46 +1,61 @@
 # Screenshot toolchain
 
-Automated capture of the wiki's `> TODO: screenshot` markers using a local
-Tiedenwerk demo stack seeded with anonymized prod data, with mock external
-services for HA, Tesla, and cameras.
+Automated capture of the wiki's pictures using a local Tiedenwerk demo stack
+with an invented family, and mock external services for HA, Tesla, cameras and
+weather.
 
 ## TL;DR
 
+The wiki's pictures show an invented family. No household's data is needed or
+wanted for them:
+
 ```bash
-npm ci                                  # toolchain deps (faker, pg, sharp, playwright)
+npm ci                                  # toolchain deps (sharp, playwright, faker, pg)
 
 # 1. start the demo database stack: db + db-init + rest (PostgREST), own
 #    compose project (kinboard-demo), own ports (5472, 127.0.0.1:3211) and
 #    subnet; writes demo.env with demo-only secrets on first run
 ./scripts/2-bringup.sh
 
-# 2. pull a data-only dump of prod (read-only pg_dump as supabase_admin over
-#    `ssh unraid`) into DUMP_DIR — outside the checkout, REAL data
+# 2. the invented family: webapp/docker/seed-demo.sql on the capture day, with
+#    recipe photos, devices and the mocks' address; refuses a database that
+#    holds any other family
+./scripts/3b-invented.sh
+CAPTURE_LANG=en node scripts/4b-seed-extras.mjs   # notes, tasks, shopping list,
+                                                  # rewards; nothing seasonal
+```
+
+The landing page's set was taken on an anonymized copy of a real database
+instead of step 2. It needs access to one, and every picture a second look:
+
+```bash
+# pull a data-only dump of prod (read-only pg_dump as supabase_admin over
+# `ssh unraid`) into DUMP_DIR — outside the checkout, REAL data
 ./scripts/1-clone-prod-db.sh
 
-# 3. schema from the migrations (migrate.sh), then the dump
+# schema from the migrations (migrate.sh), then the dump
 ./scripts/3-restore.sh
 
-# 4. scrub PII and verify (REQUIRED; exits 1 if anything real is left)
+# scrub PII and verify (REQUIRED; exits 1 if anything real is left)
 node scripts/4-anonymize.mjs
-node scripts/4b-seed-extras.mjs        # notes, todos, shopping list, rewards (in
-                                       # CAPTURE_LANG, default de); festivals,
-                                       # weather effects and the screensaver off
-                                       # (the English wiki's shopping shots want
-                                       # CAPTURE_LANG=en: the list is named in it)
+CAPTURE_LANG=de node scripts/4b-seed-extras.mjs
+```
 
+Then, for either:
+
+```bash
 # 5. mocks + webapp/.env.development.local, then the checkout's webapp as
 #    `next dev --webpack` on :3201 (foreground; STOP_FILE ends it)
 ./scripts/5-bringup-app.sh
 ./scripts/5b-webapp.sh                  # runs the webapp in the foreground
 
-# 6. capture — bootstrap first, then each project (themes are per run)
+# 6. capture — bootstrap first, then each project (themes are per run); the
+#    light runs take only the pictures the app stores and the wiki show in light
 npx playwright test --config=playwright/playwright.config.ts --project=bootstrap
 npm run capture -- --project=kiosk-portrait 11-routes
 SCREENSHOT_THEME=light npm run capture -- --project=kiosk-portrait-light 11-routes
 npm run capture -- --project=mobile-iphone-17-pro 11-routes
-SCREENSHOT_THEME=light npm run capture -- --project=mobile-iphone-17-pro-light 11-routes
-npm run capture -- --project=extras    # phone PNGs + out/landing/ (LANDING_DIR; the landing repo keeps that set)
+npm run capture -- --project=extras    # out/landing/ (LANDING_DIR; the landing repo keeps that set)
 npm run capture -- --project=kiosk-portrait 12-layouts
 # the landing page's moments: festivals, weather, creatures, a message, the
 # assistants, the rewards page, French/Chinese, the barcode sheet
@@ -48,12 +63,16 @@ npm run capture -- --project=kiosk-portrait 12-layouts
 # then the creature loop's frames into WebM + MP4
 LOOP_FRAMES_DIR=/tmp/creature-loop npm run capture -- --project=moments
 ./scripts/encode-loop.sh /tmp/creature-loop
-SCREENSHOT_THEME=light npm run capture -- --project=kiosk-portrait-light 12-layouts
+# the wiki's festival and weather pictures only
+MOMENTS=rain,snow,christmas,easter npm run capture -- --project=moments
 
-# 7. optional: frame the mobile shots (needs frames/iphone-17-pro.png)
+# 7. make the files small, then LOOK AT EVERY NEW PICTURE before committing it
+node scripts/7-shrink.mjs
+
+# 8. optional: frame the mobile shots (needs frames/iphone-17-pro.png)
 node scripts/6-frame-mobile.mjs
 
-# 8. stop everything; --purge also deletes the database volume and the dump
+# 9. stop everything; --purge also deletes the database volume and the dump
 ./scripts/9-teardown.sh --purge
 ```
 
@@ -71,9 +90,10 @@ limits 11-routes to some images.
 
 ## What it does
 
-Real prod data has the right shape (event density, recipe count, message
-length) that hand-seeded fixtures never quite get right. So we clone the
-prod DB, anonymize it locally, and screenshot against that.
+The wiki's pictures need a believable family, not a real one:
+`seed-demo.sql`, the public demo's data, moved to the capture day. The landing
+page's set wants the density of a lived-in board (events, recipes, messages),
+so for that one the prod DB is cloned and anonymized locally, as drawn below.
 
 Mock external services fill in the live-data surfaces (`/home-automation`,
 `/energy`, `/cameras`, `/tesla`) so all wiki pages render with believable
@@ -113,6 +133,7 @@ docs/wiki/screenshots/
 │   ├── 1-clone-prod-db.sh      # ssh + read-only pg_dump → DUMP_DIR
 │   ├── 2-bringup.sh            # db + db-init + rest
 │   ├── 3-restore.sh            # migrate.sh, then the data-only dump
+│   ├── 3b-invented.sh          # migrate.sh, then the invented family (wiki)
 │   ├── 4-anonymize.mjs         # scrub PII, verify, mark the DB anonymized
 │   ├── ha-generic.mjs          # the generic HA household (ids, names, states)
 │   ├── generate-mock-entities.mjs # mocks/ha/entities.json from the demo DB
@@ -120,6 +141,7 @@ docs/wiki/screenshots/
 │   ├── 5-bringup-app.sh        # mocks + webapp/.env.development.local
 │   ├── 5b-webapp.sh            # next dev --webpack on WEBAPP_PORT
 │   ├── 6-frame-mobile.mjs      # composite mobile shots into iPhone 17 Pro frame
+│   ├── 7-shrink.mjs            # palette PNGs, in place, for changed pictures
 │   ├── encode-loop.sh          # creature loop frames → WebM (VP9) + MP4 (H.264)
 │   ├── 9-teardown.sh           # down; --purge deletes volume + dump
 │   └── check.sh                # TODO markers vs images/

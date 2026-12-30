@@ -8,18 +8,18 @@ Nothing changes for a family that never creates a layout: every screen keeps the
 
 ## What a layout is
 
-- **Named and owned by the family** — "Küche hochkant", "Flur quer". Every device of the family can see it; only a parent with the [settings PIN](Security-and-Threat-Model#the-settings-pin) can change it.
+- **Named and owned by the family** — "Kitchen portrait", "Hall landscape". Every device of the family can see it; only a parent with the [settings PIN](Security-and-Threat-Model#the-settings-pin) can change it.
 - **Made for one screen size** — a width and a height in CSS pixels, the size the page is drawn at on that screen. Settings → Devices shows the size each screen reports, including the browser's scaling (a 1080×1920 panel at Windows 150% draws pages at 720×1280).
 - **Drawn on a grid** — 48 columns, each step a quarter of a square cell. The 24px gap sits only between boxes, and the screen's edges are 48px away. Widgets snap to steps, so two widgets can never overlap and the spacing stays even. Layouts made before the finer grid look exactly as they did.
 - **Shared where you want** — several screens can use the same layout; editing it changes all of them.
 
 ## Creating a layout
 
-<img src="images/settings-layouts.png" alt="Settings — Layouts: two layouts, Küche hochkant (1080×1920, portrait default) and Flur quer (1920×1080, landscape default), with the screens they are assigned to" width="720"/>
+<img src="images/settings-layouts.png" alt="Settings — Layouts: two layouts, Kitchen portrait (1080×1920, portrait default) and Hall landscape (1920×1080, landscape default), with the screens they are assigned to" width="720"/>
 
 **Settings → Layouts → New layout.** Give it a name and pick the screen it is for:
 
-- **Your screens** — each of the family's devices that has reported its size ("Küche — 1080×1920").
+- **Your screens** — each of the family's devices that has reported its size ("Kitchen — 1080×1920").
 - **Common sizes** — Full HD portrait and landscape, each at 100% and 150% scaling, and a tablet both ways.
 - **Custom size…** — any width and height. A layout needs a page at least 600px wide with room for six rows of cells; the form says so when a size is too small.
 
@@ -130,7 +130,7 @@ Settings → Widgets keeps working for every screen without a layout. Like Setti
 
 ## Assigning it to screens
 
-<img src="images/settings-devices-layout.png" alt="Settings — Devices: the Küche screen with its layout picker set to Küche hochkant" width="720"/>
+<img src="images/settings-devices-layout.png" alt="Settings — Devices: the Kitchen screen with its layout picker set to Kitchen portrait" width="720"/>
 
 - **Per screen** — Settings → Devices has a **Layout** picker under each device: *Built-in* or one of your layouts.
 - **Defaults for wall screens** — Settings → Layouts → *Default layouts* has a **portrait default** and a **landscape default**. A wall screen (a device marked as a kiosk) without a layout of its own uses the default for the way it is turned. Each picker only offers layouts of its orientation.
@@ -145,7 +145,7 @@ The same layout gives a screen both faces: the screensaver when it is idle, Home
 
 So a tablet turned on its side moves from its own portrait layout to the landscape default, and back when turned again. Devices that are not kiosks (a laptop, a phone) only ever use a layout assigned to them directly.
 
-Settings → Devices says what each screen will show: "Uses the default layout “Küche hochkant”", or a warning when a screen's shape is far from its layout's ("Made for 1080×1920 — this screen is 1280×800"). Settings → Screensaver notes which screens use a layout, since its own switches (news, forecast, number of events and birthdays, *Large clock and events*) apply only to screens without one.
+Settings → Devices says what each screen will show: "Uses the default layout “Kitchen portrait”", or a warning when a screen's shape is far from its layout's ("Made for 1080×1920 — this screen is 1280×800"). Settings → Screensaver notes which screens use a layout, since its own switches (news, forecast, number of events and birthdays, *Large clock and events*) apply only to screens without one.
 
 ## On screens of other sizes
 

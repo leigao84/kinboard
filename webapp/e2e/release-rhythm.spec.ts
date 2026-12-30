@@ -197,6 +197,16 @@ test.describe("user-visible changes and the verdict", () => {
     expect(c.groups.Security).toEqual(["Sign-ins from the internet need https."]);
   });
 
+  test("what to check before updating stands above the first heading, and counts", async () => {
+    const r = await mod;
+    const changes = r.userVisibleChanges(r.unreleasedSection(CHANGELOG(`\n**Before you update, check these.**\n\n- **Old messages are deleted.** After 90 days.\n${ENTRIES}`)));
+    expect(changes.count).toBe(4);
+    expect(changes.ignored).toEqual([]);
+    const issue = r.renderIssue({ ...base, stable: r.parseTag("v1.51.0"), rc: null, ageDays: null, changes });
+    expect(issue.body).toContain("Old messages are deleted.");
+    expect(issue.body.indexOf("Old messages are deleted.")).toBeLessThan(issue.body.indexOf("A Videos plugin."));
+  });
+
   test("an empty [Unreleased] is a skip, and says so", async () => {
     const r = await mod;
     const stable = r.parseTag("v1.52.0");

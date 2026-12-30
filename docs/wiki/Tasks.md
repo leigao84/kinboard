@@ -2,7 +2,7 @@
 
 The `/todos` page: one task list for the family, with chores that repeat, take turns and earn points.
 
-![Tasks page, from an earlier version: today's page groups the list by person or by date](images/todos-overview.png)
+![Tasks page: open tasks grouped by person, with quick add and filters](images/todos-overview.png)
 
 > This page describes 1.52. In 1.51 and earlier the page looks different, but repeating tasks, taking turns, points and the task log are there as well.
 

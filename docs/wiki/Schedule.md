@@ -2,7 +2,7 @@
 
 The `/schedule` page: what each child has at school today or tomorrow, what goes in the bag, and the week below it.
 
-![School schedule, from an earlier version: Monday to Friday with each lesson](images/schedule-week-grid.png)
+![School schedule: today's lessons and what to pack on top, the week below](images/schedule-week-grid.png)
 
 > This page describes 1.52. The day at the top of the page, today's packing list and bell times per child are new in it; 1.51 shows the week with one set of bell times for the whole family. [A and B weeks](#a-and-b-weeks) and [changes for one day](#when-a-lesson-is-different-on-one-day) come with the release after 1.52.
 

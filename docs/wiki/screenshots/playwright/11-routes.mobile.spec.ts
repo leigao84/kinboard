@@ -12,18 +12,9 @@ test.beforeEach(async ({ page }) => {
 
 /** Every phone page the wiki shows (images/mobile/), by its image name. */
 const ROUTES: Array<{ path: string; names: string[] }> = [
-  { path: "/",                       names: ["dashboard", "dashboard-portrait"] },
+  { path: "/",                       names: ["dashboard-portrait"] },
   { path: "/calendar",               names: ["calendar-month-view"] },
   { path: "/shopping",               names: ["shopping-list-mixed"] },
-  { path: "/recipes",                names: ["recipes-library"] },
-  { path: "/meals",                  names: ["meals-week-board"] },
-  { path: "/todos",                  names: ["todos-overview"] },
-  { path: "/notes",                  names: ["notes-page"] },
-  { path: "/birthdays",              names: ["birthdays-year-ring"] },
-  { path: "/schedule",               names: ["schedule-week-grid"] },
-  { path: "/home-automation",        names: ["home-automation-rooms"] },
-  { path: "/energy",                 names: ["energy-flow-diagram"] },
-  { path: "/cameras",                names: ["cameras-grid"] },
   { path: "/settings/notifications", names: ["settings-notifications"] },
 ];
 

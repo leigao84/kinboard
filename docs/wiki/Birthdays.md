@@ -2,7 +2,7 @@
 
 The `/birthdays` page — family + extended-family birthday tracking with countdown + a year-ring visualization.
 
-![Birthdays — year ring visualization + chronological list](images/birthdays-year-ring.png)
+![Birthdays — the next ones as a list, the year ring below](images/birthdays-year-ring.png)
 
 ## Adding birthdays
 
@@ -70,7 +70,7 @@ Tap a row to open the birthday's **sheet**: the next birthday's date, the birth 
 
 A ring of the twelve months, today as a tick, one dot per birthday at its date (dots close together become one with "+N"). The centre names the next birthday: who, the age they turn, and when. Tap a month to jump to it in the list. Beside the list on a landscape screen; under the next 30 days on a phone and on the wall.
 
-<img src="images/birthdays-year-ring.png" alt="Birthdays year-ring view: monthly arc with upcoming birthdays" width="420"/>
+<img src="images/birthdays-year-ring.png" alt="Birthdays page: the next birthday, the coming 30 days and the year ring" width="420"/>
 
 ## On the wall
 

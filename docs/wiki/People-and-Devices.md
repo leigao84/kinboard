@@ -42,7 +42,7 @@ Deleting a person doesn't touch any device — devices and people are independen
 
 ## Devices
 
-<img src="images/settings-devices.png" alt="Settings — devices: list of joined devices with last-seen and rejoin code" width="420"/>
+<img src="images/settings-devices.png" alt="Settings — devices: joined devices with last seen, owner and wall-screen switch" width="420"/>
 
 Each row shows an auto-detected icon, an editable name, an online indicator (green = active in the last 5 minutes, from a 60-second heartbeat), a "this device" badge, and edit/delete actions.
 
@@ -70,7 +70,7 @@ Toggle on when an [LD2410 presence sensor](Presence-Sensor) is wired into this d
 
 ### Layout
 
-Under each device, **Layout** picks the arrangement of its screensaver and Home: *Built-in*, or one of the family's [layouts](Layouts). A wall screen (kiosk) without one uses the family's portrait or landscape default, if set; the row says which ("Uses the default layout “Küche hochkant”") and warns when the screen's shape is far from the layout's. A laptop or phone uses a layout only when it is picked here, and screens narrower than 600px keep the built-in screensaver and Home. Each row also shows the size the screen reports, which is what a layout is drawn for.
+Under each device, **Layout** picks the arrangement of its screensaver and Home: *Built-in*, or one of the family's [layouts](Layouts). A wall screen (kiosk) without one uses the family's portrait or landscape default, if set; the row says which ("Uses the default layout “Kitchen portrait”") and warns when the screen's shape is far from the layout's. A laptop or phone uses a layout only when it is picked here, and screens narrower than 600px keep the built-in screensaver and Home. Each row also shows the size the screen reports, which is what a layout is drawn for.
 
 ### Removing a device (revocation)
 

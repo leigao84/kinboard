@@ -204,7 +204,7 @@ The reader is a self-hoster deciding whether to update — write for them, not f
 - **Short.** Two to four sentences, about 80 words at most. Details belong in the wiki.
 - **What is true now.** If an entry under `[Unreleased]` already covers the page, change that entry instead of adding a second one that contradicts it.
 - **English names.** Call pages and buttons what the English app calls them ("Meals", not "Mahlzeiten").
-- **Something to do?** If the reader has to act before or after updating, say that in the first sentence.
+- **Something to do?** If the reader has to act before or after updating, say that in the first sentence. A changed default, something that gets deleted or a setting to change goes into the list at the top of `[Unreleased]`, above the first heading.
 
 Skip the changelog entry for: CI/lockfile-only changes, pure internal refactors with no behavioral effect, doc-only edits.
 

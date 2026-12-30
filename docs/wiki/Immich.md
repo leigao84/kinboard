@@ -33,7 +33,7 @@ In Immich: your profile (top-right) → **Account Settings** → **API Keys** �
 5. **API Key** — paste
 6. **Connect**
 
-<img src="images/settings-photos.png" alt="Settings — photos: Immich connection details, album picker and current month" width="420"/>
+<img src="images/settings-photos.png" alt="Settings — photos: the photo sources with Immich selected, before it is connected" width="420"/>
 
 ### 3. Pick an album
 

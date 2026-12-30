@@ -34,7 +34,7 @@ Open Settings → Cameras → **+ Camera**. For each camera:
 - **Scanline effect** (off by default) — faint horizontal lines over the camera's tile, like a security monitor; the full-screen view never has them
 - **Authentication** (optional) — Digest (Hikvision, Amcrest) or Basic, with username/password
 
-<img src="images/settings-cameras.png" alt="Settings — cameras: camera list with stream type, position and edit controls" width="420"/>
+<img src="images/settings-cameras.png" alt="Settings — cameras: camera list with stream type and edit controls, and what each stream type is for" width="420"/>
 
 ### Stream URL formats
 

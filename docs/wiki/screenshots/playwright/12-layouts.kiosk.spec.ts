@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as joinPath } from "node:path";
-import { getDemoJoinCode, killAnimations, pinClockToSchoolDay, setTheme, snap, waitForReady, SCREENSHOT_THEME } from "./helpers";
+import { getDemoJoinCode, hideRealHosts, killAnimations, pinClockToSchoolDay, setTheme, snap, waitForReady, SCREENSHOT_THEME } from "./helpers";
 // @ts-expect-error plain ESM module shared with the node scripts
 import { captureDay, captureMoment } from "../scripts/capture-date.mjs";
 /** The capture day as a SQL date: the events below are relative to it, as the pinned clock is. */
@@ -14,16 +14,16 @@ const DAY = `DATE '${captureDay()}'`;
  * layout picker in Settings → Devices, a designed screensaver on a 1080×1920
  * wall screen, and the same layout copied for 1920×1080.
  *
- * Self-contained: it joins the family as two wall screens ("Küche", portrait,
- * and "Flur", landscape) and a laptop, makes the layouts "Küche hochkant" and
- * "Flur quer" through the API, assigns them and sets them as the defaults,
+ * Self-contained: it joins the family as two wall screens ("Kitchen", portrait,
+ * and "Hall", landscape) and a laptop, makes the layouts "Kitchen portrait" and
+ * "Hall landscape" through the API, assigns them and sets them as the defaults,
  * adds three events for the coming days, and removes all of it afterwards.
- * Weather and news are stubbed in the browser. The UI is German whatever the
- * family's language, unless UI_LANG names another: then the UI, the demo
- * names and events are in that language (English names for any but German),
- * and every image is written with a -<lang> suffix before the theme's
- * (layouts-editor-arrange-en.png, layouts-editor-arrange-en-light.png), so
- * the wiki's German images are never overwritten.
+ * Weather and news are stubbed in the browser. The UI is English whatever the
+ * family's language, as the wiki is, unless UI_LANG names another: then the
+ * UI is in that one, the demo names and events are German for de and English
+ * for any other, and every image is written with a -<lang> suffix before the
+ * theme's (layouts-editor-arrange-de.png, layouts-editor-arrange-de-light.png),
+ * so the wiki's images are never overwritten.
  *
  * Runs against either stack:
  *
@@ -42,7 +42,7 @@ const DAY = `DATE '${captureDay()}'`;
  *   KINBOARD_DB_CONTAINER   the database container (default kinboard-demo-db)
  *   KINBOARD_DB_USER        its superuser (default postgres)
  *   KINBOARD_SETTINGS_PIN   the family's settings PIN, if it has one
- *   UI_LANG                 the UI language: de (default), en or fr
+ *   UI_LANG                 the UI language: en (default), de or fr
  *
  * The database is used only for what a parent does by hand on the screen
  * itself (marking it a kiosk), the screensaver's timeout for the shot, and the
@@ -64,13 +64,13 @@ const CODE = process.env.KINBOARD_JOIN_CODE || getDemoJoinCode();
 const DB = process.env.KINBOARD_DB_CONTAINER || "kinboard-demo-db";
 const DB_USER = process.env.KINBOARD_DB_USER || "postgres";
 const PIN = process.env.KINBOARD_SETTINGS_PIN || "";
-const UI_LANG = process.env.UI_LANG || "de";
+const UI_LANG = process.env.UI_LANG || "en";
 const UI_LOCALE = ({ de: "de-DE", en: "en-US", fr: "fr-FR" } as Record<string, string>)[UI_LANG];
 if (!UI_LOCALE) throw new Error(`UI_LANG=${UI_LANG}: expected de, en or fr`);
 /** German demo text, or English for any other UI language. */
 const say = (de: string, en: string) => (UI_LANG === "de" ? de : en);
-/** An image's name: the German UI's as it is, any other with its language. */
-const shot = (name: string) => (UI_LANG === "de" ? name : `${name}-${UI_LANG}`);
+/** An image's name: the English UI's as it is, any other with its language. */
+const shot = (name: string) => (UI_LANG === "en" ? name : `${name}-${UI_LANG}`);
 /** Joined screens carry this hardware id prefix, so a failed run can be cleaned up by the next. */
 const HW = "wiki-layouts-";
 const DESK = { width: 1440, height: 900 };
@@ -185,7 +185,7 @@ async function open(browser: Browser, who: Joined, path: string, viewport: { wid
     if (document.head) hide();
     else document.addEventListener("DOMContentLoaded", hide);
   });
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await page.goto(path, { waitUntil: "domcontentloaded", timeout: 90_000 });
   return page;
 }
 
@@ -358,6 +358,7 @@ test("Settings → Devices → settings-devices-layout.png", async ({ browser })
   const row = page.locator(`[data-device-id="${kitchen.device.id}"]`);
   await expect(row.getByTestId("device-layout")).toBeVisible({ timeout: 60_000 });
   await waitForReady(page);
+  await hideRealHosts(page);
   await row.scrollIntoViewIfNeeded();
   const box = (await row.boundingBox())!;
   const pad = 16;
