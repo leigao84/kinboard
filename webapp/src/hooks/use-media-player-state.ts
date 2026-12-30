@@ -5,7 +5,8 @@ import { useMemo } from "react";
 import { useRealtimeStatusStore } from "@/stores/realtime-status-store";
 import { useCallService, useHomeAssistantEntityStates } from "./use-home-assistant";
 import { stateFromHaEntity } from "@/plugins/media/drivers/home-assistant";
-import type { MediaCommand, MediaPlayerReading, MediaPlayerState } from "@/plugins/media/types";
+import type { MediaCommand, MediaFailure, MediaPlayerReading, MediaPlayerState, MusicAnswers } from "@/plugins/media/types";
+import type { ScreenOperation } from "@/plugins/media/server/protocol";
 import type { MediaPlayer } from "@/types/database";
 
 /** RFC-003 §2.3. */
@@ -69,7 +70,11 @@ export function useMediaPlayerStates(
   const all = useHomeAssistantEntityStates(allIds, undefined, ALL_POLL_MS);
   const active = useHomeAssistantEntityStates(activeEntity, undefined, ACTIVE_POLL_MS);
 
+  const nativeUnread = states.isLoading;
+  const haUnread = all.isLoading;
   return useMemo(() => {
+    const unread = (state: MediaPlayerState, waiting: boolean) =>
+      waiting && state.status === "unavailable" ? { ...state, unread: true } : state;
     const byEntity = new Map((all.data ?? []).map((e) => [e.entity_id, e]));
     // The active device's fresher read wins where both exist.
     for (const e of active.data ?? []) byEntity.set(e.entity_id, e);
@@ -78,11 +83,11 @@ export function useMediaPlayerStates(
     for (const p of players) {
       out[p.id] =
         p.driver === "music_assistant"
-          ? (!states.isError && states.data?.[p.id]) || { status: "unavailable", capabilities: [] }
-          : stateFromHaEntity(byEntity.get(entityIdOf(p)));
+          ? (!states.isError && states.data?.[p.id]) || unread({ status: "unavailable", capabilities: [] }, nativeUnread)
+          : unread(stateFromHaEntity(byEntity.get(entityIdOf(p))), haUnread);
     }
     return out;
-  }, [players, all.data, active.data, states.data, states.isError]);
+  }, [players, all.data, active.data, states.data, states.isError, nativeUnread, haUnread]);
 }
 
 /**
@@ -92,14 +97,36 @@ export function useMediaPlayerStates(
  * quiet inline mark and rolls its optimistic state back. A modal on a wall
  * display nobody is standing at is worse than the failed tap. RFC-003 §8.
  */
-export async function playerRequest(id: string, operation: unknown) {
+export async function playerRequest(id: string, operation: unknown, signal?: AbortSignal) {
   const response = await fetch(`/api/media-players/${id}/command`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(operation),
+    signal,
   });
-  if (!response.ok) throw new Error("media command failed");
+  if (!response.ok) {
+    const { error } = ((await response.json().catch(() => null)) ?? {}) as { error?: string };
+    throw new MediaRequestError(REASONS.find((reason) => reason === error) ?? "unavailable");
+  }
   return response.json();
+}
+const REASONS: readonly MediaFailure[] = ["not_allowed", "song_unknown", "not_found"];
+/** Why a player did not do it, for the screens that have a sentence for each reason. */
+export class MediaRequestError extends Error {
+  constructor(readonly reason: MediaFailure) {
+    super("media command failed");
+  }
+}
+export const mediaFailure = (error: unknown): MediaFailure =>
+  error instanceof MediaRequestError ? error.reason : "unavailable";
+
+/** The operations of Music Assistant only the screens have, with their answers' types. */
+export function musicRequest<K extends keyof MusicAnswers>(
+  id: string,
+  operation: Extract<ScreenOperation, { kind: K }>,
+  signal?: AbortSignal,
+): Promise<MusicAnswers[K]> {
+  return playerRequest(id, operation, signal);
 }
 
 export function useMediaCommand() {
@@ -145,6 +172,10 @@ export function useMediaCommand() {
         }));
       case "selectSource":
         return void (await call("select_source", { source: command.source }));
+      case "shuffle":
+        return void (await call("shuffle_set", { shuffle: command.on }));
+      case "repeat":
+        return void (await call("repeat_set", { repeat: command.mode }));
       default:
         throw new Error("unsupported command");
     }

@@ -20,3 +20,10 @@ export function interpolatedPosition(
   const advanced = state.position + elapsed;
   return state.duration !== undefined ? Math.min(advanced, state.duration) : advanced;
 }
+
+/** A slider's knob on a player, as easy to see on a dark card as on a light one. */
+export const KNOB =
+  "[&_[role=slider]]:size-[1.125rem] [&_[role=slider]]:border-2 [&_[role=slider]]:border-primary [&_[role=slider]]:bg-card";
+
+/** Seconds as a player shows them: 4:05. */
+export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

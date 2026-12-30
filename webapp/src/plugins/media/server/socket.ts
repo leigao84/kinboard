@@ -1,6 +1,8 @@
 import WebSocket from "ws";
 import { randomUUID } from "node:crypto";
+import { maPlayer } from "../drivers/music-assistant";
 import type { MediaPlayerReading } from "../types";
+import { Songs } from "./songs";
 
 export type Connection = { url: string; token: string };
 type Pending = {
@@ -19,12 +21,14 @@ export class MusicError extends Error {
   constructor(
     readonly failure: Failure,
     readonly sent: boolean,
+    /** Music Assistant's own number for the reason, when it refused. */
+    readonly code?: number,
   ) {
     super("Music Assistant unavailable: " + failure);
   }
 }
 /** By shape, not by class: a shared socket may come from another route's bundle, with a class of its own. */
-export function musicError(e: unknown): Pick<MusicError, "failure" | "sent"> | undefined {
+export function musicError(e: unknown): Pick<MusicError, "failure" | "sent" | "code"> | undefined {
   return e instanceof Error && "failure" in e && "sent" in e ? (e as MusicError) : undefined;
 }
 
@@ -35,7 +39,8 @@ const LIBRARY_MS = 10000;
 const PONG_MS = 3000;
 const IDLE_MS = 120000;
 const limitOf = (command: string) =>
-  command.startsWith("music/") ? LIBRARY_MS : isWrite(command) ? COMMAND_MS : READ_MS;
+  // Liking a song may search the services for it and add it to the library there.
+  /favorites/.test(command) ? COMMAND_MS : command.startsWith("music/") ? LIBRARY_MS : isWrite(command) ? COMMAND_MS : READ_MS;
 const isWrite = (command: string) =>
   command.startsWith("players/cmd/") ||
   (command.startsWith("player_queues/") &&
@@ -70,6 +75,15 @@ export class MusicSocket {
   private snapshots = new Map<string, { at: number; value: Promise<unknown> }>();
   private probe?: NodeJS.Timeout;
   private logged?: Failure;
+  readonly songs = new Songs(
+    (player_id) => this.call("players/currently_playing_track", { player_id, library_only: true }),
+    async (player_id) => {
+      const all = await this.players();
+      const raw = Array.isArray(all) ? all.find((p) => p?.player_id === player_id) : undefined;
+      return maPlayer.safeParse(raw).data;
+    },
+    () => this.watcher()?.event("favorite_updated", undefined),
+  );
   constructor(
     readonly config: Connection,
     private readonly watcher: () => Watcher | undefined = () => undefined,
@@ -121,6 +135,7 @@ export class MusicSocket {
         this.pending.clear();
         this.ready = undefined;
         this.snapshots.clear();
+        this.songs.clear();
         if (!this.closed) {
           this.watcher()?.lost();
           this.retry = setTimeout(() => {
@@ -161,6 +176,8 @@ export class MusicSocket {
           // changes and coalesce the next read into a single authoritative sync.
           if (data.event) {
             if (/^(player|queue)/.test(data.event)) this.snapshots.clear();
+            const favorite = /^(favorite_updated|media_item_deleted)$/.test(data.event);
+            if (favorite && !this.songs.heard(data.event, data.object_id, data.data)) return;
             if (!this.closed) this.watcher()?.event(String(data.event), data.object_id);
             return;
           }
@@ -172,7 +189,7 @@ export class MusicSocket {
           }
           clearTimeout(entry.timer);
           this.pending.delete(data.message_id);
-          if (data.error_code != null) entry.reject(new MusicError("refused", true));
+          if (data.error_code != null) entry.reject(new MusicError("refused", true, data.error_code));
           else entry.resolve(entry.parts.length ? entry.parts.concat(data.result ?? []) : data.result);
         } catch {
           ws.terminate();
@@ -202,10 +219,10 @@ export class MusicSocket {
     if (isWrite(command)) this.snapshots.clear();
     return result;
   }
-  private snapshot(command: string, refresh: boolean) {
+  private snapshot(command: string, refresh: boolean, args?: object) {
     const cached = this.snapshots.get(command);
     if (!refresh && cached && Date.now() - cached.at <= 15000) return cached.value;
-    const value = this.call(command);
+    const value = this.call(command, args);
     this.snapshots.set(command, { at: Date.now(), value });
     void value.catch(() => {
       if (this.snapshots.get(command)?.value === value) this.snapshots.delete(command);
@@ -217,6 +234,10 @@ export class MusicSocket {
   }
   queues(refresh = false) {
     return this.snapshot("player_queues/all", refresh);
+  }
+  /** The music services and folders it plays from. */
+  services() {
+    return this.snapshot("providers", false, { provider_type: "music" });
   }
   touch(onIdle: () => void) {
     clearTimeout(this.idle);

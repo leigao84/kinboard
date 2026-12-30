@@ -119,6 +119,17 @@ export default defineConfig({
     },
 
     // ----------------------------------------------------------------
+    // Music — the wiki's and the landing page's pictures of the media
+    // players (15-music.spec.ts makes its own contexts; music.ts answers in
+    // the place of Music Assistant).
+    // ----------------------------------------------------------------
+    {
+      name: "music",
+      use: { storageState: "./playwright/storageState.json" },
+      testMatch: ["15-music.spec.ts"],
+    },
+
+    // ----------------------------------------------------------------
     // Bootstrap — runs once to join the demo family and write
     // storageState.json. All other projects load from there.
     // ----------------------------------------------------------------

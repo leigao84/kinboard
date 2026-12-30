@@ -111,6 +111,8 @@ export const BLOCKING_CHROMIUM: readonly string[] = [
   // start: it brings its own family with fixed content, and a report nobody
   // has to read is how the unlabelled fields came back (#915).
   "a11y-pages.spec.ts",
+  // Choosing music: layout, and where the focus goes, which WebKit does its own way.
+  "music-picker-layout.spec.ts", "music-picker-ui.spec.ts",
   // Moving events by hand, in both engines: each handles a held finger and a drag its own way.
   "calendar-drag-ui.spec.ts",
 ];
@@ -189,7 +191,7 @@ export const WEBKIT: readonly string[] = [
   "camera-mjpeg-end-ui.spec.ts", "calendar-drag-ui.spec.ts", "day-card-ui.spec.ts", "page-change-ui.spec.ts",
   "page-memory-ui.spec.ts", "press-and-wait-ui.spec.ts", "saved-in-place-ui.spec.ts",
   "forget-family-ui.spec.ts", "message-theme-ui.spec.ts", "empty-states-ui.spec.ts",
-  "music-assistant-push-live.spec.ts",
+  "music-assistant-push-live.spec.ts", "music-picker-layout.spec.ts", "music-picker-ui.spec.ts",
 ];
 
 /**

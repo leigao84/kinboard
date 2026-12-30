@@ -65,6 +65,6 @@ test("a change at the server shows on an open page that does not ask for it", as
   await expect(page.getByText("Regen")).toBeVisible({ timeout: 1_500 });
   music.set("kitchen", { volume_level: 65 });
   music.emit("player_updated", "kitchen");
-  await expect(page.getByRole("slider", { name: "Lautstärke" })).toHaveAttribute("aria-valuetext", "65%", { timeout: 1_500 });
+  await expect(page.getByRole("slider", { name: "Lautstärke" })).toHaveAttribute("aria-valuetext", /^65\s%$/, { timeout: 1_500 });
   expect(asked).toBe(before);
 });

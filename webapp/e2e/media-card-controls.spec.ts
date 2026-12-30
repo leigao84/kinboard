@@ -10,39 +10,43 @@ import type { Family } from "../src/types/database";
 /*
   The media card under somebody's finger: a tap shows at once, nothing is
   greyed out until the speaker answers, a muted speaker can be turned up, and
-  the card keeps its place through a pause and between two songs.
+  the card keeps its place when nothing plays.
 
   The widget is rendered for real in jsdom; the server's answers are stubbed,
   and the long timers are caught and fired by hand.
 */
 
 const FAMILY = "fam-media-card";
-const IDLE_MS = 10_000;
-const PAUSED_MS = 300_000;
+const STAYS_MS = 300_000;
 const SETTLE_MS = 3_000;
-const CAUGHT = [IDLE_MS, PAUSED_MS, SETTLE_MS];
+const CAUGHT = [STAYS_MS, SETTLE_MS];
 
 test.describe("the media card's controls", () => {
   let dom: DomRender;
   let client: QueryClient;
   let state: Record<string, unknown>;
+  let others: Record<string, unknown>[];
   let sent: Record<string, unknown>[];
   let refuse: (command: Record<string, unknown>) => boolean;
   let hold: Promise<void> | null;
+  let slow: Promise<void> | null;
   let timers: { ms: number; live: boolean; fn: () => void }[];
   let Widget: () => ReactNode;
   const realFetch = globalThis.fetch;
   const realSetTimeout = globalThis.setTimeout;
   const realClearTimeout = globalThis.clearTimeout;
+  const realStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 
   test.beforeEach(async () => {
     state = {
       id: "radio", name: "Radio", driver: "music_assistant", status: "playing", title: "Morgenlicht",
       volume: 0.35, muted: false, capabilities: ["transport", "next", "volume", "mute"], targets: [],
     };
+    others = [];
     sent = [];
     refuse = () => false;
     hold = null;
+    slow = null;
     timers = [];
     useFamilyStore.setState({ family: { id: FAMILY, name: "Test" } as Family });
     globalThis.fetch = (async (input: string, init?: RequestInit) => {
@@ -53,11 +57,18 @@ test.describe("the media card's controls", () => {
         const command = JSON.parse(String(init?.body));
         sent.push(command);
         await hold;
+        if (command.kind === "recent") return json({ nodes: [] });
+        if (command.kind === "library") return json({ nodes: [], more: false });
         return refuse(command) ? json({ error: "unavailable" }, 502) : json({ ok: true });
       }
-      if (url.startsWith("/api/media-players/states")) return json({ players: [state] });
+      if (url.startsWith("/api/media-players/states")) await slow;
+      if (url.startsWith("/api/media-players/states")) return json({ players: [state, ...others] });
       if (url.startsWith("/api/media-players"))
-        return json({ players: [{ id: "radio", nickname: "Radio", driver: "music_assistant", family_id: FAMILY, position: 0, config: {} }] });
+        return json({
+          players: [state, ...others].map(({ id, name }, position) => ({
+            id, nickname: name, driver: "music_assistant", family_id: FAMILY, position, config: {},
+          })),
+        });
       return json({ error: "not stubbed" }, 404);
     }) as typeof fetch;
     globalThis.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) => {
@@ -75,29 +86,39 @@ test.describe("the media card's controls", () => {
 
     client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     dom = await domRender();
+    Object.defineProperty(globalThis, "localStorage", { value: dom.window.localStorage, configurable: true });
     for (const key of Object.keys(require.cache)) {
       if (/[\\/]@radix-ui[\\/]|[\\/]src[\\/](components|hooks)[\\/]/.test(key)) delete require.cache[key];
     }
+    // import() is not translated for a unit spec: what a tap opens is handed over here, as if it had been fetched.
+    const later = require.resolve("../src/components/media/on-demand");
+    const { MusicPicker } = require("../src/components/media/music-picker") as typeof import("../src/components/media/music-picker");
+    require.cache[later] = Object.assign(Object.create(module), {
+      id: later, filename: later, loaded: true, exports: { MusicPicker, MediaBrowseSheet: () => null, SpeakersDialog: () => null },
+    }) as NodeModule;
     ({ MediaPlayerWidget: Widget } =
       require("../src/components/widgets/media-player-widget") as typeof import("../src/components/widgets/media-player-widget"));
-    await dom.render(
-      createElement(
-        QueryClientProvider,
-        { client },
-        createElement(
-          NextIntlClientProvider,
-          { locale: "en", messages: en, timeZone: "UTC" } as unknown as ComponentProps<typeof NextIntlClientProvider>,
-          createElement(Widget),
-        ),
-      ),
-    );
+    await dom.render(tree());
     await until(() => !!button(en.media.playPause));
   });
+
+  const tree = () =>
+    createElement(
+      QueryClientProvider,
+      { client },
+      createElement(
+        NextIntlClientProvider,
+        { locale: "en", messages: en, timeZone: "UTC" } as unknown as ComponentProps<typeof NextIntlClientProvider>,
+        createElement(Widget),
+      ),
+    );
 
   test.afterEach(async () => {
     await dom.render(null);
     await dom.wait(10);
     dom.close();
+    if (realStorage) Object.defineProperty(globalThis, "localStorage", realStorage);
+    else delete (globalThis as { localStorage?: Storage }).localStorage;
     client.clear();
     globalThis.fetch = realFetch;
     globalThis.setTimeout = realSetTimeout;
@@ -174,20 +195,101 @@ test.describe("the media card's controls", () => {
     expect(button(en.media.mute)).not.toBeNull();
   });
 
-  test("the card stays through a pause and between two songs, then goes", async () => {
-    await reads({ status: "idle" });
-    expect(button(en.media.playPause)).not.toBeNull();
-    await reads({ status: "playing" });
-    expect(timers.filter((x) => x.ms === IDLE_MS && x.live)).toHaveLength(0);
+  const text = () => dom.document.body.textContent ?? "";
+  const named = (label: string) => [...dom.document.querySelectorAll("button")].find((b) => b.textContent === label);
+  const shows = async () => {
+    await dom.render(tree());
+    await dom.wait(50);
+  };
+
+  test("when nothing plays any more the card stays as it was for a while, then lower, and can go on", async () => {
     await reads({ status: "paused" });
-    expect(button(en.media.playPause)).not.toBeNull();
-    await fire(PAUSED_MS);
-    expect(button(en.media.playPause)).toBeNull();
+    // Some radios only know stop, and a pause may turn into one: the five minutes go on.
+    await reads({ status: "idle", capabilities: ["transport", "browse", "volume", "mute"] });
+    expect(timers.filter((x) => x.ms === STAYS_MS)).toHaveLength(1);
+    expect(slider()).not.toBeNull();
+    await fire(STAYS_MS);
+    expect(slider()).toBeNull();
+    expect(text()).toContain(en.media.nothingPlaying);
+    expect(text()).toContain("Morgenlicht");
+    expect(named(en.media.chooseMusic)).toBeDefined();
+    await tap(en.media.playPause);
+    await until(() => sent.length === 1);
+    expect(sent).toEqual([{ kind: "playPause" }]);
+    expect(slider()).not.toBeNull();
   });
 
-  test("a speaker that is switched off goes at once", async () => {
-    await reads({ status: "off" });
-    await dom.wait(20);
+  test("a screen that comes up while nothing plays shows the speaker it used last, and the others to choose", async () => {
+    others = [{ id: "bar", name: "Bar", driver: "music_assistant", status: "idle", capabilities: ["browse"], targets: [] }];
+    await dom.render(null);
+    client.clear();
+    // The one used last is not the first in the list.
+    others.push(state);
+    state = others.shift()!;
+    others[0] = { ...others[0], status: "idle", capabilities: ["browse"] };
+    await shows();
+    await until(() => !!named("Bar"));
+    expect(named("Radio")!.getAttribute("aria-pressed")).toBe("true");
     expect(button(en.media.playPause)).toBeNull();
+    await act(async () => named("Bar")!.click());
+    expect(named("Bar")!.getAttribute("aria-pressed")).toBe("true");
+    // What starts to play comes first, whatever was chosen while it was quiet.
+    others[0] = { ...others[0], status: "playing", capabilities: ["transport"] };
+    await reads({});
+    expect(text()).toContain("Morgenlicht");
+    expect(named("Bar")).toBeUndefined();
+  });
+
+  test("no speaker is called unreachable before its state has been read", async () => {
+    await dom.render(null);
+    client.clear();
+    let answer = () => {};
+    slow = new Promise<void>((resolve) => (answer = resolve));
+    await shows();
+    await dom.wait(100);
+    expect(text()).not.toContain(en.media.unavailable);
+    expect(dom.document.querySelector("section")).toBeNull();
+    answer();
+    await until(() => !!dom.document.querySelector("section"));
+  });
+
+  test("a server that cannot be reached is said, and the card stays", async () => {
+    await reads({ status: "unavailable", capabilities: [] });
+    await dom.wait(20);
+    expect(text()).toContain(en.media.unavailable);
+    expect(text()).toContain("Radio");
+  });
+
+  test("the choice of music stays open while the card grows with the first song", async () => {
+    await reads({ status: "idle", capabilities: ["browse"] });
+    await fire(STAYS_MS);
+    await act(async () => named(en.media.chooseMusic)!.click());
+    await until(() => !!dom.document.querySelector('[role="dialog"]'));
+    const dialog = dom.document.querySelector('[role="dialog"]');
+    await reads({ status: "playing", capabilities: ["transport", "browse", "volume"] });
+    expect(dom.document.querySelector('[role="dialog"]')).toBe(dialog);
+    await reads({ status: "idle", capabilities: ["browse"] });
+    await fire(STAYS_MS);
+    expect(dom.document.querySelector('[role="dialog"]')).toBe(dialog);
+  });
+
+  test("shuffle and repeat show at once, repeat goes through off, all and one", async () => {
+    await reads({ capabilities: ["transport", "shuffle", "repeat"], shuffle: false, repeat: "off" });
+    await tap(en.media.shuffle);
+    expect(button(en.media.shuffle)!.getAttribute("aria-pressed")).toBe("true");
+    for (const mode of ["off", "all", "one"] as const) await tap(en.media.repeatMode[mode]);
+    expect(button(en.media.repeatMode.off)).not.toBeNull();
+    await until(() => sent.length === 4);
+    expect(sent).toEqual([
+      { kind: "shuffle", on: true }, { kind: "repeat", mode: "all" }, { kind: "repeat", mode: "one" }, { kind: "repeat", mode: "off" },
+    ]);
+  });
+
+  test("a speaker that is switched off is low at once and can be switched on", async () => {
+    await reads({ status: "off", capabilities: ["power", "volume"] });
+    await dom.wait(20);
+    expect(slider()).toBeNull();
+    expect(button(en.media.playPause)).toBeNull();
+    expect(button(en.media.turnOn)).not.toBeNull();
   });
 });

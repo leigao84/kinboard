@@ -94,7 +94,7 @@ a stray "README" page in the wiki navigation.
 | [Birthdays](Birthdays) | Authored — TODO screenshots |
 | [Schedule](Schedule) | Authored — TODO screenshots |
 | [Smart-Home](Smart-Home) | Authored — TODO screenshots |
-| [Media-Players](Media-Players) | Authored — Home Assistant setup, controls, browsing |
+| [Media-Players](Media-Players) | Authored — Music Assistant (choosing music, queue, speakers, favorites), Home Assistant players |
 | [Screensaver](Screensaver) | Authored — TODO screenshots |
 | [People-and-Devices](People-and-Devices) | Authored — absorbed Family-Members + Devices |
 | [Family-Members](Family-Members) | Merged into People-and-Devices |

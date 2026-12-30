@@ -6,11 +6,15 @@ import { useFamilyStore } from "@/stores/family-store";
 import { useMediaPlayers } from "@/hooks/use-media-players";
 import { useMediaPlayerStates } from "@/hooks/use-media-player-state";
 import { PlayerCard } from "@/components/media/player-card";
+import { useHomePlayer } from "@/components/media/use-home-player";
 
-/** A device this screen saw playing stays this long after a pause, so that it can go on from here, */
-export const PAUSED_STAYS_MS = 5 * 60_000;
-/** and this long when it reports nothing at all, as many do between two songs. */
-export const IDLE_STAYS_MS = 10_000;
+/**
+ * A device this screen saw playing stays this long after a pause or a stop, so
+ * that it can go on from here. Both alike: some radios only know stop, and
+ * many devices report nothing at all between two songs.
+ */
+export const STAYS_MS = 5 * 60_000;
+const still = (status?: string) => status === "paused" || status === "idle";
 
 /**
  * Whatever is playing, one device at a time.
@@ -33,6 +37,8 @@ export function useNowPlaying() {
   const { family } = useFamilyStore();
   const { data: players = [] } = useMediaPlayers();
   const [selected, setSelected] = useState<string | undefined>();
+  /** Somebody is choosing music or speakers for it: it stays, also once its song has ended. */
+  const [held, setHeld] = useState<string | undefined>();
 
   const states = useMediaPlayerStates(players, selected);
 
@@ -61,55 +67,60 @@ export function useNowPlaying() {
   }
   const seenPlayingAt = seen.at;
 
-  const stayingKey = staying.map((id) => `${id}:${states[id]?.status ?? ""}`).join(",");
+  const stayingKey = staying.map((id) => `${id}:${still(states[id]?.status)}`).join(",");
   useEffect(() => {
     const timers = stayingKey
       .split(",")
       .filter(Boolean)
       .map((entry) => {
-        const [id, status] = entry.split(":");
+        const [id, stays] = entry.split(":");
         return setTimeout(
           () => setStaying((was) => was.filter((x) => x !== id)),
-          status === "paused" ? PAUSED_STAYS_MS : status === "idle" ? IDLE_STAYS_MS : 0,
+          stays === "true" ? STAYS_MS : 0,
         );
       });
     return () => timers.forEach(clearTimeout);
   }, [stayingKey]);
 
   const playing = useMemo(
-    () =>
-      [
+    () => {
+      const list = [
         ...[...playingIds].sort((a, b) => (seenPlayingAt.get(b) ?? 0) - (seenPlayingAt.get(a) ?? 0)),
-        ...staying.filter((id) => !playingIds.includes(id) && ["paused", "idle"].includes(states[id]?.status ?? "")),
-      ],
-    [playingIds, seenPlayingAt, staying, states],
+        ...staying.filter((id) => !playingIds.includes(id) && still(states[id]?.status)),
+      ];
+      return held && !list.includes(held) ? [...list, held] : list;
+    },
+    [playingIds, seenPlayingAt, staying, states, held],
   );
 
-  const activeId = selected && playing.includes(selected) ? selected : playing[0];
+  const activeId = held ?? (selected && playing.includes(selected) ? selected : playing[0]);
   const player = activeId ? players.find((p) => p.id === activeId) : undefined;
-  return { family, players, states, playing, activeId, player, setSelected };
+  return { family, players, states, playing, activeId, player, setSelected, setHeld };
 }
 
-/** The card: the device playing, with a switcher when several are. Absent when nothing plays. */
+/**
+ * The card: the device playing, with a switcher when several are. When nothing
+ * plays it stays, lower, with the speaker used last and all others to choose
+ * from (useHomePlayer).
+ */
 export function MediaPlayerWidget() {
   const t = useTranslations("media");
-  const { family, players, states, playing, activeId, player, setSelected } = useNowPlaying();
+  const { family, players, states, choices, activeId, player, resting, choose, hold } = useHomePlayer();
 
-  if (playing.length === 0 || !family) return null;
-
-  if (!player) return null;
+  if (!family || !player) return null;
 
   return (
     <section className="col-span-1 sm:col-span-2" aria-label={t("title")}>
-      {playing.length > 1 && (
+      {choices.length > 1 && (
         <div className="mb-2 flex gap-1.5 overflow-x-auto">
-          {playing.map((id) => {
+          {choices.map((id) => {
             const p = players.find((x) => x.id === id);
             if (!p) return null;
             return (
               <button
                 key={id}
-                onClick={() => setSelected(id)}
+                aria-pressed={id === activeId}
+                onClick={() => choose(id)}
                 className={`min-h-[44px] shrink-0 rounded-full px-3 text-xs ${
                   id === activeId ? "bg-primary text-primary-foreground" : "bg-muted"
                 }`}
@@ -120,7 +131,7 @@ export function MediaPlayerWidget() {
           })}
         </div>
       )}
-      <PlayerCard key={player.id} player={player} state={states[player.id]} familyId={family.id} />
+      <PlayerCard key={player.id} player={player} state={states[player.id]} familyId={family.id} onDialog={hold} compact={resting} />
     </section>
   );
 }

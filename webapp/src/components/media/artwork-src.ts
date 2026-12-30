@@ -41,3 +41,8 @@ export function artworkSrc(
   // missing logo is better than a proxy that pretends it can fetch anything.
   return artworkUrl;
 }
+
+/** The same cover of a Music Assistant item, large enough for the top of its page. */
+export function largeArtwork(artworkUrl: string | undefined): string | undefined {
+  return artworkUrl?.replace(/^\/ma\/thumb\//, "/ma/cover/");
+}

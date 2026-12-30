@@ -29,8 +29,13 @@ export const MUSIC_TIMES = {
   retry: 5_000,
 };
 
-/** The rest is about time, which the screens count themselves, or about nothing they show. */
-const TELLING = /^(player_(added|updated|removed|config_updated)|queue_(added|updated|items_updated))$/;
+/**
+ * The rest is about time, which the screens count themselves, or about nothing
+ * they show. Of the library's events only those come here that are about a song
+ * that plays (songs.ts).
+ */
+const TELLING =
+  /^(player_(added|updated|removed|config_updated)|queue_(added|updated|items_updated)|favorite_updated|media_item_deleted)$/;
 
 /** Everything a screen shows of a player but the time. */
 const shown = (p: MediaPlayerReading) => JSON.stringify({ ...p, position: undefined, positionUpdatedAt: undefined });

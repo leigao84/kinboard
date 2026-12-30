@@ -1,12 +1,15 @@
-import { createHmac, createHash } from "node:crypto";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { maPlayer, maConfig, stateFromMa, type Speaker } from "../drivers/music-assistant";
 import { getStoredSecrets } from "@/lib/integration-secrets";
 import { SETTINGS_KEYS } from "@/lib/settings-keys";
 import type { MediaPlayer } from "@/types/database";
 import { connection, drop, type MusicSocket } from "./socket";
-import type { Operation } from "./protocol";
-import type { Capability, BrowseNode } from "../types";
+import { handle, itemOf, pictureOf, thumbOf, uri } from "./handles";
+import { Denied } from "./errors";
+import { favoritePlaying, queueDetails, runLibrary } from "./library";
+import type { Operation, ScreenOperation } from "./protocol";
+import type { Capability, BrowseNode, RepeatMode } from "../types";
 
 /** The address as somebody types or pastes it: `music.local:8095`, or the server's own page with `/#/home`. */
 export function serverOrigin(typed: string) {
@@ -48,9 +51,7 @@ export function speakers(data: unknown) {
       return parsed.success && parsed.data.enabled ? [parsed.data] : [];
     });
 }
-export class Denied extends Error {}
-/** The players could not be read, so nothing was sent to one. */
-export class Unavailable extends Error {}
+export { Denied, Unavailable } from "./errors";
 /**
  * The configured players this caller may see. What a player's group can take
  * along decides the rest: a group needs all its members, a member the leader
@@ -112,6 +113,9 @@ const queueInfo = z.object({
   current_index: z.number().nullish(),
   last_locked_index: z.number().nullish(),
   ended: z.boolean().nullish(),
+  shuffle_enabled: z.boolean().nullish(),
+  repeat_mode: z.string().nullish(),
+  is_dynamic: z.boolean().nullish(),
 });
 export function availableQueues(data: unknown) {
   const rows = Array.isArray(data)
@@ -121,6 +125,14 @@ export function availableQueues(data: unknown) {
       })
     : [];
   return new Map(rows.filter((q) => q.available).map((q) => [q.queue_id, q]));
+}
+/** Who has the queue it plays: a group player before the speaker that leads for it. */
+const leaderOf = (p: Speaker) => p.active_group || p.synced_to || p.player_id;
+const REPEAT: readonly string[] = ["off", "all", "one"] satisfies RepeatMode[];
+/** How the queue goes on, if that can be changed: a dynamic one mixes by itself and refuses. */
+function orderOf(queue?: z.infer<typeof queueInfo>) {
+  if (!queue?.items || queue.is_dynamic || queue.shuffle_enabled == null || !REPEAT.includes(queue.repeat_mode ?? "")) return;
+  return { shuffle: queue.shuffle_enabled, repeat: queue.repeat_mode as RepeatMode };
 }
 export function nativeStates(
   allowed: ReturnType<typeof allowedPlayers>,
@@ -147,25 +159,22 @@ export function nativeStates(
         },
       ];
     });
-    return { p, row, queue, state: stateFromMa(p, targets, picture(p), !!queue, partial) };
+    const state = stateFromMa(p, targets, picture(p), !!queue, partial, {
+      order: orderOf(queue),
+      station: p.current_media?.media_type === "radio" && (queue?.items ?? 0) <= 1,
+    });
+    // Nothing lined up: play would do nothing.
+    if (state.status === "idle" && queue && !queue.items && (!p.active_source || p.active_source === p.player_id))
+      state.capabilities = state.capabilities.filter((cap) => cap !== "transport");
+    const together = allowed.filter((d) => d.p.available && leaderOf(d.p) === leaderOf(p));
+    if (together.length > 1 && state.status !== "unavailable")
+      state.group = {
+        leader: allowed.find((d) => d.p.player_id === leaderOf(p))?.row.id,
+        members: together.filter((d) => d.p.type !== "group").map((d) => d.row.id),
+      };
+    return { p, row, queue, state };
   });
 }
-// Only accept provider items actually returned to this household by MA.
-// Never pass a user-supplied URL, filesystem path or command through.
-const uri = z
-  .string()
-  .max(1200)
-  .regex(
-    /^(?!https?:|file:|url:)[\w.-]+:\/\/(track|album|artist|playlist|radio|podcast|audiobook)\/[^\s]+$/i,
-  );
-function handle(socket: MusicSocket, family: string, value: string) {
-  const signature = createHmac("sha256", socket.config.token)
-    .update(JSON.stringify([family, socket.config.url, socket.serverId, value]))
-    .digest("base64url");
-  return signature + "." + Buffer.from(value).toString("base64url");
-}
-const proxyId = z.string().regex(/^[A-Za-z0-9_-]{1,256}$/);
-const images = z.object({ images: z.array(z.object({ proxy_id: proxyId.nullish() })) });
 export function artworkTarget(
   socket: MusicSocket,
   family: string,
@@ -174,19 +183,17 @@ export function artworkTarget(
   src: string,
 ) {
   const origin = socket.config.url;
-  if (src.startsWith("/ma/thumb/")) {
-    const key = src.slice("/ma/thumb/".length);
-    const id = Buffer.from(key.slice(44), "base64url").toString();
-    if (!proxyId.safeParse(id).success || handle(socket, family + ":" + rowId, id) !== key)
-      throw new Denied();
-    return new URL("/imageproxy/" + encodeURIComponent(id) + "?size=160", origin);
+  const signed = /^\/ma\/(thumb|cover)\/(.+)$/.exec(src);
+  if (signed) {
+    const id = pictureOf(socket, family, rowId, signed[2]);
+    return new URL("/imageproxy/" + encodeURIComponent(id) + (signed[1] === "cover" ? "?size=512" : "?size=160"), origin);
   }
   if (picture(speaker) !== src) throw new Denied();
   // Only the id is taken over: the server may announce itself under another address.
   return new URL("/imageproxy/" + encodeURIComponent(proxiedImage(speaker)!) + "?size=512", origin);
 }
 const libraryItem = z.object({
-  metadata: z.unknown(),
+  metadata: z.unknown().optional(),
   uri,
   name: z.string(),
   media_type: z.string(),
@@ -195,8 +202,10 @@ const libraryItem = z.object({
 const queueItem = z.object({
   queue_item_id: z.string(),
   name: z.string(),
+  duration: z.number().nullish().catch(null),
+  image: z.unknown().optional(),
   media_item: z
-    .object({ name: z.string(), artists: z.array(z.object({ name: z.string() })).nullish() })
+    .looseObject({ name: z.string(), artists: z.array(z.looseObject({ name: z.string() })).nullish() })
     .nullish()
     .catch(null),
 });
@@ -206,7 +215,7 @@ export async function runNative(
   family: string,
   players: ReturnType<typeof nativeStates>,
   id: string,
-  op: Operation,
+  op: Operation | ScreenOperation,
 ) {
   const current = players.find((x) => x.row.id === id);
   if (!current) throw new Denied();
@@ -244,12 +253,11 @@ export async function runNative(
         const parsed = libraryItem.safeParse(raw);
         if (!parsed.success) return [];
         const it = parsed.data;
-        const thumb = images.safeParse(it.metadata).data?.images.find((image) => image.proxy_id)?.proxy_id;
         return [
           {
             id: handle(socket, family, it.uri),
             type: it.media_type,
-            artworkUrl: thumb ? "/ma/thumb/" + handle(socket, family + ":" + id, thumb) : undefined,
+            artworkUrl: thumbOf(socket, family, id, it.metadata),
             title: [it.name, it.artists?.map((a) => a.name).join(", ")].filter(Boolean).join(" · "),
             playable: true,
             expandable: false,
@@ -261,11 +269,43 @@ export async function runNative(
     case "playMedia":
     case "add": {
       requireCap(op.kind === "add" ? "queue" : "browse");
-      const key = op.kind === "add" ? op.item : op.contentId;
-      const media = Buffer.from(key.slice(44), "base64url").toString();
-      if (!uri.safeParse(media).success || handle(socket, family, media) !== key) throw new Denied();
+      const media = itemOf(socket, family, op.kind === "add" ? op.item : op.contentId).uri;
       return edit("play_media", { media, option: op.kind === "add" ? "add" : "replace" });
     }
+    case "recent":
+    case "library":
+    case "open":
+      requireCap("browse");
+      return runLibrary(socket, family, id, op);
+    case "search":
+      requireCap("search");
+      return runLibrary(socket, family, id, op);
+    // A favourite is the library's, whatever this player does.
+    case "favorite":
+      return runLibrary(socket, family, id, op);
+    case "favoritePlaying":
+      if (!state.title || !["playing", "paused"].includes(state.status)) throw new Denied();
+      return favoritePlaying(socket, player_id, op.on);
+    case "start": {
+      requireCap(op.mode === "now" ? "browse" : "queue");
+      const media = itemOf(socket, family, op.item);
+      const from = op.from === undefined ? undefined : itemOf(socket, family, op.from);
+      if (from && (op.mode !== "now" || from.type !== "track" || !["album", "playlist"].includes(media.type)))
+        throw new Denied();
+      return edit("play_media", {
+        media: media.uri,
+        option: { now: "replace", next: "next", end: "add" }[op.mode],
+        ...(from ? { start_item: from.uri } : {}),
+        ...(op.shuffle === undefined ? {} : { shuffle: op.shuffle }),
+      });
+    }
+    case "shuffle":
+      requireCap("shuffle");
+      return edit("shuffle", { shuffle_enabled: op.on });
+    case "repeat":
+      requireCap("repeat");
+      return edit("repeat", { repeat_mode: op.mode });
+    case "upNext":
     case "queue": {
       requireCap("queue");
       // From the song that is playing: what was played is history.
@@ -276,13 +316,14 @@ export async function runNative(
         .array(queueItem)
         .parse(await socket.call("player_queues/items", { queue_id, limit: QUEUE_PAGE, offset }));
       return {
-        items: items.map(({ queue_item_id, name, media_item }, i) => ({
+        items: items.map(({ queue_item_id, name, media_item, ...more }, i) => ({
           queue_item_id,
           name: media_item?.name || name,
           artist: media_item?.artists?.map((a) => a.name).join(", ") || undefined,
           current: offset + i === at,
           // Music Assistant refuses to move or remove what plays or is lined up already.
           locked: offset + i <= locked,
+          ...(op.kind === "upNext" ? queueDetails(socket, family, id, { media_item, ...more }) : {}),
         })),
         remaining: Math.max(0, (current.queue?.items ?? 0) - offset - items.length),
       };

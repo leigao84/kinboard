@@ -47,8 +47,12 @@ test.describe("what every page imports", () => {
     for (const name of ["recharts", "lightweight-charts"]) expect(chainOf("src/app/page.tsx", name)).toBeNull();
     // Fetched once the weather is on screen, for the tap on it.
     expect(chainOf("src/app/page.tsx", "src/components/widgets/weather-modal.tsx")).toBeNull();
-    // Fetched once a player is on screen, for the tap on its library or queue.
-    expect(chainOf("src/app/page.tsx", "src/components/media/browse-sheet.tsx")).toBeNull();
+    // Fetched once a player is on screen, for the tap on its library, its queue or its speakers.
+    const { files } = reach("src/app/page.tsx", { dynamic: true });
+    for (const name of ["browse-sheet", "music-picker", "music-queue", "speakers-dialog"].map((f) => `src/components/media/${f}.tsx`)) {
+      expect(files).toContain(name);
+      expect(chainOf("src/app/page.tsx", name)).toBeNull();
+    }
   });
 
   test("a page with dates fetches one country's holiday rules after its first load, and no page brings them along", () => {

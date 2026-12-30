@@ -6,17 +6,15 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Artwork } from "@/components/media/artwork";
 import { artworkSrc } from "@/components/media/artwork-src";
-import { MediaBrowseSheet } from "@/components/media/on-demand";
-import { interpolatedPosition } from "@/components/media/progress";
-import { useNowPlaying } from "@/components/widgets/media-player-widget";
+import { MediaBrowseSheet, MusicPicker } from "@/components/media/on-demand";
+import { clock as fmt, interpolatedPosition } from "@/components/media/progress";
+import { useHomePlayer } from "@/components/media/use-home-player";
 import { usePlayerControls } from "@/hooks/use-player-controls";
 import type { Capability, MediaCommand, MediaPlayerState } from "@/plugins/media/types";
 import type { MediaPlayer } from "@/types/database";
 import type { HomeWidgetProps } from "./shared";
 import { HomeCard, HomeCardHeader, HomeEmptyLine } from "./frame";
 import { TOUCH, useShrinkStep } from "./rest-shared";
-
-const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 interface Step {
   /** The devices playing, to switch between, when there are several. */
@@ -48,29 +46,41 @@ function Player({
   state: reported,
   familyId,
   box,
-  playing,
+  choices,
   players,
   activeId,
+  resting,
   onSelect,
+  onDialog,
 }: {
   player: MediaPlayer;
   state: MediaPlayerState;
   familyId: string;
   box: HomeWidgetProps["box"];
-  playing: string[];
+  choices: string[];
   players: MediaPlayer[];
   activeId: string;
+  /** There without playing: nothing to skip or turn down, but music to choose, also in a small box. */
+  resting: boolean;
   onSelect: (id: string) => void;
+  onDialog: (open: boolean) => void;
 }) {
   const t = useTranslations("media");
   const { shown: state, send, failed } = usePlayerControls(player, reported);
-  const [browseOpen, setBrowseOpen] = useState(false);
+  const [browseOpen, setOpen] = useState(false);
+  const setBrowseOpen = (open: boolean) => {
+    setOpen(open);
+    onDialog(open);
+  };
   const can = (c: Capability) => state.capabilities.includes(c);
   const isUnavailable = state.status === "unavailable";
 
+  const low = resting && state.status !== "playing" && state.status !== "paused";
+  const secondLine = low ? state.title : state.artist;
+
   const ref = useRef<HTMLDivElement>(null);
   const caps = state.capabilities.join();
-  const index = useShrinkStep(ref, STEPS.length, [box.width, box.height, player.id, caps, playing.length, Boolean(state.artworkUrl), Boolean(state.artist), failed]);
+  const index = useShrinkStep(ref, STEPS.length, [box.width, box.height, player.id, caps, choices.length, Boolean(state.artworkUrl), Boolean(secondLine), low, failed]);
   const step = STEPS[index];
 
   // The playhead moves by arithmetic, once a second, and only while a progress bar is on screen.
@@ -84,7 +94,7 @@ function Player({
   const position = interpolatedPosition(state, now);
 
   const artwork = state.artworkUrl ? artworkSrc(player.id, familyId, state.artworkUrl) : null;
-  const subtitle = isUnavailable ? t("unavailable") : state.status === "off" ? t("off") : (state.title ?? t("nothingPlaying"));
+  const subtitle = isUnavailable ? t("unavailable") : state.status === "off" ? t("off") : low ? t("nothingPlaying") : (state.title ?? t("nothingPlaying"));
 
   const control = (show: boolean, label: string, icon: ReactNode, command: MediaCommand | null, onClick?: () => void) =>
     show ? (
@@ -100,19 +110,21 @@ function Player({
     ) : null;
   const all = step.controls === "all";
   const main = step.controls !== "play";
+  const chooseMusic = () => setBrowseOpen(true);
 
   return (
     <HomeCard ref={ref} testId="home-media" step={index} className={`gap-[0.4em] ${isUnavailable ? "opacity-50" : ""}`}>
       {step.header && <HomeCardHeader icon={Music} title={t("title")} />}
-      {step.switcher && playing.length > 1 && (
+      {step.switcher && choices.length > 1 && (
         <div className="flex shrink-0 gap-[0.3em]">
-          {playing.map((id) => {
+          {choices.map((id) => {
             const p = players.find((x) => x.id === id);
             if (!p) return null;
             return (
               <button
                 key={id}
                 type="button"
+                aria-pressed={id === activeId}
                 onClick={() => onSelect(id)}
                 className={`${TOUCH} shrink-0 rounded-full px-[0.7em] home-meta ${id === activeId ? "bg-primary text-primary-foreground" : "bg-muted"}`}
               >
@@ -133,11 +145,12 @@ function Player({
         <div className="min-w-0 flex-1 leading-tight">
           {step.lines >= 2 && <p className="truncate home-meta text-muted-foreground">{player.nickname}</p>}
           <p className="truncate font-medium">{subtitle}</p>
-          {step.lines >= 3 && !isUnavailable && state.artist && <p className="truncate home-meta text-muted-foreground">{state.artist}</p>}
+          {step.lines >= 3 && !isUnavailable && secondLine && <p className="truncate home-meta text-muted-foreground">{secondLine}</p>}
         </div>
         {step.controls === "play" &&
           can("transport") &&
           control(true, t("playPause"), state.status === "playing" ? <Pause className="size-5" /> : <Play className="size-5" />, { kind: "playPause" })}
+        {step.controls === "play" && low && !can("transport") && control(can("browse"), t("browse"), <ListMusic className="size-5" />, null, chooseMusic)}
       </div>
       {step.progress && !isUnavailable && position !== undefined && state.duration !== undefined && (
         <div className="flex shrink-0 items-center gap-[0.4em] home-label tabular-nums text-muted-foreground">
@@ -154,46 +167,49 @@ function Player({
             kind: "power",
             on: state.status === "off",
           })}
-          {control(can("previous"), t("previous"), <SkipBack className="size-5" />, { kind: "previous" })}
+          {control(can("previous") && !low, t("previous"), <SkipBack className="size-5" />, { kind: "previous" })}
           {control(can("transport"), t("playPause"), state.status === "playing" ? <Pause className="size-5" /> : <Play className="size-5" />, { kind: "playPause" })}
-          {control(can("next"), t("next"), <SkipForward className="size-5" />, { kind: "next" })}
-          {control(all && can("browse"), t("browse"), <ListMusic className="size-5" />, null, () => setBrowseOpen(true))}
-          {control(all && can("mute"), state.muted ? t("unmute") : t("mute"), state.muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />, {
+          {control(can("next") && !low, t("next"), <SkipForward className="size-5" />, { kind: "next" })}
+          {control((all || low) && can("browse"), t("browse"), <ListMusic className="size-5" />, null, chooseMusic)}
+          {control(all && can("mute") && !low, state.muted ? t("unmute") : t("mute"), state.muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />, {
             kind: "setMuted",
             muted: !state.muted,
           })}
         </div>
       )}
       {failed && <p className="shrink-0 home-meta text-destructive">{t("commandFailed")}</p>}
-      {(can("browse") || browseOpen) && (
-        // A sheet over the whole screen, not inside the box (RFC-022 §3.3).
-        <MediaBrowseSheet
-          player={player}
-          familyId={familyId}
-          open={browseOpen}
-          onOpenChange={setBrowseOpen}
-          onPlay={(node) => {
-            setBrowseOpen(false);
-            void send({ kind: "playMedia", contentId: node.id, contentType: node.type });
-          }}
-        />
-      )}
+      {/* A sheet over the whole screen, not inside the box (RFC-022 §3.3). */}
+      {(can("browse") || browseOpen) &&
+        (player.driver === "music_assistant" ? (
+          <MusicPicker player={player} familyId={familyId} state={state} send={send} open={browseOpen} onOpenChange={setBrowseOpen} />
+        ) : (
+          <MediaBrowseSheet
+            player={player}
+            familyId={familyId}
+            open={browseOpen}
+            onOpenChange={setBrowseOpen}
+            onPlay={(node) => {
+              setBrowseOpen(false);
+              void send({ kind: "playMedia", contentId: node.id, contentType: node.type });
+            }}
+          />
+        ))}
     </HomeCard>
   );
 }
 
 /**
  * The media player in a box (RFC-022 §3.1, fixed): whatever is playing, one
- * device at a time, chosen as on the card (useNowPlaying), with its artwork,
+ * device at a time, chosen as on the card (useHomePlayer), with its artwork,
  * track, progress and controls. Every control is 48px and gated on the
  * player's capabilities, as on the card; as the box shrinks the device
  * switcher goes, then the progress, the less used controls, the artwork and
  * the lines of text, down to the track with play/pause. Browsing opens its
- * sheet over the screen. Absent when nothing plays, as the card is.
+ * sheet over the screen. When nothing plays it stays, as the card does.
  */
 export function MediaHomeWidget({ box, editing }: HomeWidgetProps) {
   const t = useTranslations("media");
-  const { family, players, states, playing, activeId, player, setSelected } = useNowPlaying();
+  const { family, players, states, choices, activeId, player, resting, choose, hold } = useHomePlayer();
   const stateOf = useMemo(() => (player ? states[player.id] : undefined), [player, states]);
 
   if (!family || !player || !activeId || !stateOf) {
@@ -211,10 +227,12 @@ export function MediaHomeWidget({ box, editing }: HomeWidgetProps) {
       state={stateOf}
       familyId={family.id}
       box={box}
-      playing={playing}
+      choices={choices}
       players={players}
       activeId={activeId}
-      onSelect={setSelected}
+      resting={resting}
+      onSelect={choose}
+      onDialog={hold}
     />
   );
 }

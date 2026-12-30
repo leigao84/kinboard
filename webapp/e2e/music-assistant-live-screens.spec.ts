@@ -107,13 +107,14 @@ test.describe("Music Assistant's changes on the family's stream", () => {
   async function mount(withQueue = false) {
     const { useRealtime } = require("../src/hooks/use-realtime") as typeof import("../src/hooks/use-realtime");
     const { useMediaPlayerStates } = require("../src/hooks/use-media-player-state") as typeof import("../src/hooks/use-media-player-state");
-    const { Queue } = require("../src/components/media/queue") as typeof import("../src/components/media/queue");
+    const { useMusicQueue } = require("../src/hooks/use-music-library") as typeof import("../src/hooks/use-music-library");
+    const Queue = () => createElement("p", null, useMusicQueue("p1").data?.items.map((entry) => entry.name).join());
     const messages = require("../messages/de.json");
     const list = [PLAYER];
     function Screen() {
       useRealtime();
       const state = useMediaPlayerStates(list, "p1").p1;
-      return createElement("div", null, createElement("pre", null, state.title ?? state.status), withQueue && createElement(Queue, { id: "p1" }));
+      return createElement("div", null, createElement("pre", null, state.title ?? state.status), withQueue && createElement(Queue));
     }
     await dom.render(
       createElement(QueryClientProvider, { client },

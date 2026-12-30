@@ -18,7 +18,9 @@ const FEATURE = {
   PLAY_MEDIA: 512,
   SELECT_SOURCE: 2048,
   PLAY: 16384,
+  SHUFFLE_SET: 32768,
   BROWSE_MEDIA: 131072,
+  REPEAT_SET: 262144,
 } as const;
 
 /**
@@ -48,6 +50,8 @@ export function capabilitiesFromSupportedFeatures(supported: number): Capability
   if (has(FEATURE.SELECT_SOURCE)) caps.push("sources");
   if (has(FEATURE.BROWSE_MEDIA)) caps.push("browse");
   if (has(FEATURE.PLAY_MEDIA)) caps.push("playUrl");
+  if (has(FEATURE.SHUFFLE_SET)) caps.push("shuffle");
+  if (has(FEATURE.REPEAT_SET)) caps.push("repeat");
   return caps;
 }
 
@@ -89,6 +93,10 @@ export function stateFromHaEntity(entity: HAEntity | undefined): MediaPlayerStat
 
   const a = (entity.attributes ?? {}) as Record<string, unknown>;
   const status = statusFromHaState(entity.state);
+  const shuffle = typeof a.shuffle === "boolean" ? a.shuffle : undefined;
+  const repeat = a.repeat === "off" || a.repeat === "all" || a.repeat === "one" ? a.repeat : undefined;
+  // Without its state there is no telling what a tap would change to, as on a device that is off.
+  const unsaid: Capability[] = [...(shuffle === undefined ? ["shuffle" as const] : []), ...(repeat ? [] : ["repeat" as const])];
 
   return {
     status,
@@ -105,8 +113,12 @@ export function stateFromHaEntity(entity: HAEntity | undefined): MediaPlayerStat
     sourceList: Array.isArray(a.source_list)
       ? (a.source_list.filter((s) => typeof s === "string") as string[])
       : undefined,
+    ...(shuffle === undefined ? {} : { shuffle }),
+    ...(repeat ? { repeat } : {}),
     capabilities:
-      status === "unavailable" ? [] : capabilitiesFromSupportedFeatures(num(a.supported_features) ?? 0),
+      status === "unavailable"
+        ? []
+        : capabilitiesFromSupportedFeatures(num(a.supported_features) ?? 0).filter((c) => !unsaid.includes(c)),
   };
 }
 

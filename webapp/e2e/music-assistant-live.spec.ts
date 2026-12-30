@@ -393,6 +393,97 @@ test("readings that fail go on being tried, one at a time and with a wait betwee
   expect(databaseReads).toBe(asked);
 });
 
+/** A song in the library that plays in the kitchen. */
+async function song() {
+  const music = await house();
+  const item = music.put("track", "Morgenlicht");
+  music.current.set("kitchen", item.uri);
+  return { music, item, lookups: () => music.sent("players/currently_playing_track").length };
+}
+
+test("the heart, shuffle and repeat arrive on the stream, and a song is looked up once", async () => {
+  const { music, item, lookups } = await song();
+  const s = await settled();
+  expect(s.first()).toMatchObject({ favorite: false, shuffle: false, repeat: "off" });
+  expect(s.first().capabilities).toEqual(expect.arrayContaining(["favorite", "shuffle", "repeat"]));
+  expect(lookups()).toBe(1);
+  expect(music.sent("players/currently_playing_track")[0]).toEqual({ player_id: "kitchen", library_only: true });
+
+  // Somebody likes it in Music Assistant itself: one message, and no question.
+  let told = s.media().length;
+  item.favorite = true;
+  const change = { uri: item.uri, media_type: "track", item_id: item.item_id, favorite: true, user_id: "somebody" };
+  music.emit("favorite_updated", item.uri, change);
+  await expect.poll(() => s.first().favorite).toBe(true);
+  await pause(400);
+  expect(s.media()).toHaveLength(told + 1);
+
+  music.queues = music.queues.map((q) => ({ ...q, shuffle_enabled: true, repeat_mode: "all" }));
+  music.emit("queue_updated", "kitchen");
+  await expect.poll(() => s.first()).toMatchObject({ shuffle: true, repeat: "all", favorite: true });
+  music.set("kitchen", { volume_level: 60 });
+  music.emit("player_updated", "kitchen");
+  await expect.poll(() => s.first().volume).toBe(0.6);
+  expect(lookups()).toBe(1);
+
+  // Another song is another question. It is not in the library, but has a name to like it by.
+  music.current.delete("kitchen");
+  music.set("kitchen", { current_media: { title: "Regen", artist: "Klavierduo Nord", media_type: "radio" } });
+  music.emit("player_updated", "kitchen");
+  await expect.poll(() => s.first().title).toBe("Regen");
+  expect(s.first().favorite).toBe(false);
+  expect(lookups()).toBe(2);
+  // The news has not: no heart.
+  music.set("kitchen", { current_media: { title: "Nachrichten", media_type: "radio" } });
+  music.emit("player_updated", "kitchen");
+  await expect.poll(() => s.first().title).toBe("Nachrichten");
+  expect(s.first().favorite).toBeUndefined();
+  expect(s.first().capabilities).not.toContain("favorite");
+
+  // What the library does elsewhere reads nothing.
+  told = s.media().length;
+  const { reads } = music;
+  const asked = databaseReads;
+  music.emit("favorite_updated", "library://album/9", { ...change, uri: "library://album/9", media_type: "album" });
+  music.emit("media_item_updated", item.uri);
+  music.emit("media_item_deleted", "library://track/99");
+  await pause(400);
+  expect([music.reads, databaseReads]).toEqual([reads, asked]);
+  expect(s.media()).toHaveLength(told);
+});
+
+test("a slow answer about the heart holds nothing up, and is told when it is there", async () => {
+  const { music, item } = await song();
+  item.favorite = true;
+  const waiting: (() => void)[] = [];
+  music.hold = (command) => (command === "players/currently_playing_track" ? new Promise((r) => waiting.push(r)) : undefined);
+  const s = await settled();
+  expect(s.first().title).toBe("Morgenlicht");
+  expect(s.first().favorite).toBeUndefined();
+  expect(waiting).toHaveLength(1);
+  waiting[0]();
+  await expect.poll(() => s.first().favorite).toBe(true);
+});
+
+test("speakers that play together are named with the one that leads them", async () => {
+  const music = await house();
+  music.add("bath");
+  music.add("office");
+  players.push(row("bath"), row("office"));
+  const s = await settled();
+  const of = (id: string) => s.media().at(-1).players.find((p: { id: string }) => p.id === "row-" + id);
+  expect(of("kitchen").group).toBeUndefined();
+  music.set("kitchen", { group_members: ["kitchen", "bath"] });
+  music.set("bath", { synced_to: "kitchen" });
+  music.emit("player_updated", "bath");
+  const group = { leader: "row-kitchen", members: ["row-kitchen", "row-bath"] };
+  await expect.poll(() => of("bath").group).toEqual(group);
+  expect(of("kitchen").group).toEqual(group);
+  expect(of("office").group).toBeUndefined();
+  // The leader has the queue, and its order with it.
+  expect(of("bath").capabilities).not.toContain("shuffle");
+});
+
 test("a speaker that goes silent but never says so can be unmuted again", async () => {
   const music = await house();
   music.set("kitchen", { supported_features: ["volume_set", "volume_mute"], volume_muted: false });

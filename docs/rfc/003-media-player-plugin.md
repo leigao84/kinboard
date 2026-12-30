@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | M1 implemented: the Home Assistant driver, shipped in 1.9.0 (#248, power #258). Of M3, the Home Assistant library browsing shipped in 1.9.0 too (#259). The rest, M2's native drivers (UPnP renderer, Frontier Silicon, manual add, dedup grouping) and M3's Frontier Silicon nav lists, is won't do (owner, 2026-12-03). Music Assistant is the exception: a direct driver with its library, queue, grouping and transfer is wanted (owner, 2026-12-29) and in 1.55 |
+| **Status** | M1 implemented: the Home Assistant driver, shipped in 1.9.0 (#248, power #258). Of M3, the Home Assistant library browsing shipped in 1.9.0 too (#259). The rest, M2's native drivers (UPnP renderer, Frontier Silicon, manual add, dedup grouping) and M3's Frontier Silicon nav lists, is won't do (owner, 2026-12-03). Music Assistant is the exception (owner, 2026-12-29) and implemented for 1.55: a direct driver with live updates, and one picker with search, recently played, the library, album, playlist and artist pages, the queue, speakers together, moving the music, and favorites |
 | **Date** | 2026-09-07 |
 | **Target release** | unscheduled |
 | **Depends on** | the plugin contract (`src/plugins/types.ts`), the Home Assistant integration |
@@ -292,8 +292,8 @@ Cheap precisely because the capability interface exists. In order:
 
 ## 7. UI surfaces
 
-**Dashboard widget.** Absent when nothing plays — the rule the attention panel
-already follows, and what earns it its space. When something starts it becomes
+**Dashboard widget.** First absent when nothing played; since music can be chosen
+from it (1.55) it stays, lower, with the speaker the screen used last. When something starts it becomes
 that device: artwork, title, artist, interpolated progress, transport controls
 at the 44px touch target the accessibility audit settled on. Two things playing
 at once, the most recently started wins — measured as the first poll in which we
@@ -389,7 +389,10 @@ UI, and the Frontier Silicon nav lists. The largest and most cuttable piece.
 own Music Assistant server, beside Home Assistant's players, so that search, the
 queue, speaker groups and moving the music do not get lost on the way through
 Home Assistant. It does not reopen M2: other devices are still reached through one
-of these two servers.
+of these two servers. Home Assistant players keep the browse tree of M3; Music
+Assistant players have a picker of their own, because an album, a queue and a
+favorite are more than nodes of a tree. How it is used:
+[Media players](https://github.com/svenger87/tiedenwerk/wiki/Media-Players).
 
 Each gets its own plan. M1 is the one to write first.
 

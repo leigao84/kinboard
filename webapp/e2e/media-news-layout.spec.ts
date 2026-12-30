@@ -39,7 +39,7 @@ test("full playback controls fit a narrow screen with a long title", async ({ pa
     route.fulfill({ json: { entities, fetchedAt } }));
   await page.goto("/media");
   await expect(page.getByText(entities[0].attributes.media_title)).toBeVisible();
-  const controls = page.locator("main button[aria-label], main select");
+  const controls = page.locator('main button[aria-label], main button:has-text("Durchsuchen"), main select');
   await expect.poll(() => controls.count()).toBeGreaterThanOrEqual(7);
   for (const control of await controls.all()) {
     await expect(control).toBeVisible();

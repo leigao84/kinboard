@@ -68,7 +68,7 @@
 - [[Vehicles]]
 - [[Stonks]]
 - [[Pocket Money|Pocket-Money]]
-- [[Media players|Media-Players]]
+- [[Music & media players|Media-Players]]
 
 **Contributing**
 - [[Plugin development|Plugin-Development]]

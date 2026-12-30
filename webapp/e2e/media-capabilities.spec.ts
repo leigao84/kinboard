@@ -88,6 +88,17 @@ test.describe("stateFromHaEntity", () => {
     expect(s.capabilities).toEqual(expect.arrayContaining(["transport", "volume"]));
   });
 
+  test("shuffle and repeat need the flag and what they are set to", () => {
+    const SHUFFLE_SET = 32768, REPEAT_SET = 262144;
+    const mask = PLAY | SHUFFLE_SET | REPEAT_SET;
+    const both = stateFromHaEntity(entity({ supported_features: mask, shuffle: true, repeat: "one" }));
+    expect(both).toMatchObject({ shuffle: true, repeat: "one" });
+    expect(both.capabilities).toEqual(["transport", "shuffle", "repeat"]);
+    // Some players leave them out while they are idle: nothing to show then.
+    expect(stateFromHaEntity(entity({ supported_features: mask })).capabilities).toEqual(["transport"]);
+    expect(stateFromHaEntity(entity({ supported_features: PLAY, shuffle: true, repeat: "one" })).capabilities).toEqual(["transport"]);
+  });
+
   test("a missing entity is unavailable, not idle", () => {
     // The difference matters: idle is a working speaker with nothing on,
     // unavailable is one we cannot reach. They render differently.

@@ -6,8 +6,8 @@ import type { WidgetVisibility } from "../src/types/widgets";
 /**
  * Two claims that only a rendered page can settle.
  *
- * The widget must be absent when nothing is playing — that is what earns it
- * dashboard space (RFC-003 §7) — and controls must appear only for declared
+ * The widget must stay when nothing is playing, lower than while something
+ * does (RFC-003 §7), and controls must appear only for declared
  * capabilities, which is the guard that stops the capability system rotting
  * into "draw everything and hope" (§2.4).
  *
@@ -15,9 +15,7 @@ import type { WidgetVisibility } from "../src/types/widgets";
  *
  * The `media` widget flag defaults OFF (`DEFAULT_WIDGET_VISIBILITY.media` —
  * it needs a media player configured before it can show anything, same as
- * photos). Asserting the widget is absent against a family that never
- * switched it on would pass for the wrong reason: it is absent because it is
- * disabled, not because nothing is playing. So `beforeAll` below turns it on
+ * photos). So `beforeAll` below turns it on
  * for the test family (merging onto whatever is already saved, so sibling
  * widgets' flags survive) and `afterAll` restores exactly what was there —
  * the row's previous value, or no row at all if none existed.
@@ -147,7 +145,7 @@ test.describe("the media widget", () => {
     await setupPage?.context().close();
   });
 
-  test("is absent when nothing is playing", async ({ page }) => {
+  test("stays, lower, when nothing is playing", async ({ page }) => {
     await establishSession(page, FAMILY_CODE, DEVICE_NAME);
     let hits = 0;
     await page.route((u) => u.pathname === "/api/homeassistant/family-states", (r) => {
@@ -156,16 +154,14 @@ test.describe("the media widget", () => {
     });
     await page.goto("/");
     await page.waitForTimeout(3000);
-    await expect(page.getByRole("region", { name: "Media" })).toHaveCount(0);
+    const card = page.getByRole("region", { name: "Media" });
+    await expect(card).toContainText("Nothing playing");
+    await expect(card.getByRole("slider")).toHaveCount(0);
+    expect((await card.boundingBox())!.height).toBeLessThan(180);
     // A route that never fired cannot be why this is green.
     expect(hits).toBeGreaterThan(0);
   });
 
-  // The positive control for the test above: without it, deleting the
-  // `{w.media && <MediaPlayerWidget />}` line from page.tsx (the exact gap
-  // this task found — the widget declared, never mounted) leaves both tests
-  // green, because "absent" alone can't distinguish "correctly hidden" from
-  // "never wired up at all".
   test("is present when something is playing", async ({ page }) => {
     await establishSession(page, FAMILY_CODE, DEVICE_NAME);
     await page.route((u) => u.pathname === "/api/homeassistant/family-states", (r) =>

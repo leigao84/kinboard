@@ -12,8 +12,8 @@
  */
 type Messages = Record<string, unknown>;
 
-/** Not in the root layout. */
-const SCOPED = ["settings", "settingsSearch", "setup", "games", "oauthConsent", "catalogue", "birthdays"] as const;
+/** Not in the root layout. (pwaManifest is only read on the server.) */
+const SCOPED = ["settings", "settingsSearch", "setup", "games", "oauthConsent", "catalogue", "birthdays", "videos", "pwaManifest"] as const;
 
 /** …except these, which the shell or an everyday page shows. */
 const ROOT_EXTRAS = [
@@ -25,6 +25,8 @@ const ROOT_EXTRAS = [
   "settings.stonks.nicknameLabel",
   "settings.stonks.colorLabel",
   "setup.checklist",
+  // The queue of a player is put in order on Home as well as on the Media page.
+  "catalogue.reorder",
 ] as const;
 
 /** What each part of the app adds, by its folder in src/app. */
@@ -35,6 +37,7 @@ export const MESSAGE_SCOPES = {
   games: ["games"],
   oauth: ["oauthConsent"],
   birthdays: ["birthdays"],
+  videos: ["videos"],
   photos: ["settings.photos"],
   // Their drivers hold the page and the settings form in one file.
   cameras: ["settings.cameras"],

@@ -115,7 +115,7 @@ test("the widgets reuse their card's logic instead of copying it", () => {
     creatures: 'import { useCreatureCell } from "@/components/widgets/creatures-widget";',
     photos: 'import { photoViewerHref, useRotatingPhoto } from "@/components/widgets/photos-widget";',
     timers: 'import { mmss, useTimerControls } from "@/components/widgets/timer-widget";',
-    media: 'import { useNowPlaying } from "@/components/widgets/media-player-widget";',
+    media: 'import { useHomePlayer } from "@/components/media/use-home-player";',
     "event-countdown": 'import { useEventCountdown } from "@/components/widgets/event-countdown-widget";',
     vehicles: 'import { useVehicleReadings } from "@/plugins/vehicles/use-vehicle-readings";',
     stonks: 'from "@/plugins/stonks/drivers/yahoo-finance";',
@@ -128,7 +128,7 @@ test("the widgets reuse their card's logic instead of copying it", () => {
   expect(code("src/components/widgets/creatures-widget.tsx")).toContain("= useCreatureCell(person, creature, account, earned);");
   expect(code("src/components/widgets/photos-widget.tsx")).toContain("= useRotatingPhoto();");
   expect(code("src/components/widgets/timer-widget.tsx")).toContain("= useTimerControls();");
-  expect(code("src/components/widgets/media-player-widget.tsx")).toContain("= useNowPlaying();");
+  expect(code("src/components/widgets/media-player-widget.tsx")).toContain("= useHomePlayer();");
 });
 
 test("no clock of their own beyond the cards': rotation as on the card, a playhead only while it shows", () => {

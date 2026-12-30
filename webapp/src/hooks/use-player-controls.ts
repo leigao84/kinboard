@@ -9,9 +9,9 @@ import { useMediaCommand } from "./use-media-player-state";
 export const SETTLE_MS = 3_000;
 
 /** These may follow one another while the first is still under way: the last level counts, and two taps skip two songs. */
-const REPEATABLE: MediaCommand["kind"][] = ["setVolume", "seek", "next", "previous"];
+const REPEATABLE: MediaCommand["kind"][] = ["setVolume", "seek", "next", "previous", "repeat"];
 
-type Expected = Partial<Pick<MediaPlayerState, "muted" | "volume" | "status">>;
+type Expected = Partial<Pick<MediaPlayerState, "muted" | "volume" | "status" | "shuffle" | "repeat">>;
 
 /** What the player will look like once it has done this; nothing when only the player can tell. */
 export function expectedAfter(command: MediaCommand, state: MediaPlayerState): Expected {
@@ -22,6 +22,10 @@ export function expectedAfter(command: MediaCommand, state: MediaPlayerState): E
       return { volume: command.volume, ...(state.muted ? { muted: false } : {}) };
     case "playPause":
       return { status: state.status === "playing" ? "paused" : "playing" };
+    case "shuffle":
+      return { shuffle: command.on };
+    case "repeat":
+      return { repeat: command.mode };
     default:
       return {};
   }
@@ -58,8 +62,9 @@ export function usePlayerControls(player: MediaPlayer, state: MediaPlayerState) 
 
   const shown: MediaPlayerState = state.status === "unavailable" ? state : { ...state, ...expected };
 
-  const send = async (command: MediaCommand) => {
-    if (underWay.current.has(command.kind) && !REPEATABLE.includes(command.kind)) return;
+  /** False when it did not work, for a dialog over the card that says `failed`. */
+  const send = async (command: MediaCommand): Promise<boolean> => {
+    if (underWay.current.has(command.kind) && !REPEATABLE.includes(command.kind)) return true;
     underWay.current.add(command.kind);
     setFailed(false);
     const tap = ++taps.current;
@@ -85,10 +90,12 @@ export function usePlayerControls(player: MediaPlayer, state: MediaPlayerState) 
         }, SETTLE_MS);
         timers.current.add(timer);
       }
+      return true;
     } catch {
       // Quiet: a wall display must not raise a modal nobody is standing at.
       forget();
       setFailed(true);
+      return false;
     } finally {
       underWay.current.delete(command.kind);
     }

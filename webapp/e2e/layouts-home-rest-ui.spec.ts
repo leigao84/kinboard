@@ -81,7 +81,7 @@ test.afterAll(() => {
 const PHOTO = readFileSync(join(__dirname, "../../docs/wiki/images/kitchen-wall-mounted.jpg"));
 
 /** Home Assistant, the quote and the photo, answered in the page; counts what was asked. */
-async function stub(page: Page) {
+async function stub(page: Page, speaker: "playing" | "idle" = "playing") {
   const hits = { ha: 0, states: 0, quote: 0, photos: 0 };
   await page.route(/\/api\/settings\?.*key=home_assistant/, (route) => {
     hits.ha++;
@@ -94,7 +94,7 @@ async function stub(page: Page) {
       "sensor.claude_s4r_range": { entity_id: "sensor.claude_s4r_range", state: "312", attributes: { unit_of_measurement: "km" } },
       "media_player.claude_s4r": {
         entity_id: "media_player.claude_s4r",
-        state: "playing",
+        state: speaker,
         attributes: {
           media_title: "A track with quite a long title",
           media_artist: "The Artists",
@@ -213,6 +213,25 @@ test("the car and the stock price never climb over their title, in boxes below t
   expect(boxes).toBeGreaterThan(8);
   expect(out).toEqual([]);
 });
+
+for (const size of ["min", "large"] as const)
+  test(`the speaker stays when nothing plays, ${size} boxes`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1080, height: 1920 });
+    await stub(page, "idle");
+    await establishSession(page, JOIN_CODE, DEVICE);
+    await expect(async () => {
+      await page.goto(`/dev/home-rest-widgets?size=${size}&text=XL`, { waitUntil: "domcontentloaded" });
+    }).toPass({ timeout: 60_000 });
+    const card = page.getByTestId("home-media");
+    await expect(card).toBeVisible({ timeout: 90_000 });
+    await expect(card).toContainText("Nothing playing");
+    await expect(card.locator("button")).not.toHaveCount(0);
+    await page.waitForTimeout(1500);
+    expect((await problems(page)).filter((p) => p.startsWith("media"))).toEqual([]);
+    const dir = process.env.HOME_REST_SHOTS;
+    if (dir) await card.screenshot({ path: join(dir, `ruhe-${size}.png`) });
+  });
 
 const EXPECTED = ["weekOverview", "schedule", "vehicles", "energy", "stonks", "pocketMoney", "creatures", "photos", "timers", "media"];
 

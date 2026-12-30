@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Capability, MediaPlayerState } from "../types";
+import type { Capability, MediaPlayerState, RepeatMode } from "../types";
 
 export const maConfig = z.strictObject({
   server_id: z.string().min(1).max(255),
@@ -35,6 +35,8 @@ export const maPlayer = z.object({
   elapsed_time_last_updated: seconds,
   current_media: z
     .object({
+      uri: optional,
+      media_type: optional,
       title: optional,
       artist: optional,
       album: optional,
@@ -65,6 +67,8 @@ export function stateFromMa(
   queueAvailable = true,
   /** Its group reaches a player that was not chosen here: only what the speaker itself needs. */
   partial = false,
+  /** `order`: the queue's, if it can be changed. `station`: a radio is all the queue has, so there is nothing to skip to. */
+  { order, station = false }: { order?: { shuffle: boolean; repeat: RepeatMode }; station?: boolean } = {},
 ): MediaPlayerState {
   if (!p.enabled || !p.available) return { status: "unavailable", capabilities: [] };
   const playback = p.playback_state ?? p.state;
@@ -94,17 +98,20 @@ export function stateFromMa(
     if (queueAvailable) caps.push("browse", "favorites", "search", "queue");
     if (targets.some((t) => t.group)) caps.push("group");
     if (queueAvailable && own && targets.some((t) => t.transfer)) caps.push("transfer");
+    if (own && queueAvailable && order && !station) caps.push("shuffle", "repeat");
     if (status !== "off") {
       if ((own && queueAvailable) || source?.can_play_pause || has("pause")) caps.push("transport");
       if (status !== "idle") caps.push("stop");
-      if ((own && queueAvailable && media) || source?.can_next_previous || has("next_previous"))
+      if (!(own && station) && ((own && queueAvailable && media) || source?.can_next_previous || has("next_previous")))
         caps.push("next", "previous");
       if (active && media?.duration && (source?.can_seek || has("seek"))) caps.push("seek");
     }
   }
+  const capabilities = partial ? caps.filter((c) => ALONE.includes(c)) : caps;
   return {
     status,
-    capabilities: partial ? caps.filter((c) => ALONE.includes(c)) : caps,
+    capabilities,
+    ...(capabilities.includes("shuffle") ? order : {}),
     ...(partial ? { partialGroup: true } : {}),
     targets,
     title: media?.title ?? undefined,

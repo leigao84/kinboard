@@ -1,16 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
+import { LONG, visit } from "./helpers/music-page";
 import { establishSession } from "./session";
 
 /*
-  Music Assistant on the Media page and in the settings, with every answer of
-  the server stubbed: what a family sees and what a tap or a key sends. The
-  driver itself is covered in music-assistant.spec.ts.
+  A Music Assistant player on the Media page and the connection in the settings,
+  with every answer of the server stubbed. Choosing music, the queue and the
+  speakers are in music-picker-ui.spec.ts, the driver in music-assistant.spec.ts.
 */
 const code = process.env.FAMILY_CODE;
 test.skip(!code, "Needs a family session");
 test.use({ serviceWorkers: "block", locale: "de-DE", viewport: { width: 390, height: 844 } });
 
-const LONG = "Lautsprecher im Arbeitszimmer neben dem grossen Fenster zum Garten";
 const row = (id: string, nickname: string, driver = "music_assistant") => ({
   id, nickname, driver, position: 0, family_id: "f",
   config: driver === "home_assistant" ? { entity_id: "media_player." + id } : { player_id: id, server_id: "test" },
@@ -22,12 +22,7 @@ const playing = {
   targets: [{ id: "study", name: LONG, transfer: true, group: false }, { id: "bath", name: "Bad", transfer: true, group: false }],
 };
 
-/** WebKit may still be on its way to /join from taking the session, which interrupts the first try. */
-const visit = (page: Page, path: string) =>
-  page.goto(path, { waitUntil: "domcontentloaded" }).catch(() => page.goto(path, { waitUntil: "domcontentloaded" }));
-
 async function open(page: Page, state: object = playing) {
-  const sent: Record<string, unknown>[] = [];
   let covers = 0;
   await establishSession(page, code!, "music-ui");
   await page.route("**/api/media-players?*", (route) =>
@@ -37,22 +32,10 @@ async function open(page: Page, state: object = playing) {
     covers++;
     return route.fulfill({ status: 502, json: {} });
   });
-  await page.route("**/api/media-players/*/browse?*", (route) => route.fulfill({ json: { nodes: [
-    { id: "1", title: "Regen", type: "track", playable: true, expandable: false },
-    { id: "2", title: "Regen", type: "album", playable: true, expandable: false },
-  ] } }));
-  await page.route("**/api/media-players/*/command", (route) => {
-    const command = route.request().postDataJSON();
-    if (command.kind !== "queue") sent.push(command);
-    return route.fulfill({ json: { ok: true, remaining: 13, items: [
-      { queue_item_id: "a", name: "Morgenlicht", artist: "Klavierduo Nord", current: true, locked: true },
-      { queue_item_id: "b", name: "Regen", artist: "Klavierduo Nord", current: false, locked: false },
-      { queue_item_id: "c", name: "Heimweg", artist: "Klavierduo Nord", current: false, locked: false },
-    ] } });
-  });
+  await page.route("**/api/media-players/*/command", (route) => route.fulfill({ json: { ok: true, items: [], remaining: 0, nodes: [] } }));
   await visit(page, "/media");
-  await expect(page.getByText("Lautsprecher", { exact: true })).toBeVisible({ timeout: 30_000 });
-  return { sent, covers: () => covers };
+  await expect(page.getByText("Lautsprecher", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+  return { covers: () => covers };
 }
 
 test("one bar for the time, and the music sign where a cover fails", async ({ page }) => {
@@ -67,66 +50,11 @@ test("one bar for the time, and the music sign where a cover fails", async ({ pa
   await expect(page.locator('main img[src*="artwork"]')).toHaveCount(0);
 });
 
-test("the arrow keys look through the speakers, Enter moves the music", async ({ page }) => {
-  const { sent } = await open(page);
-  const button = page.getByRole("button", { name: "Wiedergabe übertragen" });
-  await button.focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("menuitem")).toHaveCount(2);
-  await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("menuitem", { name: "Bad" })).toBeFocused();
-  expect(sent).toEqual([]);
-  await page.keyboard.press("Enter");
-  await expect.poll(() => sent).toEqual([{ kind: "transfer", target: "bath" }]);
-});
-
 test("a group that reaches a speaker not added here says so", async ({ page }) => {
   await open(page, { ...playing, partialGroup: true, targets: [], capabilities: ["transport", "stop", "volume"] });
   await expect(page.getByText("In einer Gruppe mit einem Gerät, das hier nicht hinzugefügt ist.", { exact: false })).toBeVisible();
   await expect(page.getByText("Nicht erreichbar")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Stopp" })).toBeVisible();
-});
-
-test("the queue marks what plays, names its buttons, keeps the focus and asks before it is emptied", async ({ page }) => {
-  const { sent } = await open(page);
-  await page.getByRole("button", { name: "Durchsuchen" }).click();
-  const dialog = page.getByRole("dialog");
-  const queue = dialog.getByRole("button", { name: "Warteschlange", exact: true });
-  await expect(queue).toHaveAttribute("aria-pressed", "false");
-  await queue.click();
-  await expect(queue).toHaveAttribute("aria-pressed", "true");
-  await expect(dialog.getByRole("heading", { name: "Warteschlange" })).toBeVisible();
-  const current = dialog.locator('li[aria-current="true"]');
-  await expect(current).toContainText("Morgenlicht");
-  await expect(current.getByRole("button")).toHaveCount(0);
-  await expect(dialog.getByText("Danach folgen noch 13 Titel.")).toBeVisible();
-  // First of those that can move: up is there, but does nothing.
-  await dialog.getByRole("button", { name: "„Regen“ nach oben" }).click({ force: true });
-  const down = dialog.getByRole("button", { name: "„Regen“ nach unten" });
-  await down.click();
-  await expect.poll(() => sent).toEqual([{ kind: "move", item: "b", shift: 1 }]);
-  await expect(down).toBeFocused();
-  await dialog.getByRole("button", { name: "Warteschlange leeren" }).click();
-  const ask = page.getByRole("alertdialog");
-  await expect(ask).toBeVisible();
-  expect(sent).toHaveLength(1);
-  await ask.getByRole("button", { name: "Warteschlange leeren" }).click();
-  await expect.poll(() => sent.at(-1)).toEqual({ kind: "clear" });
-});
-
-test("search results say what they are, and the note about an added song goes away", async ({ page }) => {
-  await open(page);
-  await page.getByRole("button", { name: "Durchsuchen" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("textbox", { name: "Suchen" }).fill("Regen");
-  await dialog.getByRole("button", { name: "Suchen" }).click();
-  await expect(dialog.getByRole("listitem")).toHaveText([/Titel/, /Album/]);
-  const plus = dialog.getByRole("button", { name: "Zur Warteschlange hinzufügen" }).first();
-  expect((await plus.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-  await plus.click();
-  const note = dialog.getByText("Zur Warteschlange hinzugefügt");
-  await expect(note).toBeVisible();
-  await expect(note).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "Wiedergabe starten oder pausieren" })).toBeVisible();
 });
 
 test.describe("the connection in the settings", () => {

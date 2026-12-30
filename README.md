@@ -154,6 +154,9 @@ For production self-hosting (Traefik + custom domain + backups + updates), see [
   school schedules, shopping, and photos.
 - Real-time updates across the wall display and every family device, with an
   offline-capable shopping list for poor mobile coverage.
+- [Music in every room](https://github.com/svenger87/tiedenwerk/wiki/Media-Players)
+  with your own Music Assistant: search, albums, playlists and radio, a queue,
+  and speakers that play together.
 - Optional Home Assistant, Google Calendar, CalDAV, Immich, DLNA, iCloud,
   OpenWeatherMap, Bring!, and camera integrations.
 - Local data in a bundled Postgres stack, with backups and no hosted account or
@@ -215,6 +218,7 @@ See the [feature guides](docs/wiki/) for more examples and the [screenshot tools
 | iCloud Shared Album | The same, from a public album link on an iPhone — no Apple ID | Optional |
 | Unsplash | Curated stock photos for the screensaver when you have no library of your own | Optional, free tier OK |
 | Home Assistant | Smart-home entities and energy — **and, since 1.9.0, [the other way round](https://github.com/svenger87/tiedenwerk-homeassistant): Tiedenwerk's calendar, lists and family state as Home Assistant entities** | Optional |
+| [Music Assistant](https://www.music-assistant.io/) | Choose music and play it on your speakers; a free program you run yourself | Optional |
 | Bring! | Shopping list sync (built-in list works without it) | Optional |
 | go2rtc | WebRTC camera streams | Optional |
 

@@ -16,8 +16,8 @@ import { liveHomeDeps } from "@/lib/home/live";
 import { runHomeAction } from "@/lib/home/devices";
 import { haCommand, stateFromHaEntity } from "../drivers/home-assistant";
 import { maConfig } from "../drivers/music-assistant";
-import type { Operation } from "./protocol";
-import type { MediaPlayerState } from "../types";
+import { action, read, type Operation, type ScreenOperation } from "./protocol";
+import type { Capability, MediaPlayerState } from "../types";
 import { z } from "zod";
 
 export async function configured(family: string) {
@@ -114,27 +114,44 @@ export async function readPlayers(family: string, assistant: boolean) {
     assistant && rows.some(haId) ? homeView(family, rows).catch(() => []) : [],
     ma.some((row) => maConfig.safeParse(row.config).data?.room_id) ? roomNames(family) : undefined,
   ]);
+  if (view && !assistant)
+    await Promise.all(
+      view.devices.map(async ({ p, state }) => {
+        state.favorite = await view.socket.songs.favorite(p);
+        if (state.favorite !== undefined && state.title) state.capabilities.push("favorite");
+        else delete state.favorite;
+      }),
+    );
   const players = ma.flatMap((row) => {
     const device = view?.devices.find((d) => d.row.id === row.id);
     if (!device && assistant) return [];
     const state: MediaPlayerState = device?.state ?? { status: "unavailable", capabilities: [] };
-    if (assistant) delete state.artworkUrl;
     return [
       {
         id: row.id,
         name: row.nickname,
         driver: row.driver,
         room: rooms?.get(maConfig.safeParse(row.config).data?.room_id ?? ""),
-        ...state,
+        ...(assistant ? forAssistant(state) : state),
       },
     ];
   });
   return { players, ha, chosen: ma.length > 0, devices: view?.devices, complete: !!view?.complete };
 }
+/** What only the screens can use: an assistant is not told of it. */
+const SCREENS_ONLY: Capability[] = ["shuffle", "repeat", "favorite"];
+function forAssistant({ artworkUrl: _, shuffle: _s, repeat: _r, favorite: _f, group: _g, ...state }: MediaPlayerState) {
+  return { ...state, capabilities: state.capabilities.filter((c) => !SCREENS_ONLY.includes(c)) };
+}
 function nothingSent(): never {
   throw new Unavailable();
 }
-export async function operate(family: string, id: string, op: Operation, actor?: Actor) {
+/** With an `actor`, for an assistant or another client of the Integration API; without one, for the family's own screens. */
+export async function operate(family: string, id: string, asked: Operation | ScreenOperation, actor?: Actor) {
+  // Whatever the caller let through: the screens' own operations are not for them.
+  const shared = actor && action.or(read).safeParse(asked);
+  if (shared && !shared.success) throw new Denied();
+  const op = shared ? shared.data : asked;
   const rows = await configured(family);
   const row = rows.find((r) => r.id === id);
   if (!row) throw new Denied();
@@ -142,7 +159,7 @@ export async function operate(family: string, id: string, op: Operation, actor?:
     const devices = await homeView(family, rows).catch(nothingSent);
     const device = devices.find((d) => d.id === id);
     if (!device) throw new Denied();
-    const body = haControl(op);
+    const body = haControl(op as Operation);
     if (!device.capabilities.includes(body.cap)) throw new Denied();
     return runHomeAction(
       {
@@ -198,7 +215,7 @@ export async function operate(family: string, id: string, op: Operation, actor?:
       watchers.get(family)?.changed();
     }
     await record(true);
-    return { status: 200, body };
+    return { status: 200, body: { ...body } };
   } catch (error) {
     if (error instanceof Denied) throw error;
     await record(false);

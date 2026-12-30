@@ -63,6 +63,8 @@ npm run capture -- --project=kiosk-portrait 12-layouts
 # then the creature loop's frames into WebM + MP4
 LOOP_FRAMES_DIR=/tmp/creature-loop npm run capture -- --project=moments
 ./scripts/encode-loop.sh /tmp/creature-loop
+# the media players with Music Assistant, for the wiki and the landing page
+npm run capture -- --project=music
 # the wiki's festival and weather pictures only
 MOMENTS=rain,snow,christmas,easter npm run capture -- --project=moments
 
@@ -153,8 +155,10 @@ docs/wiki/screenshots/
     ├── 00-bootstrap.spec.ts    # joins via the API, writes storageState.json
     ├── 11-routes.*.spec.ts     # every route/settings page the wiki shows
     ├── 12-layouts.kiosk.spec.ts# layout editor, screensaver
-    └── 13-extras.spec.ts       # phone PNGs, landing-page hero set
-    └── 14-moments.spec.ts      # landing-page moments (settings switched per shot)
+    ├── 13-extras.spec.ts       # phone PNGs, landing-page hero set
+    ├── 14-moments.spec.ts      # landing-page moments (settings switched per shot)
+    ├── 15-music.spec.ts        # media players: wiki and landing page
+    └── music.ts                # Music Assistant's answers: invented music, drawn covers
 ```
 
 The database volume and the dump live in `DATA_DIR` / `DUMP_DIR`
@@ -264,6 +268,12 @@ nginx with a static SVG that doubles as a demo MJPEG stream. Implements:
 the conditions and every forecast slot rain or snow, for the weather-effect
 shots; 14-moments also moves the family's weather location a few metres per
 condition, since the webapp caches a place's weather for ten minutes.
+
+### Music Assistant (`playwright/music.ts`)
+
+No server: 15-music answers the page's requests to `/api/media-players` in the
+browser, in English or German. Every song, artist and station is invented and
+every cover is drawn in that file; no music service is named.
 
 ## Tracking + embedding
 

@@ -23,8 +23,9 @@ The wall display is the point, but you're not always in front of it. The whole a
 
 See [Notifications](Notifications) for the push setup and [Shopping](Shopping) for the offline-capable list.
 
-For quick interactions on the wall, see [Timers](Timers), [Messages](Messages),
-and [Media players](Media-Players).
+For quick interactions on the wall, see [Timers](Timers) and [Messages](Messages).
+
+**Music in every room:** search for a song, open an album, put speakers together and keep a song with a heart. This works with [Music Assistant](https://www.music-assistant.io/), a free program you run yourself. Speakers and TVs from Home Assistant can be controlled too. See [Media players](Media-Players).
 
 ## Start here
 
