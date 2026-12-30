@@ -150,37 +150,6 @@ test("the kid-side allowlist names routes that exist", () => {
   expect(stale).toEqual([]);
 });
 
-test("the shop: buying is the child's, a refund is the parent's and checks the PIN before anything moves", () => {
-  // RFC-017 §5. A child buys with no PIN (PIN_FREE_BY_DESIGN above); handing
-  // points back is a parental decision, and the child's own screen must not
-  // be able to refund itself or take a sibling's item away.
-  expect(PIN_FREE_BY_DESIGN).toHaveProperty(["creatures/[personId]/purchases/route.ts"]);
-  const refund = "creatures/purchases/[id]/route.ts";
-  expect(PIN_FREE_BY_DESIGN).not.toHaveProperty([refund]);
-  const source = readFileSync(join(API, refund), "utf8");
-  const gate = source.indexOf("await requireSettingsUnlock(auth.session)");
-  expect(gate).toBeGreaterThan(source.indexOf("export async function DELETE"));
-  expect(gate).toBeLessThan(source.indexOf("refundPurchase(createAdminClient()"));
-  expect(source).toMatch(/const locked = await requireSettingsUnlock\(auth\.session\);\s*if \(locked\) return locked;/);
-});
-
-test("the creature PATCH gates only the parental fields, not the kid-side look and stage", () => {
-  // creatures/[personId] is the one route both sides call: a child's own
-  // device writes the stage on every visit and the look when they change it,
-  // a parent switches the creature on or off and picks species, growth and
-  // the shop. Gating the whole route would 403 the child on every page load.
-  const source = readFileSync(join(API, "creatures/[personId]/route.ts"), "utf8");
-  expect(source).toMatch(/if \(parsed\.parental\) \{\s*const locked = await requireSettingsUnlock/);
-  const rules = readFileSync(join(__dirname, "..", "src", "lib", "creatures", "rules.ts"), "utf8");
-  const parental = /PARENTAL_FIELDS = \[([^\]]*)\]/.exec(rules)?.[1] ?? "";
-  const kid = /KID_FIELDS = \[([^\]]*)\]/.exec(rules)?.[1] ?? "";
-  for (const f of ["enabled", "species", "grows_with", "shop_enabled"]) expect(parental, f).toContain(`"${f}"`);
-  for (const f of ["style", "look", "best_tier", "last_seen_tier"]) {
-    expect(kid, f).toContain(`"${f}"`);
-    expect(parental, f).not.toContain(`"${f}"`);
-  }
-});
-
 // ── live: approving without the server-side unlock is refused ─────────────
 
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";

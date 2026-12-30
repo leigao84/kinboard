@@ -21,52 +21,17 @@ import { psql, psqlRow, sqlText } from "./helpers/assistant-connect";
  * parent's choice, so it takes the settings PIN, on the server as well as in
  * the browser; the stage (money or points, best_tier), the style and the look
  * stay exactly as they were. The child's own page has no such switch
- * (RFC-016 §4.1).
+ * (RFC-016 §4.1). The route itself: creature-routes.spec.ts.
  */
 
 const SRC = join(__dirname, "..", "src");
 const read = (rel: string) => readFileSync(join(SRC, rel), "utf8");
-const ROUTE = "app/api/creatures/[personId]/route.ts";
-const RULES = "lib/creatures/rules.ts";
 const SETTINGS = "app/settings/creatures/page.tsx";
 const KID_PAGE = "app/pocket-money/page.tsx";
 
 const LOCALES = { en, de, fr } as const;
 type Messages = typeof en;
 const pmSettings = (m: Messages) => m.settings.pocketMoney as Record<string, string>;
-
-// ── the route ────────────────────────────────────────────────────────────
-
-test("the species is behind the PIN, and only the catalog's species are taken", () => {
-  const rules = read(RULES);
-  const parental = /PARENTAL_FIELDS = \[([^\]]*)\]/.exec(rules)?.[1] ?? "";
-  expect(parental).toContain(`"species"`);
-  expect(read(ROUTE)).toMatch(/if \(parsed\.parental\) \{\s*const locked = await requireSettingsUnlock/);
-  // The allow-list is the catalog itself, so the new creatures are in it.
-  expect(rules).toMatch(/new Set\(avatarCatalog\.species\.map/);
-  for (const id of ["rex", "trike", "stego", "princess", "prince", "unicorn", "fox", "penguin", "bunny", "axolotl", "owl", "robot", "shark", "dog"]) {
-    expect(avatarCatalog.species.map((s) => s.id), id).toContain(id);
-  }
-});
-
-test("changing the species writes the species and nothing else", () => {
-  // The block that takes species must not touch the stage, the style or the
-  // look: progress and looks are kept by not writing them at all.
-  const rules = read(RULES);
-  const block = rules.slice(rules.indexOf("input.species !== undefined"), rules.indexOf("input.grows_with !== undefined"));
-  expect(block).toContain("patch.species = input.species");
-  expect(block).not.toMatch(/patch\.(best_tier|last_seen_tier|style|look)\b/);
-});
-
-test("a body that is not JSON, or not an object, is a 400 checked after the session", () => {
-  const patch = read(ROUTE);
-  const session = patch.indexOf("requireSession(request)");
-  const parse = patch.indexOf("await request.json()");
-  expect(session).toBeGreaterThan(-1);
-  expect(parse).toBeGreaterThan(session);
-  expect(patch.slice(parse - 40, parse)).toContain("try {");
-  expect(read(RULES)).toMatch(/body === null \|\| Array\.isArray\(body\)[\s\S]{0,120}body must be an object/);
-});
 
 // ── the look across species ─────────────────────────────────────────────
 

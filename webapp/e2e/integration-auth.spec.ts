@@ -1,8 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { POST as ledgerSync } from "../src/app/api/integration/v1/pocket-money/ledger-sync/route";
 import { MCP_SCOPES } from "../src/lib/oauth/config";
-import { codeOnly } from "./source-helpers";
+import { routeRequest, withTableDb } from "./helpers/table-db";
 import {
   INTEGRATION_SCOPES,
   MANUAL_TOKEN_ONLY_SCOPES,
@@ -344,8 +343,21 @@ test.describe("pocket_money:manage is for hand-made tokens only", () => {
     expect(write.ok).toBe(false);
   });
 
-  test("the routes that book directly require it", () => {
-    const route = (p: string) => codeOnly(readFileSync(join(__dirname, "..", "src", "app", "api", "integration", "v1", ...p.split("/"), "route.ts"), "utf8"));
-    expect(route("pocket-money/ledger-sync")).toMatch(/withIntegrationAuth\(request, "pocket_money:manage"/);
+  test.describe("the route that books directly", () => {
+    const db = withTableDb();
+    test("takes only a hand-made token with that scope, and reads nothing else for the others", async () => {
+      const book = (token: string) => ledgerSync(routeRequest("POST", "/api/integration/v1/pocket-money/ledger-sync", {}, { token }));
+      for (const refused of [
+        db.token(["pocket_money:write", "pocket_money:read"]),
+        // An assistant's token never holds it, even with the scope stored on it.
+        db.token(["pocket_money:manage"], { assistant: true }),
+      ]) {
+        expect((await book(refused)).status).toBe(401);
+      }
+      expect([...new Set(db.reads)]).toEqual(["integration_tokens"]);
+      expect(db.writes).toEqual([]);
+      // The right one gets as far as its body, which is empty.
+      expect((await book(db.token(["pocket_money:manage"]))).status).toBe(400);
+    });
   });
 });

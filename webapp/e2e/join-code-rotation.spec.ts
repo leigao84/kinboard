@@ -1,7 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { codeOnly } from "./source-helpers";
+import { POST as rotate } from "../src/app/api/family/join-code/route";
+import { useFamilyStore } from "../src/stores/family-store";
+import { appProbe } from "./helpers/hook-probe";
+import { expectBehindThePin, FAMILY, OTHER_FAMILY, routeRequest, SESSION, withTableDb } from "./helpers/table-db";
 
 /**
  * Rotating the join code said "all connected devices will need to rejoin",
@@ -9,44 +12,57 @@ import { codeOnly } from "./source-helpers";
  * session lives for a year, and nothing tied it to the code it joined with.
  * After a lost phone the new code changed who could join next, not who was
  * already in. revokeFamilySessions existed for exactly this and had no caller.
+ *
+ * Where the code is drawn from is join-code-random.spec.ts.
  */
 
-const src = (...parts: string[]) => codeOnly(readFileSync(join(__dirname, "..", "src", ...parts), "utf8"));
-
 test.describe("rotating the join code", () => {
-  const route = src("app", "api", "family", "join-code", "route.ts");
-
-  test("signs every other device out, and keeps the one doing it", () => {
-    expect(route).toContain("revokeFamilySessions(familyId, { exceptSessionId: auth.session.sessionId })");
-    const revoke = src("lib", "session.ts");
-    expect(revoke).toContain('if (options.exceptSessionId) query = query.neq("id", options.exceptSessionId);');
-    // A failed revoke must not read as success.
-    expect(revoke).toContain("could not revoke sessions");
+  const db = withTableDb();
+  const PATH = "/api/family/join-code";
+  const code = (family: string) => db.rows("families").find((f) => f.id === family)!.join_code;
+  const signedIn = () => db.rows("device_sessions").filter((s) => !s.revoked_at).map((s) => s.id);
+  test.beforeEach(() => {
+    const session = { ...db.session(), token_hash: "x" };
+    db.rows("device_sessions").push({ ...session, id: "lost-phone" }, { ...session, id: "neighbour", family_id: OTHER_FAMILY });
   });
 
-  test("needs a session and the settings PIN", () => {
-    expect(route).toContain("requireSession(request)");
-    expect(route).toContain("requireSettingsUnlock(auth.session)");
+  test("takes the settings PIN, gives the session's family a new code and signs every other device out", async () => {
     // The family is the session's, never one named in the request.
-    expect(route).toContain("const familyId = auth.session.familyId;");
-    expect(route).not.toMatch(/body\?\.family_id/);
+    const res = await expectBehindThePin(db, rotate, "POST", PATH, { family_id: OTHER_FAMILY });
+    expect(res.status).toBe(200);
+    expect(code(FAMILY)).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+    expect(code(FAMILY)).not.toBe("ABC123");
+    expect(code(OTHER_FAMILY)).toBe("XYZ789");
+    expect(signedIn()).toEqual([SESSION, "neighbour"]);
   });
 
-  test("draws the code from a cryptographic source", () => {
-    // The generator is shared with creating and importing a family
-    // (e2e/join-code-random.spec.ts).
-    expect(route).toContain('import { generateJoinCode } from "@/lib/join-code"');
-    expect(route).not.toContain("Math.random");
-    const lib = src("lib", "join-code.ts");
-    expect(lib).toContain("randomInt(JOIN_CODE_CHARS.length)");
-    expect(lib).not.toContain("Math.random");
+  test("a device that could not be signed out is not reported as success", async () => {
+    db.refuse = (method, table) => (method === "PATCH" && table === "device_sessions" ? { status: 500, code: "XX000" } : null);
+    const quiet = console.error;
+    console.error = () => undefined;
+    try {
+      const res = await rotate(routeRequest("POST", PATH, {}));
+      expect(res.status).toBe(500);
+      // The new code is there all the same, and the answer carries it.
+      expect((await res.json()).family.join_code).toBe(code(FAMILY));
+    } finally {
+      console.error = quiet;
+    }
   });
 
-  test("the settings page goes through the route, not a direct update", () => {
-    const hooks = src("hooks", "use-queries.ts");
-    const hook = hooks.slice(hooks.indexOf("export function useRegenerateJoinCode"), hooks.indexOf("export function useRenameFamily"));
-    expect(hook).toContain('fetch("/api/family/join-code"');
-    expect(hook).not.toContain('.from("families")');
+  test("the settings page goes through the route and shows the code it answers", async () => {
+    db.elsewhere = () => Response.json({ family: { ...db.rows("families")[0], join_code: "NEW234" } });
+    const app = await appProbe(db);
+    try {
+      const { useRegenerateJoinCode } = require("../src/hooks/use-queries") as typeof import("../src/hooks/use-queries");
+      const hook = await app.hook(useRegenerateJoinCode);
+      await app.act(() => hook().mutateAsync({ ttlHours: 24 }));
+      expect(db.outside.map((r) => [r.method, r.url, r.body])).toEqual([["POST", PATH, '{"ttl_hours":24}']]);
+      expect(db.writes).toEqual([]);
+      expect(useFamilyStore.getState().family?.join_code).toBe("NEW234");
+    } finally {
+      await app.close();
+    }
   });
 
   test("the confirmation says what happens, in every language", () => {

@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { createAdminClient } from "../src/lib/db/server";
+import { syncGoogleCalendarEvents } from "../src/lib/google-calendar-sync";
+import { googleItem, withGoogleAccount } from "./helpers/google-account";
+import { FAMILY, withTableDb } from "./helpers/table-db";
 import {
   orphanedEventIds,
   prunableCalendars,
@@ -81,36 +84,48 @@ test.describe("prunableCalendars", () => {
   });
 });
 
-test.describe("the sync wires it up safely", () => {
-  // The cron and "Sync now" both run lib/google-calendar-sync.ts.
-  const source = readFileSync("src/lib/google-calendar-sync.ts", "utf8");
-
-  test("every page is read before anything is deleted", () => {
-    // A truncated page is indistinguishable from a pile of deletions, so
-    // pagination is load-bearing here rather than a nicety.
-    //
-    // Asserted as the assignment, not the bare word: the comment above the
-    // fetch explains the old truncation and names `nextPageToken`, so a
-    // `toContain` check passed happily with the pagination removed. That is
-    // the third time in this codebase a source assertion has matched the prose
-    // describing the bug instead of the code fixing it.
-    expect(
-      /pageToken\s*=\s*res\.data\.nextPageToken/.test(source),
-      "the page token is never read back, so only the first page is fetched",
-    ).toBe(true);
-    expect(source).toMatch(/while \(pageToken\)/);
+test.describe("a whole sync", () => {
+  const db = withTableDb();
+  const google = withGoogleAccount();
+  const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+  const row = (id: string, google_event_id: string | null, days = 3) =>
+    ({ id, calendar_id: "cal-1", google_event_id, title: id, start_at: inDays(days), end_at: inDays(days) });
+  const left = () => db.rows("events").map((e) => e.google_event_id ?? e.id).sort();
+  const sync = async () => {
+    const { google: apis } = require("../src/lib/google-apis") as typeof import("../src/lib/google-apis");
+    return syncGoogleCalendarEvents({
+      db: createAdminClient(), calendar: apis.calendar({ version: "v3" }), familyId: FAMILY,
+      enabledCalendars: ["g-1"], mappingRules: [], logTag: "spec", timeZone: "Europe/Berlin",
+    });
+  };
+  test.beforeEach(() => {
+    db.tables.calendars = [{ id: "cal-1", family_id: FAMILY, google_calendar_id: "g-1", name: "Familie" }];
+    db.tables.events = [row("first", "page-1"), row("second", "page-2"), row("gone", "deleted-on-google"), row("ours", null)];
   });
 
-  test("a calendar is only recorded as complete inside the try", () => {
-    // Recording it after the catch would mark a failed read as complete.
-    const tryBlock = source.slice(source.indexOf("const seenInCalendar"), source.indexOf("} catch (calError)"));
-    expect(tryBlock, "the calendar is not recorded as fetched inside the try block").toContain("complete: true");
+  test("every page is read before anything is deleted", async () => {
+    // Without the second page, what is on it would look deleted.
+    google.pages["g-1"] = [[googleItem("page-1", "first")], [googleItem("page-2", "second")]];
+    expect(await sync()).toMatchObject({ deleted: 1, failed: [] });
+    expect(left()).toEqual(["ours", "page-1", "page-2"]);
   });
 
-  test("reconciliation is bounded to the window that was queried", () => {
-    const pruneBlock = source.slice(source.indexOf("for (const fetch of prunableCalendars"));
-    expect(pruneBlock, "the prune query is not bounded by the sync window").toContain("timeMin");
-    expect(pruneBlock).toContain("timeMax");
-    expect(pruneBlock, "the prune must ignore locally-created events").toContain("google_event_id");
+  test("a calendar that breaks off half-way deletes nothing", async () => {
+    google.pages["g-1"] = [[googleItem("page-1", "first")], new Error("backend error")];
+    const quiet = console.error;
+    console.error = () => undefined;
+    try {
+      expect(await sync()).toMatchObject({ deleted: 0, failed: [{ id: "g-1" }] });
+    } finally {
+      console.error = quiet;
+    }
+    expect(left()).toEqual(["deleted-on-google", "ours", "page-1", "page-2"]);
+  });
+
+  test("an event outside the year either way was not asked for, so it stays", async () => {
+    db.tables.events = [row("past", "long-ago", -400), row("future", "far-off", 400), row("gone", "deleted-on-google")];
+    google.pages["g-1"] = [[]];
+    expect(await sync()).toMatchObject({ deleted: 1 });
+    expect(left()).toEqual(["far-off", "long-ago"]);
   });
 });

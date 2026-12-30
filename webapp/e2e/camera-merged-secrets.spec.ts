@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { GET as snapshot } from "../src/app/api/cameras/route";
+import { POST as live } from "../src/app/api/cameras/webrtc/route";
+import { FAMILY, routeRequest, withTableDb } from "./helpers/table-db";
 import {
   SECRET_FIELDS,
   SECRET_SENTINEL,
@@ -63,20 +64,34 @@ test("merging puts the password back", () => {
   expect(merged.cameras[0].auth.password).toBe("hunter2");
 });
 
-test("both camera routes read the merged value, not the settings row", () => {
-  // The failure this guards is silent at the type level: a raw read returns a
-  // CameraSettings that looks complete and is missing exactly one field.
-  for (const route of [
-    "src/app/api/cameras/route.ts",
-    "src/app/api/cameras/webrtc/route.ts",
-  ]) {
-    const source = readFileSync(join(process.cwd(), route), "utf8");
+test.describe("both camera routes sign in with the stored password", () => {
+  const db = withTableDb();
+  const go2rtc = () => db.outside.map((r) => decodeURIComponent(r.url)).join("\n");
+  test.beforeEach(() => {
+    const { publicValue, secretValue } = splitSecrets(KEY, { cameras: [camera("hunter2")] });
+    db.tables.settings = [{ family_id: FAMILY, key: KEY, value: publicValue }];
+    db.tables.integration_secrets = [{ family_id: FAMILY, key: KEY, value: secretValue }];
+  });
 
-    expect(source, `${route} must read merged settings`).toContain("getMergedSetting");
-    expect(source, `${route} must not query the settings table directly`).not.toMatch(
-      /from\(\s*["']settings["']\s*\)/,
-    );
-  }
+  test("a snapshot", async () => {
+    db.elsewhere = () => new Response(new Uint8Array([255, 216, 255]), { headers: { "content-type": "image/jpeg" } });
+    const res = await snapshot(routeRequest("GET", `/api/cameras?family_id=${FAMILY}&camera_id=cam-1`));
+    expect(res.status).toBe(200);
+    expect(go2rtc()).toContain("rtsp://admin:hunter2@10.0.0.5:554/");
+  });
+
+  test("the live picture", async () => {
+    db.elsewhere = () => Response.json({ type: "answer", sdp: "v=0" });
+    const log = console.log;
+    console.log = () => undefined;
+    try {
+      const res = await live(routeRequest("POST", "/api/cameras/webrtc?camera_id=cam-1", { type: "offer", sdp: "v=0" }));
+      expect(res.status).toBe(200);
+    } finally {
+      console.log = log;
+    }
+    expect(go2rtc()).toContain("rtsp://admin:hunter2@10.0.0.5:554/");
+  });
 });
 
 /**

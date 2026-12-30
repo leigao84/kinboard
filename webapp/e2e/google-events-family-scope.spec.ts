@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { DELETE, PATCH, POST } from "../src/app/api/google/events/route";
+import { connectGoogle, withGoogleAccount } from "./helpers/google-account";
+import { FAMILY, OTHER_FAMILY, routeRequest, withTableDb } from "./helpers/table-db";
 import { loadOwnedCalendar, loadOwnedEvent } from "../src/lib/family-event-scope";
 
 /**
@@ -138,32 +139,54 @@ test.describe("loadOwnedEvent", () => {
   });
 });
 
-// A cheap regression guard: the route must actually call these helpers for
-// every id it takes from the request, not just import them. Reverting any
-// one call site to a plain `.from("events")`/`.from("calendars")` lookup
-// would leave the import unused but the bug back — this at least pins the
-// call sites down.
-test("the route resolves every request-supplied id through the ownership helpers", () => {
-  const source = readFileSync(
-    join(__dirname, "..", "src", "app", "api", "google", "events", "route.ts"),
-    "utf8",
-  );
+test.describe("the route, asked about another family's calendar or event", () => {
+  const db = withTableDb();
+  const google = withGoogleAccount();
+  const theirs = { id: "evt-theirs", calendar_id: "cal-theirs", title: "Nachbarn", google_event_id: "g-theirs" };
 
-  expect(source).toContain('import { loadOwnedCalendar, loadOwnedEvent } from "@/lib/family-event-scope"');
+  test.beforeEach(() => {
+    connectGoogle(db, ["g-ours"]);
+    db.tables.calendars = [
+      { id: "cal-ours", family_id: FAMILY, google_calendar_id: "g-ours" },
+      { id: "cal-theirs", family_id: OTHER_FAMILY, google_calendar_id: "g-theirs" },
+    ];
+    db.tables.events = [{ id: "evt-ours", calendar_id: "cal-ours", title: "Wir", google_event_id: "g-1" }, { ...theirs }];
+  });
+  const times = { title: "Neu", start_at: "2026-12-01T10:00:00Z", end_at: "2026-12-01T11:00:00Z" };
+  const answer = async (call: typeof POST, method: string, body: object) => {
+    const res = await call(routeRequest(method, "/api/google/events", { family_id: FAMILY, ...body }));
+    return [res.status, await res.json()];
+  };
+  const unchanged = () => {
+    expect(google.sent).toEqual([]);
+    expect(db.rows("events").find((e) => e.id === "evt-theirs")).toEqual(theirs);
+  };
 
-  // POST creates on a calendar_id, and writes back onto an event_id.
-  expect(source).toContain("loadOwnedCalendar(db, family_id, calendar_id)");
-  expect(source).toContain("loadOwnedEvent(db, family_id, event_id)");
+  test("creating on their calendar is answered like a missing calendar", async () => {
+    const theirCalendar = await answer(POST, "POST", { ...times, calendar_id: "cal-theirs" });
+    expect(theirCalendar).toEqual(await answer(POST, "POST", { ...times, calendar_id: "nowhere" }));
+    expect(theirCalendar[0]).toBe(400);
+    unchanged();
+  });
 
-  // PATCH and DELETE both read an event_id. Both call sites must resolve
-  // through the helper — count them rather than trusting one occurrence.
-  const eventLookups = source.split("loadOwnedEvent(db, family_id, event_id)").length - 1;
-  expect(eventLookups).toBeGreaterThanOrEqual(3); // POST's write-back, PATCH, DELETE
+  test("changing or deleting their event is answered like a missing event", async () => {
+    for (const [method, call] of [["PATCH", PATCH], ["DELETE", DELETE]] as const) {
+      const theirEvent = await answer(call, method, { ...times, event_id: "evt-theirs" });
+      expect(theirEvent, method).toEqual(await answer(call, method, { ...times, event_id: "nowhere" }));
+      if (method === "PATCH") expect(theirEvent[0]).toBe(404);
+    }
+    unchanged();
+    // Our own goes through, to our own calendar.
+    expect((await answer(DELETE, "DELETE", { event_id: "evt-ours" }))[0]).toBe(200);
+    expect(google.sent).toEqual([{ call: "delete", calendarId: "g-ours", eventId: "g-1" }]);
+  });
 
-  // POST's write-back is linkGoogleEvent, which writes to the row it is
-  // handed: it must be handed the one the ownership check returned, never the
-  // request's own id, and the route must write to `events` in no other way.
-  expect(source).toContain("if (owned) await linkGoogleEvent(db, owned, googleEventId);");
-  expect(source).not.toContain('.eq("id", event_id)');
-  expect(source).not.toMatch(/\.update\(/);
+  test("a new event is linked to our row, never to theirs", async () => {
+    expect((await answer(POST, "POST", { ...times, calendar_id: "cal-ours", event_id: "evt-theirs" }))[0]).toBe(200);
+    expect(db.writes).toEqual([]);
+    db.rows("events").push({ id: "evt-new", calendar_id: "cal-ours", title: "Neu", google_event_id: null });
+    expect((await answer(POST, "POST", { ...times, calendar_id: "cal-ours", event_id: "evt-new" }))[0]).toBe(200);
+    expect(db.writes.map((w) => w.touched.map((e) => e.id))).toEqual([["evt-new"]]);
+    expect(db.rows("events").find((e) => e.id === "evt-new")!.google_event_id).toBeTruthy();
+  });
 });

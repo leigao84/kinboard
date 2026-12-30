@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { UUID_RE } from "../src/lib/uuid";
+import { GET as haCamera } from "../src/app/api/homeassistant/camera/route";
+import { GET as immichImage } from "../src/app/api/immich/image/route";
+import { FAMILY, routeRequest, withTableDb } from "./helpers/table-db";
 
 /**
  * Both proxies build their URL as `<trusted base from settings>/<path>/<id>`,
@@ -15,27 +15,41 @@ import { UUID_RE } from "../src/lib/uuid";
  * letting a request reach endpoints it never meant to expose.
  */
 
-const ha = readFileSync(join(__dirname, "..", "src", "app", "api", "homeassistant", "camera", "route.ts"), "utf8");
-const immich = readFileSync(join(__dirname, "..", "src", "app", "api", "immich", "image", "route.ts"), "utf8");
+const db = withTableDb();
+const picture = () => new Response(new Uint8Array([255, 216, 255]), { headers: { "content-type": "image/jpeg" } });
 
-const HA_ENTITY = /^[a-z0-9_]+\.[a-z0-9_]+$/;
-// The route checks with the shared row-id pattern (lib/uuid.ts); see the source check below.
-const IMMICH_UUID = UUID_RE;
+test.beforeEach(() => {
+  db.elsewhere = picture;
+  db.tables.settings = [
+    { family_id: FAMILY, key: "home_assistant", value: { url: "http://ha.invalid:8123" } },
+    { family_id: FAMILY, key: "immich", value: { url: "http://immich.invalid:2283" } },
+  ];
+  db.tables.integration_secrets = [
+    { family_id: FAMILY, key: "home_assistant", value: { access_token: "ha-token" } },
+    { family_id: FAMILY, key: "immich", value: { api_key: "immich-key" } },
+  ];
+});
+
+/** Asks a proxy, and says what it answered and which address it fetched. */
+async function ask(route: typeof haCamera, path: string, query: Record<string, string>) {
+  db.outside = [];
+  const res = await route(routeRequest("GET", `${path}?${new URLSearchParams({ family_id: FAMILY, ...query })}`));
+  return { status: res.status, fetched: db.outside.map((r) => r.url) };
+}
+const camera = (entity_id: string, more = {}) => ask(haCamera, "/api/homeassistant/camera", { entity_id, ...more });
+const image = (asset_id: string, more = {}) => ask(immichImage, "/api/immich/image", { asset_id, ...more });
 
 test.describe("Home Assistant entity ids", () => {
-  test("real entity ids still pass", () => {
+  test("real entity ids still pass", async () => {
     // The first is straight off the live install.
-    for (const id of [
-      "sensor.roborock_s7_maxv_batterie",
-      "camera.front_door",
-      "binary_sensor.motion_1",
-      "light.kitchen_2",
-    ]) {
-      expect(HA_ENTITY.test(id), id).toBe(true);
+    for (const id of ["sensor.roborock_s7_maxv_batterie", "camera.front_door", "binary_sensor.motion_1", "light.kitchen_2"]) {
+      expect(await camera(id)).toEqual({ status: 200, fetched: [`http://ha.invalid:8123/api/camera_proxy/${id}`] });
     }
+    expect(db.outside[0].headers.get("authorization")).toBe("Bearer ha-token");
+    expect((await camera("camera.front_door", { type: "stream" })).fetched).toEqual(["http://ha.invalid:8123/api/camera_proxy_stream/camera.front_door"]);
   });
 
-  test("path traversal and separators are rejected", () => {
+  test("anything else is refused, and nothing is fetched with the family's token", async () => {
     for (const id of [
       "../../states",
       "camera.front/../../states",
@@ -47,60 +61,40 @@ test.describe("Home Assistant entity ids", () => {
       "@evil.example.com/",
       "camera.front_door ",
       "",
+      // Uppercase and dots beyond one are not entity ids either.
+      "Camera.Front",
+      "a.b.c",
+      "nodot",
     ]) {
-      expect(HA_ENTITY.test(id), JSON.stringify(id)).toBe(false);
+      for (const type of ["snapshot", "stream"]) {
+        expect(await camera(id, { type }), JSON.stringify(id)).toEqual({ status: 400, fetched: [] });
+      }
     }
-  });
-
-  test("uppercase and dots beyond one are not entity ids", () => {
-    expect(HA_ENTITY.test("Camera.Front")).toBe(false);
-    expect(HA_ENTITY.test("a.b.c")).toBe(false);
-    expect(HA_ENTITY.test("nodot")).toBe(false);
-  });
-
-  test("the route enforces it before building the URL", () => {
-    const guard = ha.indexOf("invalid entity_id");
-    const buildsUrl = ha.indexOf("${haSettings.url}/api/camera_proxy");
-    expect(guard).toBeGreaterThan(-1);
-    expect(buildsUrl).toBeGreaterThan(-1);
-    expect(guard).toBeLessThan(buildsUrl);
   });
 });
 
 test.describe("Immich asset ids", () => {
-  test("a real UUID passes", () => {
-    expect(IMMICH_UUID.test("29b63c67-59c2-4bda-aeee-2e89915b4a01")).toBe(true);
-    expect(IMMICH_UUID.test("29B63C67-59C2-4BDA-AEEE-2E89915B4A01")).toBe(true);
-  });
+  const ID = "29b63c67-59c2-4bda-aeee-2e89915b4a01";
 
-  test("anything that could leave the path is rejected", () => {
-    for (const id of [
-      "../../users",
-      "29b63c67-59c2-4bda-aeee-2e89915b4a01/../../users",
-      "29b63c67-59c2-4bda-aeee-2e89915b4a01?x=1",
-      "not-a-uuid",
-      "",
-    ]) {
-      expect(IMMICH_UUID.test(id), JSON.stringify(id)).toBe(false);
+  test("a real UUID passes", async () => {
+    for (const id of [ID, ID.toUpperCase()]) {
+      expect(await image(id)).toEqual({ status: 200, fetched: [`http://immich.invalid:2283/api/assets/${id}/thumbnail?size=preview`] });
     }
   });
 
-  test("the route enforces it before building the URL", () => {
-    const guard = immich.indexOf("invalid asset_id");
-    expect(guard).toBeGreaterThan(-1);
-    expect(guard).toBeLessThan(immich.indexOf("/api/assets/"));
-    // The pattern tested above is the one the route checks with.
-    expect(immich).toContain("if (!UUID_RE.test(assetId))");
+  test("anything that could leave the path is refused, and nothing is fetched with the family's key", async () => {
+    for (const id of ["../../users", `${ID}/../../users`, `${ID}?x=1`, "not-a-uuid", ""]) {
+      expect(await image(id), JSON.stringify(id)).toEqual({ status: 400, fetched: [] });
+    }
   });
 
-  test("size is restricted to the three Immich understands", () => {
+  test("size is restricted to the three Immich understands", async () => {
     // It lands in the query string, so an unchecked value could append
     // parameters of the caller's choosing.
-    const pick = (s: string) => (["thumbnail", "preview", "original"].includes(s) ? s : "preview");
-    expect(pick("original")).toBe("original");
-    expect(pick("thumbnail")).toBe("thumbnail");
-    expect(pick("preview&foo=bar")).toBe("preview");
-    expect(pick("../../")).toBe("preview");
-    expect(immich).toContain('["thumbnail", "preview", "original"].includes(sizeParam)');
+    const at = async (size: string) => (await image(ID, { size })).fetched[0].split(ID)[1];
+    expect(await at("original")).toBe("/original");
+    expect(await at("thumbnail")).toBe("/thumbnail?size=thumbnail");
+    expect(await at("preview&foo=bar")).toBe("/thumbnail?size=preview");
+    expect(await at("../../")).toBe("/thumbnail?size=preview");
   });
 });

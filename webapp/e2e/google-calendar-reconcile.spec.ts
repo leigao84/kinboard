@@ -11,6 +11,15 @@ import {
 import { fetchSchoolBreaks, type SchoolDb } from "../src/lib/school-days";
 import { codeOnly } from "./source-helpers";
 import { seedStoredDays } from "./helpers/stored-days";
+import { GET as callback } from "../src/app/api/google/callback/route";
+import { POST as saveTicked } from "../src/app/api/google/calendars/route";
+import { POST as syncNow } from "../src/app/api/google/sync/route";
+import { POST as scheduledSync } from "../src/app/api/cron/google-sync/route";
+import { createAdminClient } from "../src/lib/db/server";
+import { loadFamilyEvent } from "../src/lib/family-event-scope";
+import { encodeGoogleState, GOOGLE_STATE_COOKIE } from "../src/lib/google-return";
+import { connectGoogle, withGoogleAccount } from "./helpers/google-account";
+import { FAMILY, routeRequest, withTableDb } from "./helpers/table-db";
 
 /**
  * Unticking a Google calendar in Settings -> Google Calendar used to change
@@ -24,6 +33,10 @@ import { seedStoredDays } from "./helpers/stored-days";
  * on every sync; ticking it again switches it back on. Every read path skips
  * a switched-off Google calendar.
  */
+
+const db = withTableDb();
+withGoogleAccount();
+const clientEnv = { GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET };
 
 type Row = Record<string, unknown>;
 type Filter =
@@ -332,14 +345,31 @@ test.describe("reconnecting Google", () => {
     expect(mergeReconnectedGoogleSettings(neverSet, CONNECTION)).not.toHaveProperty("auto_sync");
   });
 
-  test("the callback merges into the stored setting rather than replacing it", () => {
-    const s = codeOnly(readFileSync("src/app/api/google/callback/route.ts", "utf8"));
-    const read = s.indexOf('.eq("key", "google_calendar")');
-    const merge = s.indexOf("mergeReconnectedGoogleSettings(existing?.value,");
-    const upsert = s.indexOf(".upsert(");
-    expect(read, "the callback does not read the stored setting").toBeGreaterThan(0);
-    expect(merge, "the callback does not merge").toBeGreaterThan(read);
-    expect(upsert).toBeGreaterThan(merge);
+  test("the callback keeps the stored choices and replaces the connection", async () => {
+    connectGoogle(db, [FAMILIE], { mapping_rules: STORED.mapping_rules, connected_at: "2026-01-01T00:00:00Z", needs_reauth: true });
+    process.env.GOOGLE_CLIENT_ID = "spec-id";
+    process.env.GOOGLE_CLIENT_SECRET = "spec-secret";
+    const { google: apis } = require("../src/lib/google-apis") as typeof import("../src/lib/google-apis");
+    const getToken = apis.auth.OAuth2.prototype.getToken;
+    const oauth2 = apis.oauth2;
+    apis.auth.OAuth2.prototype.getToken = (async () => ({ tokens: { access_token: "new-access", refresh_token: "new-refresh", expiry_date: 5 } })) as never;
+    Object.assign(apis, { oauth2: () => ({ userinfo: { get: async () => ({ data: { email: "familie@example.invalid" } }) } }) });
+    try {
+      const request = routeRequest("GET", `/api/google/callback?code=c&state=${encodeURIComponent(encodeGoogleState("nonce", null))}`);
+      request.cookies.set(GOOGLE_STATE_COOKIE, "nonce");
+      const res = await callback(request);
+      expect(res.headers.get("location")).toContain("success=true");
+    } finally {
+      apis.auth.OAuth2.prototype.getToken = getToken;
+      Object.assign(apis, { oauth2 });
+      for (const [k, v] of Object.entries(clientEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+    expect(db.setting("google_calendar")).toMatchObject({ enabled_calendars: [FAMILIE], mapping_rules: STORED.mapping_rules, auto_sync: true, needs_reauth: false });
+    expect(JSON.stringify(db.setting("google_calendar"))).not.toContain("new-");
+    expect(db.rows("integration_secrets").find((r) => r.key === "google_calendar")!.value).toMatchObject({ access_token: "new-access", refresh_token: "new-refresh" });
   });
 });
 
@@ -370,38 +400,80 @@ test.describe("school days", () => {
   });
 });
 
+test.describe("every way to untick", () => {
+  test.beforeEach(() => {
+    connectGoogle(db, [FAMILIE, ABFUHR]);
+    db.tables.calendars = [
+      { id: "cal-familie", family_id: FAMILY, google_calendar_id: FAMILIE, sync_enabled: true },
+      { id: "cal-abfuhr", family_id: FAMILY, google_calendar_id: ABFUHR, sync_enabled: true },
+    ];
+    db.tables.events = [
+      { id: "e-1", calendar_id: "cal-familie", google_event_id: "g-1", title: "Oma" },
+      { id: "e-2", calendar_id: "cal-abfuhr", google_event_id: "g-2", title: "Papier" },
+    ];
+  });
+  const events = () => db.rows("events").map((e) => e.id);
+  const switchedOn = () => db.rows("calendars").filter((c) => c.sync_enabled).map((c) => c.id);
+  const tick = (enabled_calendars: string[]) =>
+    saveTicked(routeRequest("POST", "/api/google/calendars", { family_id: FAMILY, enabled_calendars }));
+
+  test("saving the ticked list takes the calendar's events off at once", async () => {
+    expect((await tick([FAMILIE])).status).toBe(200);
+    expect(db.setting("google_calendar")).toMatchObject({ enabled_calendars: [FAMILIE] });
+    expect([switchedOn(), events()]).toEqual([["cal-familie"], ["e-1"]]);
+  });
+
+  test("a list that could not be saved takes nothing off", async () => {
+    db.refuse = (method, table) => (method === "PATCH" && table === "settings" ? { status: 500, code: "XX000" } : null);
+    expect((await tick([FAMILIE])).status).toBe(500);
+    expect([switchedOn(), events()]).toEqual([["cal-familie", "cal-abfuhr"], ["e-1", "e-2"]]);
+  });
+
+  test("a clean-up that fails after the save is a warning: the page takes any error as not saved", async () => {
+    db.refuse = (method, table) => (method === "DELETE" && table === "events" ? { status: 500, code: "XX000" } : null);
+    const quiet = console.error;
+    console.error = () => undefined;
+    try {
+      const res = await tick([FAMILIE]);
+      expect([res.status, await res.json()]).toEqual([200, { success: true, warning: "reconcile_failed" }]);
+    } finally {
+      console.error = quiet;
+    }
+    expect(db.setting("google_calendar")).toMatchObject({ enabled_calendars: [FAMILIE] });
+  });
+
+  test("with nothing ticked any more, both syncs still clear what is left", async () => {
+    const cron = process.env.CRON_SECRET;
+    process.env.CRON_SECRET = "spec-cron-secret";
+    const log = console.log;
+    console.log = () => undefined;
+    try {
+      const before = structuredClone(db.tables);
+      const scheduled = routeRequest("POST", "/api/cron/google-sync", {}, { anonymous: true });
+      scheduled.headers.set("authorization", "Bearer spec-cron-secret");
+      for (const run of [() => syncNow(routeRequest("POST", "/api/google/sync", { family_id: FAMILY })), () => scheduledSync(scheduled)]) {
+        db.tables = structuredClone(before);
+        Object.assign(db.setting("google_calendar") as Row, { enabled_calendars: [] });
+        expect((await run()).status).toBe(200);
+        expect([switchedOn(), events()]).toEqual([[], []]);
+      }
+    } finally {
+      console.log = log;
+      if (cron === undefined) delete process.env.CRON_SECRET;
+      else process.env.CRON_SECRET = cron;
+    }
+  });
+
+  test("an assistant cannot edit an event on an unticked calendar", async () => {
+    const admin = createAdminClient();
+    expect(await loadFamilyEvent(admin, FAMILY, "e-1")).not.toBeNull();
+    db.rows("calendars")[0].sync_enabled = false;
+    expect(await loadFamilyEvent(admin, FAMILY, "e-1")).toBeNull();
+  });
+});
+
 test.describe("it is wired in where the maintainer ruled", () => {
   const src = (p: string) => codeOnly(readFileSync(p, "utf8"));
-
-  test("saving the ticked list reconciles right after the setting is written", () => {
-    const s = src("src/app/api/google/calendars/route.ts");
-    const save = s.indexOf("enabled_calendars,\n");
-    const reconcile = s.indexOf("reconcileGoogleCalendars(db, family_id, enabled_calendars)");
-    expect(save, "the settings update is not where it was").toBeGreaterThan(0);
-    expect(reconcile, "POST /api/google/calendars does not reconcile").toBeGreaterThan(save);
-  });
-
-  test("a failed reconcile after a successful save is not reported as a failed save", () => {
-    // The page reverts the checkbox on any non-2xx, over a setting that was saved.
-    const s = src("src/app/api/google/calendars/route.ts");
-    const failure = s.slice(s.indexOf("} catch (reconcileError) {"));
-    expect(failure).toContain('warning: "reconcile_failed"');
-    expect(failure.slice(0, failure.indexOf("\n  }\n"))).not.toMatch(/status:\s*5\d\d/);
-  });
-
-  for (const [route, family] of [
-    ["src/app/api/google/sync/route.ts", "family_id"],
-    ["src/app/api/cron/google-sync/route.ts", "familyId"],
-  ] as const) {
-    test(`${route} reconciles before its nothing-ticked early return`, () => {
-      const s = src(route);
-      const reconcile = s.indexOf(`reconcileGoogleCalendars(db, ${family}, settings.enabled_calendars)`);
-      const early = s.indexOf("if (enabledCalendars.length === 0)");
-      expect(reconcile, "the sync does not reconcile").toBeGreaterThan(0);
-      expect(early).toBeGreaterThan(0);
-      expect(reconcile, "reconcile runs after the early return, so unticking the last calendar leaves its events").toBeLessThan(early);
-    });
-  }
 
   // Every read of calendars or events that a screen, an assistant or the
   // school-day logic sees. The export (a backup, which keeps every row) and
@@ -425,12 +497,6 @@ test.describe("it is wired in where the maintainer ruled", () => {
       expect(count, `${file} filters fewer reads than it should`).toBe(uses);
     });
   }
-
-  test("an assistant cannot edit an event on an unticked calendar", () => {
-    const s = src("src/lib/family-event-scope.ts");
-    expect(s).toContain("sync_enabled");
-    expect(s).toMatch(/if \(!isVisibleCalendar\(found\.calendar/);
-  });
 
   test("screens already open drop the calendar and its events without a reload", () => {
     // Events deleted on the server reach open screens through the `events`

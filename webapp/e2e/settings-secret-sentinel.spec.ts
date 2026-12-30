@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { GET, PUT } from "../src/app/api/settings/route";
+import { FAMILY, routeRequest, withTableDb } from "./helpers/table-db";
 import {
   SECRET_SENTINEL,
   applySentinels,
@@ -131,25 +131,22 @@ test("a sentinel with nothing behind it is dropped rather than stored", () => {
   expect(secretValue).toBeNull();
 });
 
-test("the settings route resolves before it splits", () => {
-  // The tests above exercise the library. This one is about the caller:
-  // every one of them still passes if PUT stops calling resolveSentinels,
-  // and that call is the whole fix.
-  const source = readFileSync(
-    join(process.cwd(), "src/app/api/settings/route.ts"),
-    "utf8"
-  );
+test.describe("the settings route", () => {
+  const db = withTableDb();
+  const save = (value: unknown) => PUT(routeRequest("PUT", "/api/settings", { family_id: FAMILY, key: KEY, value }));
 
-  expect(source).toContain("resolveSentinels");
+  test("a password still in the settings row moves to the secrets when the screen sends its placeholder back", async () => {
+    const old = { cameras: [{ id: "cam-1", name: "Carport", stream_type: "rtsp", stream_url: "rtsp://10.0.0.5/1", enabled: true, position: 0, auth: { username: "admin", type: "digest", password: "hunter2" } }] };
+    db.tables.settings = [{ family_id: FAMILY, key: KEY, value: old }];
+    const seen = (await (await GET(routeRequest("GET", `/api/settings?family_id=${FAMILY}&key=${KEY}`))).json()).value;
+    expect(JSON.stringify(seen)).not.toContain("hunter2");
 
-  // Order matters — resolving after the split would be a no-op.
-  const split = source.indexOf("splitSecrets(");
-  const resolve = source.indexOf("resolveSentinels(");
-  expect(resolve).toBeGreaterThan(-1);
-  expect(split).toBeGreaterThan(-1);
-  // resolveSentinels is an argument to splitSecrets, so it appears after the
-  // opening call but its result is what splitSecrets receives.
-  expect(source).toMatch(/splitSecrets\(\s*key,\s*resolveSentinels\(/);
+    const res = await save(seen);
+    expect(res.status).toBe(200);
+    expect(await res.text()).not.toContain("hunter2");
+    expect(JSON.stringify(db.setting(KEY))).not.toContain("hunter2");
+    expect(db.rows("integration_secrets").map((r) => r.value)).toEqual([{ cameras: { "cam-1": { auth: { password: "hunter2" } } } }]);
+  });
 });
 
 test("one camera editing does not take another camera's password with it", () => {

@@ -7,6 +7,13 @@ import { tierFromBalance } from "../src/lib/pocket-money/interest";
 import { avatarStage, pointsStageWrites, pointTotals, rewardProgress, tierFromPoints } from "../src/lib/pocket-money/points";
 import { decideRedemption, parseReward, requestRedemption, silentRewardNotifier } from "../src/lib/pocket-money/rewards";
 import type { RpcClient } from "../src/lib/pocket-money/booking";
+import type { NextRequest } from "next/server";
+import { PATCH as patchAccount } from "../src/app/api/pocket-money/accounts/[id]/route";
+import { POST as addReward } from "../src/app/api/rewards/route";
+import { DELETE as removeReward, PATCH as editReward } from "../src/app/api/rewards/[id]/route";
+import { POST as askRoute } from "../src/app/api/rewards/redemptions/route";
+import { PATCH as decideRoute } from "../src/app/api/rewards/redemptions/[id]/route";
+import { DEVICE, expectBehindThePin, FAMILY, OTHER_FAMILY, PIN, routeRequest, withTableDb, type Row } from "./helpers/table-db";
 
 /**
  * Points instead of euros (discussion #349): the balance and stage maths,
@@ -193,44 +200,77 @@ test.describe("the database's answers, as HTTP", () => {
 });
 
 test.describe("who may write", () => {
-  test("deciding, and keeping the catalogue, take the settings PIN; the family is the session's", () => {
-    for (const path of [
-      "src/app/api/rewards/redemptions/[id]/route.ts",
-      "src/app/api/rewards/route.ts",
-      "src/app/api/rewards/[id]/route.ts",
-    ]) {
-      const src = codeOnly(read(path));
-      const handlers = src.match(/export async function (POST|PATCH|DELETE)/g) ?? [];
-      expect(handlers.length, path).toBeGreaterThan(0);
-      // One PIN check per handler, before anything is written. Only the decision may take
-      // the PIN with the request (the Rewards page's Yes / No, checked and stored nowhere);
-      // the catalogue takes a Settings unlock.
-      const check = path === "src/app/api/rewards/redemptions/[id]/route.ts"
-        ? /await requireUnlockOrPin\(auth\.session, body\?\.pin\)/g
-        : /await requireSettingsUnlock\(auth\.session\)/g;
-      expect((src.match(check) ?? []).length, path).toBe(handlers.length);
-      if (check.source.includes("requireUnlockOrPin")) expect(src, path).not.toContain("requireSettingsUnlock(");
-      else expect(src, path).not.toContain("requireUnlockOrPin");
-      expect(src, path).toContain("auth.session.familyId");
-      expect(src, path).not.toMatch(/familyIdFrom|body\.family_id/);
+  const db = withTableDb();
+  const ROW = "c1a0de00-0010-4000-8000-0000000000b1";
+  const OTHER_ROW = "c1a0de00-0010-4000-8000-0000000000b2";
+  const KID = "c1a0de00-0010-4000-8000-0000000000a1";
+  const params = (id: string) => ({ params: Promise.resolve({ id }) });
+
+  test("keeping the catalogue takes the settings PIN; the family is the session's", async () => {
+    const reward = (): Row => ({ id: ROW, family_id: FAMILY, title: "Kino", cost_points: 50, icon: null });
+    const theirs = { id: OTHER_ROW, family_id: OTHER_FAMILY, title: "Zoo", cost_points: 10, icon: null };
+    const body = { title: "Eis", cost_points: 20, family_id: OTHER_FAMILY };
+    const routes: Array<[string, (r: NextRequest) => Promise<Response>, string, unknown, number]> = [
+      ["POST", addReward, "/api/rewards", body, 201],
+      ["PATCH", (r) => editReward(r, params(ROW)), `/api/rewards/${ROW}`, body, 200],
+      ["DELETE", (r) => removeReward(r, params(ROW)), `/api/rewards/${ROW}`, undefined, 200],
+    ];
+    for (const [method, call, path, sent, status] of routes) {
+      db.tables.point_rewards = [reward(), theirs];
+      db.tables.integration_secrets = [];
+      db.writes = [];
+      db.session().settings_unlocked_until = null;
+      expect((await expectBehindThePin(db, call, method, path, sent)).status, method).toBe(status);
+      const ours = db.rows("point_rewards").filter((r) => r.family_id === FAMILY).map((r) => r.title);
+      expect(ours, method).toEqual({ POST: ["Kino", "Eis"], PATCH: ["Eis"], DELETE: [] }[method]);
+      expect(db.rows("point_rewards"), "another family's reward").toContainEqual(theirs);
     }
+    // Another family's reward is not found, whatever the PIN.
+    expect((await editReward(routeRequest("PATCH", "/x", body), params(OTHER_ROW))).status).toBe(404);
+    expect((await removeReward(routeRequest("DELETE", "/x"), params(OTHER_ROW))).status).toBe(404);
+    expect(db.rows("point_rewards")).toContainEqual(theirs);
   });
 
-  test("a child's request needs a session but no PIN, and books nothing itself", () => {
-    const src = codeOnly(read("src/app/api/rewards/redemptions/route.ts"));
-    expect(src).toContain("await requireSession(request)");
-    expect(src).not.toContain("requireSettingsUnlock");
-    expect(src).toContain("requestRedemption(");
-    // Per child, in the session's family (RFC-017).
-    expect(src).toContain("personId: body.person_id");
-    expect(src).toContain("familyId: auth.session.familyId");
+  test("deciding takes the PIN, entered on the device or sent along, and a wrong one decides nothing", async () => {
+    db.rpc.decide_point_redemption = () => ({ ok: true, status: "denied", balance: 7 });
+    const decide = (body: unknown, options = {}) =>
+      decideRoute(routeRequest("PATCH", `/api/rewards/redemptions/${ROW}`, body, options), params(ROW));
+    db.setPin();
+    const yes = { status: "denied", family_id: OTHER_FAMILY };
+    expect((await decide({ ...yes, pin: PIN }, { anonymous: true })).status).toBe(401);
+    expect(await (await decide(yes)).json()).toEqual({ error: "pin_required" });
+    expect(await (await decide({ ...yes, pin: "0000" })).json()).toEqual({ error: "pin_wrong" });
+    expect(db.calls).toEqual([]);
+
+    expect(await (await decide({ ...yes, pin: PIN })).json()).toEqual({ ok: true, status: "denied", balance: 7 });
+    expect(db.session().settings_unlocked_until, "a PIN sent along does not open Settings").toBeNull();
+    db.unlock();
+    expect((await decide(yes)).status).toBe(200);
+    const args = { p_family_id: FAMILY, p_redemption_id: ROW, p_decision: "denied", p_device_id: DEVICE };
+    expect(db.calls.map((c) => c.args)).toEqual([args, args]);
   });
 
-  test("what a creature grows with takes the PIN, on the creature, not the account", () => {
-    const rules = codeOnly(read("src/lib/creatures/rules.ts"));
-    expect(/PARENTAL_FIELDS = \[([^\]]*)\]/.exec(rules)?.[1]).toContain('"grows_with"');
-    const account = codeOnly(read("src/app/api/pocket-money/accounts/[id]/route.ts"));
-    expect(account).not.toMatch(/reward_mode|grows_with/);
+  test("a child's request needs a session but no PIN, and books nothing itself", async () => {
+    db.rpc.request_person_point_redemption = () => ({ ok: false, error: "insufficient_points", balance: 3, pending: 0 });
+    const ask = (options = {}) =>
+      askRoute(routeRequest("POST", "/api/rewards/redemptions", { person_id: ROW, reward_id: OTHER_ROW, family_id: OTHER_FAMILY }, options));
+    db.setPin();
+    expect((await ask({ anonymous: true })).status).toBe(401);
+    expect(db.calls).toEqual([]);
+    expect((await ask()).status).toBe(409);
+    expect(db.calls).toEqual([
+      { name: "request_person_point_redemption", args: { p_family_id: FAMILY, p_person_id: ROW, p_reward_id: OTHER_ROW, p_device_id: DEVICE } },
+    ]);
+    expect(db.writes).toEqual([]);
+  });
+
+  test("what a creature grows with is not the pocket-money account's to change", async () => {
+    // That it takes the PIN on the creature: creature-routes.spec.ts.
+    db.tables.pocket_money_accounts = [{ id: ROW, family_id: FAMILY, person_id: KID, balance_cents: 0 }];
+    for (const body of [{ grows_with: "money" }, { reward_mode: "money" }]) {
+      await patchAccount(routeRequest("PATCH", `/api/pocket-money/accounts/${ROW}`, body), params(ROW));
+    }
+    expect(db.writes.filter((w) => /grows_with|reward_mode/.test(JSON.stringify(w.body)))).toEqual([]);
   });
 
   test("the tables are read-only to the browser, family-scoped, published, and the functions are the service role's", () => {

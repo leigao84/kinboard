@@ -6,6 +6,8 @@ import {
 } from "../src/lib/settings-pin";
 import { pinWaitMinutes } from "../src/lib/sign-in-failures";
 import type { SessionContext } from "../src/lib/session";
+import { POST as pinRoute } from "../src/app/api/pin/route";
+import { expectBehindThePin, FAMILY, routeRequest, withTableDb } from "./helpers/table-db";
 
 const load = (pin: string | null) => async () => pin;
 
@@ -231,6 +233,8 @@ test("clearing the unlocks throws when the update fails", async () => {
 });
 
 test.describe("after a PIN is saved (settleAfterPinSet)", () => {
+  const db = withTableDb();
+
   test("unlocks the acting session first, then clears every other device", async () => {
     const calls: string[] = [];
     await settleAfterPinSet("fam-x", "sess-acting", {
@@ -264,15 +268,41 @@ test.describe("after a PIN is saved (settleAfterPinSet)", () => {
     expect(calls).toEqual(["log", "clear"]);
   });
 
-  test("the route saves the PIN, then settles outside the 500 — never 'Failed to save PIN' after saving it", () => {
-    const { readFileSync } = require("node:fs") as typeof import("node:fs");
-    const { join } = require("node:path") as typeof import("node:path");
-    const source = readFileSync(join(__dirname, "..", "src", "app", "api", "pin", "route.ts"), "utf8");
-    const set = source.slice(source.indexOf('if (action === "set")'), source.indexOf('if (action === "remove")'));
-    const settle = set.indexOf("await settleAfterPinSet(familyId, auth.session.sessionId);");
-    expect(settle).toBeGreaterThan(-1);
-    // After the try/catch that answers "Failed to save PIN", not inside it.
-    expect(settle).toBeGreaterThan(set.lastIndexOf("Failed to save PIN"));
-    expect(set).not.toContain("clearSettingsUnlockForFamily(");
+  test("the route: a PIN that is saved answers 200 whatever happens to the unlocks after it", async () => {
+    const quiet = console.error;
+    console.error = () => undefined;
+    try {
+      const other = { ...db.session(), id: "another-device", token_hash: "x", settings_unlocked_until: "2999-01-01T00:00:00Z" };
+      db.rows("device_sessions").push(other);
+      const set = (pin: string) => pinRoute(routeRequest("POST", "/api/pin", { family_id: FAMILY, action: "set", pin }));
+      const stored = () => db.rows("integration_secrets").map((r) => r.value);
+
+      expect((await set("1234")).status).toBe(200);
+      expect(Date.parse(String(db.session().settings_unlocked_until))).toBeGreaterThan(Date.now());
+      expect(other.settings_unlocked_until).toBeNull();
+
+      db.refuse = (method, table) => (method === "PATCH" && table === "device_sessions" ? { status: 500, code: "XX000" } : null);
+      expect((await set("5678")).status).toBe(200);
+      expect(stored()).toEqual([{ pin: "5678" }]);
+
+      // Only a PIN that was not saved is "Failed to save PIN".
+      db.refuse = (method, table) => (method === "POST" && table === "integration_secrets" ? { status: 500, code: "XX000" } : null);
+      const failed = await set("9999");
+      expect([failed.status, await failed.json()]).toEqual([500, { error: "Failed to save PIN" }]);
+      expect(stored()).toEqual([{ pin: "5678" }]);
+    } finally {
+      console.error = quiet;
+    }
+  });
+
+  test("the route: a PIN is changed or removed only by a device that entered it", async () => {
+    for (const body of [{ action: "set", pin: "0000" }, { action: "remove" }]) {
+      db.rows("integration_secrets").length = 0;
+      db.writes = [];
+      db.session().settings_unlocked_until = null;
+      const res = await expectBehindThePin(db, pinRoute, "POST", "/api/pin", { family_id: FAMILY, ...body });
+      expect(res.status, body.action).toBe(200);
+      expect(db.rows("integration_secrets").map((r) => r.value)).toEqual(body.action === "set" ? [{ pin: "0000" }] : []);
+    }
   });
 });

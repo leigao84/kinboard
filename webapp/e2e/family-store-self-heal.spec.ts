@@ -1,7 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
 import { establishSession } from "./session";
-import { storedRowIsStale } from "../src/lib/stored-row";
 
 /**
  * A device's stored family and device rows repair themselves.
@@ -17,97 +15,9 @@ import { storedRowIsStale } from "../src/lib/stored-row";
  * The periodic checks were already reading the database — the family check
  * every five minutes, the heartbeat every minute — but the family check
  * selected only `id`, so it confirmed the family existed and repaired nothing.
- * Both now read the whole row and write it back when the stored copy differs.
+ * Both now read the whole row and write it back when the stored copy differs:
+ * stored-rows-repair.spec.ts runs the hooks, this file a real browser.
  */
-
-const hooks = readFileSync("src/hooks/use-queries.ts", "utf8");
-
-function hookSource(name: string): string {
-  const start = hooks.indexOf(`export function ${name}(`);
-  expect(start, `could not find ${name} — did it move?`).toBeGreaterThan(-1);
-  const next = hooks.indexOf("\nexport function ", start + 1);
-  return hooks.slice(start, next === -1 ? undefined : next);
-}
-
-test("the family check reads the whole row, not just the id", () => {
-  const src = hookSource("useValidateStoredFamily");
-  const select = src.match(/\.from\("families"\)\s*\.select\((["'`])([^"'`]*)\1\)/);
-  expect(select, "could not find the families select in the family check").toBeTruthy();
-  expect(
-    select![2],
-    "the family check selects part of the row, so it can confirm the family " +
-      "exists but cannot repair a stored family that is missing columns",
-  ).toBe("*");
-});
-
-test("the family check writes a differing row back into the store", () => {
-  const src = hookSource("useValidateStoredFamily");
-  expect(src, "the family check never writes the fresh row into the store").toMatch(
-    /storedRowIsStale\(stored, data\)\)\s*\{\s*setFamily\(data/,
-  );
-  // An orphan still signs out, and a failed read still leaves everything alone.
-  expect(src).toMatch(/if \(data === null\) return "gone";/);
-  expect(src).toMatch(/if \(error\) \{[\s\S]*?return null;\s*\}/);
-});
-
-test("the heartbeat replaces a differing device row instead of merging into it", () => {
-  const src = hookSource("useUpdateDeviceLastSeen");
-  // Every column the browser may read (src/lib/device-columns.ts).
-  expect(src).toMatch(/\.select\(DEVICE_SELECT\)/);
-  expect(
-    src,
-    "the heartbeat must compare by value and write the whole fresh row",
-  ).toMatch(/storedRowIsStale\(current, row, \["last_seen"\]\)\) setDevice\(row\)/);
-});
-
-test("nothing writes a hand-typed partial family or device into the store", () => {
-  // useQuickRejoin used to type the resume response as `{ id, name }` and
-  // cast its way into setFamily/setDevice.
-  expect(hooks).not.toMatch(/set(Family|Device)\([^)]*as never\)/);
-  expect(hooks).not.toMatch(/family:\s*\{\s*id:\s*string;\s*name:\s*string\s*\};/);
-});
-
-test.describe("storedRowIsStale", () => {
-  const family = {
-    id: "f1",
-    name: "Home",
-    join_code: "ABC123",
-    join_code_expires_at: null,
-    setup_completed: true,
-  };
-
-  test("a stored family missing its code is stale", () => {
-    expect(storedRowIsStale({ id: "f1", name: "Home" }, family)).toBe(true);
-  });
-
-  test("an identical row is not", () => {
-    expect(storedRowIsStale({ ...family }, family)).toBe(false);
-  });
-
-  test("a changed value is", () => {
-    expect(storedRowIsStale({ ...family, join_code: "ZZZ999" }, family)).toBe(true);
-  });
-
-  test("a column the fresh row no longer has is", () => {
-    expect(storedRowIsStale({ ...family, gone: 1 }, family)).toBe(true);
-  });
-
-  test("arrays compare by value, so the heartbeat does not rewrite every minute", () => {
-    const device = { id: "d1", fingerprint_history: ["a", "b"], last_seen: "1" };
-    expect(storedRowIsStale(device, { ...device, fingerprint_history: ["a", "b"] })).toBe(false);
-    expect(storedRowIsStale(device, { ...device, fingerprint_history: ["a"] })).toBe(true);
-  });
-
-  test("ignored columns do not count", () => {
-    const device = { id: "d1", is_kiosk: true, last_seen: "1" };
-    expect(storedRowIsStale(device, { ...device, last_seen: "2" }, ["last_seen"])).toBe(false);
-    expect(storedRowIsStale({ id: "d1", last_seen: "1" }, device, ["last_seen"])).toBe(true);
-  });
-
-  test("no stored row is stale", () => {
-    expect(storedRowIsStale(null, family)).toBe(true);
-  });
-});
 
 const FAMILY_CODE = process.env.FAMILY_CODE;
 

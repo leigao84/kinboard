@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { createElement, type ReactElement } from "react";
+import en from "../messages/en.json";
 import {
   FamilySessionUnavailableError,
   clearFamilyToken,
@@ -16,7 +16,9 @@ import {
   joinFailureMessageKey,
   readPinCheck,
 } from "../src/lib/sign-in-failures";
-import { codeOnly } from "./source-helpers";
+import { useFamilyStore } from "../src/stores/family-store";
+import { appProbe, type AppProbe } from "./helpers/hook-probe";
+import { FAMILY, withTableDb } from "./helpers/table-db";
 
 /**
  * The browser's half of "what is this screen's session?" — see
@@ -31,7 +33,6 @@ import { codeOnly } from "./source-helpers";
  * check never reads an anonymous empty answer as a verdict.
  */
 
-const read = (...p: string[]) => codeOnly(readFileSync(join(__dirname, "..", ...p), "utf8"));
 const realFetch = globalThis.fetch;
 
 /** Answer /api/session/token with `answer` and count the requests. */
@@ -128,24 +129,62 @@ test.describe("the stored-family check", () => {
     for (const other of ["ok", "signed-out", null, undefined] as const) expect(screenWasRemoved(other)).toBe(false);
   });
 
-  test("the hook asks about the session before it looks the family up, and the guard has no English toast", () => {
-    const hooks = read("src", "hooks", "use-queries.ts");
-    const start = hooks.indexOf("export function useValidateStoredFamily(");
-    const body = hooks.slice(start, hooks.indexOf("\nexport function ", start + 1));
-    const ask = body.indexOf("if (!token) return checkWithoutToken(familySessionState());");
-    expect(ask).toBeGreaterThan(-1);
-    expect(ask).toBeLessThan(body.indexOf('.from("families")'));
-    // A failed token request is "don't know", not a sign-out.
-    expect(body).toMatch(/token = await getFamilyToken\(\{ refresh: sharedDemo \}\);\s*\}\s*catch\s*\{[\s\S]*?return null;/);
+  test.describe("a stored family, in the app", () => {
+  const db = withTableDb();
+  let app: AppProbe;
+  const signedInAs = (session: string) => Response.json({ token: null, expiresAt: null, familyId: null, session });
+  let session: () => Response;
 
-    const guard = read("src", "components", "auth-guard.tsx");
-    expect(guard).not.toMatch(/reset on the server|re-imported/);
-    expect(guard).not.toMatch(/toast\./);
-    for (const key of ["screenRemovedTitle", "screenRemovedBody", "screenRemovedJoin"]) {
-      expect(guard).toContain(`t("${key}")`);
-    }
-    expect(guard).toMatch(/onFamilySessionRevoked\(/);
+  test.beforeEach(async () => {
+    session = () => signedInAs("none");
+    db.elsewhere = (url) => (url.endsWith("/api/session/token") ? session() : Response.json({}));
+    app = await appProbe(db);
   });
+  test.afterEach(() => app.close());
+
+  const open = async (path = "/calendar") => {
+    const { AuthGuard } = require("../src/components/auth-guard") as typeof import("../src/components/auth-guard");
+    await app.show(createElement(AuthGuard, null, createElement("p", null, "the calendar")), path);
+  };
+  const checked = () => app.until(() => app.client.getQueryState(["family", "validate", FAMILY])?.status === "success", "the family check");
+
+  test("a session the server cannot check is not a sign-out, and nothing is read without a token", async () => {
+    clearFamilyToken();
+    session = () => Response.json({ error: "session check failed" }, { status: 503 });
+    await open();
+    await checked();
+    expect(app.client.getQueryData(["family", "validate", FAMILY])).toBeNull();
+    expect(db.reads).not.toContain("families");
+    await app.until(() => app.text() === "the calendar", "the page behind the guard");
+    expect(app.went).toEqual([]);
+    expect(useFamilyStore.getState().family?.id).toBe(FAMILY);
+  });
+
+  test("a device that lost its session goes to the join page, without looking the family up", async () => {
+    clearFamilyToken();
+    await open();
+    await app.until(() => app.went.length > 0, "the join page");
+    expect(app.went[0]).toBe("/join");
+    expect(useFamilyStore.getState().family).toBeNull();
+    expect(db.reads).not.toContain("families");
+    expect(app.said).toEqual([]);
+  });
+
+  test("a removed device is told so at once, on its own screen, and joins again when somebody taps", async () => {
+    await open();
+    await app.until(() => app.text() === "the calendar");
+    // The next token request is where it hears it; no five-minute wait.
+    clearFamilyToken();
+    session = () => signedInAs("revoked");
+    await app.act(() => getFamilyToken());
+    const words = en.common;
+    await app.until(() => app.text() === words.screenRemovedTitle + words.screenRemovedBody + words.screenRemovedJoin, "the removed screen");
+    expect([app.went, app.said]).toEqual([[], []]);
+    await app.press(words.screenRemovedJoin);
+    expect(app.went[0]).toBe("/join");
+    expect(useFamilyStore.getState().family).toBeNull();
+  });
+});
 });
 
 test.describe("the PIN prompt and the join page say what went wrong", () => {
@@ -171,15 +210,63 @@ test.describe("the PIN prompt and the join page say what went wrong", () => {
     expect(joinFailureMessageKey(new TypeError("Failed to fetch"))).toBe("joinServerError");
   });
 
-  test("the prompt, the hook and the page use them", () => {
-    const pin = read("src", "components", "pin-guard.tsx");
-    expect(pin).toMatch(/const outcome = await readPinCheck\(res\);/);
-    expect(pin).toMatch(/t\("pinUnavailable"\)/);
-    // The network failing is not a wrong PIN.
-    expect(pin).toMatch(/catch \(err\) \{[\s\S]*?setError\("unavailable"\);/);
-    const hooks = read("src", "hooks", "use-queries.ts");
-    expect(hooks).toMatch(/throw new JoinFailedError\(joinFailureFromStatus\(response\.status\)\);/);
-    const page = read("src", "app", "join", "page.tsx");
-    expect(page).toMatch(/setError\(t\(joinFailureMessageKey\(err\)\)\);/);
+  test.describe("on the page itself", () => {
+  const db = withTableDb();
+  let app: AppProbe;
+  test.beforeEach(async () => void (app = await appProbe(db)));
+  test.afterEach(() => app.close());
+  const alert = () => app.dom.document.querySelector('[role="alert"]')?.textContent;
+
+  test("the PIN prompt calls a PIN wrong only when the server did", async () => {
+    let answer: () => Response = () => json({ valid: false });
+    db.elsewhere = (_url, init) => (init?.method === "POST" ? answer() : json({ set: true }));
+    const { PinGuard } = require("../src/components/pin-guard") as typeof import("../src/components/pin-guard");
+    await app.show(createElement(PinGuard, null, createElement("p", null, "the settings")), "/settings");
+    const boxes = () => [...app.dom.document.querySelectorAll<HTMLInputElement>("input")];
+    await app.until(() => boxes().length === 4, "the PIN prompt");
+    const words = en.components.pin;
+    for (const [given, said] of [
+      [() => json({ valid: false }), words.incorrect],
+      [() => json({ error: "Failed to verify PIN" }, 500), words.pinUnavailable],
+      [() => { throw new TypeError("Failed to fetch"); }, words.pinUnavailable],
+    ] as Array<[() => Response, string]>) {
+      answer = given;
+      await app.until(() => boxes().every((b) => b.value === "" && !b.disabled), "empty boxes");
+      const quiet = console.error;
+      console.error = () => undefined;
+      try {
+        for (let i = 0; i < 4; i++) await app.dom.type(boxes()[i], String(i));
+        await app.until(() => alert() === said, said);
+      } finally {
+        console.error = quiet;
+      }
+      expect(app.text()).not.toContain("the settings");
+    }
   });
+
+  test("the join hook says why it failed, not \"wrong code\" for everything", async () => {
+    const { useJoinFamily } = require("../src/hooks/use-queries") as typeof import("../src/hooks/use-queries");
+    const join = await app.hook(() => useJoinFamily());
+    for (const [status, reason] of [[401, "code"], [429, "rateLimited"], [500, "server"]] as const) {
+      db.elsewhere = () => json({ error: "no" }, status);
+      const failure = await app.act(() => join().mutateAsync({ joinCode: "ABC123", deviceName: "claude-spec", wallScreen: false }).catch((e: unknown) => e));
+      expect((failure as JoinFailedError).reason, String(status)).toBe(reason);
+    }
+  });
+
+  test("the join page shows that reason", async () => {
+    useFamilyStore.setState({ family: null, device: null });
+    let status = 500;
+    db.elsewhere = (url) =>
+      url.endsWith("/api/session/join") ? json({ error: "no" }, status) : url.endsWith("/api/demo") ? json({ code: "ABC123" }) : json({}, 404);
+    const JoinPage = (require("../src/app/join/page") as { default: () => ReactElement }).default;
+    await app.show(createElement(JoinPage), "/join");
+    await app.until(() => app.text().includes(en.join.demoStart), "the way in");
+    for (const [answer, said] of [[500, en.join.joinServerError], [401, en.join.joinError], [429, en.join.joinRateLimited]] as const) {
+      status = answer;
+      await app.press(en.join.demoStart);
+      await app.until(() => alert() === said, said);
+    }
+  });
+});
 });

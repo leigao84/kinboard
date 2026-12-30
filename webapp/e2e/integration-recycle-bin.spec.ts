@@ -12,9 +12,12 @@ import {
   type RecycleDb,
 } from "../src/lib/integration-recycle-bin";
 import { RECYCLABLE } from "../src/lib/recycle-bin";
-import { hasScope } from "../src/lib/integration-auth";
+import { hasScope, type IntegrationScope } from "../src/lib/integration-auth";
 import { TOOL_SCOPES } from "../src/lib/mcp/server";
-import { codeOnly } from "./source-helpers";
+import * as listModule from "../src/app/api/integration/v1/recycle-bin/route";
+import * as restoreModule from "../src/app/api/integration/v1/recycle-bin/[type]/[id]/restore/route";
+import { DESTRUCTIVE_LIMIT, destructiveLimitResponse } from "../src/lib/integration-limits";
+import { FAMILY, OTHER_FAMILY, routeRequest, withTableDb } from "./helpers/table-db";
 import yaml from "js-yaml";
 
 /**
@@ -298,38 +301,62 @@ test.describe("restoring", () => {
 });
 
 test.describe("routes", () => {
-  const read = (...p: string[]) => codeOnly(readFileSync(join(__dirname, "..", "src", "app", "api", ...p), "utf8"));
-  const list = () => read("integration", "v1", "recycle-bin", "route.ts");
-  const restore = () => read("integration", "v1", "recycle-bin", "[type]", "[id]", "restore", "route.ts");
+  const db = withTableDb();
+  const { GET: listRoute } = listModule;
+  const { POST: restoreRoute } = restoreModule;
 
-  test("the listing needs family:read and refuses an unknown type", () => {
-    expect(list()).toContain('withIntegrationAuth(request, "family:read"');
-    expect(list()).toContain("isRestoreType(type)");
-    expect(list()).toContain('code: "invalid_request"');
-    expect(list()).toContain("listDeletedItems(context.familyId, type");
-    // A note's text goes only to a token that may read notes.
-    expect(list()).toContain('noteText: hasScope(context.scopes, "notes:read")');
+  test("the listing needs family:read, refuses an unknown type, and shows a note's text only to a token that may read notes", async () => {
+    const list = (scopes: IntegrationScope[], query = "") =>
+      listRoute(routeRequest("GET", `/api/integration/v1/recycle-bin${query}`, undefined, { token: db.token(scopes) }));
+    db.tables.notes = [
+      { id: R(1), family_id: FAMILY, title: null, content: "Geheim", text: "Geheim", deleted_at: at(1) },
+      { id: R(2), family_id: OTHER_FAMILY, content: "Nachbarn", text: "Nachbarn", deleted_at: at(2) },
+    ];
+    expect((await list(["tasks:write"])).status).toBe(401);
+    expect(db.reads).not.toContain("notes");
+    const unknown = await list(["family:read"], "?type=recipe");
+    expect([unknown.status, (await unknown.json()).code]).toEqual([400, "invalid_request"]);
+    const titles = async (scopes: IntegrationScope[]) =>
+      (await (await list(scopes, "?type=note")).json()).items.map((i: { id: string; title: string }) => [i.id, i.title]);
+    expect(await titles(["family:read"])).toEqual([[R(1), HIDDEN_NOTE_TITLE]]);
+    expect(await titles(["family:read", "notes:read"])).toEqual([[R(1), "Geheim"]]);
   });
 
-  test("the restore asks for the type's own scope, authenticates an unknown type too, and checks the id", () => {
-    const src = restore();
-    expect(src).toContain('const scope = isRestoreType(type) ? RESTORE_TYPES[type].scope : "family:read"');
-    expect(src).toContain("withIntegrationAuth(request, scope");
-    expect(src).toContain("UUID_RE.test(id)");
-    expect(src).toContain("restoreDeletedItem(context.familyId, type, id)");
-    expect(src).toContain('code: "not_found"');
-  });
-
-  test("restore never purges, and is not counted against the destructive budget", () => {
-    const src = restore();
-    const lib = codeOnly(readFileSync(join(__dirname, "..", "src", "lib", "integration-recycle-bin.ts"), "utf8"));
-    for (const code of [src, lib]) {
-      expect(code).not.toContain("purge_deleted");
-      expect(code).not.toContain(".delete(");
-      expect(code).not.toContain("hard_delete");
+  test("the restore asks for the type's own scope, authenticates an unknown type too, and checks the id", async () => {
+    const restore = (token: string, type: string, id: string) =>
+      restoreRoute(routeRequest("POST", `/api/integration/v1/recycle-bin/${type}/${id}/restore`, {}, { token }), { params: Promise.resolve({ type, id }) });
+    db.tables.todos = [
+      { id: R(1), family_id: FAMILY, title: "Müll", deleted_at: at(1) },
+      { id: R(2), family_id: OTHER_FAMILY, title: "Nachbarn", deleted_at: at(1) },
+      { id: R(3), family_id: FAMILY, title: "Noch da", deleted_at: null },
+    ];
+    const before = structuredClone(db.rows("todos"));
+    expect((await restore(db.token(["notes:write", "family:read"]), "task", R(1))).status).toBe(401);
+    expect((await restore("kbi_unknown", "recipe", R(1))).status).toBe(401);
+    const tasks = db.token(["tasks:write"]);
+    for (const [token, type, id] of [
+      [db.token(["family:read"]), "recipe", R(1)], [tasks, "task", "1"], [tasks, "task", R(2)], [tasks, "task", R(3)], [tasks, "task", R(4)],
+    ]) {
+      const res = await restore(token, type, id);
+      expect([res.status, (await res.json()).code], `${type} ${id}`).toEqual([404, "not_found"]);
     }
-    expect(src).not.toContain("destructiveLimitResponse");
-    expect(src).not.toContain("export async function DELETE");
+    expect(db.rows("todos")).toEqual(before);
+    expect((await restore(tasks, "task", R(1))).status).toBe(200);
+    // Taken out of the bin, and nothing else: no row is ever deleted here.
+    expect(db.rows("todos")).toEqual([{ ...before[0], deleted_at: null }, before[1], before[2]]);
+    expect(db.writes.filter((w) => w.table === "todos" && w.touched.length > 0).map((w) => w.method)).toEqual(["PATCH"]);
+    expect(db.calls).toEqual([]);
+  });
+
+  test("there is no way to purge, and restoring is not held to the budget for deletions", async () => {
+    for (const route of [listModule, restoreModule]) expect(Object.keys(route).filter((k) => /^(DELETE|PUT|PATCH)$/.test(k))).toEqual([]);
+    const token = db.token(["tasks:write"], { assistant: true });
+    const spent = { tokenId: String(db.rows("integration_tokens")[0].id), assistant: true };
+    for (let i = 0; i < DESTRUCTIVE_LIMIT; i++) destructiveLimitResponse(spent);
+    expect(destructiveLimitResponse(spent)?.status).toBe(429);
+    db.tables.todos = [{ id: R(1), family_id: FAMILY, title: "Müll", deleted_at: at(1) }];
+    const params = Promise.resolve({ type: "task", id: R(1) });
+    expect((await restoreRoute(routeRequest("POST", "/api/integration/v1/recycle-bin/task/x/restore", {}, { token }), { params })).status).toBe(200);
   });
 
   test("the tools carry the same scopes as the route", () => {

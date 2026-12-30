@@ -5,7 +5,11 @@ import { addAdjustment, isAdjustment, removeAdjustment, MAX_ADJUSTMENT } from ".
 import { pointTotals } from "../src/lib/pocket-money/points";
 import { pointsTotal } from "../src/lib/todo-points";
 import type { RpcClient } from "../src/lib/pocket-money/booking";
+import type { NextRequest } from "next/server";
+import { POST as addRoute } from "../src/app/api/points/adjustments/route";
+import { DELETE as removeRoute } from "../src/app/api/points/adjustments/[id]/route";
 import { codeOnly } from "./source-helpers";
+import { expectBehindThePin, FAMILY, OTHER_FAMILY, withTableDb } from "./helpers/table-db";
 
 /**
  * A parent adds or removes a child's points by hand (discussion #349). The
@@ -14,8 +18,8 @@ import { codeOnly } from "./source-helpers";
  */
 
 const read = (file: string) => readFileSync(join(__dirname, "..", file), "utf8");
-const FAMILY = "f0000000-0000-4000-8000-000000000001";
 const KID = "f0000000-0000-4000-8000-0000000000a1";
+const db = withTableDb();
 const ADJ = "f0000000-0000-4000-8000-0000000000d1";
 
 function fakeRpc(answer: unknown, error: { message: string } | null = null) {
@@ -83,14 +87,20 @@ test("an adjustment counts in the totals like task points, and a correction past
   // The same numbers as point_person_totals() in the database spec.
 });
 
-test("both routes are behind the session and the settings PIN, and take the family from the session", () => {
-  for (const file of ["src/app/api/points/adjustments/route.ts", "src/app/api/points/adjustments/[id]/route.ts"]) {
-    const route = codeOnly(read(file));
-    expect(route, file).toMatch(/const auth = await requireSession\(request\);\s*if \(!auth\.ok\) return auth\.response;/);
-    expect(route, file).toMatch(/const locked = await requireSettingsUnlock\(auth\.session\);\s*if \(locked\) return locked;/);
-    expect(route, file).toContain("familyId: auth.session.familyId");
-    expect(route, file).not.toMatch(/body\??\.family_id/);
-  }
+test("both routes are behind the session and the settings PIN, and take the family from the session", async () => {
+  db.rpc.adjust_person_points = () => ({ ok: true, adjustment: { id: ADJ }, balance: 5 });
+  const body = { person_id: KID, points: 5, note: " Schnee ", family_id: OTHER_FAMILY };
+  const added = await expectBehindThePin(db, addRoute, "POST", "/api/points/adjustments", body);
+  expect(added.status).toBe(201);
+  expect(db.calls).toEqual([{ name: "adjust_person_points", args: { p_family_id: FAMILY, p_person_id: KID, p_points: 5, p_note: "Schnee" } }]);
+});
+
+test("taking an adjustment back is behind the PIN too", async () => {
+  db.rpc.remove_person_point_adjustment = () => ({ ok: true, removed: 5, balance: 0 });
+  const call = (request: NextRequest) => removeRoute(request, { params: Promise.resolve({ id: ADJ }) });
+  const removed = await expectBehindThePin(db, call, "DELETE", `/api/points/adjustments/${ADJ}`, { family_id: OTHER_FAMILY });
+  expect(removed.status).toBe(200);
+  expect(db.calls).toEqual([{ name: "remove_person_point_adjustment", args: { p_family_id: FAMILY, p_adjustment_id: ADJ } }]);
 });
 
 test("the table holds a task's award positive and lets only an adjustment be negative; only the server writes", () => {

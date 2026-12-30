@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { POST as scheduledSync } from "../src/app/api/cron/google-sync/route";
+import { POST as syncNow } from "../src/app/api/google/sync/route";
+import { connectGoogle, withGoogleAccount } from "./helpers/google-account";
+import { FAMILY as OURS, routeRequest, withTableDb } from "./helpers/table-db";
 import { syncGoogleCalendarEvents, type GoogleCalendarReader } from "../src/lib/google-calendar-sync";
 import { googleSyncOutcome, saveGoogleSyncStatus, withoutUntickedFailures } from "../src/lib/google-sync-status";
 import { createGoogleEvent, googleEventFromRow, linkGoogleEvent, type GoogleEventsWriter } from "../src/lib/google-event-create";
@@ -127,9 +130,40 @@ test.describe("a calendar Google does not hand over is reported", () => {
     expect(googleSyncOutcome(result, TICKED, NOW)).toMatchObject({ needs_reauth: true });
   });
 
-  test("both routes store the outcome", () => {
-    for (const route of ["src/app/api/google/sync/route.ts", "src/app/api/cron/google-sync/route.ts"]) {
-      expect(readFileSync(route, "utf8"), route).toContain("googleSyncOutcome(result, enabledCalendars,");
+  test.describe("both ways to sync store the outcome", () => {
+    const tables = withTableDb();
+    const account = withGoogleAccount();
+    const secret = process.env.CRON_SECRET;
+    test.afterEach(() => {
+      if (secret === undefined) delete process.env.CRON_SECRET;
+      else process.env.CRON_SECRET = secret;
+    });
+    for (const [name, run] of [
+      ["Sync now", () => syncNow(routeRequest("POST", "/api/google/sync", { family_id: OURS }))],
+      ["the scheduled sync", () => {
+        process.env.CRON_SECRET = "spec-cron-secret";
+        const request = routeRequest("POST", "/api/cron/google-sync", {}, { anonymous: true });
+        request.headers.set("authorization", "Bearer spec-cron-secret");
+        return scheduledSync(request);
+      }],
+    ] as const) {
+      test(name, async () => {
+        connectGoogle(tables, TICKED);
+        account.pages["school@g"] = [new Error("Not Found")];
+        const quiet = [console.error, console.log];
+        console.error = console.log = () => undefined;
+        try {
+          expect((await run()).status).toBe(200);
+        } finally {
+          [console.error, console.log] = quiet;
+        }
+        expect(tables.setting("google_calendar")).toMatchObject({
+          enabled_calendars: TICKED,
+          failed_calendars: [{ id: "school@g" }],
+          auto_sync_error: expect.stringContaining("Not Found"),
+          last_sync: expect.any(String),
+        });
+      });
     }
   });
 });

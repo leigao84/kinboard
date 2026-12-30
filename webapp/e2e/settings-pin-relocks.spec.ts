@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { createElement } from "react";
 import { isUnlocked, grantUnlock, renewUnlock, clearUnlock, isSettingsPath, UNLOCK_TTL_MS } from "../src/lib/pin-session";
+import { useFamilyStore } from "../src/stores/family-store";
+import { appProbe, type AppProbe } from "./helpers/hook-probe";
+import { FAMILY as TABLE_FAMILY, withTableDb } from "./helpers/table-db";
 
 /**
  * The settings PIN stopped being asked after the first time.
@@ -148,24 +151,41 @@ test.describe("leaving Settings", () => {
     expect(isSettingsPath("/settingsomething")).toBe(false);
   });
 
-  test("the reaper is mounted where it can see the route change", () => {
-    /*
-      It cannot live in PinGuard. The guard is rendered by the settings layout,
-      so it has already unmounted by the time the path changes and never sees
-      the transition — and clearing from its unmount cleanup would misfire under
-      StrictMode in development, dropping the unlock right after granting it.
-    */
-    const providers = readFileSync("src/app/providers.tsx", "utf8");
-    expect(providers, "the reaper should be mounted in providers").toContain(
-      "<SettingsUnlockReaper />",
-    );
-    expect(providers).toMatch(/if \(!isSettingsPath\(pathname\)\) clearUnlock\(\)/);
+  test.describe("in the app", () => {
+    const db = withTableDb();
+    let app: AppProbe;
+    test.beforeEach(async () => {
+      app = await appProbe(db);
+      db.elsewhere = () => Response.json({ set: true }, { status: 200 });
+    });
+    test.afterEach(() => app.close());
 
-    const guard = readFileSync("src/components/pin-guard.tsx", "utf8");
-    expect(
-      guard,
-      "PinGuard must not clear the unlock on unmount — StrictMode would drop it " +
-        "immediately after it was granted",
-    ).not.toMatch(/return \(\) => \{?\s*clearUnlock/);
+    test("walking out of Settings ends the unlock, moving around inside does not", async () => {
+      // Signed out, the app shows no page: what is left is what lives as long as the app does.
+      useFamilyStore.setState({ family: null, device: null });
+      const { Providers } = require("../src/app/providers") as typeof import("../src/app/providers");
+      const log = console.log;
+      console.log = () => undefined;
+      try {
+        grantUnlock(TABLE_FAMILY);
+        for (const [path, open] of [["/settings", true], ["/settings/people", true], ["/calendar", false], ["/settings", false]] as const) {
+          await app.show(createElement(Providers, null, null), path);
+          expect(isUnlocked(TABLE_FAMILY), path).toBe(open);
+        }
+      } finally {
+        console.log = log;
+      }
+    });
+
+    test("the guard itself does not end it when it is taken down", async () => {
+      // In development StrictMode mounts, unmounts and mounts again: a guard that cleared
+      // the unlock on the way out would drop it right after it was granted.
+      const { PinGuard } = require("../src/components/pin-guard") as typeof import("../src/components/pin-guard");
+      grantUnlock(TABLE_FAMILY);
+      await app.show(createElement(PinGuard, null, createElement("p", null, "the settings")), "/settings");
+      await app.until(() => app.text().includes("the settings"));
+      await app.show(null, "/settings");
+      expect(isUnlocked(TABLE_FAMILY)).toBe(true);
+    });
   });
 });

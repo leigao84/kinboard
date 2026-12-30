@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
 import { establishSession } from "./session";
 
 /**
@@ -26,36 +25,9 @@ import { establishSession } from "./session";
  * family to be missing — so it lay unnoticed from 2026-08-09 until a device
  * lost its cookie. Safari caps script-set cookies at 7 days, which is what
  * makes it come round weekly on an iPhone PWA.
+ *
+ * What the routes answer, in-process: session-resume-routes.spec.ts.
  */
-
-const source = readFileSync("src/app/api/session/resume/route.ts", "utf8");
-
-test("resume asks the database for the whole family, not two columns", () => {
-  const select = source.match(/\.select\((["'`])([^"'`]*families\([^)]*\)[^"'`]*)\1\)/);
-  expect(select, "could not find the device select — did it move?").toBeTruthy();
-  expect(
-    select![2],
-    "resume selects only part of the family, and useRestoreSession persists " +
-      "exactly what it returns — so whatever is missing here is missing from " +
-      "that device's Settings screen until it rejoins",
-  ).toContain("families(*)");
-});
-
-test("resume returns the device row it read, not a hand-built subset", () => {
-  expect(
-    source,
-    "the response builds a device object by naming fields, so any column not " +
-      "named here (is_kiosk, and anything added later) is dropped from the store",
-  ).not.toMatch(/device:\s*\{\s*id:\s*row\.id/);
-});
-
-test("a browser fingerprint cannot authorize a resumed session", () => {
-  expect(source).toContain("sameSecret(row.hardware_id, hardwareId)");
-  expect(source).toContain("timingSafeEqual");
-  expect(source).not.toMatch(/byFingerprint|row\.fingerprint\s*===\s*fingerprint/);
-  const recognize = readFileSync("src/app/api/session/recognize/route.ts", "utf8");
-  expect(recognize).not.toContain("fingerprint.eq.");
-});
 
 const FAMILY_CODE = process.env.FAMILY_CODE;
 

@@ -3,7 +3,14 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { buyItem } from "../src/lib/creatures/purchases";
 import { MAX_PRICE, MIN_PRICE, SHOP_ITEMS, isPrice, priceOf, readShopPrices, shopItem } from "../src/lib/pocket-money/creatures/shop";
-import { codeOnly } from "./source-helpers";
+import { PUT as putPrices } from "../src/app/api/creatures/shop-prices/route";
+import { POST as buyRoute } from "../src/app/api/creatures/[personId]/purchases/route";
+import { PUT as putSetting } from "../src/app/api/settings/route";
+import { createElement } from "react";
+import { SETTINGS_ENTRIES } from "../src/lib/settings-search/registry";
+import en from "../messages/en.json";
+import { appProbe, type AppProbe } from "./helpers/hook-probe";
+import { expectBehindThePin, FAMILY, OTHER_FAMILY, routeRequest, withTableDb } from "./helpers/table-db";
 
 /**
  * The family's own shop prices: how the setting is read, what a purchase is
@@ -12,6 +19,7 @@ import { codeOnly } from "./source-helpers";
  */
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
+const db = withTableDb();
 const cap = shopItem("cap")!;
 const KID = "c1a0de00-0047-4000-8000-0000000000a1";
 
@@ -50,39 +58,146 @@ test("a purchase is charged the family's price, never the request's; the standar
   expect(calls).toHaveLength(3);
 });
 
-test("the routes: prices only through their own route, behind the settings PIN, each checked; the purchase reads them", () => {
-  const generic = codeOnly(read("src/app/api/settings/route.ts"));
-  expect(generic).toContain('[SETTINGS_KEYS.shopPrices]: "/api/creatures/shop-prices",');
-  const route = codeOnly(read("src/app/api/creatures/shop-prices/route.ts"));
-  // The PIN before the body is even read.
-  expect(route.indexOf("requireSettingsUnlock(auth.session)")).toBeGreaterThan(0);
-  expect(route.indexOf("requireSettingsUnlock(auth.session)")).toBeLessThan(route.indexOf("request.json()"));
-  expect(route).toContain('if (!item || item.retired) return NextResponse.json({ error: "unknown_item", item: id }, { status: 400 });');
-  expect(route).toContain('if (!isPrice(price)) return NextResponse.json({ error: "bad_price", item: id }, { status: 400 });');
-  expect(route).toContain("if (price !== item.cost) prices[id] = price;");
-  expect(route).toContain('db.from("settings").delete().eq("family_id", familyId).eq("key", SETTINGS_KEYS.shopPrices)');
-  const purchase = codeOnly(read("src/app/api/creatures/[personId]/purchases/route.ts"));
-  expect(purchase).toContain(".eq(\"key\", SETTINGS_KEYS.shopPrices)");
-  expect(purchase).toContain("prices: readShopPrices(setting?.value),");
-  expect(codeOnly(read("src/lib/creatures/purchases.ts"))).toContain("p_cost: priceOf(item, input.prices),");
+test("prices are set only through their own route, behind the settings PIN", async () => {
+  const generic = await putSetting(routeRequest("PUT", "/api/settings", { family_id: FAMILY, key: "shop_prices", value: { cap: 1 } }));
+  expect(generic.status).toBe(403);
+  const res = await expectBehindThePin(db, putPrices, "PUT", "/api/creatures/shop-prices", { prices: { cap: 7, scarf: shopItem("scarf")!.cost } });
+  // The standard price is not kept.
+  expect([res.status, await res.json()]).toEqual([200, { prices: { cap: 7 } }]);
+  expect(db.setting("shop_prices")).toEqual({ cap: 7 });
 });
 
-test("the shop shows the family's prices; Settings -> Creatures edits them", () => {
-  const shop = codeOnly(read("src/components/pocket-money/creature-shop.tsx"));
-  expect(shop).toContain("const price = (item: ShopItem) => priceOf(item, prices);");
-  expect(shop).not.toMatch(/\.cost\b/);
-  const hook = codeOnly(read("src/hooks/use-point-rewards.ts"));
-  expect(hook).toContain("useSetting<unknown>(SETTINGS_KEYS.shopPrices, null, { backstop: true })");
-  expect(hook).toContain('const r = await fetch("/api/creatures/shop-prices", {');
-  const card = codeOnly(read("src/components/settings/shop-prices-settings.tsx"));
-  // No edit before the family's prices are in, nor while one is saving.
-  expect(card).toContain("const locked = !ready || save.isPending;");
-  expect(card).toContain("disabled={locked}");
-  expect(card).toMatch(/<Card id="prices" data-setting="prices"\s+className="[^"]+" data-testid="shop-prices">/);
-  expect(card).toContain("const next = raw === \"\" ? item.cost : Number(raw);");
-  expect(card).toContain("if (next === item.cost) delete list[item.id];");
-  expect(codeOnly(read("src/app/settings/creatures/page.tsx"))).toMatch(/<CreaturesHomeSettings \/>\s*<GrowthSettings \/>\s*<ShopPricesSettings \/>/);
-  expect(read("src/lib/settings-search/registry.ts")).toContain('{ anchor: "prices", labelKey: "settings.creatures.pricesLabel", descriptionKey: "settings.creatures.pricesHint" },');
+test("one bad price or unknown item and nothing is saved; an empty list goes back to the standard prices", async () => {
+  const put = async (prices: unknown) => {
+    const res = await putPrices(routeRequest("PUT", "/api/creatures/shop-prices", { prices }));
+    return [res.status, await res.json()];
+  };
+  const theirs = { family_id: OTHER_FAMILY, key: "shop_prices", value: { cap: 3 } };
+  db.tables.settings = [{ family_id: FAMILY, key: "shop_prices", value: { cap: 9 } }, theirs];
+  expect(await put({ cap: 7, nope: 5 })).toEqual([400, { error: "unknown_item", item: "nope" }]);
+  for (const bad of [0, 10_001, 1.5, "7", null]) expect(await put({ scarf: 7, cap: bad })).toEqual([400, { error: "bad_price", item: "cap" }]);
+  for (const bad of [null, [7], "cap"]) expect(await put(bad)).toEqual([400, { error: "bad_body" }]);
+  for (const item of SHOP_ITEMS.filter((i) => i.retired)) expect((await put({ [item.id]: 5 }))[0]).toBe(400);
+  expect(db.writes).toEqual([]);
+  expect(await put({})).toEqual([200, { prices: {} }]);
+  expect(db.rows("settings")).toEqual([theirs]);
+});
+
+test("the purchase is booked at the family's own price, whatever the request says", async () => {
+  db.tables.settings = [
+    { family_id: OTHER_FAMILY, key: "shop_prices", value: { cap: 3 } },
+    { family_id: FAMILY, key: "shop_prices", value: { cap: 7 } },
+  ];
+  db.rpc.purchase_person_point_item = () => ({ ok: true, purchase: {}, balance: 1 });
+  const buy = (item_id: string) =>
+    buyRoute(routeRequest("POST", `/api/creatures/${KID}/purchases`, { item_id, price: 1, cost: 1 }), { params: Promise.resolve({ personId: KID }) });
+  expect((await buy("cap")).status).toBe(201);
+  expect((await buy("scarf")).status).toBe(201);
+  expect(db.calls.map((c) => [c.args.p_family_id, c.args.p_item_id, c.args.p_cost])).toEqual([
+    [FAMILY, "cap", 7],
+    [FAMILY, "scarf", shopItem("scarf")!.cost],
+  ]);
+
+  // Prices that cannot be read are not the standard ones: nothing is sold.
+  db.refuse = (_method, table) => (table === "settings" ? { status: 500, code: "XX000" } : null);
+  const quiet = console.error;
+  console.error = () => undefined;
+  try {
+    expect((await buy("cap")).status).toBe(500);
+  } finally {
+    console.error = quiet;
+  }
+  expect(db.calls).toHaveLength(2);
+});
+
+test.describe("on screen", () => {
+  let app: AppProbe;
+  const field = () => app.dom.document.querySelector<HTMLInputElement>("#price-cap")!;
+  /** Types a price and leaves the field. */
+  const enter = async (value: string) => {
+    field().value = value;
+    await app.act(() => void field().dispatchEvent(new app.dom.window.FocusEvent("focusout", { bubbles: true })));
+  };
+  const words = en.settings.creatures;
+
+  test.beforeEach(async () => {
+    db.tables.settings = [{ family_id: FAMILY, key: "shop_prices", value: { cap: 7 } }];
+    db.elsewhere = (url, init) => (init?.method === "PUT" ? putPrices(routeRequest("PUT", url, init.body as string)) : Response.json({}));
+    app = await appProbe(db);
+  });
+  test.afterEach(() => app.close());
+
+  test("Settings -> Creatures: no edit before the prices are in, a price typed is saved, the standard one is not kept", async () => {
+    const { ShopPricesSettings } = require("../src/components/settings/shop-prices-settings") as typeof import("../src/components/settings/shop-prices-settings");
+    await app.show(createElement(ShopPricesSettings), "/settings/creatures");
+    expect(field().disabled).toBe(true);
+    await app.until(() => !field().disabled, "the prices");
+    expect(field().value).toBe("7");
+    // Where the search in Settings leads.
+    const { anchor } = SETTINGS_ENTRIES.find((e) => e.labelKey === "settings.creatures.pricesLabel")!;
+    expect(app.dom.document.querySelector(`#${anchor}[data-setting="${anchor}"]`)).toBeTruthy();
+    expect(app.dom.document.querySelector('[data-testid="price-standard-cap"]')).toBeTruthy();
+
+    await enter("0");
+    expect(app.said).toEqual([["error", words.pricesInvalid.replace("{min}", "1").replace("{max}", "10000")]]);
+    expect([field().value, db.writes]).toEqual(["7", []]);
+
+    // Each save is the whole list, built on what is shown: until its answer is
+    // in, nothing else can be changed, or a second edit would undo the first.
+    const answer = db.elsewhere;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    db.elsewhere = async (url, init) => {
+      await held;
+      return answer(url, init);
+    };
+    const locked = () => [...app.dom.document.querySelectorAll<HTMLInputElement>('[data-testid="shop-prices"] :is(input, button)')].map((el) => el.disabled);
+    await enter("9");
+    await app.until(() => db.outside.length === 1 && field().disabled, "the fields to lock while the price is saved");
+    expect(new Set(locked())).toEqual(new Set([true]));
+    await app.act(release);
+    await app.until(() => !field().disabled, "the saved price");
+    expect(field().value).toBe("9");
+    expect(db.setting("shop_prices")).toEqual({ cap: 9 });
+
+    // Emptied: back to the standard price, which is not stored.
+    await enter("");
+    await app.until(() => field().value === String(cap.cost) && !field().disabled, "the standard price");
+    expect(db.setting("shop_prices") ?? {}).toEqual({});
+  });
+
+  test("the shop: the price shown, what a child can afford and what the purchase asks are the family's price", async () => {
+    // With 22 points: the cap (standard 25) is within reach, the scarf (standard 20) is not.
+    const scarf = shopItem("scarf")!;
+    expect([cap.cost, scarf.cost]).toEqual([25, 20]);
+    const prices = { cap: 7, scarf: 30 };
+    db.tables.settings = [{ family_id: FAMILY, key: "shop_prices", value: prices }];
+    const { CreatureShop } = require("../src/components/pocket-money/creature-shop") as typeof import("../src/components/pocket-money/creature-shop");
+    await app.show(createElement(CreatureShop, {
+      personId: KID, name: "Mia", species: "fox", tier: 0, style: "cartoon", look: {}, owned: new Set(),
+      totals: { available: 22, earned: 22, spent: 0, owed: 0 },
+    } as never));
+    await app.until(() => app.dom.document.querySelector(`[aria-label*="for 7 "]`) !== null, "the cap at 7 points");
+    const card = (id: string) => app.dom.document.querySelector<HTMLElement>(`[data-testid="shop-item-${id}"]`)!;
+    const buy = (id: string) => card(id).querySelector<HTMLElement>('[data-testid="shop-buy"]')!;
+    const dialog = () => app.dom.document.querySelector('[role="alertdialog"], [role="dialog"]');
+    for (const item of SHOP_ITEMS.filter((i) => !i.retired)) {
+      const price = priceOf(item, prices);
+      expect(card(item.id).textContent, item.id).toContain(`⭐ ${price} point`);
+      expect(buy(item.id).getAttribute("aria-label"), item.id).toContain(`for ${price} point`);
+      expect(buy(item.id).getAttribute("aria-disabled"), item.id).toBe(price > 22 ? "true" : null);
+    }
+
+    expect(card("scarf").textContent).toContain("8 more points");
+    await app.act(() => buy("scarf").click());
+    expect(dialog()).toBeNull();
+    await app.act(() => buy("cap").click());
+    expect(dialog()?.textContent).toContain("Buy it for 7 points?");
+
+    // A wall screen that missed a change asks for the prices again by itself.
+    const asked = app.client.getQueryCache().find({ queryKey: ["settings", FAMILY, "shop_prices"] })!;
+    expect(asked.observers.map((o) => o.options.refetchInterval)).toEqual([60_000]);
+  });
 });
 
 test("every string is there in every language", () => {

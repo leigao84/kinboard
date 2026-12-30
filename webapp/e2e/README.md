@@ -118,7 +118,10 @@ It comes off the list with the fix.
   `scroll-motion-source.spec.ts` is one: it walks `src/` and fails on any
   smooth scroll that bypasses `scrollBehavior()`. Start such a spec with an
   `// architecture rule:` comment, so a reader knows reading source is the
-  point; `source-reading.spec.ts` fails on a new one without it.
+  point; `source-reading.spec.ts` fails on a new one without it. The specs
+  from before that rule are in `source-reading-specs.json`, each with how many
+  of its assertions look at the source as text; the number may only go down,
+  and the spec fails until it is lowered along with them.
 
   It is the wrong tool for *behaviour*, what a function returns or what a
   component shows. Matching `if (date.getDate() > 28)` in the source says the
@@ -127,6 +130,16 @@ It comes off the list with the fix.
   the page and look: `calendar-selected-day.spec.ts` checks the calendar's
   navigation by calling `navigateCalendarDate()` with October 31 and
   expecting November 30. For a new guard, start there.
+
+  Neither a server nor a browser is needed for most of it:
+  `helpers/table-db.ts` (`withTableDb()`) is a database held in memory, with a
+  family, its device and session, behind the app's own database client: call
+  a route with `routeRequest()` and look at `db.writes` and `db.tables`;
+  `expectBehindThePin()` checks a route only a parent may use.
+  `helpers/hook-probe.ts` (`appProbe(db)`) renders a hook, a component or a
+  whole page on top of it and keeps what it said and where it went, and
+  `helpers/google-account.ts` stands in for Google. Break the code once and
+  see the new test fail.
 - **Getting a session.** `session.ts` (`establishSession`) gives a page a
   family session without the join screen, joining once per worker;
   `throwaway-family.ts` makes a family of its own for a test that needs known
