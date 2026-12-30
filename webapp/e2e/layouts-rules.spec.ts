@@ -132,11 +132,11 @@ test.describe("rescaleItems", () => {
 test.describe("fitItems", () => {
   const PORTRAIT = { width: 1080, height: 1920 };
   const LANDSCAPE = { width: 1920, height: 1080 };
-  test("the built-in portrait copied to 1920x1080 keeps the clock and date, drops only the birthdays, and is valid", () => {
+  test("the built-in portrait copied to 1920x1080 keeps the clock and date, drops only the birthdays and what plays, and is valid", () => {
     const src = builtInScreensaver(1080, 1920);
     const { items, dropped } = fitItems(src, PORTRAIT, LANDSCAPE);
     expect(validateItems(items, 1920, 1080).ok).toBe(true);
-    expect(dropped).toEqual(["birthdays"]);
+    expect(dropped).toEqual(["birthdays", "nowPlaying"]);
     const widgets = items.map((i) => i.widget);
     expect(widgets).toContain("clock");
     expect(widgets).toContain("date");

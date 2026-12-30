@@ -35,6 +35,10 @@ export interface ScreensaverSettings {
   birthdayCount?: number;
   // The line under the clock in the hour before an event (RFC-021 §3.2).
   showNextEvent?: boolean;
+  // The players that play, to operate without waking the screen; there only
+  // while something plays. On unless switched off. A layout of the family's
+  // own has the widget where they put it, whatever this says.
+  showNowPlaying?: boolean;
   // A dim clock and nothing else during the family's bedtime (RFC-021 §3.4).
   night?: boolean;
   // A strip of the next forecast slots under the weather chip (#282): the
@@ -233,6 +237,12 @@ export const SCREENSAVER_PANEL_AMBER_RGB: Record<ScreensaverPanelTextColor, stri
   black: "146 64 14",
 };
 
+/** The progress, the volume and a filled heart on the music's card: the app's sage, deep on a light panel. */
+export const SCREENSAVER_PANEL_SAGE_RGB: Record<ScreensaverPanelTextColor, string> = {
+  white: "169 196 176",
+  black: "47 93 70",
+};
+
 /**
  * A stored panel colour as one of the offered names; anything else
  * (never set, hand-edited) is black, the colour the panels always were.
@@ -268,6 +278,7 @@ export const DEFAULT_SCREENSAVER_SETTINGS: ScreensaverSettings = {
   showBirthdays: true,
   birthdayCount: 3,
   showNextEvent: true,
+  showNowPlaying: true,
   night: false,
   showForecast: false,
   showLessons: false,

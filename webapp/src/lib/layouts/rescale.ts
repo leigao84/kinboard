@@ -190,14 +190,20 @@ export function fitItems(
     dropped.push(bad);
     kept = kept.filter((i) => i.id !== bad);
   }
-  return placeDropped(kept, wellFormed.filter((i) => dropped.includes(i.id)), dropped, b.rows, to, surface);
+  // Where not everything found its place, what plays steps back for the rest: its box is empty most of the day.
+  const music = surface === "screensaver" && dropped.length > 0 ? kept.filter((i) => i.widget === "nowPlaying") : [];
+  const rest = placeDropped(
+    kept.filter((i) => !music.includes(i)), wellFormed.filter((i) => dropped.includes(i.id)), dropped, b.rows, to, surface,
+  );
+  if (music.length === 0) return rest;
+  return placeDropped(rest.items, music, [...rest.dropped, ...music.map((i) => i.id)], b.rows, to, surface);
 }
 
 /** The order dropped widgets get the free cells in: the clock first, the least missed last. */
 const REPLACE_ORDER: { [S in Surface]: readonly WidgetKeyOf<S>[] } = {
   screensaver: [
     "clock", "date", "events", "weatherNow", "news", "birthdays", "forecast",
-    "nextEvent", "lessons", "holidays", "energy", "vehicles", "photoCount", "photoInfo",
+    "nextEvent", "lessons", "holidays", "energy", "vehicles", "photoCount", "photoInfo", "nowPlaying",
   ] satisfies SaverWidgetKey[],
   // Home: the clock block as it stands today, then the cards in the catalogue's order.
   home: Object.keys(HOME_WIDGETS) as HomeWidgetKey[],

@@ -225,6 +225,8 @@
       "energyGridImport": "Grid import",
       "energyGridExport": "Grid export",
       "energyGrid": "Grid",
+      "nowPlayingLabel": "Now playing",
+      "volumeDone": "Done",
       "vehicleCharging": "{name} charging"
     },
     "pwa": {
@@ -275,10 +277,12 @@
         "energy": "Energy: turn on the screensaver display under Settings → Energy",
         "vehicles": "Vehicles: turn on “Show on screensaver” for a car under Settings → Vehicles",
         "photoCount": "Photos: choose a photo source under Settings → Photos",
+        "nowPlaying": "Now playing: add a player under Settings → Media players",
         "photoInfo": "Photo information: turn it on under Settings → Screensaver"
       },
       "weatherFailed": "The weather could not be loaded – check the location under Settings → Weather",
       "idle": {
+        "nowPlaying": "Now playing: appears while music is playing.",
         "nextEvent": "Next event: shows in the hour before an event."
       }
     },
@@ -1875,6 +1879,8 @@
     "screensaver": {
       "title": "Screensaver",
       "showNewsLabel": "Show news",
+      "showNowPlayingLabel": "Now playing",
+      "showNowPlayingDescription": "While music plays: the song, with pause, next and volume. Using them does not wake the screen.",
       "showNewsDescription": "Display the news list over photos",
       "largeDetailsLabel": "Large clock and events",
       "largeDetailsDescription": "Easier to read from a distance",
@@ -4447,6 +4453,7 @@
           "energy": "Energy",
           "vehicles": "Vehicles",
           "photoCount": "Photo count",
+          "nowPlaying": "Now playing",
           "photoInfo": "Photo information"
         },
         "draft": {
@@ -4705,6 +4712,7 @@
       "theme_animations": "animations, motion, effects, reduce motion, performance, slow, stutter, raspberry pi",
       "screensaver_lists": "events, birthdays, how many, number, rows, list, hide birthdays",
       "screensaver_block": "trivia, quotes, famous quotes, block, quiz, sayings, quotations, neither, did you know, choose, tick, pick",
+      "screensaver_now-playing": "music, now playing, player, speaker, volume, pause, song, radio",
       "screensaver_forecast": "forecast, weather forecast, hourly, hours, chance of rain, rain, temperature, clothes, kindergarten",
       "screensaver_lessons": "lessons, timetable, schedule, school, subjects, PE, sports kit, bring, pack, children",
       "screensaver_preview": "preview, show, display, try, test, look, see it now",

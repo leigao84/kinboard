@@ -1,9 +1,13 @@
 "use client";
 
+import type { ComponentProps } from "react";
+import { useLocale } from "next-intl";
 import { openingPinDialog } from "@/components/home-assistant/on-demand";
 import { onDemand, useOnDemand, usePreload } from "@/components/on-demand-part";
 import { useHomeAssistantStatus } from "@/hooks/use-home-assistant";
 import { useIsHandheld } from "@/hooks/use-is-handheld";
+import { idleTexts } from "@/i18n/idle-texts";
+import { MoreMessages } from "@/i18n/more-messages";
 import { usePendingAssistantActions } from "@/hooks/use-assistant-actions";
 import { OnDemandModule } from "@/lib/on-demand";
 import { useAssistantActionNotices } from "@/stores/assistant-action-notices";
@@ -48,7 +52,18 @@ const withNavigation = new OnDemandModule(() => import("@/components/with-naviga
   reloadWhenGone: false,
 });
 
-export const Screensaver = onDemand(screensaver);
+const ScreensaverCode = onDemand(screensaver);
+
+/** With its own words, which no page is sent (i18n/idle-texts.ts). */
+export function Screensaver(props: ComponentProps<typeof ScreensaverCode>) {
+  const texts = useOnDemand(idleTexts(useLocale()), true);
+  if (!texts) return null;
+  return (
+    <MoreMessages messages={texts}>
+      <ScreensaverCode {...props} />
+    </MoreMessages>
+  );
+}
 export const CameraTakeover = onDemand(cameraTakeover);
 export const EntityDetailSheet = onDemand(entityDetailSheet);
 export const NavNote = onDemand(navNote);
@@ -62,7 +77,9 @@ const AssistantPrompt = onDemand(assistantPrompt);
  * it is, navigation included, rather than lose its bars to nothing.
  */
 export function useScreensaverReady(wanted: boolean): boolean {
-  return useOnDemand(screensaver, wanted) !== null && wanted;
+  const code = useOnDemand(screensaver, wanted);
+  const texts = useOnDemand(idleTexts(useLocale()), wanted);
+  return code !== null && texts !== null && wanted;
 }
 
 /** Fetched when there is a request to answer or an outcome to read, or before that by the preload. */
@@ -86,7 +103,9 @@ export function OnDemandPreload() {
   usePreload(assistantPrompt, joined);
   usePreload(cameraTakeover, joined);
   usePreload(navNote, joined);
-  usePreload(screensaver, joined && (!handheld || !!device?.is_kiosk));
+  const idles = joined && (!handheld || !!device?.is_kiosk);
+  usePreload(screensaver, idles);
+  usePreload(idleTexts(useLocale()), idles);
   usePreload(entityDetailSheet, joined && !!homeAssistant?.url);
   usePreload(openingPinDialog, joined && !!homeAssistant?.url);
   return null;

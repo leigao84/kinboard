@@ -33,7 +33,7 @@ A **Home | Screensaver** switch at the top picks which face you are arranging. E
 
 - **Move** a widget by dragging it; it snaps to the grid (and to other boxes, see Tools). A widget cannot be dropped on top of another.
 - **Resize** it by dragging its corner. Each widget has a minimum size (the inspector shows it); it will not go smaller.
-- **Palette** (left) — the widgets not yet on the screen. On the screensaver: clock, date, next event, weather now, forecast, events, birthdays, holidays, news, lessons, energy, vehicles and the photo count. On Home: see [Home](#home) below. Click one to add it in the first free space; each widget appears once (on Home, once per child where it is per child).
+- **Palette** (left) — the widgets not yet on the screen. On the screensaver: clock, date, next event, weather now, forecast, events, birthdays, holidays, news, lessons, energy, vehicles, the photo count, the photo information and [now playing](Screensaver#now-playing). On Home: see [Home](#home) below. Click one to add it in the first free space; each widget appears once (on Home, once per child where it is per child).
 - **Inspector** (right) — the selected widget's position and size (X, Y, W, H, in steps; the minimum size is shown), its **text size** (Small, Medium, Large, Extra large) and **Remove**.
 - **Undo / Redo** — every change in this session, also with Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y).
 - **Keyboard** — see the table under Tools; Delete removes the selection, Escape deselects.

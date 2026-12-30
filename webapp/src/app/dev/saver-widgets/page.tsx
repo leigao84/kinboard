@@ -13,7 +13,7 @@ import type { LayoutItem } from "@/lib/layouts/types";
 /**
  * Every screensaver widget in a box, on a 1080x1920 grid: the built-in
  * arrangement and, in the free rows above the clock, the widgets it does not
- * use (positions in steps, four to a cell). A visual check while the layouts
+ * use, with what plays where nothing covers it (positions in steps, four to a cell). A visual check while the layouts
  * are built; needs a family session.
  * Not served in production.
  */
@@ -25,6 +25,7 @@ const EXTRA: LayoutItem[] = [
   { id: "nextEvent", widget: "nextEvent", x: 24, y: 36, w: 24, h: 4, text: "M" },
   { id: "photoCount", widget: "photoCount", x: 24, y: 40, w: 8, h: 4, text: "M" },
   { id: "photoInfo", widget: "photoInfo", x: 32, y: 40, w: 16, h: 4, text: "M" },
+  { id: "nowPlaying", widget: "nowPlaying", x: 24, y: 16, w: 24, h: 20, text: "M" },
   { id: "holidays", widget: "holidays", x: 0, y: 44, w: 24, h: 12, text: "M" },
   { id: "lessons", widget: "lessons", x: 24, y: 44, w: 24, h: 12, text: "M" },
   { id: "energy", widget: "energy", x: 0, y: 56, w: 24, h: 12, text: "M" },
@@ -37,7 +38,7 @@ const EXTRA: LayoutItem[] = [
 function Widgets({ editing }: { editing: boolean }) {
   const value = useScreensaverDataValue(useScreensaverData());
   const grid = gridFor(WIDTH, HEIGHT)!;
-  const items = useMemo(() => [...builtInScreensaver(WIDTH, HEIGHT), ...EXTRA], []);
+  const items = useMemo(() => [...builtInScreensaver(WIDTH, HEIGHT).filter((i) => i.widget !== "nowPlaying"), ...EXTRA], []);
   return (
     <ScreensaverDataProvider value={value}>
       <LayoutGrid

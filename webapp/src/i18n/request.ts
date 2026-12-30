@@ -23,7 +23,11 @@ export default getRequestConfig(async () => {
     cookieStore.get(LOCALE_COOKIE)?.value,
     headerStore.get("accept-language"),
   );
+  return { locale, messages: await messagesOf(locale) };
+});
 
+/** Every translation of a language, with English under it. */
+export async function messagesOf(locale: Locale): Promise<Record<string, unknown>> {
   // English is the base; each language in the chain (en, its parent if it
   // has one, itself) is laid over the one before, so any untranslated key
   // falls back to English instead of rendering as a missing-key error. This
@@ -33,5 +37,5 @@ export default getRequestConfig(async () => {
     const overlay = (await import(`../../messages/${code}.json`)).default;
     messages = deepMerge(messages, overlay);
   }
-  return { locale, messages };
-});
+  return messages;
+}

@@ -15,6 +15,7 @@ import { EnergyWidget } from "./energy";
 import { VehiclesWidget } from "./vehicles";
 import { PhotoCountWidget } from "./photo-count";
 import { PhotoInfoWidget } from "./photo-info";
+import { NowPlayingWidget } from "./now-playing";
 
 export type { SaverWidgetProps } from "./shared";
 
@@ -38,4 +39,5 @@ export const SAVER_WIDGET_COMPONENTS: Record<SaverWidgetKey, ComponentType<Saver
   vehicles: VehiclesWidget,
   photoCount: PhotoCountWidget,
   photoInfo: PhotoInfoWidget,
+  nowPlaying: NowPlayingWidget,
 };

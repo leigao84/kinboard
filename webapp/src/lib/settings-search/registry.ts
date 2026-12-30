@@ -288,6 +288,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   ...sectionsOf(layouts, [{ anchor: "defaults", labelKey: "settings.layouts.defaults.title", descriptionKey: "settings.layouts.defaults.description" }]),
   ...sectionsOf(screensaver, [
     { anchor: "lists", labelKey: "settings.screensaver.eventCountLabel", descriptionKey: "settings.screensaver.eventCountDescription" },
+    { anchor: "now-playing", labelKey: "settings.screensaver.showNowPlayingLabel", descriptionKey: "settings.screensaver.showNowPlayingDescription" },
     { anchor: "forecast", labelKey: "settings.screensaver.showForecastLabel", descriptionKey: "settings.screensaver.showForecastDescription" },
     { anchor: "lessons", labelKey: "settings.screensaver.showLessonsLabel", descriptionKey: "settings.screensaver.showLessonsDescription" },
     { anchor: "preview", labelKey: "settings.screensaver.previewLabel", descriptionKey: "settings.screensaver.previewDescription" },

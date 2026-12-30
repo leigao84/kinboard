@@ -42,6 +42,8 @@ export const SAVER_WIDGETS: Record<SaverWidgetKey, WidgetSpec> = {
   photoCount: spec("value", 1, 1),
   // One line of text: it needs the width a sentence takes, not the counter's cell.
   photoInfo: spec("value", 4, 1, { w: 8, h: 1 }),
+  // One player as a row at the least; dropped with room for the large card (components/media/now-playing.tsx).
+  nowPlaying: spec("fixed", 4, 2, { w: 6, h: 4 }),
 };
 
 /**

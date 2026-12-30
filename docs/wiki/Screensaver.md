@@ -14,9 +14,10 @@ Top → bottom:
 6. **Energy widget** — if the energy display on screensaver is toggled, the live figures: solar, battery and grid (a reading that is missing shows a dash)
 7. **Cars widget** — each car with *Show on screensaver* ticked in its settings: name, battery, range, and charging power (in a layout of your own it takes the range's place while the car charges)
 8. **News headlines** — RSS-fed news headlines, slowly rotating
-9. **"Touch to unlock" hint** — subtle, top-center
+9. **Now playing** — while something plays on one of your [media players](Media-Players): the song with its cover and buttons, see [below](#now-playing)
+10. **"Touch to unlock" hint** — subtle, top-center
 
-Tapping anywhere dismisses the screensaver and returns to the dashboard.
+Tapping anywhere dismisses the screensaver and returns to the dashboard. The exceptions are a news headline, a creature and the music.
 
 **Safety alerts wake it (new in 1.52).** If a smoke, leak, gas or carbon monoxide sensor in Home Assistant goes off, the screensaver closes by itself, the way it does for a ringing timer, and the red alert banner shows at the top of the page the screen was on (every page except the join and setup pages). The banner stays while the sensor reports the alarm. The switch for this is under Settings → Home Assistant (*Smoke, leak and gas alarms*). A [burglar alarm](Smart-Home#burglar-alarm) that has been set off does the same, with its own switch. See [Smart Home → Smoke, leak and gas alerts](Smart-Home#smoke-leak-and-gas-alerts).
 
@@ -110,6 +111,22 @@ Tapping the screensaver doesn't dismiss it when a news modal is open — only th
 
 > Auto-close: news modals close themselves after 5 minutes of inactivity to prevent the kitchen wall from being stuck on a news article forever.
 
+## Now playing
+
+While music plays, the screensaver shows it: cover, room, song, artist, how far the song is, and the buttons the player supports. That is the heart, back, pause, next and the volume.
+
+- **It works without waking the screen.** Tap pause or drag the volume and the photos stay. A tap beside the card wakes the screen as usual, and so does the presence sensor.
+- **Volume:** a tap on the speaker symbol shows the slider in place of the buttons. The tick brings the buttons back; so do six seconds without a touch.
+- **Several players:** the one started last is the large card. The others are rows under it with volume and pause. Those without room are counted in a "+2 more" line. Speakers that only play along with another come last.
+- **Pausing on the card keeps it in place.** With several players, the one you paused here stays where it is, so that a second tap goes on with the same one.
+- **Small screens:** the events and the news give way first. A quote, a trivia question or the pinned note that then still has no room is left out while music plays. On a very small screen without room for a card, there is none.
+- **It comes and goes by itself.** After a pause or a stop the card stays for five minutes, if the player can go on from there. While nothing plays there is none, and the night clock never has one.
+- It needs no PIN, like the media card on Home.
+
+The switch is **Settings → Screensaver → Now playing**, on by default. It is for the built-in screensaver. In a layout of your own, *Now playing* is a widget you place yourself (**Settings → Layouts**); layouts you already have do not change. The box needs at least 4 × 2 cells, which holds one player as a row; from about 6 × 4 there is room for the large card.
+
+Covers come from the Tiedenwerk server only. A player that names a picture on another server shows a note symbol instead.
+
 ## Configuration cheat sheet
 
 | Setting | Path |
@@ -120,6 +137,7 @@ Tapping the screensaver doesn't dismiss it when a news modal is open — only th
 | Presence delay | Settings → Screensaver |
 | Photo rotation interval | Settings → Screensaver |
 | News on the screensaver, large clock and events | Settings → Screensaver |
+| Music with its buttons while something plays | Settings → Screensaver → Now playing |
 | Your own arrangement of the widgets, per screen | Settings → Layouts ([Layouts](Layouts)) |
 | How many events (1–5) | Settings → Screensaver → Events |
 | The countdown line under the clock | Settings → Screensaver → Next event under the clock |
@@ -139,7 +157,7 @@ Tapping the screensaver doesn't dismiss it when a news modal is open — only th
 ## What's not supported
 
 - **Multiple photo sources mixed.** Pick one — Immich or Unsplash, not both.
-- **Audio/music on the screensaver.** Photos only.
+- **Choosing music on the screensaver.** It operates what plays; to choose something else, wake the screen.
 - **Per-room or per-time-of-day photo sets.** One source per family.
 - **Custom widgets on the screensaver.** The widgets are the ones listed above; [Layouts](Layouts) arrange them, but adding a new kind of widget is a code change.
 

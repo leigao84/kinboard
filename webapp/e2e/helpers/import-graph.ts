@@ -84,19 +84,20 @@ export interface Reach {
   chain(name: string): string[] | null;
 }
 
-/** Everything `entry` (relative to webapp/) reaches; with `dynamic`, what it may fetch later too. */
-export function reach(entry: string, { dynamic = false } = {}): Reach {
+/** Everything `entry` (relative to webapp/) reaches; with `dynamic`, what it may fetch later too, except `without` and what only that brings in. */
+export function reach(entry: string, { dynamic = false, without = [] as string[] } = {}): Reach {
   const start = join(ROOT, entry);
   const files = new Map<string, string | null>([[start, null]]);
   const packages = new Map<string, string>();
   const queue = [start];
+  const left = without.map((f) => join(ROOT, f));
   for (let file = queue.shift(); file; file = queue.shift()) {
     const { statics, dynamics } = parse(file);
     for (const specifier of dynamic ? [...statics, ...dynamics] : statics) {
       const target = resolveSource(file, specifier);
       if (target === null) {
         if (!packages.has(specifier)) packages.set(specifier, file);
-      } else if (!files.has(target)) {
+      } else if (!files.has(target) && !left.includes(target)) {
         files.set(target, file);
         queue.push(target);
       }

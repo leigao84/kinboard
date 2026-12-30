@@ -225,6 +225,8 @@
       "energyGridImport": "Soutirage",
       "energyGridExport": "Injection",
       "energyGrid": "Réseau",
+      "nowPlayingLabel": "En cours de lecture",
+      "volumeDone": "Terminé",
       "vehicleCharging": "{name} en charge"
     },
     "pwa": {
@@ -275,10 +277,12 @@
         "energy": "Énergie : activer l'affichage sur l'économiseur d'écran dans Paramètres → Énergie",
         "vehicles": "Véhicules : activer « Afficher sur l'économiseur d'écran » pour une voiture dans Paramètres → Véhicules",
         "photoCount": "Photos : choisir une source de photos dans Paramètres → Photos",
+        "nowPlaying": "En cours de lecture : ajoutez un lecteur dans Paramètres → Lecteurs multimédias",
         "photoInfo": "Informations sur la photo : l'activer dans Paramètres → Économiseur d'écran"
       },
       "weatherFailed": "La météo n'a pas pu être chargée – vérifier le lieu dans Paramètres → Météo",
       "idle": {
+        "nowPlaying": "En cours de lecture : apparaît tant que la musique joue.",
         "nextEvent": "Prochain événement : s’affiche dans l’heure qui précède un événement."
       }
     },
@@ -1875,6 +1879,8 @@
     "screensaver": {
       "title": "Économiseur d'écran",
       "showNewsLabel": "Afficher les actualités",
+      "showNowPlayingLabel": "En cours de lecture",
+      "showNowPlayingDescription": "Tant que la musique joue : le titre, avec pause, suivant et volume. S’en servir ne réveille pas l’écran.",
       "showNewsDescription": "Afficher les actualités sur les photos",
       "largeDetailsLabel": "Grande horloge et événements",
       "largeDetailsDescription": "Plus facile à lire de loin",
@@ -4447,6 +4453,7 @@
           "energy": "Énergie",
           "vehicles": "Véhicules",
           "photoCount": "Nombre de photos",
+          "nowPlaying": "En cours de lecture",
           "photoInfo": "Informations sur la photo"
         },
         "draft": {
@@ -4705,6 +4712,7 @@
       "theme_animations": "animations, mouvement, effets, réduire les animations, performances, lent, saccades, raspberry pi",
       "screensaver_lists": "événements, anniversaires, combien, nombre, lignes, liste, masquer les anniversaires",
       "screensaver_block": "quiz, citations, citations célèbres, bloc, le saviez-vous, ni l'un ni l'autre, choisir, cocher",
+      "screensaver_now-playing": "musique, en cours de lecture, lecteur, enceinte, volume, pause, titre, radio",
       "screensaver_forecast": "prévisions, prévisions météo, horaire, heures, risque de pluie, pluie, température, vêtements, maternelle",
       "screensaver_lessons": "emploi du temps, école, matières, sport, affaires de sport, emporter, enfants, cours",
       "screensaver_preview": "aperçu, afficher, montrer, essayer, tester, voir",

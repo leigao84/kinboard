@@ -225,6 +225,8 @@
       "energyGridImport": "Bezug",
       "energyGridExport": "Einspeisung",
       "energyGrid": "Netz",
+      "nowPlayingLabel": "Läuft gerade",
+      "volumeDone": "Fertig",
       "vehicleCharging": "{name} lädt"
     },
     "pwa": {
@@ -275,10 +277,12 @@
         "energy": "Energie: unter Einstellungen → Energie die Anzeige im Bildschirmschoner einschalten",
         "vehicles": "Fahrzeuge: unter Einstellungen → Fahrzeuge bei einem Auto „Auf Bildschirmschoner anzeigen“ einschalten",
         "photoCount": "Fotos: eine Fotoquelle unter Einstellungen → Fotos wählen",
+        "nowPlaying": "Läuft gerade: einen Player unter Einstellungen → Mediengeräte hinzufügen",
         "photoInfo": "Fotoinformationen: unter Einstellungen → Bildschirmschoner einschalten"
       },
       "weatherFailed": "Wetter konnte nicht geladen werden – Ort unter Einstellungen → Wetter prüfen",
       "idle": {
+        "nowPlaying": "Läuft gerade: erscheint, solange Musik läuft.",
         "nextEvent": "Nächster Termin: erscheint in der Stunde vor einem Termin."
       }
     },
@@ -1875,6 +1879,8 @@
     "screensaver": {
       "title": "Bildschirmschoner",
       "showNewsLabel": "Nachrichten anzeigen",
+      "showNowPlayingLabel": "Läuft gerade",
+      "showNowPlayingDescription": "Solange Musik läuft: was gerade spielt, mit Pause, Weiter und Lautstärke. Der Bildschirm bleibt dabei im Bildschirmschoner.",
       "showNewsDescription": "Nachrichtenliste auf den Fotos einblenden",
       "largeDetailsLabel": "Große Uhr und Termine",
       "largeDetailsDescription": "Für bessere Lesbarkeit aus der Entfernung",
@@ -4447,6 +4453,7 @@
           "energy": "Energie",
           "vehicles": "Fahrzeuge",
           "photoCount": "Fotoanzahl",
+          "nowPlaying": "Läuft gerade",
           "photoInfo": "Fotoinformationen"
         },
         "draft": {
@@ -4705,6 +4712,7 @@
       "theme_animations": "animationen, bewegung, effekte, bewegung reduzieren, leistung, langsam, ruckeln, raspberry pi",
       "screensaver_lists": "Termine, Geburtstage, wie viele, Anzahl, Zeilen, Liste, Geburtstage ausblenden",
       "screensaver_block": "Quiz, Zitate, berühmte Zitate, Block, Sprüche, Wusstest du schon, weder, auswählen, ankreuzen",
+      "screensaver_now-playing": "Musik, läuft gerade, Player, Lautsprecher, Lautstärke, Pause, Lied, Radio",
       "screensaver_forecast": "Vorhersage, Wettervorhersage, stündlich, Stunden, Regenwahrscheinlichkeit, Regen, Temperatur, Kleidung, Kindergarten",
       "screensaver_lessons": "Stundenplan, Schule, Fächer, Sport, Sportsachen, mitnehmen, einpacken, Kinder, Unterricht",
       "screensaver_preview": "Vorschau, ansehen, anzeigen, zeigen, testen, ausprobieren",

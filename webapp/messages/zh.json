@@ -225,6 +225,8 @@
       "energyGridImport": "电网输入",
       "energyGridExport": "电网输出",
       "energyGrid": "电网",
+      "nowPlayingLabel": "正在播放",
+      "volumeDone": "完成",
       "vehicleCharging": "{name} 充电中"
     },
     "pwa": {
@@ -275,10 +277,12 @@
         "energy": "能源：在 设置 → 能源 中打开屏保显示",
         "vehicles": "车辆：在 设置 → 车辆 中为一辆车打开“在屏保上显示”",
         "photoCount": "照片：在 设置 → 照片 中选择照片来源",
+        "nowPlaying": "正在播放：请在“设置 → 媒体播放器”中添加播放器",
         "photoInfo": "照片信息：在 设置 → 屏保 中打开照片信息"
       },
       "weatherFailed": "天气无法加载 — 请在 设置 → 天气 中检查地点",
       "idle": {
+        "nowPlaying": "正在播放：有音乐播放时显示。",
         "nextEvent": "下一个活动：在活动开始前一小时内显示。"
       }
     },
@@ -1875,6 +1879,8 @@
     "screensaver": {
       "title": "屏保",
       "showNewsLabel": "显示新闻",
+      "showNowPlayingLabel": "正在播放",
+      "showNowPlayingDescription": "播放音乐时显示当前歌曲，可暂停、切换下一首和调节音量，操作时不会唤醒屏幕。",
       "showNewsDescription": "在照片上显示新闻列表",
       "largeDetailsLabel": "大时钟和活动",
       "largeDetailsDescription": "从远处更容易看清",
@@ -4447,6 +4453,7 @@
           "energy": "能源",
           "vehicles": "车辆",
           "photoCount": "照片数量",
+          "nowPlaying": "正在播放",
           "photoInfo": "照片信息"
         },
         "draft": {
@@ -4701,6 +4708,7 @@
       "theme_animations": "动画，动态，效果，减少动态，性能，慢，卡顿，raspberry pi",
       "screensaver_lists": "活动，生日，多少，数量，行，清单，隐藏生日",
       "screensaver_block": "问答，名言，名人名言，板块，冷知识，你知道吗，都不显示，勾选",
+      "screensaver_now-playing": "音乐，正在播放，播放器，扬声器，音量，暂停，歌曲，电台",
       "screensaver_forecast": "预报，天气预报，逐小时，小时，降雨概率，雨，温度，衣服，幼儿园",
       "screensaver_lessons": "课程，课程表，上学，科目，体育，运动服，带，打包，孩子",
       "screensaver_preview": "预览，显示，试试，测试，现在查看",

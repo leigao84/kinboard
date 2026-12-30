@@ -119,7 +119,7 @@ export default function ScreensaverSettingsPage() {
     });
   };
 
-  const updateDisplayOption = (field: "showNews" | "largeDetails" | "showBirthdays" | "showNextEvent" | "night" | "showForecast" | "showLessons" | "showTrivia" | "showPhotoInfo" | "weatherEffects", value: boolean) => {
+  const updateDisplayOption = (field: "showNews" | "showNowPlaying" | "largeDetails" | "showBirthdays" | "showNextEvent" | "night" | "showForecast" | "showLessons" | "showTrivia" | "showPhotoInfo" | "weatherEffects", value: boolean) => {
     updateSettings.mutate({ key: "screensaver", value: { ...settings, [field]: value } });
   };
 
@@ -289,6 +289,13 @@ export default function ScreensaverSettingsPage() {
               <p className="text-xs text-muted-foreground">{t("showNewsDescription")}</p>
             </div>
             <Switch id="screensaver-news" checked={settings.showNews ?? true} onCheckedChange={(value) => updateDisplayOption("showNews", value)} disabled={updateSettings.isPending} />
+          </div>
+          <div id="now-playing" data-setting="now-playing" className="flex items-center justify-between gap-4">
+            <div>
+              <Label htmlFor="screensaver-now-playing">{t("showNowPlayingLabel")}</Label>
+              <p className="text-xs text-muted-foreground">{t("showNowPlayingDescription")}</p>
+            </div>
+            <Switch id="screensaver-now-playing" checked={settings.showNowPlaying ?? true} onCheckedChange={(value) => updateDisplayOption("showNowPlaying", value)} disabled={updateSettings.isPending} />
           </div>
           <div className="flex items-center justify-between gap-4">
             <div>

@@ -17,6 +17,15 @@ export const STAYS_MS = 5 * 60_000;
 const still = (status?: string) => status === "paused" || status === "idle";
 
 /**
+ * What the cards of this page saw, for the next one to come up: the idle
+ * screen starts anew every time it comes on, and has to go on from there.
+ * `at` is the turn a device started in, `quiet` since when one that played
+ * has been paused or silent.
+ */
+const seenHere = { turn: 0, at: new Map<string, number>(), quiet: new Map<string, number>() };
+const stillStaying = () => [...seenHere.quiet].filter(([, since]) => Date.now() - since < STAYS_MS).map(([id]) => id);
+
+/**
  * Whatever is playing, one device at a time.
  *
  * Absent when nothing plays, a short while after it stopped — the rule the attention panel already follows, and
@@ -52,10 +61,10 @@ export function useNowPlaying() {
   const playingKey = playingIds.join(",");
   const [seen, setSeen] = useState<{ key: string; turn: number; at: Map<string, number> }>(() => ({
     key: "",
-    turn: 0,
-    at: new Map(),
+    turn: seenHere.turn,
+    at: seenHere.at,
   }));
-  const [staying, setStaying] = useState<string[]>([]);
+  const [staying, setStaying] = useState<string[]>(stillStaying);
   if (playingKey !== seen.key) {
     const before = seen.key ? seen.key.split(",") : [];
     setStaying((was) => [...new Set([...was, ...before])].filter((id) => !playingIds.includes(id)));
@@ -66,17 +75,29 @@ export function useNowPlaying() {
     setSeen({ key: playingKey, turn, at });
   }
   const seenPlayingAt = seen.at;
-
-  const stayingKey = staying.map((id) => `${id}:${still(states[id]?.status)}`).join(",");
   useEffect(() => {
+    if (!seen.key) return;
+    seenHere.turn = Math.max(seenHere.turn, seen.turn);
+    seenHere.at = seen.at;
+    for (const id of seen.key.split(",")) seenHere.quiet.delete(id);
+  }, [seen]);
+
+  const stayingKey = staying.map((id) => `${id}:${!states[id] || states[id].unread ? "unread" : still(states[id].status)}`).join(",");
+  useEffect(() => {
+    const now = Date.now();
     const timers = stayingKey
       .split(",")
       .filter(Boolean)
       .map((entry) => {
         const [id, stays] = entry.split(":");
+        // Not told yet, on a card that has only just come up.
+        if (stays === "unread") return undefined;
+        const since = seenHere.quiet.get(id) ?? now;
+        if (stays === "true") seenHere.quiet.set(id, since);
+        else seenHere.quiet.delete(id);
         return setTimeout(
           () => setStaying((was) => was.filter((x) => x !== id)),
-          stays === "true" ? STAYS_MS : 0,
+          stays === "true" ? Math.max(0, STAYS_MS - (now - since)) : 0,
         );
       });
     return () => timers.forEach(clearTimeout);

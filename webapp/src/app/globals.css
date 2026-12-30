@@ -974,6 +974,8 @@ body[data-font-style-cjk="zcool-kuaile"] {
    and SCREENSAVER_PANEL_AMBER_RGB in src/types/screensaver.ts). */
 .panel-accent { color: rgb(var(--screensaver-panel-accent-rgb, 125 211 252)); }
 .panel-amber { color: rgb(var(--screensaver-panel-amber-rgb, 252 211 77)); }
+/* What has played, how loud it is, and a filled heart (SCREENSAVER_PANEL_SAGE_RGB). */
+.panel-sage { color: rgb(var(--screensaver-panel-sage-rgb, 169 196 176)); }
 
 /* Clock and section labels stay white even when the app is in light mode.
    Keep the photo-free canvas dark under every widget arrangement. */

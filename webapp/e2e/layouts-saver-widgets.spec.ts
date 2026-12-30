@@ -27,6 +27,7 @@ const FILES: Record<string, string> = {
   vehicles: "vehicles",
   photoCount: "photo-count",
   photoInfo: "photo-info",
+  nowPlaying: "now-playing",
 };
 
 const specKinds = (): Record<string, string> => {

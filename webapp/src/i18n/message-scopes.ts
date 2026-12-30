@@ -10,10 +10,15 @@
  * one of them: add the path to that page's scope, or to ROOT_EXTRAS when it is
  * used in the shell or on Home.
  */
+import { deepMerge } from "./deep-merge";
+
 type Messages = Record<string, unknown>;
 
+/** The idle screen's: fetched with its code, right after the first load (components/on-demand.tsx). */
+const IDLE_SCREEN = ["components.screensaver", "components.layouts"] as const;
+
 /** Not in the root layout. (pwaManifest is only read on the server.) */
-const SCOPED = ["settings", "settingsSearch", "setup", "games", "oauthConsent", "catalogue", "birthdays", "videos", "pwaManifest"] as const;
+const SCOPED = ["settings", "settingsSearch", "setup", "games", "oauthConsent", "catalogue", "birthdays", "videos", "pwaManifest", ...IDLE_SCREEN] as const;
 
 /** …except these, which the shell or an everyday page shows. */
 const ROOT_EXTRAS = [
@@ -27,12 +32,14 @@ const ROOT_EXTRAS = [
   "setup.checklist",
   // The queue of a player is put in order on Home as well as on the Media page.
   "catalogue.reorder",
+  // Home's lists end like the idle screen's.
+  "components.layouts.more",
 ] as const;
 
 /** What each part of the app adds, by its folder in src/app. */
 export const MESSAGE_SCOPES = {
   // oauthConsent: the token form says what each permission allows in the consent page's words.
-  settings: ["settings", "settingsSearch", "setup", "games", "oauthConsent", "catalogue"],
+  settings: ["settings", "settingsSearch", "setup", "games", "oauthConsent", "catalogue", ...IDLE_SCREEN],
   setup: ["setup", "settings"],
   games: ["games"],
   oauth: ["oauthConsent"],
@@ -42,6 +49,8 @@ export const MESSAGE_SCOPES = {
   // Their drivers hold the page and the settings form in one file.
   cameras: ["settings.cameras"],
   energy: ["settings.homeassistantEnergy"],
+  // The previews of the idle screen's widgets.
+  dev: [...IDLE_SCREEN],
 } as const satisfies Record<string, readonly string[]>;
 
 export type MessageScopeName = keyof typeof MESSAGE_SCOPES;
@@ -61,10 +70,26 @@ function pick(messages: Messages, paths: readonly string[]): Messages {
   return out;
 }
 
+/** `messages` without what is at or below `paths`. */
+function omit(messages: Messages, paths: readonly string[], prefix = ""): Messages {
+  return Object.fromEntries(
+    Object.entries(messages).flatMap(([key, value]) => {
+      const path = prefix + key;
+      if (paths.includes(path)) return [];
+      const deeper = paths.some((p) => p.startsWith(`${path}.`));
+      return [[key, deeper ? omit(value as Messages, paths, `${path}.`) : value]];
+    }),
+  );
+}
+
 /** The translations every page gets. */
 export function rootMessages(messages: Messages): Messages {
-  const shared = Object.keys(messages).filter((namespace) => !(SCOPED as readonly string[]).includes(namespace));
-  return pick(messages, [...shared, ...ROOT_EXTRAS]);
+  return deepMerge(omit(messages, SCOPED), pick(messages, ROOT_EXTRAS));
+}
+
+/** What the idle screen adds to them, wherever it comes up. */
+export function idleScreenMessages(messages: Messages): Messages {
+  return pick(messages, IDLE_SCREEN);
 }
 
 /** What `scope` adds to them. */

@@ -8,9 +8,11 @@
  * left: events, birthdays, then the clock with the date directly under it.
  * Landscape: news top left, weather and forecast top right, clock and date
  * bottom left, events bottom right; birthdays sit between the two columns
- * along the bottom. Rows are scarce on a landscape panel (6 at 1920x1080),
- * so heights shrink toward each widget's minimum there. The arrangement is
- * worked out in whole cells and returned in steps (four to a cell).
+ * along the bottom, with what plays above them (in portrait it is on the
+ * right, beside the events; its box is empty while nothing does). Rows are
+ * scarce on a landscape panel (6 at 1920x1080), so heights shrink toward each
+ * widget's minimum there. The arrangement is worked out in whole cells and
+ * returned in steps (four to a cell).
  */
 import { GRID, gridFor, orientationOf } from "./grid";
 import { homeComfort, homeMin, homeTextPx, stepsFor } from "./home-size";
@@ -61,6 +63,9 @@ export function builtInScreensaver(width: number, height: number): LayoutItem[] 
     }
     y -= events;
     items.push(box("events", 0, y, 6, events));
+    // What plays, beside them: under the forecast, down to the clock's top.
+    const music = Math.min(6, rows - 1 - clockH - 4);
+    if (music >= 2) items.push(box("nowPlaying", 6, rows - 1 - clockH - music, 6, music));
     return items;
   }
   return [
@@ -71,6 +76,7 @@ export function builtInScreensaver(width: number, height: number): LayoutItem[] 
     box("date", 0, rows - 1, 4, 1),
     box("events", 8, 3, 4, rows - 3),
     box("birthdays", 4, rows - 2, 4, 2),
+    box("nowPlaying", 4, rows - 5, 4, 3),
   ];
 }
 
