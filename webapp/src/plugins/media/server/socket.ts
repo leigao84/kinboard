@@ -50,7 +50,7 @@ export interface Watcher {
   lost(): void;
   /** `id` is the player or queue it is about. */
   event(name: string, id: unknown): void;
-  /** Another address or token, or none. */
+  /** Something no event tells: another address or token, or none, or a mute sent from here. */
   changed(): void;
   /** A screen that asked by itself was given these. */
   answered(players: MediaPlayerReading[]): void;

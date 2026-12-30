@@ -10,6 +10,7 @@ import {
   Denied,
   Unavailable,
 } from "./native";
+import { muteSent, withHeldMutes } from "./held-mutes";
 import { musicError, watchers } from "./socket";
 import { liveHomeDeps } from "@/lib/home/live";
 import { runHomeAction } from "@/lib/home/devices";
@@ -32,7 +33,7 @@ type Actor = { tokenId: string; name: string };
 export async function nativeView(family: string, rows: MediaPlayer[], assistant: boolean, fresh = false) {
   const socket = await nativeSocket(family);
   const [data, queueData] = await Promise.all([socket.players(fresh), socket.queues(fresh).catch(() => undefined)]);
-  const all = speakers(data);
+  const all = withHeldMutes(family, socket.serverId, speakers(data));
   const matching = rows.filter(
     (row) => row.family_id === family && maConfig.safeParse(row.config).data?.server_id === socket.serverId,
   );
@@ -190,6 +191,12 @@ export async function operate(family: string, id: string, op: Operation, actor?:
   };
   try {
     const body = await runNative(socket, family, devices, id, op);
+    if (op.kind === "setMuted") {
+      const player = devices.find((d) => d.row.id === id)?.p.player_id;
+      if (player) muteSent(family, socket.serverId, player, op.muted);
+      // Not every speaker reports it, and then no event tells the other screens.
+      watchers.get(family)?.changed();
+    }
     await record(true);
     return { status: 200, body };
   } catch (error) {

@@ -4,7 +4,7 @@ import { GET } from "../src/app/api/realtime/route";
 import { RealtimeHub } from "../src/lib/realtime/hub";
 import { MUSIC_TIMES, MusicLive } from "../src/plugins/media/server/live";
 import { disconnect } from "../src/plugins/media/server/socket";
-import { listPlayers } from "../src/plugins/media/server/service";
+import { listPlayers, operate } from "../src/plugins/media/server/service";
 import { MusicStandIn } from "./helpers/music-stand-in";
 import { SESSION_ROW, STUB_FAMILY, installRouteDbStub, routeDbAnswer, rows, stubCookie } from "./helpers/route-db-stub";
 
@@ -391,4 +391,39 @@ test("readings that fail go on being tried, one at a time and with a wait betwee
   const asked = databaseReads;
   await pause(1_500);
   expect(databaseReads).toBe(asked);
+});
+
+test("a speaker that goes silent but never says so can be unmuted again", async () => {
+  const music = await house();
+  music.set("kitchen", { supported_features: ["volume_set", "volume_mute"], volume_muted: false });
+  const s = await settled();
+  const asked = async () => (await listPlayers(STUB_FAMILY, false)).players[0];
+  const mute = (muted: boolean) => operate(STUB_FAMILY, "row-kitchen", { kind: "setMuted", muted });
+
+  await mute(true);
+  expect(await asked()).toMatchObject({ muted: true });
+  await expect.poll(() => s.first()).toMatchObject({ muted: true });
+  // Neither a change of something else nor another reading makes it forget.
+  music.set("kitchen", { volume_level: 40 });
+  music.emit("player_updated", "kitchen");
+  await expect.poll(() => s.first()).toMatchObject({ muted: true, volume: 0.4 });
+
+  await mute(false);
+  expect(await asked()).toMatchObject({ muted: false });
+  await expect.poll(() => s.first()).toMatchObject({ muted: false });
+});
+
+test("a speaker that reports its mute is believed when somebody ends it elsewhere", async () => {
+  const music = await house();
+  music.set("kitchen", { supported_features: ["volume_set", "volume_mute"], volume_muted: false });
+  const s = await settled();
+  await operate(STUB_FAMILY, "row-kitchen", { kind: "setMuted", muted: true });
+  // It says so a moment later.
+  music.set("kitchen", { volume_muted: true });
+  music.emit("player_updated", "kitchen");
+  await pause(400);
+  expect(s.first()).toMatchObject({ muted: true });
+  music.set("kitchen", { volume_muted: false });
+  music.emit("player_updated", "kitchen");
+  await expect.poll(() => s.first()).toMatchObject({ muted: false });
 });
