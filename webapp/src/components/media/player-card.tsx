@@ -10,7 +10,7 @@ import { artworkSrc } from "./artwork-src";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { interpolatedPosition } from "./progress";
-import { useMediaCommand } from "@/hooks/use-media-player-state";
+import { usePlayerControls } from "@/hooks/use-player-controls";
 import type { Capability, MediaPlayerState } from "@/plugins/media/types";
 import type { MediaPlayer } from "@/types/database";
 
@@ -29,7 +29,7 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
  */
 export function PlayerCard({
   player,
-  state,
+  state: reported,
   familyId,
 }: {
   player: MediaPlayer;
@@ -37,8 +37,7 @@ export function PlayerCard({
   familyId: string;
 }) {
   const t = useTranslations("media");
-  const { run, isPending } = useMediaCommand();
-  const [failed, setFailed] = useState(false);
+  const { shown: state, send, failed } = usePlayerControls(player, reported);
   const [now, setNow] = useState(() => new Date());
   // Radix Slider's own drag position, shown in place of `state.volume` while
   // the thumb is moving so a slow poll can't fight the finger on it,
@@ -58,16 +57,6 @@ export function PlayerCard({
   const isUnavailable = state.status === "unavailable";
   const position = interpolatedPosition(state, now);
   const shownPosition = seek ?? position;
-
-  const send = async (fn: () => Promise<void>) => {
-    setFailed(false);
-    try {
-      await fn();
-    } catch {
-      // Quiet: a wall display must not raise a modal nobody is standing at.
-      setFailed(true);
-    }
-  };
 
   const artwork = state.artworkUrl ? artworkSrc(player.id, familyId, state.artworkUrl) : null;
 
@@ -120,7 +109,7 @@ export function PlayerCard({
               className="-my-3.5 min-h-11 flex-1 cursor-pointer"
               onValueChange={([value]) => setSeek(value)}
               onValueCommit={([value]) =>
-                void send(() => run(player, { kind: "seek", position: value })).then(() => setSeek(null))
+                void send({ kind: "seek", position: value }).then(() => setSeek(null))
               }
             />
           ) : (
@@ -150,8 +139,7 @@ export function PlayerCard({
               size="icon"
               className="min-h-[44px] min-w-[44px]"
               aria-label={state.status === "off" ? t("turnOn") : t("turnOff")}
-              disabled={isPending}
-              onClick={() => send(() => run(player, { kind: "power", on: state.status === "off" }))}
+              onClick={() => send({ kind: "power", on: state.status === "off" })}
             >
               <Power className={`size-5 ${state.status === "off" ? "" : "text-primary"}`} />
             </Button>
@@ -162,8 +150,7 @@ export function PlayerCard({
               size="icon"
               className="min-h-[44px] min-w-[44px]"
               aria-label={t("previous")}
-              disabled={isPending}
-              onClick={() => send(() => run(player, { kind: "previous" }))}
+              onClick={() => send({ kind: "previous" })}
             >
               <SkipBack className="size-5" />
             </Button>
@@ -175,8 +162,7 @@ export function PlayerCard({
                 size="icon"
                 className="min-h-[44px] min-w-[44px] rounded-full"
                 aria-label={t("playPause")}
-                disabled={isPending}
-                onClick={() => send(() => run(player, { kind: "playPause" }))}
+                onClick={() => send({ kind: "playPause" })}
               >
                 {state.status === "playing" ? <Pause className="size-5" /> : <Play className="size-5" />}
               </Button>
@@ -188,8 +174,7 @@ export function PlayerCard({
               size="icon"
               className="min-h-[44px] min-w-[44px]"
               aria-label={t("next")}
-              disabled={isPending}
-              onClick={() => send(() => run(player, { kind: "next" }))}
+              onClick={() => send({ kind: "next" })}
             >
               <SkipForward className="size-5" />
             </Button>
@@ -211,8 +196,7 @@ export function PlayerCard({
               size="icon"
               className="min-h-[44px] min-w-[44px]"
               aria-label={state.muted ? t("unmute") : t("mute")}
-              disabled={isPending}
-              onClick={() => send(() => run(player, { kind: "setMuted", muted: !state.muted }))}
+              onClick={() => send({ kind: "setMuted", muted: !state.muted })}
             >
               {state.muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
             </Button>
@@ -229,11 +213,10 @@ export function PlayerCard({
             min={0}
             max={100}
             step={5}
-            disabled={isPending || state.muted}
             onValueChange={(v) => setLocalVolume(v[0])}
             onValueCommit={(v) => {
               setLocalVolume(null);
-              send(() => run(player, { kind: "setVolume", volume: v[0] / 100 }));
+              send({ kind: "setVolume", volume: v[0] / 100 });
             }}
             className="min-h-[44px] flex-1 cursor-pointer"
           />
@@ -251,8 +234,7 @@ export function PlayerCard({
                 key={kind}
                 variant="outline"
                 className="min-h-11"
-                disabled={isPending}
-                onClick={() => send(() => run(player, { kind }))}
+                onClick={() => send({ kind })}
               >
                 {t(kind)}
               </Button>
@@ -265,8 +247,7 @@ export function PlayerCard({
                 key={kind}
                 label={t(kind)}
                 targets={state.targets?.filter((target) => target[kind]) ?? []}
-                disabled={isPending}
-                onPick={(target) => void send(() => run(player, { kind, target }))}
+                onPick={(target) => void send({ kind, target })}
               />
             ),
         )}
@@ -277,8 +258,7 @@ export function PlayerCard({
           className="min-h-[44px] w-full min-w-0 rounded-xl border border-border bg-background px-2 py-2 text-sm"
           aria-label={t("source")}
           value={state.source ?? ""}
-          disabled={isPending}
-          onChange={(e) => send(() => run(player, { kind: "selectSource", source: e.target.value }))}
+          onChange={(e) => send({ kind: "selectSource", source: e.target.value })}
         >
           {state.sourceList.map((s) => (
             <option key={s} value={s}>
@@ -299,7 +279,7 @@ export function PlayerCard({
           onOpenChange={setBrowseOpen}
           onPlay={(node) => {
             setBrowseOpen(false);
-            send(() => run(player, { kind: "playMedia", contentId: node.id, contentType: node.type }));
+            send({ kind: "playMedia", contentId: node.id, contentType: node.type });
           }}
         />
       )}

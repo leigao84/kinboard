@@ -13,18 +13,16 @@ import {
 export function TargetMenu({
   label,
   targets,
-  disabled,
   onPick,
 }: {
   label: string;
   targets: { id: string; name: string }[];
-  disabled: boolean;
   onPick: (id: string) => void;
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal" disabled={disabled}>
+        <Button variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal">
           {label}
           <ChevronDown aria-hidden="true" />
         </Button>

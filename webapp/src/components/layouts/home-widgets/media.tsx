@@ -9,7 +9,7 @@ import { artworkSrc } from "@/components/media/artwork-src";
 import { MediaBrowseSheet } from "@/components/media/on-demand";
 import { interpolatedPosition } from "@/components/media/progress";
 import { useNowPlaying } from "@/components/widgets/media-player-widget";
-import { useMediaCommand } from "@/hooks/use-media-player-state";
+import { usePlayerControls } from "@/hooks/use-player-controls";
 import type { Capability, MediaCommand, MediaPlayerState } from "@/plugins/media/types";
 import type { MediaPlayer } from "@/types/database";
 import type { HomeWidgetProps } from "./shared";
@@ -45,7 +45,7 @@ const STEPS: Step[] = [
 
 function Player({
   player,
-  state,
+  state: reported,
   familyId,
   box,
   playing,
@@ -63,8 +63,7 @@ function Player({
   onSelect: (id: string) => void;
 }) {
   const t = useTranslations("media");
-  const { run, isPending } = useMediaCommand();
-  const [failed, setFailed] = useState(false);
+  const { shown: state, send, failed } = usePlayerControls(player, reported);
   const [browseOpen, setBrowseOpen] = useState(false);
   const can = (c: Capability) => state.capabilities.includes(c);
   const isUnavailable = state.status === "unavailable";
@@ -84,16 +83,6 @@ function Player({
   }, [ticking]);
   const position = interpolatedPosition(state, now);
 
-  const send = async (command: MediaCommand) => {
-    setFailed(false);
-    try {
-      await run(player, command);
-    } catch {
-      // Quiet, as on the card: a wall display must not raise a modal nobody is standing at.
-      setFailed(true);
-    }
-  };
-
   const artwork = state.artworkUrl ? artworkSrc(player.id, familyId, state.artworkUrl) : null;
   const subtitle = isUnavailable ? t("unavailable") : state.status === "off" ? t("off") : (state.title ?? t("nothingPlaying"));
 
@@ -104,7 +93,6 @@ function Player({
         size="icon"
         className={`${TOUCH} shrink-0`}
         aria-label={label}
-        disabled={command ? isPending : false}
         onClick={() => (command ? void send(command) : onClick?.())}
       >
         {icon}
@@ -218,6 +206,7 @@ export function MediaHomeWidget({ box, editing }: HomeWidgetProps) {
   }
   return (
     <Player
+      key={player.id}
       player={player}
       state={stateOf}
       familyId={family.id}
