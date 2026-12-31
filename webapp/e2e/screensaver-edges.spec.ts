@@ -33,7 +33,7 @@ test("news, weather, clock and cards sit 48px from the edges, with no safe-area 
 
 test("on a portrait screen the time is fitted to the cards' width, not the screen's", () => {
   const code = saver();
-  expect(code).toContain("useFitToWidth(eventsBlockRef, [{ ref: clockDigitsRef }], portrait,");
+  expect(code).toContain("useFitToWidth(listsWidthRef, [{ ref: clockDigitsRef }], portrait,");
   expect(code).toMatch(/ref=\{clockDigitsRef\}\s+className="flex w-fit items-baseline"/);
   // The cards keep their own width: nothing stretches them to the screen.
   expect(code).not.toContain('width: "100%", rowGap');

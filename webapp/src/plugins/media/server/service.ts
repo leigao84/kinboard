@@ -16,6 +16,8 @@ import { liveHomeDeps } from "@/lib/home/live";
 import { runHomeAction } from "@/lib/home/devices";
 import { haCommand, stateFromHaEntity } from "../drivers/home-assistant";
 import { maConfig } from "../drivers/music-assistant";
+import { thumbOf } from "./handles";
+import { largeArtwork } from "@/components/media/artwork-src";
 import { action, read, type Operation, type ScreenOperation } from "./protocol";
 import type { Capability, MediaPlayerState } from "../types";
 import { z } from "zod";
@@ -37,11 +39,14 @@ export async function nativeView(family: string, rows: MediaPlayer[], assistant:
   const matching = rows.filter(
     (row) => row.family_id === family && maConfig.safeParse(row.config).data?.server_id === socket.serverId,
   );
+  const devices = nativeStates(allowedPlayers(matching, all, assistant), availableQueues(queueData));
+  const tuned = devices.filter((d) => d.tuned);
+  if (tuned.length && (await socket.stations.several())) for (const { state } of tuned) state.capabilities.push("next", "previous");
   return {
     socket,
     /** Without the queues the players are there, but not all their controls. */
     complete: queueData !== undefined,
-    devices: nativeStates(allowedPlayers(matching, all, assistant), availableQueues(queueData)),
+    devices,
   };
 }
 function haId(row: MediaPlayer) {
@@ -116,8 +121,10 @@ export async function readPlayers(family: string, assistant: boolean) {
   ]);
   if (view && !assistant)
     await Promise.all(
-      view.devices.map(async ({ p, state }) => {
-        state.favorite = await view.socket.songs.favorite(p);
+      view.devices.map(async ({ p, row, state }) => {
+        const [favorite, images] = await Promise.all([view.socket.songs.favorite(p), view.socket.covers.of(p)]);
+        state.artworkUrl = largeArtwork(thumbOf(view.socket, family, row.id, ...images)) ?? state.artworkUrl;
+        state.favorite = favorite;
         if (state.favorite !== undefined && state.title) state.capabilities.push("favorite");
         else delete state.favorite;
       }),

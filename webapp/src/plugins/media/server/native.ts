@@ -8,6 +8,7 @@ import { connection, drop, type MusicSocket } from "./socket";
 import { handle, itemOf, pictureOf, thumbOf, uri } from "./handles";
 import { Denied } from "./errors";
 import { favoritePlaying, queueDetails, runLibrary } from "./library";
+import { neighbour, stationOf } from "./stations";
 import type { Operation, ScreenOperation } from "./protocol";
 import type { Capability, BrowseNode, RepeatMode } from "../types";
 
@@ -159,10 +160,8 @@ export function nativeStates(
         },
       ];
     });
-    const state = stateFromMa(p, targets, picture(p), !!queue, partial, {
-      order: orderOf(queue),
-      station: p.current_media?.media_type === "radio" && (queue?.items ?? 0) <= 1,
-    });
+    const station = p.current_media?.media_type === "radio" && (queue?.items ?? 0) <= 1;
+    const state = stateFromMa(p, targets, picture(p), !!queue, partial, { order: orderOf(queue), station });
     // Nothing lined up: play would do nothing.
     if (state.status === "idle" && queue && !queue.items && (!p.active_source || p.active_source === p.player_id))
       state.capabilities = state.capabilities.filter((cap) => cap !== "transport");
@@ -172,7 +171,11 @@ export function nativeStates(
         leader: allowed.find((d) => d.p.player_id === leaderOf(p))?.row.id,
         members: together.filter((d) => d.p.type !== "group").map((d) => d.row.id),
       };
-    return { p, row, queue, state };
+    return {
+      p, row, queue, state,
+      /** A station of its own queue: next and previous change the station (stations.ts). */
+      tuned: station && state.capabilities.includes("queue") && ["playing", "paused"].includes(state.status),
+    };
   });
 }
 export function artworkTarget(
@@ -372,6 +375,19 @@ export async function runNative(
     case "playPause":
       requireCap("transport");
       return command(op.kind === "playPause" ? "play_pause" : op.kind);
+    case "next":
+    case "previous": {
+      requireCap(op.kind);
+      if (!current.tuned) return command(op.kind);
+      const [list, items] = await Promise.all([
+        socket.stations.all(),
+        socket.call("player_queues/items", { queue_id, limit: 1, offset: current.queue?.current_index ?? 0 }),
+      ]);
+      const playing = z.array(z.object({ media_item: z.unknown() })).safeParse(items).data?.[0]?.media_item;
+      const to = neighbour(list, stationOf(playing), op.kind === "next" ? 1 : -1);
+      if (!to) throw new Denied();
+      return edit("play_media", { media: to.uri, option: "replace" });
+    }
     default:
       requireCap(op.kind);
       return command(op.kind);

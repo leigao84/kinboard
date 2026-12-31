@@ -1154,6 +1154,14 @@ html[data-screensaver] body {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+/* A value fitted to its box (hooks/use-fit-to-box.ts) takes its new size at once.
+   With the 0.01ms above everything has a transition, an inherited font size too,
+   which reaches the text one level of nesting per frame: the hook read the new
+   size with the old width. In WebKit the clock and the weather of a designed
+   idle screen then swung between far too small and far too large for good. */
+:root:not([data-motion="full"]) :is([data-fits-box], [data-fits-box] *) {
+  transition-property: none !important;
+}
 :root:not([data-motion="full"]) :is(.screensaver-fade-in, .screensaver-slide-up, .screensaver-slide-down, .screensaver-slide-right, .screensaver-photo-in, .screensaver-photo-out) {
   animation: none !important;
 }

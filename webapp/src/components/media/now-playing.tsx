@@ -8,7 +8,7 @@ import { LIST_MORE_CLASS } from "@/components/layouts/list-box";
 import { useNowPlaying } from "@/components/widgets/media-player-widget";
 import { Slider } from "@/components/ui/slider";
 import { usePlayerControls } from "@/hooks/use-player-controls";
-import { cardGap, headingHeight, nowPlayingFit, PROGRESS, type NowPlayingSizes } from "@/lib/now-playing-fit";
+import { cardGap, headingHeight, nowPlayingFit, PROGRESS, sliderFits, type NowPlayingSizes } from "@/lib/now-playing-fit";
 import type { Capability, MediaPlayerState } from "@/plugins/media/types";
 import type { MediaPlayer } from "@/types/database";
 import { Artwork } from "./artwork";
@@ -134,8 +134,8 @@ function VolumeButton({ card: { t, state, can, send }, name, side, volume }: { c
   );
 }
 
-/** In the buttons' place while somebody sets the volume. */
-function Volume({ card: { t, state, can, send }, name, side, volume }: { card: Card; name: string; side: number; volume: CardProps["volume"] }) {
+/** In the buttons' place while somebody sets the volume; `beside`: always there, after the buttons. */
+function Volume({ card: { t, state, can, send }, name, side, volume, beside = false }: { card: Card; name: string; side: number; volume: CardProps["volume"]; beside?: boolean }) {
   const ts = useTranslations("components.screensaver");
   const format = useFormatter();
   const root = useRef<HTMLDivElement>(null);
@@ -153,11 +153,11 @@ function Volume({ card: { t, state, can, send }, name, side, volume }: { card: C
   });
   useEffect(() => {
     // Not under a finger that is still on it.
-    if (level !== null) return;
+    if (level !== null || beside) return;
     // The focus goes back to the button if it was in here: a key pressed on nothing wakes the screen.
     const id = setTimeout(() => close.current(!!root.current?.contains(document.activeElement)), VOLUME_STAYS_MS);
     return () => clearTimeout(id);
-  }, [level, touched]);
+  }, [level, touched, beside]);
   const { takeFocus } = volume;
   useEffect(() => {
     if (takeFocus) root.current?.querySelector<HTMLElement>("[role=slider]")?.focus({ preventScroll: true });
@@ -165,7 +165,7 @@ function Volume({ card: { t, state, can, send }, name, side, volume }: { card: C
   const percent = level ?? (state.muted ? 0 : Math.round((state.volume ?? 0) * 100));
   const text = format.number(percent / 100, { style: "percent" });
   return (
-    <div ref={root} className="flex min-w-0 flex-1 items-center gap-[0.7em]" data-testid="now-playing-volume">
+    <div ref={root} className={`flex min-w-0 flex-1 items-center ${beside ? "gap-[0.2em]" : "gap-[0.7em]"}`} data-testid="now-playing-volume">
       {can("mute") ? (
         <Round
           label={state.muted ? t("unmute") : t("mute")}
@@ -204,8 +204,12 @@ function Volume({ card: { t, state, can, send }, name, side, volume }: { card: C
         className="panel-sage min-w-0 flex-1 cursor-pointer [&>span:first-child]:h-2 [&>span:first-child]:bg-[rgb(var(--screensaver-panel-fg-rgb,255_255_255)/0.2)] [&>span:first-child>span]:bg-current [&_[role=slider]]:size-7 [&_[role=slider]]:border-0 [&_[role=slider]]:bg-[rgb(var(--screensaver-panel-fg-rgb,255_255_255))]"
         style={{ height: side }}
       />
-      <span className="panel-fg-80 w-[2.9em] shrink-0 whitespace-nowrap text-right tabular-nums">{text}</span>
-      <Round label={ts("volumeDone")} side={side} size={0.44} icon={Check} onClick={volume.close} />
+      {!beside && (
+        <>
+          <span className="panel-fg-80 w-[2.9em] shrink-0 whitespace-nowrap text-right tabular-nums">{text}</span>
+          <Round label={ts("volumeDone")} side={side} size={0.44} icon={Check} onClick={volume.close} />
+        </>
+      )}
     </div>
   );
 }
@@ -284,8 +288,9 @@ function LargeCard({ player, state: reported, name, familyId, sizes, volume, onP
     can("previous") && <Round key="previous" {...button} label={t("previous")} icon={SkipBack} onClick={() => void send({ kind: "previous" })} />,
     <PlayButton key="play" card={card} side={sizes.play} onPress={onPlayPressed} />,
     can("next") && <Round key="next" {...button} label={t("next")} icon={SkipForward} onClick={() => void send({ kind: "next" })} />,
-    <VolumeButton key="volume" card={card} name={name} side={sizes.touch} volume={volume} />,
-  ];
+  ].filter(Boolean);
+  const plays = can("transport") || can("stop");
+  const beside = can("volume") && sliderFits(sizes, buttons.length - Number(plays) + Number(can("mute")));
   return (
     <section
       aria-label={name}
@@ -306,8 +311,20 @@ function LargeCard({ player, state: reported, name, familyId, sizes, volume, onP
         </div>
       </div>
       <Progress state={state} />
-      <div className="flex items-center justify-between" style={{ height: sizes.play }}>
-        {volume.open ? <Volume card={card} name={name} side={sizes.touch} volume={volume} /> : buttons}
+      <div className={`flex items-center ${beside ? "gap-[0.5em]" : "justify-between"}`} style={{ height: sizes.play }}>
+        {beside ? (
+          <>
+            {buttons}
+            <Volume card={card} name={name} side={sizes.touch} volume={volume} beside />
+          </>
+        ) : volume.open ? (
+          <Volume card={card} name={name} side={sizes.touch} volume={volume} />
+        ) : (
+          <>
+            {buttons}
+            <VolumeButton card={card} name={name} side={sizes.touch} volume={volume} />
+          </>
+        )}
       </div>
     </section>
   );
@@ -315,7 +332,11 @@ function LargeCard({ player, state: reported, name, familyId, sizes, volume, onP
 
 function RowCard({ player, state: reported, name, familyId, sizes, volume, onPlayPressed }: CardProps) {
   const card = useCard(player, reported);
-  const { state, notice, title } = card;
+  const { t, state, can, send, notice, title } = card;
+  const skip = (to: "previous" | "next") =>
+    sizes.row.skip && can(to) && (
+      <Round label={t(to)} side={sizes.touch} size={0.44} icon={to === "next" ? SkipForward : SkipBack} onClick={() => void send({ kind: to })} />
+    );
   return (
     <section
       aria-label={name}
@@ -333,7 +354,9 @@ function RowCard({ player, state: reported, name, familyId, sizes, volume, onPla
             {notice ? <p className="panel-fg-80 truncate text-[0.9em] leading-[1.35]" role="status">{notice}</p> : <Room name={name} className="text-[0.9em] leading-[1.35]" />}
           </div>
           {sizes.row.volume && <VolumeButton card={card} name={name} side={sizes.touch} volume={volume} />}
+          {skip("previous")}
           <PlayButton card={card} side={sizes.touch} onPress={onPlayPressed} />
+          {skip("next")}
         </>
       )}
     </section>

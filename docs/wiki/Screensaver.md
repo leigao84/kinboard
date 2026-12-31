@@ -9,7 +9,7 @@ Top → bottom:
 1. **Background photo** — fades between images from the configured photo source ([Immich](Immich), a DLNA server, an iCloud Shared Album or Unsplash — see [Photos](Photos))
 2. **Clock + date** (bottom-left) — large, low-contrast white-on-photo; in the hour before an event that starts at a time, a line under the date counts down to it ("Fußball – noch 35 Minuten!" for a child's event, "Zahnarzt in 35 Min." for anyone else's)
 3. **Photo credit** (bottom-center) — photographer name + location, small text
-4. **Upcoming events** (bottom-right) — the next 4 by default; 1 to 5 under **Settings → Screensaver → Events**
+4. **Upcoming events** (bottom-right) — the next 4 by default; 1 to 5 under **Settings → Screensaver → Events**. On a low screen, such as 800x480, they are on the left above the clock, or beside the weather, and left out where nothing could be read; a quote, a trivia question or the pinned note makes way for them there
 5. **Birthdays** (under the events) — those in the next 30 days, 3 by default; **Settings → Screensaver → Birthdays** turns them off or sets 1 to 5
 6. **Energy widget** — if the energy display on screensaver is toggled, the live figures: solar, battery and grid (a reading that is missing shows a dash)
 7. **Cars widget** — each car with *Show on screensaver* ticked in its settings: name, battery, range, and charging power (in a layout of your own it takes the range's place while the car charges)
@@ -116,8 +116,8 @@ Tapping the screensaver doesn't dismiss it when a news modal is open — only th
 While music plays, the screensaver shows it: cover, room, song, artist, how far the song is, and the buttons the player supports. That is the heart, back, pause, next and the volume.
 
 - **It works without waking the screen.** Tap pause or drag the volume and the photos stay. A tap beside the card wakes the screen as usual, and so does the presence sensor.
-- **Volume:** a tap on the speaker symbol shows the slider in place of the buttons. The tick brings the buttons back; so do six seconds without a touch.
-- **Several players:** the one started last is the large card. The others are rows under it with volume and pause. Those without room are counted in a "+2 more" line. Speakers that only play along with another come last.
+- **Volume:** the slider stands beside the buttons where the card is wide enough. Elsewhere a tap on the speaker symbol shows it in place of the buttons; the tick brings the buttons back, and so do six seconds without a touch.
+- **Several players:** the one started last is the large card. The others are rows under it with volume and pause, and with back and next where there is room. Those without room are counted in a "+2 more" line. Speakers that only play along with another come last.
 - **Pausing on the card keeps it in place.** With several players, the one you paused here stays where it is, so that a second tap goes on with the same one.
 - **Small screens:** the events and the news give way first. A quote, a trivia question or the pinned note that then still has no room is left out while music plays. On a very small screen without room for a card, there is none.
 - **It comes and goes by itself.** After a pause or a stop the card stays for five minutes, if the player can go on from there. While nothing plays there is none, and the night clock never has one.

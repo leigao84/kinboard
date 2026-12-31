@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { establishSession } from "./session";
 import { dbContainer } from "./whole-database";
+import { MusicPageStub } from "./helpers/music-page";
 
 /**
  * The "rest" group of Home widgets in boxes (RFC-022 step 4), drawn on
@@ -308,6 +309,13 @@ test("in a smaller media box the loudspeaker opens the volume in the buttons' pl
   await expect(play).toHaveCount(0);
   await expect(play).toBeVisible({ timeout: 9_000 });
   if (process.env.HOME_REST_SHOTS) await card.screenshot({ path: join(process.env.HOME_REST_SHOTS, "volume-closed.png") });
+  // The same after a key.
+  await open.click();
+  await card.getByRole("slider", { name: "Volume" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => volumes(sent).length).toBe(2);
+  await expect(play).toHaveCount(0);
+  await expect(play).toBeVisible({ timeout: 9_000 });
 });
 
 test("a volume the speaker refuses is said on the card, and the slider stays", async ({ page }) => {
@@ -320,6 +328,95 @@ test("a volume the speaker refuses is said on the card, and the slider stays", a
   await expect(card).toContainText("That did not go through");
   await expect(slider).toHaveAttribute("aria-valuetext", "40%");
   expect(await slider.boundingBox()).toEqual(before);
+});
+
+/** Opens the media box with three Music Assistant players, all of them or only the living room playing, at this many steps. */
+async function musicBox(page: Page, query: string, without: string[] = [], playing = ["living", "radio", "bar"]) {
+  const music = new MusicPageStub();
+  music.apart();
+  for (const [id, state] of Object.entries(music.states)) state.status = playing.includes(id) ? "playing" : "idle";
+  // The living room was started last, so it is the one shown.
+  for (const state of Object.values(music.states)) state.capabilities = state.capabilities.filter((c) => !without.includes(c));
+  await page.setViewportSize({ width: 1080, height: 1920 });
+  await music.install(page);
+  await establishSession(page, JOIN_CODE, DEVICE);
+  await expect(async () => {
+    await page.goto(`/dev/home-rest-widgets?widgets=media&${query}`, { waitUntil: "domcontentloaded" });
+  }).toPass({ timeout: 60_000 });
+  const card = page.getByTestId("home-media");
+  await expect(card).toContainText("Morgens am Hafen", { timeout: 90_000 });
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(1_000);
+  return { card, music };
+}
+
+const EXTRAS = ["favorite", "shuffle", "repeat"];
+
+for (const theme of ["light", "dark"] as const)
+  test(`the media box of a wall screen has the heart, shuffle and repeat beside the volume and the choice of music, ${theme}`, async ({ page }, info) => {
+    test.setTimeout(180_000);
+    await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
+    const { card, music } = await musicBox(page, "size=24x15&text=M");
+    const button = (name: string | RegExp) => card.getByRole("button", { name, exact: true });
+    if (process.env.HOME_REST_SHOTS) await card.screenshot({ path: join(process.env.HOME_REST_SHOTS, `musik-24x15-M-${theme}-${info.project.name}.png`) });
+    await expect(button("Browse")).toBeVisible();
+    await expect(card.getByRole("slider", { name: "Volume" }).or(button("Volume"))).toBeVisible();
+    expect((await problems(page)).filter((p) => p.startsWith("media"))).toEqual([]);
+
+    await expect(button("Remove from favorites")).toHaveAttribute("aria-pressed", "true");
+    await button("Remove from favorites").click();
+    await expect(button("Add to favorites")).toHaveAttribute("aria-pressed", "false");
+    await expect(button("Shuffle")).toHaveAttribute("aria-pressed", "true");
+    await button("Shuffle").click();
+    await button("Repeat: off").click();
+    await expect(button("Repeat: all tracks")).toBeVisible();
+    await expect.poll(() => music.of("favoritePlaying", "shuffle", "repeat")).toEqual([
+      { kind: "favoritePlaying", on: false }, { kind: "shuffle", on: false }, { kind: "repeat", mode: "all" },
+    ]);
+  });
+
+test("a silent speaker can be chosen in the media box while another one plays", async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const shots = process.env.HOME_REST_SHOTS;
+  const { card, music } = await musicBox(page, "size=24x15&text=M", [], ["living"]);
+  const chip = (name: string) => card.getByRole("button", { name: new RegExp(`${name}$`) });
+  const shot = async (name: string) => shots && void (await card.screenshot({ path: join(shots, `${name}-${info.project.name}.png`) }));
+  await expect(card.locator("button[aria-pressed]").filter({ hasText: /./ })).toHaveCount(3);
+  await expect(chip("Wohnzimmer")).toHaveAttribute("aria-pressed", "true");
+  await shot("wechseln-1-wohnzimmer-spielt");
+  await chip("Internetradio").click();
+  await expect(chip("Internetradio")).toHaveAttribute("aria-pressed", "true");
+  await expect(card).not.toContainText("Morgens am Hafen");
+  await expect(card).toContainText("Nothing playing");
+  await expect(card.getByRole("button", { name: "Browse" })).toBeVisible();
+  expect((await problems(page)).filter((p) => p.startsWith("media"))).toEqual([]);
+  await shot("wechseln-2-internetradio-gewaehlt");
+  await chip("Wohnzimmer").click();
+  await expect(card).toContainText("Morgens am Hafen");
+  expect(music.sent.filter((c) => !["recent", "library"].includes(c.kind))).toEqual([]);
+});
+
+test("nothing in a media box gives way to the heart, shuffle and repeat", async ({ page }) => {
+  test.setTimeout(400_000);
+  /** Everything else in the box, and which of the three are there. */
+  const parts = async (query: string, without?: string[]) => {
+    const { card } = await musicBox(page, query, without);
+    expect((await problems(page)).filter((p) => p.startsWith("media")), query).toEqual([]);
+    const names = await card.locator("button, [role=slider], p").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? el.textContent ?? ""));
+    const cover = await card.locator("img").count();
+    const extra = (name: string) => /favorites|^Shuffle|^Repeat/.test(name);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    return { rest: [...names.filter((n) => !extra(n)), `${cover} cover`], extras: names.filter(extra).length };
+  };
+  const found: Record<string, number> = {};
+  for (const query of ["size=24x15&text=M", "size=24x18&text=M", "size=24x16&text=S", "size=18x15&text=M", "size=18x12&text=XL", "size=14x12&text=S", "size=min&text=M"]) {
+    const { rest, extras } = await parts(query);
+    expect(rest, query).toEqual((await parts(query, EXTRAS)).rest);
+    found[query] = extras;
+  }
+  expect(found["size=24x15&text=M"]).toBe(3);
+  expect(found["size=18x15&text=M"]).toBe(1);
+  expect(found["size=min&text=M"]).toBe(0);
 });
 
 const EXPECTED = ["weekOverview", "schedule", "vehicles", "energy", "stonks", "pocketMoney", "creatures", "photos", "timers", "media"];

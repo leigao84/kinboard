@@ -51,6 +51,9 @@ test.beforeAll(async () => {
     joinCode = own.joinCode;
     childId = psql(`INSERT INTO people (family_id, name, is_child, color) VALUES ('${familyId}', 'Mia', true, '#56B6E8') RETURNING id`).split("\n")[0];
     expect(childId, "the family has a child").toMatch(/^[0-9a-f-]{36}$/);
+    // Festivals off: on a festival's days its outfit takes the place of the
+    // accessory chosen here (New Year's Eve's star glasses, RFC-020).
+    psql(`INSERT INTO settings (family_id, key, value) VALUES ('${familyId}', 'festivals', '{"enabled": false, "chosen": null}'::jsonb)`);
     accountId = psql(`SELECT id FROM pocket_money_accounts WHERE person_id = '${childId}'`);
     if (!accountId) {
       accountId = psql(`INSERT INTO pocket_money_accounts (family_id, person_id) VALUES ('${familyId}', '${childId}') RETURNING id`);

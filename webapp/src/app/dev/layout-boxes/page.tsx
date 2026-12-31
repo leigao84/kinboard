@@ -23,6 +23,23 @@ function Fitted({ testId, width, height }: { testId: string; width: number; heig
   );
 }
 
+/** The same with the text some elements down, as the clock's digits and the weather's figure have it. */
+function Nested({ testId, width, height }: { testId: string; width: number; height: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const size = useFitToBox(ref, { width, height }, []);
+  return (
+    <div data-testid={testId} style={{ width, height, overflow: "hidden", outline: "1px solid gray" }}>
+      <div ref={ref} data-testid="fit-text" style={{ display: "block", width: "fit-content", whiteSpace: "nowrap", lineHeight: 1, fontSize: size ?? 20 }}>
+        <div style={{ display: "flex", padding: "0.2em 0.5em" }}>
+          <span>
+            <span style={{ fontSize: "1.5em" }}>12:34</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** The energy card's figures in a box of this size, at a 16px text size. */
 function Card({ testId, width, height, solar = 4200, grid = -350 }: { testId: string; width: number; height: number; solar?: number; grid?: number }) {
   return (
@@ -77,6 +94,9 @@ export default function LayoutBoxesPage() {
       </div>
       <Fitted testId="fit-wide" width={400} height={120} />
       <Fitted testId="fit-tall" width={120} height={400} />
+      <Nested testId="fit-nested-wide" width={400} height={90} />
+      <Nested testId="fit-nested-flat" width={300} height={60} />
+      <Nested testId="fit-nested-tall" width={150} height={200} />
       <Card testId="card-flat" width={300} height={60} />
       <Card testId="card-small" width={144} height={144} />
       <Card testId="card-large" width={600} height={400} />

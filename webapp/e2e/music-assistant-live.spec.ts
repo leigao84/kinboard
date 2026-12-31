@@ -452,6 +452,86 @@ test("the heart, shuffle and repeat arrive on the stream, and a song is looked u
   expect(s.media()).toHaveLength(told);
 });
 
+test("a station's song brings its own cover, looked up once, and the station's stays without a sure hit", async () => {
+  const music = await house();
+  const plays = (title: string, artist?: string) => {
+    music.set("kitchen", { current_media: { title, artist, media_type: "radio", image_url: "http://ma.local/imageproxy/station" } });
+    music.emit("player_updated", "kitchen");
+  };
+  const cover = (proxy_id: string) => ({ metadata: { images: [{ type: "thumb", proxy_id }] } });
+  music.put("track", "Seewind (Radio Edit)", { artists: [{ name: "Klavierduo Nord Tribute" }], ...cover("wrong") });
+  music.put("track", "Seewind (Radio Edit)", { artists: [{ name: "Klavierduo Nord" }], ...cover("right") });
+  music.put("track", "Nebel", { artists: [{ name: "Klavierduo Nord" }] });
+  plays("Nachrichten");
+  const s = await settled();
+  const station = s.first().artworkUrl;
+  expect(station).toMatch(/^\/ma\/[0-9a-f]{64}$/);
+  expect(music.sent("music/search")).toEqual([]);
+
+  plays("Seewind", "Klavierduo Nord");
+  await expect.poll(() => s.first().artworkUrl).toMatch(/^\/ma\/cover\//);
+  const id = Buffer.from(s.first().artworkUrl.split("/").at(-1).slice(44), "base64url").toString();
+  expect(id).toBe("right");
+  music.set("kitchen", { volume_level: 60 });
+  music.emit("player_updated", "kitchen");
+  await expect.poll(() => s.first().volume).toBe(0.6);
+  expect(music.sent("music/search")).toEqual([{ search_query: "Klavierduo Nord - Seewind", media_types: ["track"], limit: 10 }]);
+
+  // A hit without a picture, and no hit: the station's own.
+  for (const title of ["Nebel", "Unbekannt"]) {
+    plays(title, "Klavierduo Nord");
+    await expect.poll(() => s.first()).toMatchObject({ title, artworkUrl: station });
+  }
+});
+
+test("while a station plays, next and previous go through the favourite stations", async () => {
+  const music = await house();
+  const radio = (name: string, more: object = {}) => music.put("radio", name, { favorite: true, ...more });
+  const [nord, sued] = [radio("Nord 1", { provider_mappings: [{ provider_domain: "directory", item_id: "n1" }] }), radio("Südwelle")];
+  radio("Ungeliebt", { favorite: false });
+  const plays = (media_item: object) => {
+    music.items = [{ queue_item_id: "q", name: "x", media_item }];
+    music.queues = music.queues.map((q) => ({ ...q, items: 1 }));
+    music.set("kitchen", { current_media: { title: "Nachrichten", media_type: "radio" } });
+    music.emit("player_updated", "kitchen");
+  };
+  // The same station under a directory's address and name.
+  plays({ uri: "directory://radio/n1", name: "Nord Eins", provider_mappings: [{ provider_domain: "directory", item_id: "n1" }] });
+  const s = await settled();
+  await expect.poll(() => s.first().capabilities).toEqual(expect.arrayContaining(["next", "previous"]));
+  const played = () => music.sent("player_queues/play_media").map((a) => a.media);
+  const press = (kind: "next" | "previous") => operate(STUB_FAMILY, "row-kitchen", { kind });
+  await press("next");
+  expect(played()).toEqual([sued.uri]);
+  plays(sued);
+  await press("next");
+  await press("previous");
+  plays({ uri: "directory://radio/other", name: "Ganz anders" });
+  await press("previous");
+  expect(played()).toEqual([sued.uri, nord.uri, nord.uri, sued.uri]);
+  expect(music.sent("music/radios/library_items")).toHaveLength(1);
+  expect(music.calls.filter((c) => c.startsWith("players/cmd/"))).toEqual([]);
+
+  // One favourite is none to change to; the news of it arrives by itself.
+  sued.favorite = false;
+  music.emit("favorite_updated", sued.uri, { uri: sued.uri, media_type: "radio", item_id: sued.item_id, favorite: false, user_id: "somebody" });
+  await expect.poll(() => s.first().capabilities).not.toContain("next");
+  await expect(press("next")).rejects.toThrow();
+});
+
+test("a slow search for a station's cover holds nothing up", async () => {
+  const music = await house();
+  music.put("track", "Seewind", { artists: [{ name: "Duo" }], metadata: { images: [{ type: "thumb", proxy_id: "right" }] } });
+  music.set("kitchen", { current_media: { title: "Seewind", artist: "Duo", media_type: "radio" } });
+  const waiting: (() => void)[] = [];
+  music.hold = (command) => (command === "music/search" ? new Promise((r) => waiting.push(r)) : undefined);
+  const s = await settled();
+  expect(s.first()).toMatchObject({ title: "Seewind" });
+  expect(s.first().artworkUrl).toBeUndefined();
+  waiting[0]();
+  await expect.poll(() => s.first().artworkUrl).toMatch(/^\/ma\/cover\//);
+});
+
 test("a slow answer about the heart holds nothing up, and is told when it is there", async () => {
   const { music, item } = await song();
   item.favorite = true;

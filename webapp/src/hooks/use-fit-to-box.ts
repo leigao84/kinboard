@@ -40,6 +40,8 @@ export function useFitToBox(
       setSize(null);
       return;
     }
+    // No transitions in here (globals.css): the font size and the width it gives have to be read from the same moment.
+    el.setAttribute("data-fits-box", "");
     const measure = () => {
       // The layout size, not getBoundingClientRect: inside the designer's
       // canvas, which is scaled down with a transform, the rect is the scaled

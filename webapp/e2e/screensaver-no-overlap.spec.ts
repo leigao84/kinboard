@@ -27,6 +27,9 @@ const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 const P = "claude-saveroverlap-";
 
 const SCREENS = [
+  // Too low for an event between the weather and the clock: it stands beside the weather.
+  { id: "small-640x360", width: 640, height: 360 },
+  { id: "small-800x480", width: 800, height: 480 },
   { id: "tablet-960x600", width: 960, height: 600 },
   { id: "tablet-1024x600", width: 1024, height: 600 },
   { id: "tablet-1280x800", width: 1280, height: 800 },
@@ -35,11 +38,40 @@ const SCREENS = [
   { id: "landscape-1920x1080", width: 1920, height: 1080 },
   { id: "portrait-1080x1920", width: 1080, height: 1920 },
 ];
+/**
+ * One screen and one setting each. `bare`: nothing readable is left for the lists,
+ * so they are left out whole. `block`: a quote or a question is switched on.
+ */
+const MORE: { width: number; height: number; textScale?: number; largeDetails?: boolean; block?: "quotes" | "trivia"; bare?: boolean }[] = [
+  // Clear of the weather, but by less than a section gap: the lists stay.
+  { width: 360, height: 640, largeDetails: true },
+  { width: 360, height: 640, textScale: 1.3 },
+  { width: 480, height: 800, textScale: 1.3, largeDetails: true },
+  // The lists stand where the quote does.
+  { width: 800, height: 480, block: "quotes" },
+  { width: 800, height: 480, block: "trivia" },
+  { width: 854, height: 480, block: "quotes" },
+  { width: 1000, height: 600, textScale: 1.3, block: "quotes" },
+  { width: 1280, height: 800, block: "quotes" },
+  // Not even one event is as low as the screen, beside the weather or under it.
+  { width: 640, height: 360, largeDetails: true, bare: true },
+  { width: 640, height: 360, textScale: 1.3, bare: true },
+  { width: 844, height: 390, largeDetails: true, bare: true },
+  { width: 854, height: 480, textScale: 1.3, largeDetails: true, bare: true },
+  // Upright by a hair: the clock is as wide as the lists there, and must come to rest.
+  { width: 480, height: 480, bare: true },
+  { width: 540, height: 540 },
+  { width: 560, height: 560 },
+  { width: 600, height: 600, largeDetails: true },
+  { width: 720, height: 720, textScale: 1.3, largeDetails: true },
+];
 /** Text size (Settings -> Appearance, per device) and the screensaver's large details. */
-const VARIANTS = [
+const VARIANTS: { id: string; textScale: number; largeDetails: boolean; only?: string; without?: string }[] = [
   { id: "normal", textScale: 1, largeDetails: false },
   { id: "text-xl", textScale: 1.3, largeDetails: false },
   { id: "large-details", textScale: 1, largeDetails: true },
+  // On a low screen nothing readable is left beside the weather: the lists are left out.
+  { id: "text-xl-large-details", textScale: 1.3, largeDetails: true, only: "small-800x480", without: "events" },
 ];
 
 let famId = "";
@@ -64,7 +96,7 @@ function purge(ids: string[]) {
   }
 }
 
-const saverSetting = (largeDetails: boolean) =>
+const saverSetting = (largeDetails: boolean, block?: string) =>
   JSON.stringify({
     screensaverTimeout: 2,
     showNews: false,
@@ -74,6 +106,7 @@ const saverSetting = (largeDetails: boolean) =>
     eventCount: 5,
     birthdayCount: 3,
     largeDetails,
+    saverBlocks: block ? [block] : [],
   });
 
 test.beforeAll(async () => {
@@ -136,8 +169,10 @@ test.afterAll(async () => {
   expect(psql(`SELECT count(*) FROM devices WHERE family_id = ${sqlText(famId)}`)).toBe("0");
 });
 
-// The weather and the forecast, stubbed: eight three-hour slots from now.
-const NOW = Date.now();
+// The weather and the forecast, stubbed: eight three-hour slots from ten this
+// morning, the page's own clock (openSaver). From the real time they gave the
+// strip another width at another hour, and the lists another place.
+const NOW = new Date().setHours(10, 0, 0, 0);
 const SLOT = 3 * 3600e3;
 const hourly = Array.from({ length: 8 }, (_, i) => {
   const at = Math.floor(NOW / SLOT) * SLOT + i * SLOT;
@@ -202,12 +237,14 @@ async function openSaver(browser: Browser, size: { width: number; height: number
     return r.fulfill({ json: weather });
   });
   await ctx.route(/\/api\/news(\?|$)/, (r) => r.fulfill({ json: { news: [] } }));
+  await ctx.route(/\/api\/quotes(\?|$)/, (r) =>
+    r.fulfill({ json: { quotes: [{ q: "Man sieht nur mit dem Herzen gut. Das Wesentliche ist für die Augen unsichtbar, sagte der Fuchs zum Abschied.", a: "Antoine de Saint-Exupéry", w: "Der kleine Prinz" }] } }));
+  await ctx.route(/\/api\/trivia(\?|$)/, (r) =>
+    r.fulfill({ json: { questions: [{ q: "Welcher Planet unseres Sonnensystems hat die meisten bekannten Monde?", a: "Saturn", c: "Science: Astronomie", wrong: ["Jupiter", "Uranus", "Neptun"] }] } }));
   const page = await ctx.newPage();
   // Ten in the morning today: the clock and the "tomorrow, 16:00" lines are
   // the same on every run, so two runs can be compared pixel for pixel.
-  const morning = new Date();
-  morning.setHours(10, 0, 0, 0);
-  await page.clock.setFixedTime(morning);
+  await page.clock.setFixedTime(NOW);
   await page.addInitScript((scale) => {
     try {
       localStorage.setItem("tiedenwerk_text_scale", String(scale));
@@ -279,7 +316,8 @@ function measure() {
 for (const variant of VARIANTS) {
   for (const screen of SCREENS) {
     // The large text variants on the screens where room is shortest, and the reference sizes.
-    if (variant.id !== "normal" && !["tablet-960x600", "tablet-1280x800", "portrait-1080x1920"].includes(screen.id)) continue;
+    if (variant.only && variant.only !== screen.id) continue;
+    if (variant.id !== "normal" && !["small-800x480", "tablet-960x600", "tablet-1280x800", "portrait-1080x1920"].includes(screen.id)) continue;
 
     test(`${screen.id} ${variant.id}: no block covers another or leaves the screen`, async ({ browser }, testInfo) => {
       test.setTimeout(90_000);
@@ -307,7 +345,9 @@ for (const variant of VARIANTS) {
         const shot = `${screen.id}-${variant.id}-${testInfo.project.name}.png`;
         await page.screenshot({ path: process.env.SAVER_SHOTS ? `${process.env.SAVER_SHOTS}/${shot}` : testInfo.outputPath(shot) });
         await testInfo.attach("measured", { body: JSON.stringify(m, null, 2), contentType: "application/json" });
-        expect(m.blocks).toEqual(expect.arrayContaining(["clock", "weather", "events"]));
+        expect(m.blocks.filter((b) => b !== "news").sort()).toEqual(["clock", "events", "weather"].filter((b) => b !== variant.without));
+        // Text this large does not even leave the clock clear of the weather there; that is not about the lists.
+        if (variant.without) return;
         expect(m.findings).toEqual([]);
         // What was left out was left out in the order lib/screensaver-fit.ts gives.
         const of = (name: string) => m.lists.find((l) => l.name === name);
@@ -324,4 +364,42 @@ for (const variant of VARIANTS) {
       }
     });
   }
+}
+
+for (const { width, height, textScale = 1, largeDetails = false, block, bare = false } of MORE) {
+  const id = `${width}x${height}${textScale > 1 ? " text-xl" : ""}${largeDetails ? " large-details" : ""}${block ? ` ${block}` : ""}`;
+  test(`${id}: the lists are ${bare ? "left out whole" : "there"}, and nothing is covered`, async ({ browser }, testInfo) => {
+    test.setTimeout(90_000);
+    psql(`UPDATE settings SET value = ${sqlText(saverSetting(largeDetails, block))}::jsonb WHERE family_id = ${sqlText(famId)} AND key = 'screensaver'`);
+    const { ctx, page } = await openSaver(browser, { width, height }, textScale);
+    try {
+      await page.waitForSelector("[data-saver-block=clock]", { timeout: 45_000 });
+      await expect(page.getByTestId("screensaver-forecast")).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator("[data-saver-block=events]")).toContainText("Fußballtraining", { timeout: 15_000 });
+      await expect(page.locator("[data-saver-block=events][data-lesson-rows='2']")).toBeAttached({ timeout: 15_000 });
+      if (block) await expect(page.getByTestId(`screensaver-${block}`)).toBeAttached({ timeout: 15_000 });
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(1500);
+      const shot = `${id.replaceAll(" ", "-")}-${testInfo.project.name}.png`;
+      await page.screenshot({ path: process.env.SAVER_SHOTS ? `${process.env.SAVER_SHOTS}/${shot}` : testInfo.outputPath(shot) });
+      const m = await page.evaluate(measure);
+      expect(m.blocks.includes("events"), "the lists are drawn").toBe(!bare);
+      // (The clock and the weather never give way: their own sizes are not about the lists.)
+      expect(m.findings.filter((f) => /events|news/.test(f))).toEqual([]);
+      // It has come to rest: every frame of the next second draws the same. (Asked where the lists change
+      // places on an upright screen; at 360x640 with large text the clock's own size goes to and fro in Chromium.)
+      if (width !== height) return;
+      const looks = await page.evaluate(async () => {
+        const seen = new Set<string>();
+        for (const end = performance.now() + 1000; performance.now() < end; ) {
+          seen.add([...document.querySelectorAll("[data-saver-block]")].map((el) => Object.values(el.getBoundingClientRect().toJSON()).join()).join("|"));
+          await new Promise(requestAnimationFrame);
+        }
+        return seen.size;
+      });
+      expect(looks, "different pictures in a second").toBe(1);
+    } finally {
+      await ctx.close();
+    }
+  });
 }

@@ -14,7 +14,7 @@ import type { HomeLayoutItem, HomeWidgetKey, LayoutItem, TextSize } from "@/lib/
 /**
  * The "rest" group of Home widgets (RFC-022 step 4) in boxes on a real grid:
  * `?size=min` puts each at its minimum, `?size=large` at 24x14 steps,
- * `?size=box` at the size it is dropped with (homeBox), `?widgets=a,b` draws
+ * `?size=24x15` at that many steps, `?size=box` at the size it is dropped with (homeBox), `?widgets=a,b` draws
  * only those, and `?text=S|M|L|XL` sets the text size; `?w=&h=` the screen (1080x1920 by
  * default). `?person=<id>` pins the per-child widgets. A visual check while
  * the widgets are built; needs a family session. Not served in production.
@@ -48,7 +48,9 @@ function Widgets() {
   const height = Number(params.get("h")) || 1920;
   const text = (params.get("text") ?? "M") as TextSize;
   const size = params.get("size");
-  const large = size === "large";
+  // "large" is 24x14.
+  const steps = /^(\d+)x(\d+)$/.exec(size === "large" ? "24x14" : (size ?? ""));
+  const [w, h] = steps ? [Number(steps[1]), Number(steps[2])] : [0, 0];
   const only = params.get("widgets");
   const person = params.get("person");
   const editing = params.get("editing") === "1";
@@ -58,12 +60,12 @@ function Widgets() {
     () =>
       pack(
         (only ? KEYS.filter((k) => only.split(",").includes(k)) : KEYS).map((key) =>
-          large ? { key, w: 24, h: 14 } : { key, ...(size === "box" ? homeBox(key, text, width, height) : homeMin(key, text, width, height)) },
+          w ? { key, w, h } : { key, ...(size === "box" ? homeBox(key, text, width, height) : homeMin(key, text, width, height)) },
         ),
         text,
         person,
       ),
-    [large, size, only, text, person, width, height],
+    [w, h, size, only, text, person, width, height],
   );
   return (
     <div style={{ width, height, position: "relative" }} className="bg-background text-foreground" data-testid="home-rest-grid">

@@ -166,6 +166,32 @@ test.describe("the media card's controls", () => {
     expect(dom.document.body.textContent).not.toContain(en.media.commandFailed);
   });
 
+  test("the volume set with the keyboard follows the speaker again afterwards", async () => {
+    await louder();
+    await until(() => sent.length === 1);
+    expect(sent[0]).toEqual({ kind: "setVolume", volume: 0.4 });
+    expect(slider().getAttribute("aria-valuenow")).toBe("40");
+    // Somebody turns it up at the speaker itself.
+    await until(() => timers.some((x) => x.ms === SETTLE_MS && x.live));
+    await reads({ volume: 0.7 });
+    await fire(SETTLE_MS);
+    expect(slider().getAttribute("aria-valuenow")).toBe("70");
+    await louder();
+    await until(() => sent.length === 2);
+    expect(sent[1]).toEqual({ kind: "setVolume", volume: 0.75 });
+  });
+
+  test("the position set with the keyboard follows the song again afterwards", async () => {
+    await reads({ status: "paused", capabilities: ["transport", "seek"], position: 60, duration: 240 });
+    expect(slider().getAttribute("aria-valuenow")).toBe("60");
+    await louder();
+    await until(() => sent.length === 1);
+    expect(sent[0]).toEqual({ kind: "seek", position: 65 });
+    await dom.wait(20);
+    await reads({ position: 120 });
+    expect(slider().getAttribute("aria-valuenow")).toBe("120");
+  });
+
   test("a tap shows at once and leaves the other controls alone", async () => {
     let answer = () => {};
     hold = new Promise<void>((resolve) => (answer = resolve));
@@ -238,7 +264,51 @@ test.describe("the media card's controls", () => {
     others[0] = { ...others[0], status: "playing", capabilities: ["transport"] };
     await reads({});
     expect(text()).toContain("Morgenlicht");
-    expect(named("Bar")).toBeUndefined();
+    expect(pressed()).toEqual(["Radio"]);
+  });
+
+  const pressed = () => [...dom.document.querySelectorAll('section button[aria-pressed="true"]')].map((b) => b.textContent);
+  /** The radio plays, the bar is silent. */
+  const beside = async () => {
+    others = [{ id: "bar", name: "Bar", driver: "music_assistant", status: "idle", capabilities: ["browse"], targets: [] }];
+    await act(async () => void (await client.refetchQueries()));
+    await until(() => !!named("Bar"));
+    expect(pressed()).toEqual(["Radio"]);
+  };
+
+  test("a silent speaker can be chosen while another one plays, and music started there", async () => {
+    await beside();
+    expect(named("Radio")!.querySelector(`[aria-label="${en.media.queueNow}"]`)).not.toBeNull();
+    expect(named("Bar")!.querySelector("svg")).toBeNull();
+    await act(async () => named("Bar")!.click());
+    expect(pressed()).toEqual(["Bar"]);
+    expect(text()).not.toContain("Morgenlicht");
+    // The next reading of the one that plays does not take it away again.
+    await reads({ title: "Abendlicht" });
+    expect(pressed()).toEqual(["Bar"]);
+
+    // While music is being chosen it stays, however long that takes, and it stays once it plays.
+    await act(async () => named(en.media.chooseMusic)!.click());
+    await until(() => !!dom.document.querySelector('[role="dialog"]'));
+    await fire(STAYS_MS);
+    others = [{ ...others[0], status: "playing", title: "Hafenlied", capabilities: ["transport", "browse"] }];
+    await reads({});
+    await act(async () => void dom.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await until(() => !dom.document.querySelector('[role="dialog"]'));
+    await fire(STAYS_MS);
+    expect(pressed()).toEqual(["Bar"]);
+    expect(text()).toContain("Hafenlied");
+    await act(async () => named("Radio")!.click());
+    expect(pressed()).toEqual(["Radio"]);
+  });
+
+  test("a silent speaker nobody starts gives way to the one that plays after five minutes", async () => {
+    await beside();
+    await act(async () => named("Bar")!.click());
+    expect(pressed()).toEqual(["Bar"]);
+    await fire(STAYS_MS);
+    expect(pressed()).toEqual(["Radio"]);
+    expect(text()).toContain("Morgenlicht");
   });
 
   test("no speaker is called unreachable before its state has been read", async () => {

@@ -136,7 +136,9 @@ export class MusicStandIn {
         return page(this.recent.map((uri) => this.at(uri)));
       case "music/search": {
         const wanted = args.media_types as string[];
-        const found = this.library.filter((i) => i.name.toLowerCase().includes(String(args.search_query).toLowerCase()));
+        const asked = String(args.search_query).toLowerCase();
+        const called = (i: StandInItem) => [i.name, ...((i.artists as { name: string }[] | undefined) ?? []).map((a) => `${a.name} - ${i.name}`)];
+        const found = this.library.filter((i) => called(i).some((name) => name.toLowerCase().includes(asked)));
         return Object.fromEntries(
           Object.entries(LISTS).map(([name, type]) => [
             name === "radios" ? "radio" : name,

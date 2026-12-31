@@ -14,6 +14,7 @@ const Slider = React.forwardRef<
   "aria-labelledby": labelledBy,
   "aria-describedby": describedBy,
   "aria-valuetext": valueText,
+  onValueCommit,
   ...props
 }, ref) => (
   <SliderPrimitive.Root
@@ -23,6 +24,9 @@ const Slider = React.forwardRef<
       className
     )}
     {...props}
+    // With a key Radix commits first and reports the change after it, so a caller that
+    // drops its local value on commit got it back and kept it. The change comes first here.
+    onValueCommit={onValueCommit && ((value) => queueMicrotask(() => onValueCommit(value)))}
   >
     <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-primary/20">
       <SliderPrimitive.Range className="absolute h-full bg-primary" />

@@ -382,9 +382,9 @@ test.describe("where it stands", () => {
     [1080, 1920, "trivia", { seen: true }],
     [800, 480, ""],
     [800, 480, "quotes"],
-    [800, 480, "", { largeDetails: true, tight: true }],
+    [800, 480, "", { largeDetails: true }],
     [600, 1024, ""],
-    [640, 360, "", { tight: true, none: true }],
+    [640, 360, "", { none: true }],
   ];
   for (const [width, height, block, { seen = false, largeDetails = false, tight = false, none = false } = {}] of BLOCKS) {
     test(`${width}x${height}${block && ` with ${block}`}${largeDetails ? ", large details" : ""}: nothing is covered by what plays`, async ({ context }, { project }) => {
@@ -410,6 +410,53 @@ test.describe("where it stands", () => {
       expect(found).toEqual(tight ? await (await open(false)).evaluate(flaws) : []);
     });
   }
+
+  test("in a low box on a drawn layout the volume stands beside the buttons, for a song and for a station", async ({ context }, { project }) => {
+    test.setTimeout(200_000);
+    const low: LayoutItem[] = [
+      { id: "clock", widget: "clock", x: 0, y: 76, w: 16, h: 8, text: "M" },
+      { id: "nowPlaying", widget: "nowPlaying", x: 25, y: 75, w: 23, h: 13, text: "S" },
+    ];
+    const shows = async (name: string, music: MusicPageStub, players: number) => {
+      const page = await wall(context, music, { width: 1080, height: 1920, settings: { screensaverTimeout: 600 } });
+      await expect(page.locator("main")).toBeVisible({ timeout: 60_000 });
+      // A page that has only just come up does not hear it yet.
+      await expect(async () => {
+        await page.evaluate((items) => window.dispatchEvent(new CustomEvent("tiedenwerk:preview-screensaver", { detail: { width: 1080, height: 1920, items } })), low);
+        await expect(card(page).locator("section")).toHaveCount(players, { timeout: 5_000 });
+      }).toPass({ timeout: 60_000 });
+      await page.waitForTimeout(800);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/niedrig-${name}-${project.name}.png`, clip: { x: 540, y: 1560, width: 540, height: 330 } });
+      expect(await page.evaluate(flaws), name).toEqual([]);
+      return page;
+    };
+    const song = new MusicPageStub();
+    song.apart();
+    song.states.bar.status = "idle";
+    song.states.bar.capabilities = [];
+    let page = await shows("song", song, 1);
+    await expect(button(page, de.media.next)).toBeVisible();
+    const knob = page.getByRole("slider");
+    const from = (await knob.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + from.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(() => song.of("setVolume").length).toBe(1);
+    await expect(card(page)).toBeVisible();
+    await page.close();
+
+    const station = new MusicPageStub();
+    station.apart();
+    station.states.living.status = "idle";
+    station.states.living.capabilities = [];
+    station.states.bar.status = "playing";
+    page = await shows("sender", station, 1);
+    await expect(page.getByRole("slider")).toBeVisible();
+    await expect(button(page, de.media.next)).toHaveCount(0);
+    await page.close();
+    await (await shows("zwei", two(new MusicPageStub()), 1)).close();
+  });
 
   for (const light of SHOTS ? [false, true] : [false]) {
     test(`on a drawn layout${light ? ", light photo" : ""} it fills its box from the foot, and the box beside it wakes`, async ({ context }, { project }) => {

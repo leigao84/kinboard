@@ -32,6 +32,7 @@ test.describe("the players on the idle screen", () => {
   let ahead: number;
   let timers: { ms: number; live: boolean; fn: () => void }[];
   let Idle: () => React.ReactNode;
+  let width: number;
   const real = { fetch: globalThis.fetch, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: Date.now };
 
   const reading = (id: string, more: Partial<MediaPlayerReading> = {}): MediaPlayerReading => ({
@@ -43,6 +44,7 @@ test.describe("the players on the idle screen", () => {
     states = [reading("a")];
     sent = [];
     refuse = false;
+    width = 474;
     ahead = 0;
     timers = [];
     Date.now = () => real.now() + ahead;
@@ -85,7 +87,7 @@ test.describe("the players on the idle screen", () => {
     }
     const { NowPlaying, useIdleMusic } = require("../src/components/media/now-playing") as typeof import("../src/components/media/now-playing");
     Idle = function Idle() {
-      return createElement(NowPlaying, { music: useIdleMusic(), width: 474, height: 600, em: 20 });
+      return createElement(NowPlaying, { music: useIdleMusic(), width, height: 600, em: width === 474 ? 20 : 16 });
     };
     await comesOn();
   });
@@ -253,6 +255,62 @@ test.describe("the players on the idle screen", () => {
     expect(dom.document.querySelectorAll("img")).toHaveLength(0);
     await reads(reading("a", { artworkUrl: "/ma/cover" }));
     expect(dom.document.querySelector("img")!.getAttribute("src")).toMatch(/^\/api\/media-players\/a\/artwork\?/);
+  });
+
+  test("a cover that did not load is asked for again, and the next song's at once", async () => {
+    await reads(reading("a", { artworkUrl: "/ma/station" }));
+    const broken = () => act(async () => void dom.document.querySelector("img")!.dispatchEvent(new dom.window.Event("error")));
+    for (const wait of [10_000, 60_000, 300_000]) {
+      await broken();
+      expect(dom.document.querySelector("img")).toBeNull();
+      await act(async () => timers.filter((x) => x.live && x.ms === wait).forEach((x) => ((x.live = false), x.fn())));
+      expect(dom.document.querySelectorAll("img")).toHaveLength(1);
+    }
+    await broken();
+    expect(timers.filter((x) => x.live && x.ms === 300_000)).toHaveLength(0);
+    await reads(reading("a", { artworkUrl: "/ma/next" }));
+    expect(dom.document.querySelector("img")).not.toBeNull();
+  });
+
+  /** The screen comes up anew with a box this wide. */
+  const at = async (px: number, ...next: MediaPlayerReading[]) => {
+    width = px;
+    await goesOff();
+    states = next;
+    client.clear();
+    await comesOn();
+  };
+
+  test("a row has back and next too where its name keeps room, and none for a station", async () => {
+    await at(518, reading("a"), reading("b"));
+    const row = () => dom.document.querySelector('[data-testid="now-playing-row"]')!;
+    await tap(en.media.next, row());
+    await until(() => sent.length === 1);
+    expect(sent).toEqual([{ kind: "next" }]);
+    expect(button(en.media.previous, row())).not.toBeNull();
+    const station = { capabilities: ["transport", "volume"] } satisfies Partial<MediaPlayerReading>;
+    await at(518, reading("a", station), reading("b", station));
+    expect(button(en.media.next, row())).toBeNull();
+    await at(328, reading("a"), reading("b"));
+    expect(button(en.media.next, row())).toBeNull();
+    expect(button(en.media.playPause, row())).not.toBeNull();
+  });
+
+  test("with room beside the buttons the volume is always there, and does not leave", async () => {
+    await at(518, reading("a"));
+    const slider = () => dom.document.querySelector<HTMLElement>("[role=slider]");
+    expect(slider()).not.toBeNull();
+    for (const label of [en.media.addFavorite, en.media.previous, en.media.playPause, en.media.next, en.media.mute]) expect(button(label), label).not.toBeNull();
+    expect(live(VOLUME_MS)).toHaveLength(0);
+    await act(async () => {
+      slider()!.focus();
+      slider()!.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    await until(() => sent.length === 1);
+    expect(sent).toEqual([{ kind: "setVolume", volume: 0.36 }]);
+    expect(live(VOLUME_MS)).toHaveLength(0);
+    await at(328, reading("a"));
+    expect(slider()).toBeNull();
   });
 });
 

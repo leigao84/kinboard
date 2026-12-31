@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { maPlayer } from "../drivers/music-assistant";
 import type { MediaPlayerReading } from "../types";
 import { Songs } from "./songs";
+import { StationCovers } from "./station-covers";
+import { Stations } from "./stations";
 
 export type Connection = { url: string; token: string };
 type Pending = {
@@ -84,6 +86,14 @@ export class MusicSocket {
     },
     () => this.watcher()?.event("favorite_updated", undefined),
   );
+  readonly covers = new StationCovers(
+    (search_query) => this.call("music/search", { search_query, media_types: ["track"], limit: 10 }),
+    () => this.watcher()?.event("favorite_updated", undefined),
+  );
+  readonly stations = new Stations(
+    () => this.call("music/radios/library_items", { favorite: true, limit: 100, offset: 0 }),
+    () => this.watcher()?.event("favorite_updated", undefined),
+  );
   constructor(
     readonly config: Connection,
     private readonly watcher: () => Watcher | undefined = () => undefined,
@@ -136,6 +146,8 @@ export class MusicSocket {
         this.ready = undefined;
         this.snapshots.clear();
         this.songs.clear();
+        this.covers.clear();
+        this.stations.clear();
         if (!this.closed) {
           this.watcher()?.lost();
           this.retry = setTimeout(() => {
@@ -176,6 +188,10 @@ export class MusicSocket {
           // changes and coalesce the next read into a single authoritative sync.
           if (data.event) {
             if (/^(player|queue)/.test(data.event)) this.snapshots.clear();
+            if (this.stations.heard(data.event, data.data)) {
+              if (!this.closed) this.watcher()?.event("favorite_updated", data.object_id);
+              return;
+            }
             const favorite = /^(favorite_updated|media_item_deleted)$/.test(data.event);
             if (favorite && !this.songs.heard(data.event, data.object_id, data.data)) return;
             if (!this.closed) this.watcher()?.event(String(data.event), data.object_id);

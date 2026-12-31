@@ -1,7 +1,7 @@
 import type { MusicNode } from "../types";
 
 /** How a name is compared: without case, accents, spaces and punctuation. "1 Live!" is "1live". */
-const plain = (text: string) => text.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+export const plain = (text: string) => text.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
 export const isCalled = (node: MusicNode, query: string) => plain(query) !== "" && plain(node.title) === plain(query);
 

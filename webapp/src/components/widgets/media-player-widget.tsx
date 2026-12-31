@@ -6,6 +6,7 @@ import { useFamilyStore } from "@/stores/family-store";
 import { useMediaPlayers } from "@/hooks/use-media-players";
 import { useMediaPlayerStates } from "@/hooks/use-media-player-state";
 import { PlayerCard } from "@/components/media/player-card";
+import { PlayerChoices } from "@/components/media/player-choices";
 import { useHomePlayer } from "@/components/media/use-home-player";
 
 /**
@@ -120,38 +121,18 @@ export function useNowPlaying() {
 }
 
 /**
- * The card: the device playing, with a switcher when several are. When nothing
- * plays it stays, lower, with the speaker used last and all others to choose
- * from (useHomePlayer).
+ * The card: the device playing, and all others to change to. When nothing
+ * plays it stays, lower, with the speaker used last (useHomePlayer).
  */
 export function MediaPlayerWidget() {
   const t = useTranslations("media");
-  const { family, players, states, choices, activeId, player, resting, choose, hold } = useHomePlayer();
+  const { family, players, states, activeId, player, resting, choose, hold } = useHomePlayer();
 
   if (!family || !player) return null;
 
   return (
     <section className="col-span-1 sm:col-span-2" aria-label={t("title")}>
-      {choices.length > 1 && (
-        <div className="mb-2 flex gap-1.5 overflow-x-auto">
-          {choices.map((id) => {
-            const p = players.find((x) => x.id === id);
-            if (!p) return null;
-            return (
-              <button
-                key={id}
-                aria-pressed={id === activeId}
-                onClick={() => choose(id)}
-                className={`min-h-[44px] shrink-0 rounded-full px-3 text-xs ${
-                  id === activeId ? "bg-primary text-primary-foreground" : "bg-muted"
-                }`}
-              >
-                {p.nickname}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <PlayerChoices players={players} states={states} activeId={activeId} onSelect={choose} className="mb-2 gap-1.5" buttonClassName="min-h-[44px] px-3 text-xs" />
       <PlayerCard key={player.id} player={player} state={states[player.id]} familyId={family.id} onDialog={hold} compact={resting} />
     </section>
   );

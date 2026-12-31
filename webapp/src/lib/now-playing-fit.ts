@@ -12,6 +12,8 @@ const TOUCH = 48;
 export interface NowPlayingSizes {
   /** The text size it is drawn at: the box's, or less in a small one. */
   em: number;
+  /** The width inside the large card. */
+  inner: number;
   pad: number;
   gap: number;
   /** A button's side; the large card's play button is `play`. */
@@ -20,7 +22,8 @@ export interface NowPlayingSizes {
   cover: number;
   /** The cover's row: room for the room, two lines of title and the artist, also beside a small cover. */
   head: number;
-  row: { pad: number; cover: number; height: number; volume: boolean };
+  /** `skip`: room for back and next beside the volume and pause, and a name still long enough to read. */
+  row: { pad: number; cover: number; height: number; volume: boolean; skip: boolean };
 }
 
 export interface NowPlayingFit extends NowPlayingSizes {
@@ -36,12 +39,17 @@ function sizesAt(width: number, em: number): NowPlayingSizes {
   const cover = Math.round(Math.min(6.4 * em, 0.3 * width));
   const rowPad = 0.6 * em;
   const rowCover = Math.round(Math.min(3.6 * em, 0.18 * width));
+  const rowName = width - 2 * rowPad - rowCover - 4 * touch - 5 * 0.7 * em;
   return {
-    em, pad, gap: pad, touch, play: Math.round(touch * 1.1875), cover,
+    em, inner, pad, gap: pad, touch, play: Math.round(touch * 1.1875), cover,
     head: Math.max(cover, Math.ceil(5.8 * em)),
-    row: { pad: rowPad, cover: rowCover, height: 2 * rowPad + Math.max(rowCover, touch), volume: width >= 230 },
+    row: { pad: rowPad, cover: rowCover, height: 2 * rowPad + Math.max(rowCover, touch), volume: width >= 230, skip: rowName >= 8 * em },
   };
 }
+
+/** Whether the volume stands beside this many small buttons and the play button, long enough to set it with a finger. */
+export const sliderFits = (s: NowPlayingSizes, small: number) =>
+  s.inner - small * s.touch - s.play - 0.5 * s.em * (small + 1) >= Math.max(140, 8 * s.em);
 
 /** The heading over the cards, with the space under it. */
 export const headingHeight = (em: number) => 1.85 * em;

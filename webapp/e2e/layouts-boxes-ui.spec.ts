@@ -48,23 +48,67 @@ test("an empty list shows the empty node and keeps its box", async ({ page }) =>
   expect(e.y + e.height).toBeLessThanOrEqual(b.y + b.height + 0.5);
 });
 
+/** How large the value is drawn, and the largest size its box has room for: measured on a copy, size by size. */
+const fitOf = (page: import("@playwright/test").Page, id: string) =>
+  page.getByTestId(id).evaluate((box) => {
+    const text = box.querySelector<HTMLElement>("[data-testid=fit-text]")!;
+    const copy = text.cloneNode(true) as HTMLElement;
+    copy.style.position = "absolute";
+    copy.style.visibility = "hidden";
+    for (const el of [copy, ...copy.querySelectorAll<HTMLElement>("*")]) el.style.setProperty("transition", "none", "important");
+    box.appendChild(copy);
+    const fits = (size: number) => {
+      copy.style.fontSize = `${size}px`;
+      const r = copy.getBoundingClientRect();
+      return r.width <= box.clientWidth && r.height <= box.clientHeight;
+    };
+    let largest = 1;
+    while (largest < 500 && fits(largest + 1)) largest++;
+    copy.remove();
+    return { drawn: parseFloat(text.style.fontSize), largest };
+  });
+
 for (const [id, w, h] of [["fit-wide", 400, 120], ["fit-tall", 120, 400]] as const) {
   test(`a value fitted in ${w}x${h} fills one axis and overflows neither`, async ({ page }) => {
     const box = page.getByTestId(id);
-    const text = box.getByTestId("fit-text");
+    // Whole pixels of text: the next larger size would not fit, however much room is left over.
     await expect.poll(async () => {
-      const t = (await text.boundingBox())!;
-      return Math.min(w - t.width, h - t.height);
-    }, { timeout: 10_000 }).toBeLessThanOrEqual(3);
+      const { drawn, largest } = await fitOf(page, id);
+      return drawn - largest;
+    }, { timeout: 10_000 }).toBe(0);
     const b = (await box.boundingBox())!;
-    const t = (await text.boundingBox())!;
+    const t = (await box.getByTestId("fit-text").boundingBox())!;
     expect(b.width).toBeCloseTo(w, 0);
     expect(b.height).toBeCloseTo(h, 0);
     expect(t.width).toBeLessThanOrEqual(w + 1.5);
     expect(t.height).toBeLessThanOrEqual(h + 1.5);
-    expect(Math.min(w - t.width, h - t.height)).toBeLessThanOrEqual(3);
   });
 }
+
+test.describe("with animations reduced", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  /*
+    Every element then has a 0.01ms transition, and a new font size reaches the text one level
+    of nesting per frame: the fit read it with the old width. In WebKit it swung for good, and
+    the clock of a designed idle screen came up tiny, or too large to be seen at all.
+  */
+  test("a value with its text some elements down comes to rest at the size that fits", async ({ page }) => {
+    await expect(page.locator("html")).not.toHaveAttribute("data-motion", "full");
+    const ids = ["fit-nested-wide", "fit-nested-flat", "fit-nested-tall"];
+    for (let round = 0; round < 4; round++) {
+      if (round > 0) await page.reload();
+      await expect(page.getByTestId(ids[0])).toBeVisible();
+      await page.waitForTimeout(1_500);
+      for (const id of ids) {
+        const { drawn, largest } = await fitOf(page, id);
+        // A size one pixel short is kept on purpose (nextFitSize).
+        expect(largest - drawn, `${id}, load ${round}: ${drawn}px of ${largest}px`).toBeGreaterThanOrEqual(0);
+        expect(largest - drawn, `${id}, load ${round}: ${drawn}px of ${largest}px`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+});
 
 /** The energy/Tesla card: inside its box at any size, side by side when flat, never above its text size. */
 async function cardFacts(page: import("@playwright/test").Page, testId: string) {
