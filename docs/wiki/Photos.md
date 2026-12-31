@@ -126,13 +126,14 @@ Phone photos usually carry the position where they were taken. Tiedenwerk can
 show "Hannover" under such a photo, but the name has to come from a map
 service outside your home, so this is **off until you turn it on**:
 **Settings → Screensaver → Place names for photos**, one switch for the whole
-family, for **your own photos** and **iCloud** photos.
+family, for **your own photos**, **iCloud** and **Immich** photos.
 
 With it on, Tiedenwerk's server looks the position up at
 [Photon](https://photon.komoot.io), run by komoot, and at OpenStreetMap's
 public Nominatim when Photon has no answer. What is sent is the position,
 rounded to about 1 km, and the language for the name. The photo, its file name
-and your family's name are not sent. Names appear for photos you already have,
+and your family's name are not sent. For an Immich photo that neither service can
+name, the city and country Immich found itself are shown. Names appear for photos you already have,
 too. Turned off again, nothing is sent and the names disappear; *Photo
 information* off does the same, and also hides the date.
 

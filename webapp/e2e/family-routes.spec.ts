@@ -206,6 +206,23 @@ test.describe("immich/photos", () => {
     expect(asked).toEqual(["/api/albums/one", "/api/albums/two"]);
   });
 
+  test("a place is a name and nothing more, and only once the family turned place names on", async () => {
+    const asked: string[] = [];
+    const placed = { ...asset("placed"), exifInfo: { latitude: 34.0259, longitude: -118.7798, city: "Malibu", country: "United States" } };
+    // A place without a position: named without asking a map service.
+    const named = { ...asset("named"), exifInfo: { latitude: null, longitude: null, city: "Paris", country: "France" } };
+    let assets: unknown[] = [placed, named];
+    wire.outside = (url) => (asked.push(new URL(url).hostname), json(assets));
+    const off = await (await photos(good)).text();
+    expect(JSON.parse(off).photos.map((p: { locationName: unknown }) => p.locationName)).toEqual([null, null]);
+    expect(off).not.toMatch(/Malibu|34\.0|118\.7|exif/i);
+
+    rows.settings.push({ family_id: STUB_FAMILY, key: "screensaver", value: { photoPlaceNames: true } });
+    assets = [named];
+    expect((await (await photos(good)).json()).photos[0].locationName).toBe("Paris, France");
+    expect(new Set(asked)).toEqual(new Set([new URL(IMMICH).hostname]));
+  });
+
   test("Immich out of order is an error, so a screen keeps the photos it has", async () => {
     wire.outside = () => json({}, 503);
     expect((await photos({ query: { family_id: STUB_FAMILY, album_id: "one" } })).status).toBe(500);

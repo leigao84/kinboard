@@ -9,7 +9,7 @@ Pull screensaver and gallery photos from your self-hosted [Immich](https://immic
 ## What it does
 
 - Picks a configured Immich album (or auto-rotates through monthly albums) and serves photos to the screensaver + gallery widget
-- Photo metadata (location, date) appears as an overlay on the screensaver
+- The day a photo was taken appears on the screensaver, and the place too once you turn on [Place names for photos](Photos#place-names-and-your-privacy)
 - Auto-rotates through the album at a configurable interval (default 30 s)
 
 ## What it does not

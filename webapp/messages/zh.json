@@ -1930,7 +1930,7 @@
       "showPhotoInfoLabel": "照片信息",
       "showPhotoInfoDescription": "在每张照片下方显示拍摄日期、地点（已知时）和说明文字。",
       "photoPlaceNamesLabel": "照片地名",
-      "photoPlaceNamesDescription": "适用于你自己的照片和 iCloud 照片。为了获取地名，拍摄位置（四舍五入到约 1 公里）会发送到你家以外的地图服务：komoot 的 Photon 和 OpenStreetMap 的 Nominatim，除非此服务器使用自建服务。照片本身不会发送。关闭后不会发送任何内容。",
+      "photoPlaceNamesDescription": "适用于你自己的照片以及 iCloud 和 Immich 的照片。为了获取地名，拍摄位置（四舍五入到约 1 公里）会发送到你家以外的地图服务：komoot 的 Photon 和 OpenStreetMap 的 Nominatim，除非此服务器使用自建服务。照片本身不会发送。关闭后不会发送任何内容。",
       "weatherEffectsLabel": "天气效果",
       "weatherEffectsDescription": "像主页一样，在照片上叠加雪、雨、霜等效果。哪些效果、何时显示，在 <link>天气</link> 中设置。",
       "birthdayCountLabel": "生日数量",

@@ -63,6 +63,7 @@ import { toast } from "sonner";
 import { DEFAULT_MONTHLY_TERMS, allMonthTerms, customizedTerms } from "@/lib/unsplash-defaults";
 import { useDraft } from "@/hooks/use-draft";
 import { PageHeader } from "@/components/page-header";
+import { PhotoPositionNotice } from "@/components/photo-position-notice";
 import { IntegrationConfigHint } from "@/components/integration-config-hint";
 import { useDateFnsLocale } from "@/hooks/use-intl-locale";
 import { ImmichError } from "@/lib/immich/album-list";
@@ -522,6 +523,7 @@ export default function PhotoSettingsPage() {
                       {t("albumsRefreshButton")}
                     </Button>
                   </div>
+                  <PhotoPositionNotice sayWhenOff />
                 </div>
               </Card>
             )}

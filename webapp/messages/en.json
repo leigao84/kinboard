@@ -1930,7 +1930,7 @@
       "showPhotoInfoLabel": "Photo information",
       "showPhotoInfoDescription": "Under each photo, the day it was taken and the place, where they are known, and its caption.",
       "photoPlaceNamesLabel": "Place names for photos",
-      "photoPlaceNamesDescription": "For your own photos and iCloud photos. To find the name, the photo’s position (rounded to about 1 km) is sent to map services outside your home: Photon by komoot and OpenStreetMap’s Nominatim, unless this server uses its own. The photo itself is not sent. Switched off, nothing is sent.",
+      "photoPlaceNamesDescription": "For your own photos and those from iCloud and Immich. To find the name, the photo’s position (rounded to about 1 km) is sent to map services outside your home: Photon by komoot and OpenStreetMap’s Nominatim, unless this server uses its own. The photo itself is not sent. Switched off, nothing is sent.",
       "weatherEffectsLabel": "Weather effects",
       "weatherEffectsDescription": "Snow, rain, frost and more over the photos, as on Home. Which effects and when are set under <link>Weather</link>.",
       "birthdayCountLabel": "Number of birthdays",

@@ -96,7 +96,7 @@ export interface ScreensaverSettings {
   // On unless switched off; the Unsplash credit that shares the line
   // is not governed by it (that one is a condition of the photos).
   showPhotoInfo?: boolean;
-  // Whether that line may name the place of uploaded and iCloud photos.
+  // Whether that line may name the place of uploaded, iCloud and Immich photos.
   // The name comes from a map service outside the house, so it is off
   // until a family turns it on — see photoPlaceNamesOn below.
   photoPlaceNames?: boolean;

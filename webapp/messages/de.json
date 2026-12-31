@@ -1930,7 +1930,7 @@
       "showPhotoInfoLabel": "Fotoinformationen",
       "showPhotoInfoDescription": "Unter jedem Foto der Tag, an dem es aufgenommen wurde, und der Ort, sofern bekannt, sowie seine Bildunterschrift.",
       "photoPlaceNamesLabel": "Ortsnamen für Fotos",
-      "photoPlaceNamesDescription": "Für eigene Fotos und iCloud-Fotos. Für den Namen wird der Aufnahmeort (auf etwa 1 km gerundet) an Kartendienste außerhalb deines Zuhauses geschickt: Photon von komoot und Nominatim von OpenStreetMap, sofern dieser Server keine eigenen nutzt. Das Foto selbst wird nicht gesendet. Ausgeschaltet wird nichts gesendet.",
+      "photoPlaceNamesDescription": "Für eigene Fotos und Fotos aus iCloud und Immich. Für den Namen wird der Aufnahmeort (auf etwa 1 km gerundet) an Kartendienste außerhalb deines Zuhauses geschickt: Photon von komoot und Nominatim von OpenStreetMap, sofern dieser Server keine eigenen nutzt. Das Foto selbst wird nicht gesendet. Ausgeschaltet wird nichts gesendet.",
       "weatherEffectsLabel": "Wettereffekte",
       "weatherEffectsDescription": "Schnee, Regen, Frost und mehr über den Fotos, wie auf dem Startbildschirm. Welche Effekte und ab wann, steht unter <link>Wetter</link>.",
       "birthdayCountLabel": "Anzahl der Geburtstage",

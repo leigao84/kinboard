@@ -3,15 +3,9 @@ import { getLocale } from "next-intl/server";
 import { createAdminClient } from "@/lib/db/server";
 import { getMergedSetting } from "@/lib/integration-secrets";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
-import {
-  immichAssetPlaceLabel,
-  immichAssetPosition,
-  readImmichAlbumAssets,
-  type ImmichAsset,
-} from "@/lib/immich/album-assets";
+import { readImmichAlbumAssets, type ImmichAsset } from "@/lib/immich/album-assets";
+import { immichPlaceNames } from "@/lib/immich/place-names";
 import { readImmichRandomAssets } from "@/lib/immich/random-assets";
-import { attachPlaceNames } from "@/lib/photo-place";
-import { PLACE_NAMES_BUDGET_MS } from "@/lib/photo-facts";
 import { photoPlaceNamesOn, type ScreensaverSettings } from "@/types/screensaver";
 
 interface ImmichSettings {
@@ -117,32 +111,19 @@ export async function GET(request: NextRequest) {
       (saverData as { value: ScreensaverSettings | null } | null)?.value,
     );
 
-    // The place each photo was taken, as a name alone: the position
-    // Immich holds is resolved on the server, in the language the asking
-    // screen reads, waiting only the shared budget — what is not named by
-    // then is named from the cache on a later fetch. Where the geocoder
-    // cannot answer, Immich's own city and country stand instead, so a
-    // photo Immich could place is never left placeless. Coordinates
-    // themselves never leave the server.
-    const named = placeNames
-      ? await attachPlaceNames(
-          assets.map((asset) => ({ asset, locationCoords: immichAssetPosition(asset) })),
-          await getLocale(),
-          undefined,
-          Date.now(),
-          { budgetMs: PLACE_NAMES_BUDGET_MS },
-        )
-      : assets.map((asset) => ({ asset, locationName: null }));
+    // The place each photo was taken, as a name alone: the position Immich
+    // holds never leaves the server.
+    const names = await immichPlaceNames(assets, placeNames, () => getLocale());
 
     // Build photo URLs (using proxy to handle authentication)
-    const photos = named.map(({ asset, locationName }) => ({
+    const photos = assets.map((asset) => ({
       id: asset.id,
       url: `/api/immich/image?family_id=${familyId}&asset_id=${asset.id}&size=preview`,
       originalUrl: `/api/immich/image?family_id=${familyId}&asset_id=${asset.id}&size=original`,
       fileName: asset.originalFileName,
       date: asset.localDateTime,
       isFavorite: asset.isFavorite,
-      locationName: locationName ?? (placeNames ? immichAssetPlaceLabel(asset) : null),
+      locationName: names.get(asset.id) ?? null,
     }));
 
     return NextResponse.json({ photos });

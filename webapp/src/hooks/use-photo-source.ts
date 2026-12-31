@@ -170,8 +170,7 @@ export function usePhotoSource(): {
       id: photo.id,
       url: photo.url,
       // Immich's localDateTime: the camera's clock as if UTC, read at offset 0.
-      takenAt: photo.date,
-      takenAtUtcOffsetSec: immichTakenAt(photo.date).takenAtUtcOffsetSec,
+      ...immichTakenAt(photo.date),
       // The place, already a name: /api/immich/photos resolves it on the
       // server and sends no coordinates.
       metadata: { location: photo.locationName ?? null },

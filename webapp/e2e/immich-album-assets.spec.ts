@@ -5,6 +5,10 @@ import {
   readImmichAlbumAssets,
   type ImmichAsset,
 } from "../src/lib/immich/album-assets";
+import { immichPlaceNames } from "../src/lib/immich/place-names";
+import { clearNominatimCache } from "../src/lib/nominatim-client";
+import { clearPhotoPlaceCache } from "../src/lib/photo-place";
+import { clearPhotonCache } from "../src/lib/photon-client";
 import { readImmichRandomAssets, randomAssetCount } from "../src/lib/immich/random-assets";
 import { monthAlbum, screensaverAlbumId } from "../src/lib/immich/screensaver-album";
 
@@ -156,10 +160,9 @@ function mockImmich(
         albumName: album.name,
         assetCount: album.assets.length,
       };
-      // Up to v2 the details carry the assets; v3 dropped the field.
+      // Up to v2 the details carry the assets, EXIF included; v3 dropped the field.
       if (version !== "v3" && version !== "no-albumIds") {
-        const listed = opts.truncateAlbumAssets ? album.assets.slice(0, 5) : album.assets;
-        response.assets = listed.map(({ exifInfo: _exif, ...rest }) => rest);
+        response.assets = opts.truncateAlbumAssets ? album.assets.slice(0, 5) : album.assets;
       }
       return json(200, response);
     }
@@ -234,17 +237,12 @@ test.describe("reading the selected Immich album (#536)", () => {
   });
 
   for (const version of ["v1.118", "v1.135", "v2"] as const) {
-    test(`${version}: the details list the assets without EXIF, so one search asks for it`, async () => {
+    test(`${version}: the album details already list the assets with their EXIF, so there is no search`, async () => {
       const immich = mockImmich(version);
       const assets = await readImmichAlbumAssets(BASE, KEY, ALBUM, immich.fakeFetch);
       expect(assets.map((a) => a.id).sort()).toEqual([...albumIds].sort());
-      // The details never carried the position; search answers it when
-      // asked. Before v1.135 the search cannot filter by album, is not
-      // believed, and the details' own list stands — placeless, as before.
-      expect(immich.searches().length).toBe(1);
-      expect(immich.searches()[0].body?.withExif).toBe(true);
-      if (version === "v1.118") expect(assets.every((a) => immichAssetPosition(a) === null)).toBe(true);
-      else expect(assets.filter((a) => a.type === "IMAGE").every((a) => immichAssetPosition(a) !== null)).toBe(true);
+      expect(immich.searches().length).toBe(0);
+      expect(assets.every((a) => immichAssetPosition(a) !== null)).toBe(true);
     });
   }
 
@@ -427,5 +425,47 @@ test.describe("which album the screensaver shows (#536)", () => {
   test("Automatic still means this month's Wallpaper album", () => {
     expect(screensaverAlbumId(undefined, list, november)).toBe("wall");
     expect(screensaverAlbumId(undefined, [{ id: "temp", name: "TempTest" }], november)).toBeUndefined();
+  });
+});
+
+test.describe("place names for Immich photos", () => {
+  test.beforeEach(() => {
+    clearPhotonCache();
+    clearNominatimCache();
+    clearPhotoPlaceCache();
+  });
+  const bare = { ...asset(1), id: "bare", exifInfo: null };
+  const german = async () => "de";
+
+  test("off: nothing is looked up and no place is named, not even Immich's own", async () => {
+    let asked = 0;
+    const count = (async () => (asked++, new Response("{}"))) as typeof fetch;
+    expect((await immichPlaceNames([asset(1)], false, german, count)).size).toBe(0);
+    expect(asked).toBe(0);
+  });
+
+  test("on: the name comes in the screen's language, and the position goes out rounded", async () => {
+    const asked: string[] = [];
+    const photon = (async (input: RequestInfo | URL) => {
+      asked.push(String(input));
+      return new Response(JSON.stringify({ features: [{ properties: { city: "Malibu", country: "Vereinigte Staaten" } }] }), {
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+    const names = await immichPlaceNames([asset(1), asset(2), bare], true, german, photon);
+    expect([...names]).toEqual([["asset-1", "Malibu, Vereinigte Staaten"], ["asset-2", "Malibu, Vereinigte Staaten"], ["bare", null]]);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain("34.03");
+    expect(asked[0]).not.toContain("34.0259");
+  });
+
+  test("a geocoder that fails, or is too slow, leaves the name Immich found", async () => {
+    const fails = (async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    expect((await immichPlaceNames([asset(1)], true, german, fails)).get("asset-1")).toBe("Malibu, United States");
+    clearPhotoPlaceCache();
+    const never = (() => new Promise<Response>(() => {})) as typeof fetch;
+    expect((await immichPlaceNames([asset(1)], true, german, never, 50)).get("asset-1")).toBe("Malibu, United States");
   });
 });

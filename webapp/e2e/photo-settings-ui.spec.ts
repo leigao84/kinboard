@@ -78,6 +78,13 @@ test("own photos: where positions go is said, with the way to switch it off", as
   await expect(page.locator("#screensaver-photo-place-names")).toBeChecked();
 });
 
+test("Immich: the connected album says where positions go, too", async ({ page }) => {
+  await routeSetting(page, "screensaver", () => ({ value: { photoPlaceNames: true } }));
+  await page.route("**/api/immich/albums?*", (route) => route.fulfill({ json: { albums: [] } }));
+  await open(page, "immich", { url: "http://immich.test:2283" });
+  await expect(page.getByTestId("photo-position-notice")).toContainText("map services outside your home", { timeout: 60_000 });
+});
+
 test("own photos: place names are off until asked for, and a display copy is what is kept", async ({ page }) => {
   await routeSetting(page, "screensaver", () => ({ value: {} }));
   await open(page, "upload", null);

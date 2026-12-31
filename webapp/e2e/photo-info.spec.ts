@@ -537,23 +537,6 @@ test.describe("the wiring", () => {
     expect(route).toContain('import { PLACE_NAMES_BUDGET_MS } from "@/lib/photo-facts"');
   });
 
-  test("the Immich route resolves names on the server and sends no coordinates", () => {
-    const route = read("src/app/api/immich/photos/route.ts");
-    expect(route).toContain("attachPlaceNames");
-    expect(route).toContain("locationName: locationName ??");
-    expect(route).toContain("immichAssetPlaceLabel(asset)");
-    expect(route).not.toContain("latitude:");
-    expect(route).not.toContain("longitude:");
-    // The names are resolved in the language the asking screen reads,
-    // waiting only the shared budget, and not at all until the family
-    // turned place names on, as on the iCloud route.
-    expect(route).toContain("getLocale");
-    expect(route).toContain("{ budgetMs: PLACE_NAMES_BUDGET_MS }");
-    expect(route).toContain("photoPlaceNamesOn");
-    const source = read("src/hooks/use-photo-source.ts");
-    expect(source).toContain("location: photo.locationName ?? null");
-  });
-
   test("the resolver asks Photon first and Nominatim when Photon cannot answer", () => {
     const place = read("src/lib/photo-place.ts");
     expect(place).toContain("await reversePhoton");

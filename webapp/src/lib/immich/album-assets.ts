@@ -33,11 +33,9 @@ export interface ImmichAsset {
   localDateTime: string;
   isFavorite: boolean;
   /**
-   * The EXIF Immich extracted, when the answer carries it: search answers
-   * only when asked (`withExif`), and the album details of older versions
-   * may not carry it at all. The position and Immich's own reverse-geocoded
-   * place are what the screensaver's photo-information line names; they
-   * stay on the server (see lib/photo-place.ts).
+   * The EXIF Immich extracted: always in the album details of v1/v2, in a
+   * search answer only when asked for (`withExif`). The position stays on
+   * the server (lib/immich/place-names.ts).
    */
   exifInfo?: {
     latitude?: number | null;
@@ -45,7 +43,6 @@ export interface ImmichAsset {
     city?: string | null;
     state?: string | null;
     country?: string | null;
-    description?: string | null;
   } | null;
 }
 
@@ -112,12 +109,8 @@ export async function readImmichAlbumAssets(
   const assetCount = typeof album.assetCount === "number" ? album.assetCount : 0;
   const listed = Array.isArray(album.assets) ? album.assets : null;
 
-  // v1/v2: the details list the whole album. A list without any EXIF is
-  // still searched when the server can search: the details never carried
-  // the position the photo-information line names, and search answers it
-  // when asked. A server too old to search by album answers the search
-  // with the whole library or an error, and the list stands either way.
-  if (listed && listed.length >= assetCount && listed.some((asset) => asset.exifInfo)) return listed;
+  // v1/v2: the details list the whole album, each asset with its EXIF.
+  if (listed && listed.length >= assetCount) return listed;
   if (assetCount === 0) return listed ?? [];
 
   // v3 (or a v1/v2 list that fell short): search the album.
@@ -166,14 +159,6 @@ export async function readImmichAlbumAssets(
 
   if (assetCount > MAX_ALBUM_ASSETS) {
     console.warn(`Immich: album ${albumId} holds ${assetCount} assets; read the first ${found.length}`);
-  }
-  // A complete list from the details, searched only for the EXIF it never
-  // carried: the list stands whole (the search asked for images only, so
-  // it cannot speak for the album's videos), with each asset's EXIF
-  // filled in from the search where it found one.
-  if (listed && listed.length >= assetCount && found.length > 0) {
-    const exifById = new Map(found.map((asset) => [asset.id, asset.exifInfo]));
-    return listed.map((asset) => ({ ...asset, exifInfo: exifById.get(asset.id) ?? asset.exifInfo }));
   }
   return found.length > 0 ? found : (listed ?? []);
 }
