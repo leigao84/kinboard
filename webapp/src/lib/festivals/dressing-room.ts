@@ -7,8 +7,21 @@
  * button or link) does not, and gets only what stays in the gap.
  */
 
-/** The cards dressing hangs on: kit.ts's CARDS, before the festival scoping. */
-export const DRESSED_CARDS = ".festival-grid > :not(button):not(.overflow-hidden)";
+/**
+ * The cards dressing hangs on: kit.ts's CARDS, before the festival scoping.
+ * Today's Home's grid, and a designed Home's frames, one lying over each card
+ * (components/layouts/festival-layer.tsx).
+ */
+export const DRESSED_CARDS = ":is(.festival-grid > :not(button):not(.overflow-hidden), .festival-layer > *)";
+
+/** A box's card on a designed Home: HomeCard and HomeSetUp (home-widgets/frame.tsx). */
+export const CARD_FACE = "[data-home-card], [data-set-up]";
+
+/** What `card` shows: itself, or for a designed Home's empty frame the card under it. */
+function faceOf(card: Element): Element {
+  const id = card.getAttribute("data-dresses");
+  return (id !== null && document.querySelector(`[data-layout-id="${CSS.escape(id)}"] :is(${CARD_FACE})`)) || card;
+}
 
 /**
  * Room a card needs above its content, in CSS px from its top edge: the
@@ -35,11 +48,23 @@ export function contentTop(card: Element): number {
   return first;
 }
 
-/** Marks every dressed card in `root` with `data-dress-room` when its content leaves room for it. */
+/**
+ * Marks every dressed card in `root` with `data-dress-room` when its content
+ * leaves room for it. A designed Home's frame also gets the room itself,
+ * `--dress-room`, in px from inside the border: its cards' padding follows
+ * the screen, so a drawing that stands in front of the face (St Nicholas's
+ * boot) is made smaller to end above the content.
+ */
 export function markDressRoom(root: ParentNode = document): void {
   for (const card of Array.from(root.querySelectorAll(DRESSED_CARDS))) {
-    const roomy = contentTop(card) >= DRESS_ROOM_PX;
+    const face = faceOf(card);
+    const room = contentTop(face);
+    const roomy = room >= DRESS_ROOM_PX;
     if (card.hasAttribute("data-dress-room") !== roomy) card.toggleAttribute("data-dress-room", roomy);
+    if (face === card) continue;
+    const px = Number.isFinite(room) ? `${Math.max(0, Math.floor(room - 1))}px` : "";
+    const style = (card as HTMLElement).style;
+    if (style.getPropertyValue("--dress-room") !== px) style.setProperty("--dress-room", px);
   }
 }
 
@@ -53,7 +78,7 @@ export function watchDressRoom(): () => void {
     if (!frame) frame = window.requestAnimationFrame(() => {
       frame = 0;
       markDressRoom();
-      for (const card of Array.from(document.querySelectorAll(DRESSED_CARDS))) sizes.observe(card);
+      for (const card of Array.from(document.querySelectorAll(DRESSED_CARDS))) sizes.observe(faceOf(card));
     });
   };
   const sizes = new ResizeObserver(schedule);

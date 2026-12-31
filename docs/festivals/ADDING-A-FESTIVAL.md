@@ -82,7 +82,13 @@ export default defineFestival({
   borrows another festival's art, `art: "easter"`, may hang that folder's
   drawings too, with its own `url(...)`). Put drawings on
   `::before` and `::after`, `position: absolute`, `pointer-events: none`.
-  `:nth-child(odd)` / `(even)` varies them card to card.
+  `:nth-child(odd)` / `(even)` varies them card to card. The same CSS dresses
+  a designed Home, where the "cards" are empty frames lying over the real ones
+  (`components/layouts/festival-layer.tsx`): the gap there is always 24 px,
+  and nothing inside a card can be selected. A drawing that reaches into the
+  face must end above the content, whose distance follows the screen there:
+  take it from `--dress-room` (px from inside the border, set on those frames
+  only) with today's Home's value as the fallback, as `st-nicholas.ts` does.
 - **outfit**: the creatures' items, at most one per slot (`head`, `face`,
   `neck`, `background`). Either a shop item by id (`scarf`, `star_glasses`,
   `flower_crown`, `bow_tie`, `medal`, `heart_glasses`, `wizard_hat`,
@@ -180,7 +186,8 @@ has its helpers: `Art`, `lin`, `rad`, `blur`, `fur`):
    `e2e/festivals-scene.spec.ts`. All in the fast suite.
 2. **Dressing never covers content** (§2.2): `e2e/festivals-ui.spec.ts` checks
    every drawn festival's dressing against every card's text, icons and
-   controls at 320 px and at 1920 px. Run it on the stack in Chromium **and
+   controls at 320 px and at 1920 px, and on a designed Home at 1080x1920,
+   1920x1080 and 620 px. Run it on the stack in Chromium **and
    WebKit** (`--project=webkit`): WebKit is where layout differs. Look at it
    too, in the gallery, at both widths and in both themes.
 3. **Frame cost, measured the bench way** (RFC-020 §7.1): Chromium with the

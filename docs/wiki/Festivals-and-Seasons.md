@@ -58,8 +58,8 @@ When two overlap, the shorter one has its days: St Nicholas takes over from Chri
 | Where | What |
 |---|---|
 | **The whole screen** | A soft wash in the festival's two colours, one from the top, one from the bottom. |
-| **Home's cards** | Small decorations on the card edges or in their padding -- snow on the cards at Christmas, bunting and eggs at Easter -- never over text. Only on Home's standard grid: a Home arranged under [[Layouts]] keeps its own look. |
-| **The Tasks card on St Nicholas** | A boot stands on its top edge: empty on the 5th, filled on the morning of the 6th. |
+| **Home's cards** | Small decorations on the card edges or in their padding -- snow on the cards at Christmas, bunting and eggs at Easter -- never over text. Also on a Home arranged under [[Layouts]]. |
+| **The Tasks card on St Nicholas** | A boot stands on its top edge: empty on the 5th, filled on the morning of the 6th. On a Home arranged under [[Layouts]] only if it has the Tasks widget. |
 | **The creatures** | Each child's creature wears the festival's outfit in place of their own item in that slot -- on the creature widget, the Tasks page, Rewards, Pocket Money and walking along Home. A child who would rather not can switch it off at **Rewards → Change look → Festival outfits** (*Festtagskleidung*). See [[Creatures & rewards|Creatures-and-Rewards]]. |
 | **The visitor** | About every two minutes, for some ten seconds, the festival's visitor crosses the screen (the first about 15 seconds after a screen opens). Tap it once and it sets off a small effect, and the creatures on that screen cheer. |
 | **The screensaver** | The visitor flies there too, and the creatures walking along the screensaver wear their outfits. The cards and their decorations are not on the screensaver. |

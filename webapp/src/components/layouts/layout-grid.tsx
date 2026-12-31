@@ -5,6 +5,12 @@ import { boxRect, textPx, type Grid } from "@/lib/layouts/grid";
 import { homeTextPx } from "@/lib/layouts/home-size";
 import type { HomeLayoutItem, LayoutItem, Surface } from "@/lib/layouts/types";
 
+/** Where a box is drawn: whole pixels, though the grid's offsets can be half ones at odd widths. */
+export function itemBox(item: LayoutItem | HomeLayoutItem, grid: Grid): { left: number; top: number; width: number; height: number } {
+  const r = boxRect(item, grid);
+  return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) };
+}
+
 /**
  * A layout drawn on its grid: one absolutely positioned box per item, at
  * whole pixels (the grid's offsets can be half pixels at odd widths), clipped,
@@ -27,8 +33,7 @@ export function LayoutGrid<I extends LayoutItem | HomeLayoutItem>({
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       {items.map((item) => {
-        const r = boxRect(item, grid);
-        const box = { width: Math.round(r.width), height: Math.round(r.height) };
+        const { left, top, ...box } = itemBox(item, grid);
         const font = fontPx(item.text, grid.width, grid.height);
         // Home's title rows are text M for the screen in every box (home-widgets/frame.tsx).
         const head = surface === "home" ? homeTextPx("M", grid.width, grid.height) : font;
@@ -39,8 +44,8 @@ export function LayoutGrid<I extends LayoutItem | HomeLayoutItem>({
             data-layout-id={item.id}
             style={{
               position: "absolute",
-              left: Math.round(r.left),
-              top: Math.round(r.top),
+              left,
+              top,
               width: box.width,
               height: box.height,
               overflow: "hidden",

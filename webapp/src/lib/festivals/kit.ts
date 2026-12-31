@@ -59,7 +59,7 @@ export interface DressingSelectors {
   root: string;
   /** `<html>` at one stage of the festival. */
   stage: (name: string) => string;
-  /** Every widget card on Home's grid, except those that clip their content (the photo). */
+  /** Every widget card on Home, today's or a designed one, except those that clip their content (the photo). */
   cards: string;
   /** The cards, at one stage. */
   cardsAt: (name: string) => string;
@@ -134,7 +134,7 @@ export function css(strings: TemplateStringsArray, ...values: Array<string | num
   return strings.reduce((out, s, i) => out + s + (i < values.length ? String(values[i]) : ""), "");
 }
 
-/** The cards on Home's widget grid that dressing hangs on (app/page.tsx's `.festival-grid`). */
+/** The cards dressing hangs on: today's Home's (app/page.tsx's `.festival-grid`) and a designed Home's (festival-layer.tsx). */
 const CARDS = DRESSED_CARDS;
 /** Dressing is still: on with Animations On and Reduced, never Off, which keeps the colour wash only (§4). */
 const MOVING = ':not([data-motion="off"])';

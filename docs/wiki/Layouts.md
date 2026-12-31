@@ -111,7 +111,8 @@ Touch keeps working whatever the size: buttons and rows stay at least 48px tall,
 
 - **The navigation bar** at the bottom is not part of the layout; the grid ends above it. The floating **device menu** button stays where it is.
 - **Notices** that come and go — "Needs attention", "Server unreachable", the getting-started checklist, the install prompt — slide in as a strip over the top of the layout and leave when they are done. The layout itself never moves.
-- A **message** sent to the screen still takes over the whole screen. The **weather effects**, the **creatures** walking along Home and the festival's background (its colour wash and visitors) stay in the background. A festival's **card dressing** (snow on the card edges, bunting, St Nicholas's boot on the Tasks card) is not drawn on a designed Home: it belongs to today's card grid.
+- A **message** sent to the screen still takes over the whole screen. The **weather effects**, the **creatures** walking along Home and the festival's background (its colour wash and visitors) stay in the background.
+- A **festival** decorates the cards as on today's Home: snow on their edges, bunting, confetti. What has no card (the clock, the date, the greeting, the members, the appointments under them, a photo) stays bare. The decorations lie in the gaps, never over text or a button, and no box changes its size. A few belong to the Tasks card alone, such as St Nicholas's boot, and appear only if your Home has the Tasks widget. The designer does not show them.
 - Settings → Widgets → *Compact home layout* is hidden on a screen that uses a layout: the layout decides where the clock and the people go.
 
 ### Which screens use it

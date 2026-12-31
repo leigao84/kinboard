@@ -28,13 +28,15 @@ export default defineFestival({
       top: -17px;
       right: 18px;
       width: 34px;
-      height: 38px;
+      /* On a designed Home, whose cards' padding follows the screen, only as far as there is room. */
+      height: min(38px, calc(17px + var(--dress-room, 21px)));
       background: ${s.art("boot-filled")} center top / contain no-repeat;
       pointer-events: none;
     }
     @media (min-width: 768px) {
       ${s.tasks}::after {
         top: -25px;
+        height: min(38px, calc(25px + var(--dress-room, 13px)));
       }
     }
     ${s.tasksAt("eve")}::after {

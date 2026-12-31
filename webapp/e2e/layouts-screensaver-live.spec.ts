@@ -203,6 +203,9 @@ test("an assigned layout is drawn at its boxes, then unassigning restores the bu
   const ctx = await screenFor(browser, apiA, deviceA);
   const page = await open(ctx);
   await page.waitForSelector("[data-layout-item=clock]", { timeout: 45_000 });
+  // The one clock a festival's fireworks go up over is the layout's.
+  await expect(page.locator('[data-festival-anchor="screensaver-clock"]')).toHaveCount(1);
+  await expect(page.locator('[data-layout-item=clock] [data-festival-anchor="screensaver-clock"]')).toHaveCount(1);
   await expect(page.locator("[data-saver-block]")).toHaveCount(0);
   await expect(page.getByTestId("screensaver-touch-hint")).toHaveCount(0);
 

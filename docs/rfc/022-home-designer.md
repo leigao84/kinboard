@@ -106,8 +106,14 @@ event, tap a member. A box changes the size, never the interaction:
 install prompt appear only sometimes and vary in height. On a Home with a
 layout they slide in as a strip over the top of the layout and leave when done;
 the layout never moves (design §5, decided). A message sent to the screen keeps
-its full-screen takeover; the festival decorations, creatures on Home and the
-weather effects stay background layers.
+its full-screen takeover; the festival's wash and visitor, creatures on Home and
+the weather effects stay background layers.
+
+A festival's card dressing is drawn on a designed Home too (it was left out at
+first). A box and its card clip whatever reaches past them, so the dressing hangs
+on a layer of its own over the grid: an empty frame over each card, exactly as
+large and clipping nothing, which the festivals' CSS dresses as it dresses
+today's Home's cards. The boxes are not touched, so no size and no fit changes.
 
 ### 3.5 What stays fixed
 

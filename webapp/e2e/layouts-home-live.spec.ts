@@ -112,7 +112,7 @@ async function decided(page: Page) {
 
 /** Today's Home is up: its clock block, and no designed one. */
 async function expectBuiltIn(page: Page) {
-  await expect(page.locator('main [data-festival-anchor="clock"]')).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator("main .festival-grid")).toBeVisible({ timeout: 45_000 });
   await expect(page.getByTestId("designed-home")).toHaveCount(0);
   await expect(page.getByTestId("home-layout-wait")).toHaveCount(0);
 }
@@ -182,7 +182,7 @@ test.describe("in the gate's test mode", () => {
     const { ctx, page } = await open(browser, "kiosk", { testMode: true });
     await expect(page.getByTestId("designed-home")).toBeVisible({ timeout: 45_000 });
     // Today's Home is not drawn alongside, and the compact switch's clock block is gone.
-    await expect(page.locator('main [data-festival-anchor="clock"]')).toHaveCount(0);
+    await expect(page.locator("main .festival-grid")).toHaveCount(0);
 
     // Every box draws something: its widget, or, for a widget with no
     // component in a box yet, the test mode's placeholder, never another's.

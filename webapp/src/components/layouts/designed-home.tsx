@@ -15,6 +15,7 @@ import { CreaturesOnHome } from "@/components/creatures-on-home";
 import { FloatingLightsFab } from "@/components/floating-lights-fab";
 import { ClockProvider } from "@/components/widgets/clock";
 import { LayoutGrid } from "./layout-grid";
+import { FestivalLayer } from "./festival-layer";
 import { HomeDataProvider } from "./home-data-context";
 import { HOME_WIDGET_COMPONENTS, missingHomeWidgets } from "./home-widgets";
 import { HomeNoticesStrip } from "./home-notices-strip";
@@ -193,7 +194,8 @@ export function DesignedHome({
           data-testid="designed-home-grid"
           // Not `festival-grid`: its direct children are taken for cards (the
           // festival dressing, the creatures' platforms), and here that would
-          // be the one grid-sized wrapper of LayoutGrid.
+          // be the one grid-sized wrapper of LayoutGrid. The dressing hangs on
+          // FestivalLayer's frames instead.
           className="absolute inset-0 z-10"
           aria-label={t("ariaWidgets")}
         >
@@ -207,6 +209,7 @@ export function DesignedHome({
               return placeholders ? <MissingWidget item={item} /> : null;
             }}
           />
+          <FestivalLayer grid={grid} items={drawn} />
         </section>
         </ClockProvider>
       </HomeDataProvider>

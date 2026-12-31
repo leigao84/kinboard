@@ -26,6 +26,8 @@ function ClockBoxFace({ item, box, editing, showSeconds, now }: ClockBoxProps & 
         role="timer"
         aria-live="off"
         aria-atomic="true"
+        // Where a festival's fireworks go up, as in the built-in block; not in the designer's canvas.
+        data-festival-anchor={editing ? undefined : "clock"}
         // Line height 1 throughout, or the digits' line box (and with it the
         // fitted size) would be half again as tall as the digits.
         className="block w-fit shrink-0 leading-none [&_button]:block"

@@ -48,7 +48,7 @@ function selectors(css: string): string[] {
   for (let i = 0; i < body.length; i++) {
     if (body[i] === "{") {
       const head = body.slice(start, i).trim();
-      if (!head.startsWith("@")) out.push(...head.split(",").map((s) => s.trim()));
+      if (!head.startsWith("@")) out.push(...head.split(/,(?![^(]*\))/).map((s) => s.trim())); // not at a comma inside :is(…)
       depth++;
       start = i + 1;
     } else if (body[i] === "}") {
@@ -69,6 +69,8 @@ test("a kit's wash and dressing touch only its own festival, and the dressing on
       expect(sel.startsWith(own) || sel.startsWith(ownDark), `${kit.id}: ${sel}`).toBe(true);
     }
     const dressing = kit.dressing ? kit.dressing(dressingSelectors(kit.id, kit.art)) : "";
+    // On today's Home's cards and a designed Home's frames alike, or on the Tasks card, which both mark.
+    for (const sel of selectors(dressing)) expect(sel.includes(".festival-grid >") ? sel : `${sel} .festival-layer`, `${kit.id}: ${sel}`).toContain(".festival-layer");
     for (const sel of selectors(dressing)) {
       // Still, so Reduced keeps it; Off leaves the colour wash only (§4).
       expect(sel, `${kit.id}: ${sel}`).toContain(':not([data-motion="off"])');

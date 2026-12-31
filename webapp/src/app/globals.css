@@ -1454,7 +1454,16 @@ html [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled="t
    (.festival-grid in app/page.tsx) and one on the Tasks card
    (.festival-tasks), so no widget changes. Dressing sits on a card's border
    and in its padding, never over text or a control; checked at 320px, on a
-   1920x1080 wall and in WebKit (e2e/festivals-ui.spec.ts). */
+   1920x1080 wall and in WebKit (e2e/festivals-ui.spec.ts). On a designed Home
+   it hangs on frames lying over the cards (.festival-layer,
+   components/layouts/festival-layer.tsx): the boxes there are always 24px
+   apart, the gap the kits draw for from 768px up. A box can be narrower than
+   any card of today's Home, so a drawing wider than its card is drawn smaller
+   (the 4px are Christmas's snow, which lies 2px over either end). */
+.festival-layer > ::before,
+.festival-layer > ::after {
+  max-width: calc(100% + 4px);
+}
 
 /* Creatures on Home (components/creatures-on-home.tsx). The drawing's own
    "z"s would lie down with it: hidden, and two upright ones float over a

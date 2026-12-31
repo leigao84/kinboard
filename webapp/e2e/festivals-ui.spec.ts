@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { createThrowawayFamily, deleteThrowawayFamily, gotoAfterJoin } from "./throwaway-family";
 import { BUILT_FESTIVALS, DRAWN_FESTIVALS, FESTIVAL_KITS } from "../src/lib/festivals/kits";
 import { activeFestival } from "../src/lib/festivals";
+import { LANDSCAPE_HOME, PORTRAIT_HOME, designedHome, type DesignedHome } from "./helpers/designed-home";
 
 /**
  * Festivals (RFC-020) end to end on a running stack, in a family of its own:
@@ -95,19 +96,33 @@ async function dressingOverContent(page: Page) {
       link.innerHTML = `<a href="#" class="${model.className}" style="display:block;padding:16px"><span>Whole-card link</span></a>`;
       grid.appendChild(link);
     }
-    const cards = Array.from(document.querySelectorAll<HTMLElement>(".festival-grid > *, .festival-tasks"));
+    // On a designed Home the dressing hangs on a frame over each card: what it must keep clear is every box and what is in it.
+    const boxes = Array.from(document.querySelectorAll<HTMLElement>("[data-layout-id]"));
+    const boxOf = (card: HTMLElement) => boxes.find((b) => b.dataset.layoutId === card.dataset.dresses) ?? card;
+    const cards = Array.from(document.querySelectorAll<HTMLElement>(".festival-grid > *, .festival-tasks, .festival-layer > *"));
     for (const card of cards) {
       const box = card.getBoundingClientRect();
       if (box.height === 0) continue;
       // The other cards, whole: a piece in the gap that reaches the next card
       // is too big for the gap, whatever that card shows where it lands
       // (St Martin's 28px lanterns in a 16px gap, which content alone missed).
-      const others = cards
-        .filter((c) => c !== card && !c.contains(card) && !card.contains(c))
+      const shows = boxOf(card);
+      const others = (boxes.length ? boxes : cards)
+        .filter((c) => c !== card && c !== shows && !c.contains(card) && !card.contains(c))
         .map((c) => c.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.height > 0);
-      const content = Array.from(card.querySelectorAll<HTMLElement>("h1, h2, h3, h4, p, button, a, input, img, svg, li, [role=button]"))
-        .map((el) => el.getBoundingClientRect())
+      // A link round a box's whole card (the car) is that card to the eye, not something on it.
+      const face = shows.querySelector("[data-home-card], [data-set-up]");
+      const content = Array.from(shows.querySelectorAll<HTMLElement>("h1, h2, h3, h4, p, button, a, input, img, svg, li, [role=button]"))
+        .filter((el) => !face || !el.contains(face))
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          if (shows === card) return r;
+          // A list's row past the end of its box is there, but the card clips it inside its 1px border.
+          const b = shows.getBoundingClientRect();
+          const [x, y] = [Math.max(r.left, b.left + 1), Math.max(r.top, b.top + 1)];
+          return new DOMRect(x, y, Math.max(0, Math.min(r.right, b.right - 1) - x), Math.max(0, Math.min(r.bottom, b.bottom - 1) - y));
+        })
         .filter((r) => r.width > 0 && r.height > 0);
       for (const pseudo of ["::before", "::after"]) {
         const st = getComputedStyle(card, pseudo);
@@ -133,6 +148,18 @@ async function dressingOverContent(page: Page) {
     return { pieces, hits };
   });
 }
+
+/** A designed Home's boxes as they are drawn: where, how large, at which shrink step, how much of their content, and whether the page scrolls. */
+const boxesDrawn = (page: Page) =>
+  page.evaluate(() => ({
+    boxes: Array.from(document.querySelectorAll<HTMLElement>("[data-layout-id]")).map((box) => {
+      const r = box.getBoundingClientRect();
+      const steps = Array.from(box.querySelectorAll<HTMLElement>("[data-step]")).map((el) => el.dataset.step);
+      return [box.dataset.layoutId, r.left, r.top, r.width, r.height, box.scrollWidth, box.scrollHeight, ...steps].join(" ");
+    }),
+    page: [document.documentElement.scrollWidth - window.innerWidth, document.documentElement.scrollHeight - window.innerHeight],
+    home: (({ scrollWidth, scrollHeight, clientWidth, clientHeight }) => [scrollWidth - clientWidth, scrollHeight - clientHeight])(document.querySelector("[data-testid=designed-home]")!),
+  }));
 
 /**
  * Where Christmas's snow lies on each card, in CSS px from the card's top
@@ -411,6 +438,86 @@ test.describe("festivals on Home", () => {
       }
     });
   }
+});
+
+/**
+ * A designed Home (RFC-022): its cards clip what hangs over them and its
+ * boxes are placed by the family, so the dressing hangs on frames over them
+ * (components/layouts/festival-layer.tsx). In a family of its own.
+ */
+test.describe("festivals on a designed Home", () => {
+  test.skip(!FAMILY_CODE, "needs a running stack");
+  test.describe.configure({ mode: "serial", timeout: 300_000 });
+  let home: DesignedHome;
+  // St Nicholas has no visitor to fly over the measurements. Kept longer than a preview's two minutes, for a slow stack.
+  const preview = () =>
+    sessionStorage.setItem("tiedenwerk.festivalPreview", JSON.stringify({ id: "st-nicholas", stage: "day", until: Date.now() + 1_200_000 }));
+
+  test.beforeAll(async ({}, info) => {
+    test.setTimeout(120_000);
+    home = await designedHome(`e2e-festival-home-${info.project.name}-`, process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000", { portrait: PORTRAIT_HOME, landscape: LANDSCAPE_HOME });
+  });
+  test.afterAll(() => home?.close());
+
+  // The portrait wall, a landscape one, and the narrowest screen a designed Home is drawn on (the 16px drawings).
+  for (const [width, height] of [[1080, 1920], [1920, 1080], [620, 1100]]) {
+    test(`every festival dresses its cards, over nothing and moving nothing, at ${width}x${height}`, async ({ browser }) => {
+      const { ctx, page } = await home.open(browser, { width, height, init: preview });
+      const layer = page.getByTestId("festival-layer");
+      await expect(layer.locator("> *").first()).toBeAttached({ timeout: 30_000 });
+      // A frame over each card, and over nothing else.
+      const bare = ["clock", "date", "greeting", "familyMembers", "todayStrip", "photos"];
+      const cards = (height > width ? PORTRAIT_HOME : LANDSCAPE_HOME).map((i) => i.id).filter((id) => !bare.includes(id));
+      expect((await layer.locator("> *").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.dresses))).sort()).toEqual([...cards].sort());
+      expect(await layer.locator(".festival-tasks").getAttribute("data-dresses")).toBe("tasks");
+      // Each kit's CSS on this one page: what it hangs on is the same for all of them, and a load for each would take ten minutes.
+      const dress = (id: string | null, stage: string | null) =>
+        page.evaluate(([id, stage]) => {
+          for (const [name, value] of [["data-festival", id], ["data-festival-stage", stage]] as const) {
+            if (value) document.documentElement.setAttribute(name, value);
+            else document.documentElement.removeAttribute(name);
+          }
+        }, [id, stage]);
+      await dress(null, null);
+      const plain = await boxesDrawn(page);
+      expect((await dressingOverContent(page)).pieces, "none without a festival").toBe(0);
+      for (const id of DRAWN_FESTIVALS.filter((f) => FESTIVAL_KITS[f]?.dressing)) {
+        for (const stage of FESTIVAL_KITS[id]?.stages ?? [null]) {
+          await dress(id, stage);
+          const { pieces, hits } = await dressingOverContent(page);
+          const name = `${id} ${stage ?? ""}`;
+          expect.soft(pieces, `${name}: some dressing`).toBeGreaterThan(0);
+          expect.soft(hits, name).toEqual([]);
+          expect.soft(await boxesDrawn(page), `${name}: nothing moved`).toEqual(plain);
+        }
+      }
+      await ctx.close();
+    });
+  }
+
+  test("the dressing takes no tap, goes with Animations off, and the fireworks know the clock", async ({ browser }) => {
+    const { ctx, page } = await home.open(browser, { width: 1080, height: 1920, init: preview });
+    const frame = page.locator(".festival-layer .festival-tasks");
+    await expect.poll(() => frame.evaluate((el) => getComputedStyle(el, "::after").backgroundImage)).toContain("st-nicholas/boot");
+    // In the middle of the boot, the card under it answers.
+    const under = await frame.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const st = getComputedStyle(el, "::after");
+      const at = document.elementFromPoint(box.right - parseFloat(st.right) - parseFloat(st.width) / 2, box.top + 5);
+      return at?.closest("[data-layout-id]")?.getAttribute("data-layout-id") ?? null;
+    });
+    expect(under).toBe("tasks");
+    // One clock to go up over, on the clock box.
+    const anchor = page.locator('[data-festival-anchor="clock"]');
+    await expect(anchor).toHaveCount(1);
+    expect(await anchor.evaluate((el) => el.closest("[data-layout-id]")?.getAttribute("data-layout-id"))).toBe("clock");
+    await ctx.close();
+
+    const off = await home.open(browser, { width: 1080, height: 1920, init: preview, motion: "off" });
+    await expect(off.page.locator("html")).toHaveAttribute("data-festival", "st-nicholas", { timeout: 30_000 });
+    expect((await dressingOverContent(off.page)).pieces).toBe(0);
+    await off.ctx.close();
+  });
 });
 
 test.describe("the engine", () => {
