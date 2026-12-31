@@ -32,6 +32,42 @@ export interface ImmichAsset {
   originalFileName: string;
   localDateTime: string;
   isFavorite: boolean;
+  /**
+   * The EXIF Immich extracted, when the answer carries it: search answers
+   * only when asked (`withExif`), and the album details of older versions
+   * may not carry it at all. The position and Immich's own reverse-geocoded
+   * place are what the screensaver's photo-information line names; they
+   * stay on the server (see lib/photo-place.ts).
+   */
+  exifInfo?: {
+    latitude?: number | null;
+    longitude?: number | null;
+    city?: string | null;
+    state?: string | null;
+    country?: string | null;
+    description?: string | null;
+  } | null;
+}
+
+/** An asset's position, or null when Immich holds none for it. */
+export function immichAssetPosition(asset: ImmichAsset): { lat: number; lng: number } | null {
+  const lat = asset.exifInfo?.latitude;
+  const lng = asset.exifInfo?.longitude;
+  return typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng)
+    ? { lat, lng }
+    : null;
+}
+
+/**
+ * The place as Immich itself named it — "Malibu, United States" — or null.
+ * The fallback when the board's own geocoder cannot name the position in
+ * time; Immich resolved it when the photo was imported.
+ */
+export function immichAssetPlaceLabel(asset: ImmichAsset): string | null {
+  const place = asset.exifInfo?.city?.trim() || asset.exifInfo?.state?.trim() || null;
+  const country = asset.exifInfo?.country?.trim() || null;
+  if (place && country && place.toLowerCase() !== country.toLowerCase()) return `${place}, ${country}`;
+  return place ?? country;
 }
 
 /** Immich's own ceiling for `size` on search/metadata. */
@@ -76,8 +112,12 @@ export async function readImmichAlbumAssets(
   const assetCount = typeof album.assetCount === "number" ? album.assetCount : 0;
   const listed = Array.isArray(album.assets) ? album.assets : null;
 
-  // v1/v2: the details list the whole album.
-  if (listed && listed.length >= assetCount) return listed;
+  // v1/v2: the details list the whole album. A list without any EXIF is
+  // still searched when the server can search: the details never carried
+  // the position the photo-information line names, and search answers it
+  // when asked. A server too old to search by album answers the search
+  // with the whole library or an error, and the list stands either way.
+  if (listed && listed.length >= assetCount && listed.some((asset) => asset.exifInfo)) return listed;
   if (assetCount === 0) return listed ?? [];
 
   // v3 (or a v1/v2 list that fell short): search the album.
@@ -90,7 +130,7 @@ export async function readImmichAlbumAssets(
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      body: JSON.stringify({ albumIds: [albumId], type: "IMAGE", page, size: PAGE_SIZE }),
+      body: JSON.stringify({ albumIds: [albumId], type: "IMAGE", page, size: PAGE_SIZE, withExif: true }),
     });
 
     if (serverFailed(searchResponse) && !listed) {
@@ -126,6 +166,14 @@ export async function readImmichAlbumAssets(
 
   if (assetCount > MAX_ALBUM_ASSETS) {
     console.warn(`Immich: album ${albumId} holds ${assetCount} assets; read the first ${found.length}`);
+  }
+  // A complete list from the details, searched only for the EXIF it never
+  // carried: the list stands whole (the search asked for images only, so
+  // it cannot speak for the album's videos), with each asset's EXIF
+  // filled in from the search where it found one.
+  if (listed && listed.length >= assetCount && found.length > 0) {
+    const exifById = new Map(found.map((asset) => [asset.id, asset.exifInfo]));
+    return listed.map((asset) => ({ ...asset, exifInfo: exifById.get(asset.id) ?? asset.exifInfo }));
   }
   return found.length > 0 ? found : (listed ?? []);
 }

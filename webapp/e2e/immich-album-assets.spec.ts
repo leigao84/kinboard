@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { readImmichAlbumAssets, type ImmichAsset } from "../src/lib/immich/album-assets";
+import {
+  immichAssetPlaceLabel,
+  immichAssetPosition,
+  readImmichAlbumAssets,
+  type ImmichAsset,
+} from "../src/lib/immich/album-assets";
 import { readImmichRandomAssets, randomAssetCount } from "../src/lib/immich/random-assets";
 import { monthAlbum, screensaverAlbumId } from "../src/lib/immich/screensaver-album";
 
@@ -53,6 +58,13 @@ function asset(i: number, type = "IMAGE"): ImmichAsset {
     originalFileName: `IMG_${i}.jpg`,
     localDateTime: "2026-11-01T10:00:00.000Z",
     isFavorite: false,
+    exifInfo: {
+      latitude: 34.0259,
+      longitude: -118.7798,
+      city: "Malibu",
+      state: "California",
+      country: "United States",
+    },
   };
 }
 
@@ -117,7 +129,9 @@ function mockImmich(
       if (!Number.isInteger(size) || size < 1 || size > 1000) return json(400, { message: "Validation failed" });
       let pool = library;
       if (typeof raw.type === "string" && !opts.randomIgnoresType) pool = pool.filter((a) => a.type === raw.type);
-      const items = sample(pool, size);
+      // EXIF rides along only when asked for, as Immich answers it.
+      const picked = sample(pool, size);
+      const items = raw.withExif === true ? picked : picked.map(({ exifInfo: _exif, ...rest }) => rest);
       // v1.116.0 answered with a search result; from v1.117.0 it is an array.
       if (version === "v1.116") {
         return json(200, { albums: { total: 0, count: 0, items: [], facets: [] }, assets: { total: items.length, count: items.length, items, facets: [], nextPage: null } });
@@ -144,7 +158,8 @@ function mockImmich(
       };
       // Up to v2 the details carry the assets; v3 dropped the field.
       if (version !== "v3" && version !== "no-albumIds") {
-        response.assets = opts.truncateAlbumAssets ? album.assets.slice(0, 5) : album.assets;
+        const listed = opts.truncateAlbumAssets ? album.assets.slice(0, 5) : album.assets;
+        response.assets = listed.map(({ exifInfo: _exif, ...rest }) => rest);
       }
       return json(200, response);
     }
@@ -168,7 +183,8 @@ function mockImmich(
       }
       if (typeof body.type === "string") matches = matches.filter((a) => a.type === body.type);
 
-      const items = matches.slice((page - 1) * size, page * size);
+      const pageItems = matches.slice((page - 1) * size, page * size);
+      const items = body.withExif === true ? pageItems : pageItems.map(({ exifInfo: _exif, ...rest }) => rest);
       const more = page * size < matches.length;
       return json(200, {
         albums: { total: 0, count: 0, items: [], facets: [] },
@@ -202,6 +218,11 @@ test.describe("reading the selected Immich album (#536)", () => {
     // A 12-photo album is one page. Main walked the whole library here.
     expect(immich.searches().length).toBe(1);
     expect(immich.searches()[0].body?.albumIds).toEqual([ALBUM]);
+    // Asked for the EXIF, so the place the photo was taken can be named:
+    // without it Immich answers no position at all.
+    expect(immich.searches()[0].body?.withExif).toBe(true);
+    expect(assets.every((a) => immichAssetPosition(a) !== null)).toBe(true);
+    expect(immichAssetPlaceLabel(assets[0])).toBe("Malibu, United States");
   });
 
   test("v3: a large album pages to its end, and no further", async () => {
@@ -213,11 +234,17 @@ test.describe("reading the selected Immich album (#536)", () => {
   });
 
   for (const version of ["v1.118", "v1.135", "v2"] as const) {
-    test(`${version}: the album details already list the assets, so there is no search`, async () => {
+    test(`${version}: the details list the assets without EXIF, so one search asks for it`, async () => {
       const immich = mockImmich(version);
       const assets = await readImmichAlbumAssets(BASE, KEY, ALBUM, immich.fakeFetch);
       expect(assets.map((a) => a.id).sort()).toEqual([...albumIds].sort());
-      expect(immich.searches().length).toBe(0);
+      // The details never carried the position; search answers it when
+      // asked. Before v1.135 the search cannot filter by album, is not
+      // believed, and the details' own list stands — placeless, as before.
+      expect(immich.searches().length).toBe(1);
+      expect(immich.searches()[0].body?.withExif).toBe(true);
+      if (version === "v1.118") expect(assets.every((a) => immichAssetPosition(a) === null)).toBe(true);
+      else expect(assets.filter((a) => a.type === "IMAGE").every((a) => immichAssetPosition(a) !== null)).toBe(true);
     });
   }
 
@@ -307,7 +334,7 @@ test.describe("random photos when no album is picked", () => {
         ]);
       } else {
         expect(immich.calls.map((c) => `${c.method} ${c.path}`)).toEqual(["POST /api/search/random"]);
-        expect(immich.calls[0].body).toMatchObject({ size: 12, type: "IMAGE" });
+        expect(immich.calls[0].body).toMatchObject({ size: 12, type: "IMAGE", withExif: true });
       }
     });
   }

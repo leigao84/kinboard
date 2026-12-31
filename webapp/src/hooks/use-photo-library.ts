@@ -167,6 +167,7 @@ export function usePhotoLibrary({ albumId, first }: { albumId?: string; first?: 
           title: null,
           date: null,
           takenAt: null,
+          place: p.locationName ?? null,
         }));
     }
   }, [source, immich.data, dlna.data, icloud.data, uploaded.data]);

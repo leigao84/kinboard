@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getLocale } from "next-intl/server";
+import { createAdminClient } from "@/lib/db/server";
 import { getMergedSetting } from "@/lib/integration-secrets";
 import { familyMatchesSession, requireSession } from "@/lib/require-session";
-import { readImmichAlbumAssets, type ImmichAsset } from "@/lib/immich/album-assets";
+import {
+  immichAssetPlaceLabel,
+  immichAssetPosition,
+  readImmichAlbumAssets,
+  type ImmichAsset,
+} from "@/lib/immich/album-assets";
 import { readImmichRandomAssets } from "@/lib/immich/random-assets";
+import { attachPlaceNames } from "@/lib/photo-place";
+import { PLACE_NAMES_BUDGET_MS } from "@/lib/photo-facts";
+import { photoPlaceNamesOn, type ScreensaverSettings } from "@/types/screensaver";
 
 interface ImmichSettings {
   url: string;
@@ -93,14 +103,46 @@ export async function GET(request: NextRequest) {
       assets = assets.slice(0, limit);
     }
 
+    // Whether this family turned place names on (Settings -> Screensaver;
+    // off until then). Off, no position is sent to a geocoder and no
+    // place is named, as on the iCloud route.
+    const db = createAdminClient();
+    const { data: saverData } = await db
+      .from("settings")
+      .select("value")
+      .eq("family_id", familyId)
+      .eq("key", "screensaver")
+      .maybeSingle();
+    const placeNames = photoPlaceNamesOn(
+      (saverData as { value: ScreensaverSettings | null } | null)?.value,
+    );
+
+    // The place each photo was taken, as a name alone: the position
+    // Immich holds is resolved on the server, in the language the asking
+    // screen reads, waiting only the shared budget — what is not named by
+    // then is named from the cache on a later fetch. Where the geocoder
+    // cannot answer, Immich's own city and country stand instead, so a
+    // photo Immich could place is never left placeless. Coordinates
+    // themselves never leave the server.
+    const named = placeNames
+      ? await attachPlaceNames(
+          assets.map((asset) => ({ asset, locationCoords: immichAssetPosition(asset) })),
+          await getLocale(),
+          undefined,
+          Date.now(),
+          { budgetMs: PLACE_NAMES_BUDGET_MS },
+        )
+      : assets.map((asset) => ({ asset, locationName: null }));
+
     // Build photo URLs (using proxy to handle authentication)
-    const photos = assets.map((asset) => ({
+    const photos = named.map(({ asset, locationName }) => ({
       id: asset.id,
       url: `/api/immich/image?family_id=${familyId}&asset_id=${asset.id}&size=preview`,
       originalUrl: `/api/immich/image?family_id=${familyId}&asset_id=${asset.id}&size=original`,
       fileName: asset.originalFileName,
       date: asset.localDateTime,
       isFavorite: asset.isFavorite,
+      locationName: locationName ?? (placeNames ? immichAssetPlaceLabel(asset) : null),
     }));
 
     return NextResponse.json({ photos });

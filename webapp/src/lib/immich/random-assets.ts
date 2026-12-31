@@ -64,7 +64,8 @@ export async function readImmichRandomAssets(
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      body: JSON.stringify({ size, type: "IMAGE" }),
+      // withExif: the position the photo-information line names.
+      body: JSON.stringify({ size, type: "IMAGE", withExif: true }),
     });
 
     if (response.ok) {

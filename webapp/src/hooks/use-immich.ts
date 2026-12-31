@@ -19,6 +19,8 @@ interface ImmichPhoto {
   fileName: string;
   date: string;
   isFavorite: boolean;
+  /** "Malibu, United States" — the place, never where in it. */
+  locationName?: string | null;
 }
 
 // Hook to get Immich connection status
